@@ -539,3 +539,50 @@ other_use:
   JMF: {count: 12, why: "desk testing: breadboard to RTC, BME280, INA219"}
   KAPTON: {count: 1, why: "holds plugs in place"}
   HS: {count: 1, why: "solder joints"}
+
+# ---------------------------------------------------------------------------------------------
+# Candidate parts, not ordered (owner 2026-11-12: the RF filter parts are bought only after the
+# simulation has chosen them). sim_hardware.py's rf_filter case tries each inductor.
+candidates:
+  rf_filter:
+    note: "LC filter on CHG OUT+, inside the shielded compartment: L in series, C1 + C2 to OUT-"
+    capacitors:
+      C1:
+        name: "100 uF 16 V electrolytic, through-hole"
+        store: MakerBazar
+        url: "https://makerbazar.in/products/electrolytic-capacitor-through-hole"
+        price_inr: 15
+        uf: 100
+        esr_ohm: 0.5
+        esl_nh: 10
+        source: "assumed: general-purpose 100 uF electrolytic, ESR 0.3-1 Ohm, ESL ~10 nH"
+      C2:
+        name: "0.1 uF ceramic disc (104), through-hole"
+        store: MakerBazar
+        url: "https://makerbazar.in/products/ceramic-capacitor"
+        price_inr: 19
+        uf: 0.1
+        esr_ohm: 0.05
+        esl_nh: 5
+        source: "assumed: ceramic disc, short leads, ESL ~5 nH"
+    inductors:
+      L_6x8:
+        name: "22 uH 1 A radial ferrite choke, 6x8 mm (pack of 5)"
+        store: Robu
+        url: "https://robu.in/product/22uh-1a-10-6x8mm-2-pin-radial-ferrite-core-choke-power-inductor-pack-of-5/"
+        price_inr: 12
+        uh: 22
+        dcr_ohm: 0.2
+        rating_a: 1.0
+        srf_mhz: 10
+        source: "listing: 22 uH, 1 A; DC resistance and self-resonance not listed: assumed 0.2 Ohm and 10 MHz (typical 6x8 mm drum cores)"
+      L_9x12:
+        name: "22 uH 2.7 A radial power inductor, 9x12 mm"
+        store: RoboComp
+        url: "https://robocomp.in/product/22uh-9x12mm-radial-leaded-power-inductor/"
+        price_inr: 11
+        uh: 22
+        dcr_ohm: 0.065
+        rating_a: 2.7
+        srf_mhz: 10
+        source: "listing: 22 uH, 2.7 A, DCR '0.05 mOhm' (the unit is evidently Ohm): assumed 0.065 Ohm; self-resonance assumed 10 MHz"

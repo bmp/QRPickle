@@ -229,6 +229,14 @@ class SimTest(unittest.TestCase):
         self.assertTrue(any(not r.ok for r in results))
 
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
+    def test_rf_filter_with_lossy_inductor_fails(self):
+        # 0.3 Ohm in the 5 V line takes the CYD below 4.5 V at the boost's sag (both candidates pass).
+        data = raw()
+        data["candidates"]["rf_filter"]["inductors"]["L_6x8"]["dcr_ohm"] = 0.3
+        results = sim_hardware.run_all(hwlib.build(data), only=["rf_filter"])
+        self.assertEqual([r.ok for r in results], [False, True])
+
+    @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_weak_design_fails(self):
         data = raw()
         data["cables"]["P1C"]["awg"] = 28
