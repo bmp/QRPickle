@@ -6,6 +6,7 @@
 #   build    firmware + filesystem image  lint    ruff + clang-format on changed lines
 #   manual   PDF manual -> release/       pages   Pages site (OTA + installer) -> release/site
 #   format   clang-format changed lines   shell   interactive shell
+#   hw       hardware rules, diagrams and simulations (hardware/)
 #   all      everything above except format and shell
 # Needs podman or docker. The image is built on first use (and when Containerfile changes).
 set -euo pipefail
@@ -45,6 +46,8 @@ steps_check='pio check -e cyd --severity=high --severity=medium --fail-on-defect
 steps_build='pio run -e cyd -t clean >/dev/null && (set -o pipefail; pio run -e cyd 2>&1 | tee /tmp/build.log) && \
   ! grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" /tmp/build.log && pio run -e cyd -t buildfs'
 steps_lint="ruff check && scripts/check_format.sh && python3 scripts/release_notes.py $VERSION >/dev/null"
+steps_hw='python3 -m unittest scripts/test_hardware.py && python3 scripts/hw/check_hardware.py && \
+  python3 scripts/hw/gen_hardware.py --render && python3 scripts/hw/sim_hardware.py'
 steps_manual="mkdir -p release && python3 scripts/build_manual.py --version $VERSION --out release/QRPickle_Documentation_${VERSION}-container.pdf"
 steps_pages="pio run -e cyd -t buildfs >/dev/null && python3 scripts/release_notes.py $VERSION > /tmp/n.txt && \
   python3 scripts/make_pages_site.py --build-dir /pio-workspace/build/cyd --out release/site --version $VERSION --notes-file /tmp/n.txt"
@@ -55,9 +58,10 @@ case "$CMD" in
     build)  run "$steps_prep && $steps_build" ;;
     lint)   run "$steps_lint" ;;
     format) run 'git update-index -q --refresh; git clang-format --binary "$CLANG_FORMAT" "$(git merge-base HEAD origin/main)" -- src/ test/ include/' ;;
+    hw)     run "$steps_hw" ;;
     manual) run "$steps_manual" ;;
     pages)  run "$steps_prep && $steps_build >/dev/null && $steps_pages" ;;
     shell)  run "bash" ;;
-    all)    run "$steps_test && $steps_prep && $steps_check && $steps_build && $steps_lint && $steps_manual && $steps_pages && echo 'dev.sh: all checks passed'" ;;
+    all)    run "$steps_test && $steps_prep && $steps_check && $steps_build && $steps_lint && $steps_hw && $steps_manual && $steps_pages && echo 'dev.sh: all checks passed'" ;;
     *)      sed -n '2,10p' "$0"; exit 2 ;;
 esac

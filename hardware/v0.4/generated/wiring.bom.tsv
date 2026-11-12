@@ -1,0 +1,18 @@
+Id	Description	Qty	Unit	Designators
+1	Cable, 1 x 22 AWG	0.03	m	WSW
+2	Cable, 1 x 28 AWG	0.72	m	INAJ, P3C, TAP1, TAP2, WD1
+3	Cable, 2 x 22 AWG	0.3	m	J1, J2
+4	Cable, 2 x 28 AWG	0.5	m	GPSP, P1C
+5	Cable, 4 x 28 AWG	0.8	m	BMEW, CN1C, INAW, RTCW
+6	Connector, 1 kOhm 1/4 W carbon film resistor (pack of 20), 2 pins	1		R2
+7	Connector, 1N5819 Schottky diode (pack of 10), 2 pins	1		D1
+8	Connector, 3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C), 4 pins	1		CHG
+9	Connector, BME280 module (in service on CN1), 4 pins	1		BME
+10	Connector, CJMCU-219 INA219 I2C current/voltage module, 6 pins	1		INA
+11	Connector, DS3231 RTC Module Precise Real Time Clock I2C AT24C32 without cell, 6 pins	1		RTC
+12	Connector, ESP32-2432S028R Cheap Yellow Display, 12 pins	1		CYD
+13	Connector, NEO-M8N GPS Module with Ceramic Active Antenna, 4 pins	1		GPS
+14	Connector, NOVA 125785 10000mAh 3.7V LiPo with PCB, 100 mm 22 AWG, 2 pins	1		BAT
+15	Connector, Perfboard, 16 pins	1		BUSI
+16	Connector, Perfboard, 8 pins	1		BUSP
+17	Connector, R16-503AD 16 mm self-lock push button, without LED, red, 2 pins	1		SW1

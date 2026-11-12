@@ -1,0 +1,28 @@
+<!-- Generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py: do not edit. -->
+# v0.4 arrival checks
+
+Checks on the real parts that no simulation can make. Do them in build order.
+
+- [ ] **Module CYD:** USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)
+- [ ] **Module BAT:** 3.6-4.2 V across the leads on arrival, pack not swollen
+- [ ] **Module CHG:** Before connecting anything: set OUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1
+- [ ] **Module CHG:** Under load (CYD running, full backlight): OUT+ stays >= 5.2 V (replaces the assumed sag)
+- [ ] **Module CHG:** Continuity B- to OUT- (the INA219 tap and the joined grounds assume it)
+- [ ] **Module CHG:** Efficiency: battery-side and output-side power with the USB meter (replaces the assumed 0.85)
+- [ ] **Module SW1:** With the station on for 10 minutes the switch is not warm
+- [ ] **Module GPS:** A voltage regulator sits by VCC (else move VCC to BUSI 3V3 and re-run the checks)
+- [ ] **Module GPS:** Read the regulator's marking: input rating >= 5.5 V
+- [ ] **Module GPS:** hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)
+- [ ] **Module RTC:** Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)
+- [ ] **Module INA:** A0/A1 pads open (address 0x40): hwtest i2c_scan
+- [ ] **Cable J1:** Polarity: red to B+ (check twice before plugging in)
+- [ ] **Cable J2:** Plugged only after CHG OUT+ reads 5.2 V
+- [ ] **Cable WD1:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable GPSP:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable CN1C:** Wires matched to the labels printed by CN1, not by colour
+- [ ] **Cable RTCW:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable BMEW:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable INAW:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable TAP2:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable TAP2:** Fit with the battery unplugged at J1 (the tap is live even with the switch off)
+- [ ] **Cable INAJ:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested

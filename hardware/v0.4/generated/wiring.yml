@@ -1,0 +1,416 @@
+# Generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py: do not edit.
+metadata:
+  title: QRPickle v0.4 portable station
+connectors:
+  CYD:
+    type: ESP32-2432S028R Cheap Yellow Display
+    pinlabels:
+    - P1.VIN
+    - P1.TX
+    - P1.RX
+    - P1.GND
+    - P3.IO21
+    - P3.IO22
+    - P3.IO35
+    - P3.GND
+    - CN1.3V3
+    - CN1.IO27
+    - CN1.IO22
+    - CN1.GND
+    notes: ''
+  BAT:
+    type: NOVA 125785 10000mAh 3.7V LiPo with PCB, 100 mm 22 AWG
+    pinlabels:
+    - +
+    - '-'
+    notes: ''
+  CHG:
+    type: 3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C)
+    pinlabels:
+    - B+
+    - B-
+    - OUT+
+    - OUT-
+    notes: ''
+  SW1:
+    type: R16-503AD 16 mm self-lock push button, without LED, red
+    pinlabels:
+    - COM
+    - 'NO'
+    notes: ''
+  D1:
+    type: 1N5819 Schottky diode (pack of 10)
+    pinlabels:
+    - A
+    - K
+    notes: ''
+  R2:
+    type: 1 kOhm 1/4 W carbon film resistor (pack of 20)
+    pinlabels:
+    - '1'
+    - '2'
+    notes: ''
+  BUSP:
+    type: Perfboard
+    pinlabels:
+    - 5V.1
+    - 5V.2
+    - 5V.3
+    - 5V.4
+    - GND.1
+    - GND.2
+    - GND.3
+    - GND.4
+    notes: 'Power bus board: 5V row and GND row, 4 pins each, soldered together underneath'
+  BUSI:
+    type: Perfboard
+    pinlabels:
+    - 3V3.1
+    - 3V3.2
+    - 3V3.3
+    - 3V3.4
+    - SDA.1
+    - SDA.2
+    - SDA.3
+    - SDA.4
+    - SCL.1
+    - SCL.2
+    - SCL.3
+    - SCL.4
+    - GND.1
+    - GND.2
+    - GND.3
+    - GND.4
+    notes: 'I2C bus board (same perfboard as BUSP): 3V3, SDA, SCL, GND rows, 4 pins each'
+  GPS:
+    type: NEO-M8N GPS Module with Ceramic Active Antenna
+    pinlabels:
+    - VCC
+    - RX
+    - TX
+    - GND
+    notes: ''
+  RTC:
+    type: DS3231 RTC Module Precise Real Time Clock I2C AT24C32 without cell
+    pinlabels:
+    - VCC
+    - GND
+    - SDA
+    - SCL
+    - 32K
+    - SQW
+    notes: ''
+  BME:
+    type: BME280 module (in service on CN1)
+    pinlabels:
+    - VIN
+    - GND
+    - SCL
+    - SDA
+    notes: ''
+  INA:
+    type: CJMCU-219 INA219 I2C current/voltage module
+    pinlabels:
+    - VCC
+    - GND
+    - SCL
+    - SDA
+    - VIN+
+    - VIN-
+    notes: ''
+cables:
+  J1:
+    wirecount: 2
+    gauge: 22 AWG
+    length: 0.15
+    colors:
+    - RD
+    - BK
+    notes: JST-SM 2-pin plug pair
+  J2:
+    wirecount: 2
+    gauge: 22 AWG
+    length: 0.15
+    colors:
+    - RD
+    - BK
+    notes: JST-SM 2-pin plug pair
+  WSW:
+    wirecount: 1
+    gauge: 22 AWG
+    length: 0.03
+    colors:
+    - RD
+    notes: soldered lead inside the switch assembly
+  WD1:
+    wirecount: 1
+    gauge: 28 AWG
+    length: 0.1
+    colors:
+    - RD
+    notes: half of a F-F jumper soldered to D1's cathode
+  P1C:
+    wirecount: 2
+    gauge: 28 AWG
+    length: 0.3
+    colors:
+    - RD
+    - BK
+    notes: 1.25 mm 4-pin cable to CYD P1 (TX and RX wires left unconnected, ends covered)
+  GPSP:
+    wirecount: 2
+    gauge: 28 AWG
+    length: 0.2
+    colors:
+    - RD
+    - BK
+    notes: 2 F-F jumpers, bus to GPS power
+  P3C:
+    wirecount: 1
+    gauge: 28 AWG
+    length: 0.3
+    colors:
+    - GN
+    notes: 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered)
+  CN1C:
+    wirecount: 4
+    gauge: 28 AWG
+    length: 0.2
+    colors:
+    - OG
+    - BU
+    - YE
+    - BK
+    notes: the CYD's own 1.25 mm cable, CN1 to the I2C bus board
+  RTCW:
+    wirecount: 4
+    gauge: 28 AWG
+    length: 0.2
+    colors:
+    - OG
+    - BU
+    - YE
+    - BK
+    notes: 4 F-F jumpers, I2C bus to the RTC's 6-pin side
+  BMEW:
+    wirecount: 4
+    gauge: 28 AWG
+    length: 0.2
+    colors:
+    - OG
+    - BU
+    - YE
+    - BK
+    notes: 4 F-F jumpers, I2C bus to the BME280
+  INAW:
+    wirecount: 4
+    gauge: 28 AWG
+    length: 0.2
+    colors:
+    - OG
+    - BU
+    - YE
+    - BK
+    notes: 4 F-F jumpers, I2C bus to the INA219
+  TAP1:
+    wirecount: 1
+    gauge: 28 AWG
+    length: 0.02
+    colors:
+    - RD
+    notes: R2 soldered to CHG's B+ pad, heat-shrunk
+  TAP2:
+    wirecount: 1
+    gauge: 28 AWG
+    length: 0.1
+    colors:
+    - VT
+    notes: half of a F-F jumper from R2 to the INA219's VIN-
+  INAJ:
+    wirecount: 1
+    gauge: 28 AWG
+    length: 0.2
+    colors:
+    - VT
+    notes: 1 F-F jumper joining the INA219's VIN+ and VIN- (voltage only)
+connections:
+- - BAT:
+    - +
+  - J1:
+    - 1
+  - CHG:
+    - B+
+- - BAT:
+    - '-'
+  - J1:
+    - 2
+  - CHG:
+    - B-
+- - CHG:
+    - OUT+
+  - J2:
+    - 1
+  - SW1:
+    - COM
+- - CHG:
+    - OUT-
+  - J2:
+    - 2
+  - BUSP:
+    - GND.1
+- - SW1:
+    - 'NO'
+  - WSW:
+    - 1
+  - D1:
+    - A
+- - D1:
+    - K
+  - WD1:
+    - 1
+  - BUSP:
+    - 5V.1
+- - BUSP:
+    - 5V.2
+  - P1C:
+    - 1
+  - CYD:
+    - P1.VIN
+- - BUSP:
+    - GND.2
+  - P1C:
+    - 2
+  - CYD:
+    - P1.GND
+- - BUSP:
+    - 5V.3
+  - GPSP:
+    - 1
+  - GPS:
+    - VCC
+- - BUSP:
+    - GND.3
+  - GPSP:
+    - 2
+  - GPS:
+    - GND
+- - GPS:
+    - TX
+  - P3C:
+    - 1
+  - CYD:
+    - P3.IO35
+- - CYD:
+    - CN1.3V3
+  - CN1C:
+    - 1
+  - BUSI:
+    - 3V3.1
+- - CYD:
+    - CN1.IO27
+  - CN1C:
+    - 2
+  - BUSI:
+    - SDA.1
+- - CYD:
+    - CN1.IO22
+  - CN1C:
+    - 3
+  - BUSI:
+    - SCL.1
+- - CYD:
+    - CN1.GND
+  - CN1C:
+    - 4
+  - BUSI:
+    - GND.1
+- - BUSI:
+    - 3V3.2
+  - RTCW:
+    - 1
+  - RTC:
+    - VCC
+- - BUSI:
+    - SDA.2
+  - RTCW:
+    - 2
+  - RTC:
+    - SDA
+- - BUSI:
+    - SCL.2
+  - RTCW:
+    - 3
+  - RTC:
+    - SCL
+- - BUSI:
+    - GND.2
+  - RTCW:
+    - 4
+  - RTC:
+    - GND
+- - BUSI:
+    - 3V3.3
+  - BMEW:
+    - 1
+  - BME:
+    - VIN
+- - BUSI:
+    - SDA.3
+  - BMEW:
+    - 2
+  - BME:
+    - SDA
+- - BUSI:
+    - SCL.3
+  - BMEW:
+    - 3
+  - BME:
+    - SCL
+- - BUSI:
+    - GND.3
+  - BMEW:
+    - 4
+  - BME:
+    - GND
+- - BUSI:
+    - 3V3.4
+  - INAW:
+    - 1
+  - INA:
+    - VCC
+- - BUSI:
+    - SDA.4
+  - INAW:
+    - 2
+  - INA:
+    - SDA
+- - BUSI:
+    - SCL.4
+  - INAW:
+    - 3
+  - INA:
+    - SCL
+- - BUSI:
+    - GND.4
+  - INAW:
+    - 4
+  - INA:
+    - GND
+- - CHG:
+    - B+
+  - TAP1:
+    - 1
+  - R2:
+    - '1'
+- - R2:
+    - '2'
+  - TAP2:
+    - 1
+  - INA:
+    - VIN-
+- - INA:
+    - VIN+
+  - INAJ:
+    - 1
+  - INA:
+    - VIN-

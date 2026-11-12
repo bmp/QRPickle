@@ -1,0 +1,13 @@
+* ZS-042 RTC charge path: VCC -> 200 Ohm -> diode -> CR2032. SPICE i(V) is the current entering the
+* source's + node through the circuit, so i(Vcell) > 0 means current INTO the cell.
+.include models.inc
+Vcc     vcc 0        DC {v_cc}
+Rchg    vcc n1       {r_chg}
+Dchg    n1 cell      DSIG
+Vcell   cell 0       DC {v_cell}
+.control
+op
+let i_cell = i(Vcell)
+print i_cell
+.endc
+.end

@@ -56,6 +56,15 @@ jobs:
       - name: Data-flow doc matches the code (docs/DATA_FLOW.md vs src/services/sources.h)
         run: python3 scripts/check_data_flow.py
 
+      - name: v0.4 hardware rules, generated files and simulations (hardware/)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ngspice
+          pip install "pyyaml==6.0.2"
+          python3 -m unittest scripts/test_hardware.py
+          python3 scripts/hw/check_hardware.py
+          python3 scripts/hw/gen_hardware.py --check
+          python3 scripts/hw/sim_hardware.py
+
       - name: Release notes exist for FW_VERSION (CHANGELOG.md)
         run: python3 scripts/release_notes.py "$(grep FW_VERSION src/core/metadata.h | cut -d'"' -f2)" > /dev/null
 
