@@ -13,8 +13,8 @@ ENV DEBIAN_FRONTEND=noninteractive PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-venv git curl ca-certificates xz-utils g++ \
       pandoc imagemagick poppler-utils \
-      # v0.4 hardware validation (hardware/): WireViz renders with Graphviz; ngspice simulates
-      graphviz ngspice \
+      # v0.4 hardware validation (hardware/): ngspice simulates; rsvg-convert makes PNG previews
+      ngspice librsvg2-bin \
  && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}" \
@@ -22,8 +22,8 @@ RUN python3 -m venv /opt/venv \
       # esptool's Python helpers: PlatformIO would install them at runtime into this (ephemeral)
       # venv, while its package cache volume remembers them as installed -> broken on the next run.
       intelhex pyserial \
-      # hardware/: station.yaml loader and the wiring diagrams (WireViz is GPL-3.0, a tool only)
-      "pyyaml==6.0.2" "wireviz==0.4.1"
+      # hardware/: station.yaml loader and the schematics (schemdraw, MIT)
+      "pyyaml==6.0.2" "schemdraw==0.23"
 RUN curl -sSfL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
       | tar -xJ -C /tmp && mv /tmp/typst-*/typst /usr/local/bin/ && rm -rf /tmp/typst-*
 

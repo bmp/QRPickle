@@ -11,7 +11,7 @@ Exits 1 and lists every broken rule. The rules (numbers as in the design spec):
  5 voltage: every module's supply net is inside its supply range; signal pins inside their max
  6 current: power outputs, the boost converter, cables and in-line parts within their ratings
  7 ground: every module has a ground pin on the common ground
- 8 diagrams and build steps: every cable in exactly one wiring diagram; with --steps, every [ID] in
+ 8 diagrams and build steps: every cable in exactly one schematic; with --steps, every [ID] in
    the shopping list's steps exists and every cable is in a step
  9 sources: every assumption has an arrival check on the real part
 """
@@ -233,7 +233,7 @@ def rule8_diagrams(d):
                 errs.append(f"rule 8: cable {cid} is in diagrams {seen[cid]} and {name}")
             seen[cid] = name
     for cid in sorted(set(d.cables) - set(seen)):
-        errs.append(f"rule 8: cable {cid} is in no wiring diagram")
+        errs.append(f"rule 8: cable {cid} is in no schematic")
     return errs
 
 

@@ -13,6 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "hw"))
 import check_hardware  # noqa: E402
+import draw_schematic  # noqa: E402
 import gen_hardware  # noqa: E402
 import hwlib  # noqa: E402
 import sim_hardware  # noqa: E402
@@ -169,22 +170,16 @@ class GeneratorTest(unittest.TestCase):
                      "#define HW_ADDR_INA219 0x40", "#define HW_ADDR_DS3231 0x68"):
             self.assertIn(line, h)
 
-    def test_diagrams_cover_every_cable_once(self):
+    def test_schematics_draw_exactly_the_yaml_wires(self):
         d = hwlib.load(STATION)
-        cables, connectors = [], set()
+        all_drawn = set()
         for name in d.data["diagrams"]:
-            wv = gen_hardware.wireviz_data(d, name)
-            cables += list(wv["cables"])
-            connectors |= set(wv["connectors"])
-        self.assertEqual(sorted(cables), sorted(d.cables))
-        self.assertTrue({"CYD", "GPS", "INA", "BAT"} <= connectors)
-
-    def test_diagram_uses_pin_numbers(self):
-        # INAJ joins VIN+ (pin 5) and VIN- (pin 6); by name WireViz drew it VIN- to VIN-.
-        d = hwlib.load(STATION)
-        wv = gen_hardware.wireviz_data(d, "signals")
-        inaj = [c for c in wv["connections"] if "INAJ" in c[1]]
-        self.assertEqual(inaj, [[{"INA": [5]}, {"INAJ": [1]}, {"INA": [6]}]])
+            svg, drawn, wires = draw_schematic.draw(d, name)
+            self.assertEqual(drawn, wires, name)
+            self.assertIn("<svg", svg)
+            all_drawn |= drawn
+        self.assertEqual({c for _, _, c in all_drawn}, set(d.cables))
+        self.assertIn(("INA.VIN+", "INA.VIN-", "INAJ"), all_drawn)
 
     def test_rule8_cable_in_no_diagram(self):
         data = raw()

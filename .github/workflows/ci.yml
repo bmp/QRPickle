@@ -59,7 +59,7 @@ jobs:
       - name: v0.4 hardware rules, generated files and simulations (hardware/)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ngspice
-          pip install "pyyaml==6.0.2"
+          pip install "pyyaml==6.0.2" "schemdraw==0.23"
           python3 -m unittest scripts/test_hardware.py
           python3 scripts/hw/check_hardware.py
           python3 scripts/hw/gen_hardware.py --check

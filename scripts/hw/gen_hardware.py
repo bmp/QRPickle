@@ -3,95 +3,25 @@
 
     python3 scripts/hw/gen_hardware.py            write hardware/v0.4/generated/*
     python3 scripts/hw/gen_hardware.py --check    exit 1 if a generated text file is stale (CI)
-    python3 scripts/hw/gen_hardware.py --render   also draw the diagram with WireViz (dev container)
+    python3 scripts/hw/gen_hardware.py --render   also PNG previews of the schematics (dev container)
 
-Text outputs (checked in CI): wiring-<diagram>.yml (WireViz input, one per `diagrams` entry),
-parts.md, connections.md, arrival-checks.md, hw_pins.h. Rendered by WireViz (not diff-checked:
-Graphviz output can vary): wiring-<diagram>.svg/.bom.tsv (committed), .png/.html (local only).
+Outputs (all checked in CI): schematic-<diagram>.svg (schemdraw, one per `diagrams` entry; every
+wire drawn from the YAML), parts.md, connections.md, arrival-checks.md, hw_pins.h. --render also
+writes schematic-<diagram>.png previews with rsvg-convert (local only).
 """
 import argparse
 import os
 import subprocess
 import sys
 
-import yaml
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import draw_schematic  # noqa: E402
 import hwlib  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HW = os.path.normpath(os.path.join(HERE, "..", "..", "hardware", "v0.4"))
 OUT = os.path.join(HW, "generated")
 HEADER = "Generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py: do not edit."
-
-# Wire colours in the diagram by the net a wire is on (IEC 60757 codes, as WireViz uses).
-NET_COLOUR = {"GND": "BK", "VBAT": "RD", "VBOOST": "RD", "BUS5V": "RD", "V3V3": "OG", "TAP": "VT"}
-
-
-def _colour(d, pin):
-    net = d.net_of(pin)
-    if net in NET_COLOUR:
-        return NET_COLOUR[net]
-    types = {d.pin(p).get("type") for p in d.nets[net]}
-    if "i2c_sda" in types:
-        return "BU"
-    if "i2c_scl" in types:
-        return "YE"
-    if "uart_tx" in types:
-        return "GN"
-    return "WH"
-
-
-def _mod(pin):
-    return hwlib.split_pin(pin)[0]
-
-
-def _pin_no(d, pin):
-    mod, name = hwlib.split_pin(pin)
-    return list(d.modules[mod]["pins"]).index(name) + 1
-
-
-def _short(name):
-    return name.split(" (")[0]
-
-
-def wireviz_data(d, diagram):
-    """WireViz input for one diagram of station.yaml's `diagrams`: its cables and the modules they join."""
-    spec = d.data["diagrams"][diagram]
-    used = []
-    for cid in spec["cables"]:
-        for a, b in d.cables[cid]["wires"]:
-            for pin in (a, b):
-                mid = hwlib.split_pin(pin)[0]
-                if mid not in used:
-                    used.append(mid)
-    connectors = {}
-    for mid in used:
-        m = d.modules[mid]
-        connectors[mid] = {
-            "type": _short(d.parts[m["part"]]["name"]),
-            "pinlabels": list(m["pins"]),
-            "hide_disconnected_pins": True,
-        }
-        if m.get("note"):
-            connectors[mid]["notes"] = m["note"]
-    cables = {}
-    connections = []
-    for cid in spec["cables"]:
-        c = d.cables[cid]
-        cables[cid] = {
-            "wirecount": len(c["wires"]),
-            "gauge": f"{c['awg']} AWG",
-            "length": round(c["length_mm"] / 1000, 3),
-            "colors": [_colour(d, a) for a, _ in c["wires"]],
-            "notes": c["kind"],
-        }
-        for i, (a, b) in enumerate(c["wires"], start=1):
-            # Pin numbers, not names: WireViz reads "VIN-" or "5V.1-..." as ranges.
-            connections.append([{_mod(a): [_pin_no(d, a)]}, {cid: [i]}, {_mod(b): [_pin_no(d, b)]}])
-    return {"metadata": {"title": spec["title"]}, "connectors": connectors, "cables": cables,
-            "connections": connections}
-
 
 def _have(part):
     return part.get("ordered", part.get("owned", 0))
@@ -180,8 +110,11 @@ def write_or_check(path, content, check):
 def outputs(d):
     out = {}
     for name in d.data["diagrams"]:
-        out[f"wiring-{name}.yml"] = f"# {HEADER}\n" + yaml.safe_dump(
-            wireviz_data(d, name), sort_keys=False, allow_unicode=True, width=200)
+        svg, drawn, wires = draw_schematic.draw(d, name)
+        if drawn != wires:
+            raise hwlib.HwError(f"schematic {name}: drawn wires differ from station.yaml: "
+                                f"missing {sorted(wires - drawn)}, extra {sorted(drawn - wires)}")
+        out[f"schematic-{name}.svg"] = svg
     out.update({"parts.md": parts_md(d), "connections.md": connections_md(d),
                 "arrival-checks.md": arrival_md(d), "hw_pins.h": pins_h(d)})
     return out
@@ -202,10 +135,10 @@ def main():
         for p in stale:
             print(f"gen_hardware: {os.path.relpath(p)} is stale; run scripts/hw/gen_hardware.py")
         return 1
-    if args.render:
+    if args.render:  # PNG previews (local only, gitignored)
         for name in d.data["diagrams"]:
-            subprocess.run(["wireviz", "-f", "hpst", "-o", args.out, os.path.join(args.out, f"wiring-{name}.yml")],
-                           check=True)
+            base = os.path.join(args.out, f"schematic-{name}")
+            subprocess.run(["rsvg-convert", "-b", "white", "-z", "2", "-o", base + ".png", base + ".svg"], check=True)
     print("gen_hardware: up to date" if args.check else f"gen_hardware: wrote {os.path.relpath(args.out)}")
     return 0
 

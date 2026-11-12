@@ -5,12 +5,13 @@ description: Use when changing QRPickle's add-on hardware (battery, GPS, RTC, IN
 
 # Hardware check
 
-The design lives in `hardware/v0.4/station.yaml`. Diagrams, parts list, connection list, arrival
+The design lives in `hardware/v0.4/station.yaml`. Schematics (`scripts/hw/draw_schematic.py`: layout only, wires from the YAML), parts list, connection list, arrival
 checks and `hw_pins.h` are generated from it (`hardware/README.md`).
 
 ## Every hardware change
 
-1. **Edit `station.yaml` first.** Never edit `hardware/v0.4/generated/*` or draw ASCII wiring by hand.
+1. **Edit `station.yaml` first.** Never edit `hardware/v0.4/generated/*` or draw ASCII wiring by hand. A new cable goes into one
+   `diagrams` entry; place new parts in `draw_schematic.py` and look at the PNG preview before committing.
 2. **Parts match what the owner ordered.** A change that needs a new or different part says so plainly,
    updates `parts` (store, URL, price, quantity, date) and is confirmed by the owner before buying.
 3. **Every rating has a `source`:** datasheet or listing (with URL), "measured ...", or
