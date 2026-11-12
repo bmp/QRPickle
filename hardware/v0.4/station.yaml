@@ -353,7 +353,9 @@ cables:
     wires:
       - [BAT.+, CHG.B+]
       - [BAT.-, CHG.B-]
-    arrival: ["Polarity: red to B+ (check twice before plugging in)"]
+    arrival:
+      - "Polarity: red to B+ (check twice before plugging in)"
+      - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
   J2:
     part: JSTSM
     count: 1
@@ -366,7 +368,9 @@ cables:
     wires:
       - [CHG.OUT+, SW1.COM]
       - [CHG.OUT-, BUSP.GND.1]
-    arrival: ["Plugged only after CHG OUT+ reads 5.2 V"]
+    arrival:
+      - "Plugged only after CHG OUT+ reads 5.4 V"
+      - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
   WSW:
     kind: "soldered lead inside the switch assembly"
     awg: 22
@@ -400,6 +404,7 @@ cables:
     wires:
       - [BUSP.5V.2, CYD.P1.VIN]
       - [BUSP.GND.2, CYD.P1.GND]
+    arrival: ["Twist the VIN and GND wires together"]
   GPSP:
     part: JFF
     count: 2
@@ -408,7 +413,9 @@ cables:
     length_mm: 200
     rating_a: 1.0
     rating_source: "assumed: Dupont contact ~1-3 A"
-    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    arrival:
+      - "Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"
+      - "Twist the 5V and GND jumpers together"
     feeds: [GPS]
     wires:
       - [BUSP.5V.3, GPS.VCC]

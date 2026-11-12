@@ -16,9 +16,13 @@ Checks on the real parts that no simulation can make. Do them in build order.
 - [ ] **Module RTC:** Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)
 - [ ] **Module INA:** A0/A1 pads open (address 0x40): hwtest i2c_scan
 - [ ] **Cable J1:** Polarity: red to B+ (check twice before plugging in)
-- [ ] **Cable J2:** Plugged only after CHG OUT+ reads 5.2 V
+- [ ] **Cable J1:** Twist the + and - leads together (about one twist per cm): less RF from the boost converter
+- [ ] **Cable J2:** Plugged only after CHG OUT+ reads 5.4 V
+- [ ] **Cable J2:** Twist the + and - leads together (about one twist per cm): less RF from the boost converter
 - [ ] **Cable WD1:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable P1C:** Twist the VIN and GND wires together
 - [ ] **Cable GPSP:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
+- [ ] **Cable GPSP:** Twist the 5V and GND jumpers together
 - [ ] **Cable CN1C:** Wires matched to the labels printed by CN1, not by colour
 - [ ] **Cable RTCW:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
 - [ ] **Cable BMEW:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested

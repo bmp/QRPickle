@@ -154,7 +154,12 @@ Each item is built and tested before any module is bought; only the last check o
 - [ ] **Power-save presets:** backlight level, screen sleep, WiFi power save; checked against the measurements above.
 - [ ] **Flash and memory budget:** each item above measured (`check_size.py`, `mem` in /api/status); TLS errors as numeric codes (~15 KB flash, "Platform spike" section) first if the slot gets tight.
 
+- [ ] **Breadboard-style picture of the build (owner 2026-11-12: option B):** Fritzing part images (CC BY-SA, credited in THIRD_PARTY_NOTICES.md) laid out as wired, from station.yaml like the schematics; list the parts Fritzing lacks (likely the CYD and the charge module) and draw those ourselves.
+- [ ] **Wi-Fi off button on the Network screen (RF quiet, owner 2026-11-12):** stops the radio completely (no 2.4 GHz) while operating; status bar shows it; web console and downloads pause; on again with the same button or at the next boot. ASCII mockup first.
+- [ ] **Boost converter RF suppression (owner 2026-11-12; no linear-only option: decided to keep the boost):** its own compartment lined with grounded copper tape (20 mm), FT37-43 toroid chokes (twisted pair, 3 turns) on its input and output leads, an output filter (22 uH radial inductor + 100 uF electrolytic + 0.1 uF ceramic disc, all through-hole); every power pair twisted. Parts into station.yaml and simulated (the inductor's resistance eats into the CYD's 4.5 V margin) before buying; then listen on HF with it on and off (phase 2 "RF noise").
+
 ### Phase 1: hardware (after phase 0)
+- [ ] **When the parts arrive: photograph each one (owner 2026-11-12, option C)** on a plain background with a ruler, top and connector side; they replace the drawn/Fritzing images in the build picture (owner's own, no licence issue). Measure each part (list in hardware/v0.4/generated/arrival-checks.md) for the case.
 - [ ] **Buy and build** in the shopping list's order (steps 1-7), each step tested before the next; then the module checks left over from phase 0.
 - [ ] **Runtime:** measured on the battery with the presets (estimate ~25-30 h).
 - [ ] **Modular 3D-printed case:** holds the CYD with the battery and the GPS together, with each module optional (CYD alone, + battery, + GPS) and replaceable (screwed in with heat-set inserts, plugs reachable, no glue). Printable files (STEP/STL) in the repository, under an open licence; the charging port, power switch, LED, sensor and microSD slot reachable.
