@@ -43,6 +43,21 @@ scripts/dev.sh hw      # all of the below in the dev container (schemdraw, ngspi
 pio run -e hwtest -t upload && pio device monitor   # then: pio run -e cyd -t upload
 ```
 
+## Simulation in Wokwi (VS Code)
+
+`hardware/v0.4/wokwi/`: Wokwi's CYD part (`board-esp32-2432s028r`, with the display and touch) plus
+our models of the NEO-M8N, DS3231, AT24C32, BME280 and INA219 (`chips/*.chip.c`), wired as
+`station.yaml` says (`diagram.json` is generated). It runs the same `hwtest` firmware as the real board.
+
+```bash
+scripts/dev.sh wokwi-build   # chips (clang, WebAssembly) + the merged hwtest image
+```
+
+Then in VS Code: F1 → "Wokwi: Select Config File" → `hardware/v0.4/wokwi/wokwi.toml`, F1 → "Wokwi:
+Start Simulator". Keep the tab visible (it pauses when hidden). Expected: 5 PASS, `sd` SKIP (no SD slot
+on Wokwi's CYD). The INA219 has a battery-voltage slider; the GPS a fix switch. The serial port is also
+on `rfc2217://localhost:4000` while it runs.
+
 ## Changing the design
 
 Edit `v0.4/station.yaml`, run `scripts/dev.sh hw`, fix what fails, commit the YAML together with the
