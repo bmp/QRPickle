@@ -2,7 +2,8 @@
 .include models.inc
 Vusb    usb 0        DC {v_usb}
 Vb      boost 0      DC {v_boost}
-Rj2p    boost n1     {r_j2}
+Rl1     boost f      {r_l1}
+Rj2p    f n1         {r_j2}
 Rsw     n1 n2        {r_sw}
 Rwsw    n2 n3        {r_wsw}
 D1      n3 n4        D1N5819

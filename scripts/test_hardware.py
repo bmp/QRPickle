@@ -71,6 +71,15 @@ class RulesTest(unittest.TestCase):
     def test_real_design_passes_every_rule(self):
         self.assertEqual(check_hardware.check(hwlib.load(STATION)), [])
 
+    def test_rule5_capacitor_voltage(self):
+        data = raw()
+        data["modules"]["C1"]["rating"]["v"] = 4
+        self.assertTrue(any("C1" in e for e in errors_for(data, "rule5_voltage")))
+
+    def test_planned_parts_are_reported(self):
+        self.assertEqual(check_hardware.planned_parts(hwlib.load(STATION)),
+                         ["L1PART", "CAP100U", "CAP104", "TOROID", "CUTAPE"])
+
     def test_rule1_more_than_ordered(self):
         data = raw()
         data["cables"]["P3C"]["count"] = 2  # P1C + 2 = 3 PICO cables, 2 ordered
@@ -162,7 +171,8 @@ class GeneratorTest(unittest.TestCase):
         d = hwlib.load(STATION)
         md = gen_hardware.parts_md(d)
         self.assertIn("| PICO |", md)
-        self.assertIn("| 2 | 2 | 0 |", md.split("| PICO |")[1].split("\n")[0])
+        self.assertIn("| 2 | - | 2 | 0 |", md.split("| PICO |")[1].split("\n")[0])
+        self.assertIn("| 0 | 2 | 1 | 1 |", md.split("| L1PART |")[1].split("\n")[0])  # planned
 
     def test_pin_header(self):
         h = gen_hardware.pins_h(hwlib.load(STATION))
@@ -230,11 +240,11 @@ class SimTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_rf_filter_with_lossy_inductor_fails(self):
-        # 0.3 Ohm in the 5 V line takes the CYD below 4.5 V at the boost's sag (both candidates pass).
+        # Robu's 6x8 mm 1 A choke (~0.2 Ohm) left 11 mV; 0.3 Ohm takes the CYD below 4.5 V at the sag.
         data = raw()
-        data["candidates"]["rf_filter"]["inductors"]["L_6x8"]["dcr_ohm"] = 0.3
-        results = sim_hardware.run_all(hwlib.build(data), only=["rf_filter"])
-        self.assertEqual([r.ok for r in results], [False, True])
+        data["modules"]["L1"]["rating"]["ohm"] = 0.3
+        results = sim_hardware.run_all(hwlib.build(data), only=["rf_filter", "power_path"])
+        self.assertTrue(any(not r.ok for r in results))
 
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_weak_design_fails(self):

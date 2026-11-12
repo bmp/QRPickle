@@ -11,8 +11,10 @@ version: 1
 title: QRPickle v0.4 portable station
 
 # ---------------------------------------------------------------------------------------------
-# Parts: exactly what was ordered on 2026-11-12 (owner's carts), plus what the owner already has.
-# The check fails if the design uses more of a part than `ordered` (or `owned`).
+# Parts: exactly what was ordered on 2026-11-12 (owner's carts), plus what the owner already has,
+# plus `planned` parts: designed in and simulated, not ordered yet (owner 2026-11-12: the RF
+# suppression parts are ordered only once the full simulation passes). The check fails if the
+# design uses more of a part than ordered + owned + planned, and lists the planned ones.
 parts:
   CYD: {name: "ESP32-2432S028R Cheap Yellow Display", owned: 1}
   BME: {name: "BME280 module (in service on CN1)", owned: 1}
@@ -117,6 +119,39 @@ parts:
     url: "https://makerbazar.in/products/r16-503ad-16mm-push-button-switch-self-lock"
     price_inr: 23
     ordered: 5
+  L1PART:
+    name: "22 uH 2.7 A radial power inductor, 9x12 mm"
+    store: RoboComp
+    url: "https://robocomp.in/product/22uh-9x12mm-radial-leaded-power-inductor/"
+    price_inr: 11
+    planned: 2
+    note: "None of Robu, Probots, MakerBazar has a 2 A+ radial 22 uH (Robu: 1 A or SMD); sim rf_filter chose it over Robu's 6x8 mm 1 A (0.2 Ohm left 11 mV of margin)"
+  CAP100U:
+    name: "100 uF 16 V electrolytic, through-hole (pack of 5)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/electrolytic-capacitor-through-hole"
+    price_inr: 15
+    planned: 5
+  CAP104:
+    name: "0.1 uF ceramic disc (104), through-hole (pack of 25)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/ceramic-capacitor"
+    price_inr: 19
+    planned: 25
+  TOROID:
+    name: "FT37-43 ferrite toroid (mix 43, HF)"
+    store: Radiobrewery
+    url: "http://www.radiobrewery.com/FT37-43-Ferrite-Toroid"
+    price_inr: 63
+    planned: 3
+    note: "None of Robu, Probots, MakerBazar sells toroids or clip-on ferrites"
+  CUTAPE:
+    name: "Conductive copper foil tape, 20 mm x 5 m"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/conductive-copper-foil-tape-roll"
+    price_inr: 349
+    planned: 1
+    consumable: true
   SD:
     name: "Strontium 16 GB microSD (SRN16GTFU1QR)"
     store: Amazon
@@ -211,6 +246,39 @@ modules:
       A: {type: passive}
       K: {type: passive}
     rating: {a: 1.0, vf_1a: 0.6, source: "onsemi 1N5817-1N5819 datasheet: 1 A, VF max 0.6 V at 1 A"}
+
+  L1:
+    part: L1PART
+    note: "RF filter inductor, inside the shielded compartment"
+    pins:
+      "1": {type: passive}
+      "2": {type: passive}
+    rating: {a: 2.7, ohm: 0.065, uh: 22, srf_mhz: 10,
+             source: "RoboComp listing: 22 uH, 2.7 A, DCR '0.05 mOhm' (unit evidently Ohm): assumed 0.065 Ohm; self-resonance assumed 10 MHz"}
+    arrival:
+      - "Voltage across L1 with the CYD at full backlight <= 0.04 V (confirms its resistance, ~0.065 Ohm)"
+
+  C1:
+    part: CAP100U
+    note: "RF filter: bulk capacitor after L1 (electrolytic: + to L1, - to OUT-)"
+    pins:
+      "+": {type: passive}
+      "-": {type: ground}
+    rating: {v: 16, uf: 100, esr_ohm: 0.5, esl_nh: 10,
+             source: "MakerBazar listing: 100 uF 16 V; ESR and ESL assumed for a general-purpose electrolytic"}
+    arrival:
+      - "Polarity: the stripe (-) to OUT-"
+
+  C2:
+    part: CAP104
+    note: "RF filter: ceramic capacitor beside C1, short leads"
+    pins:
+      "1": {type: passive}
+      "2": {type: ground}
+    rating: {v: 50, uf: 0.1, esr_ohm: 0.05, esl_nh: 5,
+             source: "MakerBazar listing: 104 ceramic disc; assumed 50 V class, ESL ~5 nH with short leads"}
+    arrival:
+      - "Leads cut as short as possible (long leads undo it at HF)"
 
   R2:
     part: RES1K
@@ -330,6 +398,7 @@ modules:
 nets:
   VBAT:   {pin: BAT.+, min_v: 3.0, max_v: 4.2}
   VBOOST: {pin: CHG.OUT+, min_v: 5.2, max_v: 5.4}
+  VFILT:  {pin: L1.2, min_v: 5.1, max_v: 5.4, note: "after L1 (its resistance drops < 0.04 V)"}
   BUS5V:  {pin: BUSP.5V.1, min_v: 4.5, max_v: 5.25, note: "max: USB 5.25 V when plugged in (D1 blocks back-feed)"}
   V3V3:   {pin: CYD.CN1.3V3, min_v: 3.2, max_v: 3.4}
   GND:    {pin: CYD.P1.GND, min_v: 0, max_v: 0}
@@ -350,6 +419,7 @@ cables:
     rating_source: "assumed: JST SM series 3 A per contact; listing gives no rating"
     side: battery
     feeds: [CYD, GPS]
+    choke: {part: TOROID, turns: 3, note: "the twisted battery pair wound 3 turns (2 if 22 AWG doesn't fit) through an FT37-43 at the compartment wall"}
     wires:
       - [BAT.+, CHG.B+]
       - [BAT.-, CHG.B-]
@@ -365,12 +435,40 @@ cables:
     rating_a: 2.0
     rating_source: "assumed: JST SM series 3 A per contact"
     feeds: [CYD, GPS]
+    choke: {part: TOROID, turns: 3, note: "the twisted pair wound 3 turns through an FT37-43 where J2 leaves the compartment"}
     wires:
-      - [CHG.OUT+, SW1.COM]
+      - [L1.2, SW1.COM]
       - [CHG.OUT-, BUSP.GND.1]
     arrival:
       - "Plugged only after CHG OUT+ reads 5.4 V"
       - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
+  WL1:
+    kind: "L1 soldered to CHG's OUT+ pad, inside the shielded compartment"
+    awg: 22
+    length_mm: 15
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    feeds: [CYD, GPS]
+    wires:
+      - [CHG.OUT+, L1.1]
+  WC1:
+    kind: "C1 soldered between L1's output and CHG's OUT- pad"
+    awg: 22
+    length_mm: 15
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    wires:
+      - [L1.2, C1.+]
+      - [C1.-, CHG.OUT-]
+  WC2:
+    kind: "C2 soldered beside C1, leads as short as possible"
+    awg: 22
+    length_mm: 10
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    wires:
+      - [L1.2, C2.1]
+      - [C2.2, CHG.OUT-]
   WSW:
     kind: "soldered lead inside the switch assembly"
     awg: 22
@@ -527,7 +625,7 @@ cables:
 diagrams:
   power:
     title: "v0.4 power: battery, charge module, switch, D1, power bus, CYD and GPS"
-    cables: [J1, J2, WSW, WD1, P1C, GPSP]
+    cables: [J1, WL1, WC1, WC2, J2, WSW, WD1, P1C, GPSP]
   signals:
     title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data, battery-level tap"
     cables: [CN1C, RTCW, BMEW, INAW, P3C, TAP1, TAP2, INAJ]
@@ -538,51 +636,6 @@ other_use:
   BB: {count: 1, why: "desk testing"}
   JMF: {count: 12, why: "desk testing: breadboard to RTC, BME280, INA219"}
   KAPTON: {count: 1, why: "holds plugs in place"}
+  CUTAPE: {count: 1, why: "lines the charge module's compartment, grounded at CHG OUT- (one point)"}
   HS: {count: 1, why: "solder joints"}
 
-# ---------------------------------------------------------------------------------------------
-# Candidate parts, not ordered (owner 2026-11-12: the RF filter parts are bought only after the
-# simulation has chosen them). sim_hardware.py's rf_filter case tries each inductor.
-candidates:
-  rf_filter:
-    note: "LC filter on CHG OUT+, inside the shielded compartment: L in series, C1 + C2 to OUT-"
-    capacitors:
-      C1:
-        name: "100 uF 16 V electrolytic, through-hole"
-        store: MakerBazar
-        url: "https://makerbazar.in/products/electrolytic-capacitor-through-hole"
-        price_inr: 15
-        uf: 100
-        esr_ohm: 0.5
-        esl_nh: 10
-        source: "assumed: general-purpose 100 uF electrolytic, ESR 0.3-1 Ohm, ESL ~10 nH"
-      C2:
-        name: "0.1 uF ceramic disc (104), through-hole"
-        store: MakerBazar
-        url: "https://makerbazar.in/products/ceramic-capacitor"
-        price_inr: 19
-        uf: 0.1
-        esr_ohm: 0.05
-        esl_nh: 5
-        source: "assumed: ceramic disc, short leads, ESL ~5 nH"
-    inductors:
-      L_6x8:
-        name: "22 uH 1 A radial ferrite choke, 6x8 mm (pack of 5)"
-        store: Robu
-        url: "https://robu.in/product/22uh-1a-10-6x8mm-2-pin-radial-ferrite-core-choke-power-inductor-pack-of-5/"
-        price_inr: 12
-        uh: 22
-        dcr_ohm: 0.2
-        rating_a: 1.0
-        srf_mhz: 10
-        source: "listing: 22 uH, 1 A; DC resistance and self-resonance not listed: assumed 0.2 Ohm and 10 MHz (typical 6x8 mm drum cores)"
-      L_9x12:
-        name: "22 uH 2.7 A radial power inductor, 9x12 mm"
-        store: RoboComp
-        url: "https://robocomp.in/product/22uh-9x12mm-radial-leaded-power-inductor/"
-        price_inr: 11
-        uh: 22
-        dcr_ohm: 0.065
-        rating_a: 2.7
-        srf_mhz: 10
-        source: "listing: 22 uH, 2.7 A, DCR '0.05 mOhm' (the unit is evidently Ohm): assumed 0.065 Ohm; self-resonance assumed 10 MHz"

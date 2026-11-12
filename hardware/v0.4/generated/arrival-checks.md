@@ -10,6 +10,9 @@ Checks on the real parts that no simulation can make. Do them in build order.
 - [ ] **Module CHG:** Continuity B- to OUT- (the INA219 tap and the joined grounds assume it)
 - [ ] **Module CHG:** Efficiency: battery-side and output-side power with the USB meter (replaces the assumed 0.85)
 - [ ] **Module SW1:** With the station on for 10 minutes the switch is not warm
+- [ ] **Module L1:** Voltage across L1 with the CYD at full backlight <= 0.04 V (confirms its resistance, ~0.065 Ohm)
+- [ ] **Module C1:** Polarity: the stripe (-) to OUT-
+- [ ] **Module C2:** Leads cut as short as possible (long leads undo it at HF)
 - [ ] **Module GPS:** A voltage regulator sits by VCC (else move VCC to BUSI 3V3 and re-run the checks)
 - [ ] **Module GPS:** Read the regulator's marking: input rating >= 5.5 V
 - [ ] **Module GPS:** hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)

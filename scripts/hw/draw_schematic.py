@@ -56,7 +56,8 @@ class Sheet:
         self.draw.add(e)
         return e
 
-    def box(self, mid, x, y, left=(), right=(), top=(), bottom=(), label=None, w=None, anchor="center"):
+    def box(self, mid, x, y, left=(), right=(), top=(), bottom=(), label=None, w=None, anchor="center",
+            pinspacing=0.9):
         """An IC-style box for module `mid`; pins named as in station.yaml."""
         m = self.d.modules[mid]
         pins = []
@@ -68,7 +69,7 @@ class Sheet:
         if len(set(names)) != len(names):
             raise ValueError(f"{mid}: two pins share an anchor name: {names}")
         name = label or f"{mid}\n{SHORT.get(mid, self.d.parts[m['part']]['name'].split(' (')[0][:28])}"
-        kw = {"pins": pins, "pinspacing": 0.9, "edgepadH": 0.5, "edgepadW": 0.6, "leadlen": 0.5,
+        kw = {"pins": pins, "pinspacing": pinspacing, "edgepadH": 0.5, "edgepadW": 0.6, "leadlen": 0.5,
               "label": name, "lsize": 9, "plblsize": 9}
         if w:
             kw["size"] = w
@@ -118,10 +119,19 @@ def power(design):
     s = Sheet(design, "power")
     # Battery on the left, + at the top; the charge module beside it.
     s.two_pin("BAT", elm.Battery(), (0, 0), "up", ["-", "+"], length=3, label="BAT LiPo\n3.0-4.2 V\n+ top")
-    s.box("CHG", 5.5, 1.5, left=["B-", "B+"], right=["OUT-", "OUT+"], w=(3.6, 3.0),
+    s.box("CHG", 5.5, 1.5, left=["B-", "B+"], right=["OUT-", "OUT+"], w=(3.6, 3.0), pinspacing=2.0,
           label="CHG\ncharge + boost\nset to 5.4 V")
     y_out = s.at["CHG.OUT+"][1]
-    x = s.at["CHG.OUT+"][0] + 2.5
+    # RF filter in the shielded compartment: L1 in series, C1 and C2 down to OUT-.
+    xl = s.at["CHG.OUT+"][0] + 1.5
+    s.two_pin("L1", elm.Inductor2(loops=3), (xl, y_out), "right", ["1", "2"], length=2, label="L1 22 µH")
+    # C1 and C2 stand between the + line (after L1) and the OUT- line, as in any filter schematic.
+    y_minus = s.at["CHG.OUT-"][1]
+    span = y_out - y_minus
+    s.two_pin("C1", elm.Capacitor(polar=True), (xl + 3.0, y_out), "down", ["+", "-"], length=span,
+              label="C1 100 µF")
+    s.two_pin("C2", elm.Capacitor(), (xl + 4.8, y_out), "down", ["1", "2"], length=span, label="C2 0.1 µF")
+    x = xl + 6.5
     s.two_pin("SW1", elm.Switch(), (x, y_out), "right", ["COM", "NO"], length=2, label="SW1 power")
     s.two_pin("D1", elm.Diode(), (x + 3.5, y_out), "right", ["A", "K"], length=2, label="D1 1N5819")
     # Power bus board: the 5V row level with the diode, the GND row below.
@@ -137,13 +147,16 @@ def power(design):
            y_gnd, xb, xb + 4, "BUSP GND row", "black")
     shapes = {
         ("BAT.+", "CHG.B+"): "-|", ("BAT.-", "CHG.B-"): "-|",
-        ("CHG.OUT+", "SW1.COM"): "-", ("CHG.OUT-", "BUSP.GND.1"): "-|",
+        ("CHG.OUT+", "L1.1"): "-", ("L1.2", "SW1.COM"): "-", ("CHG.OUT-", "BUSP.GND.1"): "-|",
+        ("L1.2", "C1.+"): "-", ("L1.2", "C2.1"): "-", ("C1.-", "CHG.OUT-"): "-", ("C2.2", "CHG.OUT-"): "-",
         ("SW1.NO", "D1.A"): "-", ("D1.K", "BUSP.5V.1"): "-",
         ("BUSP.5V.2", "CYD.P1.VIN"): "-", ("BUSP.GND.2", "CYD.P1.GND"): "|-",
         ("BUSP.5V.3", "GPS.VCC"): "|-", ("BUSP.GND.3", "GPS.GND"): "|-",
     }
     for a, b, cid in sorted(_yaml_wires(design, "power")):
-        s.wire(a, b, cid, shapes.get((a, b), "-|"))
+        s.wire(a, b, cid, shapes.get((a, b), "-|"), label=cid not in ("WC1", "WC2"))
+    for a in ("C1.+", "C1.-", "C2.1", "C2.2"):
+        s.add(elm.Dot(radius=0.08).at(s.at[a]))
     for a in ("BUSP.5V.1", "BUSP.5V.2", "BUSP.5V.3", "BUSP.GND.1", "BUSP.GND.2", "BUSP.GND.3"):
         s.add(elm.Dot(radius=0.08).at(s.at[a]))
     return s

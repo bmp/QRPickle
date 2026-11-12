@@ -48,17 +48,30 @@ def part_usage(d):
     for c in d.cables.values():
         if "part" in c:
             used[c["part"]] = used.get(c["part"], 0) + c.get("count", 1)
+        if "choke" in c:
+            used[c["choke"]["part"]] = used.get(c["choke"]["part"], 0) + 1
     for p, u in (d.data.get("other_use") or {}).items():
         used[p] = used.get(p, 0) + u["count"]
     return used
 
 
+def available(part):
+    """How many of a part the design may use: ordered + owned + planned (not yet ordered)."""
+    return part.get("ordered", 0) + part.get("owned", 0) + part.get("planned", 0)
+
+
+def planned_parts(d):
+    """Parts the design uses that are planned but not ordered yet (reported, not an error)."""
+    used = part_usage(d)
+    return [p for p, part in d.parts.items() if part.get("planned") and used.get(p)]
+
+
 def rule1_parts(d):
     errs = []
     for p, n in part_usage(d).items():
-        have = d.parts[p].get("ordered", d.parts[p].get("owned", 0))
+        have = available(d.parts[p])
         if n > have:
-            errs.append(f"rule 1: part {p} used {n} times, only {have} ordered/owned")
+            errs.append(f"rule 1: part {p} used {n} times, only {have} ordered/owned/planned")
     return errs
 
 
@@ -135,6 +148,14 @@ def rule5_voltage(d):
         if spec["min_v"] < s["min_v"] or spec["max_v"] > s["max_v"]:
             errs.append(f"rule 5: {mid} needs {s['min_v']}-{s['max_v']} V at {s['pin']}, "
                         f"net {d.net_of(pin)} gives {spec['min_v']}-{spec['max_v']} V")
+    for mid, m in d.modules.items():
+        v = (m.get("rating") or {}).get("v")
+        if v is None:
+            continue
+        for name in m["pins"]:
+            spec = d.net_spec(f"{mid}.{name}")
+            if spec and spec["max_v"] > v:
+                errs.append(f"rule 5: {mid} is rated {v} V, its pin {name} sees up to {spec['max_v']} V")
     for mid, m in d.modules.items():
         for name, p in m["pins"].items():
             if "max_v" not in p:
@@ -276,6 +297,9 @@ def main():
             errs += check_steps(d, f.read())
     for e in errs:
         print(e)
+    planned = planned_parts(d)
+    if planned:
+        print(f"check_hardware: planned, not ordered yet: {', '.join(planned)}")
     print(f"check_hardware: {len(errs)} problem(s)" if errs else "check_hardware: all rules pass")
     return 1 if errs else 0
 

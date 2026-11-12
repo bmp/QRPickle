@@ -8,7 +8,7 @@ Cases (pass conditions from the design spec):
   usb_backfeed  USB plugged in with the battery on (or off): current back into the boost <= 100 uA
   rtc_charge    ZS-042 charge path into the CR2032: <= 1 uA as built (fitted: reported, must be removed)
   ina_tap       battery tap through R2: reading error <= 1 %, short-circuit current <= 5 mA
-  rf_filter     candidate LC filters on the boost output: CYD input still >= its minimum; noise attenuation
+  rf_filter     the LC filter on the boost output: CYD input still >= its minimum; noise attenuation
   runtime       battery hours at typical and maximum load (reported)
 """
 import os
@@ -84,7 +84,8 @@ def ngspice(template, values):
 def _path_values(d, v_boost):
     sw = d.modules["SW1"]["rating"]["ohm"]
     return {
-        "v_boost": v_boost, "r_j2": wire_ohm(d, "J2"), "r_sw": sw, "r_wsw": wire_ohm(d, "WSW"),
+        "v_boost": v_boost, "r_l1": d.modules["L1"]["rating"]["ohm"] + wire_ohm(d, "WL1"),
+        "r_j2": wire_ohm(d, "J2"), "r_sw": sw, "r_wsw": wire_ohm(d, "WSW"),
         "r_wd1": wire_ohm(d, "WD1"), "r_p1c": wire_ohm(d, "P1C"), "r_gpsp": wire_ohm(d, "GPSP"),
         "i_cyd": d.modules["CYD"]["load_ma"]["max"] / 1000, "i_gps": d.modules["GPS"]["load_ma"]["max"] / 1000,
     }
@@ -169,29 +170,22 @@ def runtime(d):
 
 
 def rf_filter(d):
-    """Each candidate inductor: the CYD's voltage at the boost's worst case, and the noise attenuation."""
-    cand = d.data.get("candidates", {}).get("rf_filter")
-    if not cand:
-        return []
-    out = []
+    """The design's LC filter (L1, C1, C2): the CYD's voltage at the boost's worst case, noise attenuation."""
     boost = d.modules["CHG"]["boost"]
     cyd = d.modules["CYD"]["supply"]
-    load_a = sum(d.modules[m]["load_ma"]["max"] for m in ("CYD", "GPS")) / 1000
-    c1, c2 = cand["capacitors"]["C1"], cand["capacitors"]["C2"]
-    for lid, ind in cand["inductors"].items():
-        l_h = ind["uh"] * 1e-6
-        c_par = 1 / ((2 * 3.141592653589793 * ind["srf_mhz"] * 1e6) ** 2 * l_h)
-        vals = dict(_path_values(d, boost["v_out_min"]), l_h=l_h, r_dcr=ind["dcr_ohm"], c_par=c_par,
-                    c1=c1["uf"] * 1e-6, c1_esr=c1["esr_ohm"], c1_esl=c1["esl_nh"] * 1e-9,
-                    c2=c2["uf"] * 1e-6, c2_esr=c2["esr_ohm"], c2_esl=c2["esl_nh"] * 1e-9)
-        r = ngspice("rf_filter.cir.in", vals)
-        ok = r["v_cyd"] >= cyd["min_v"] and load_a <= ind["rating_a"]
-        out.append(Result(f"rf_filter ({lid}: {ind['uh']} uH, {ind['dcr_ohm']} Ohm, {ind['rating_a']} A)", ok,
-                          f"CYD VIN {r['v_cyd']:.3f} V at {boost['v_out_min']} V sag (needs >= {cyd['min_v']}); "
-                          f"switching noise at the filter output: {r['a1']:.0f} dB at 1 MHz, {r['a35']:.0f} dB at "
-                          f"3.5 MHz, {r['a7']:.0f} dB at 7 MHz, {r['a14']:.0f} dB at 14 MHz (0 dB = no filter; "
-                          f"ideal parts, real HF figures are worse)"))
-    return out
+    ind, c1, c2 = (d.modules[m]["rating"] for m in ("L1", "C1", "C2"))
+    l_h = ind["uh"] * 1e-6
+    c_par = 1 / ((2 * 3.141592653589793 * ind["srf_mhz"] * 1e6) ** 2 * l_h)
+    vals = dict(_path_values(d, boost["v_out_min"]), l_h=l_h, r_dcr=ind["ohm"], c_par=c_par,
+                c1=c1["uf"] * 1e-6, c1_esr=c1["esr_ohm"], c1_esl=c1["esl_nh"] * 1e-9,
+                c2=c2["uf"] * 1e-6, c2_esr=c2["esr_ohm"], c2_esl=c2["esl_nh"] * 1e-9)
+    r = ngspice("rf_filter.cir.in", vals)
+    ok = r["v_cyd"] >= cyd["min_v"]
+    return [Result(f"rf_filter (L1 {ind['uh']} uH {ind['ohm']} Ohm, C1 {c1['uf']} uF, C2 {c2['uf']} uF)", ok,
+                   f"CYD VIN {r['v_cyd']:.3f} V at {boost['v_out_min']} V sag (needs >= {cyd['min_v']}); "
+                   f"switching noise after the filter: {r['a1']:.0f} dB at 1 MHz, {r['a35']:.0f} dB at 3.5 MHz, "
+                   f"{r['a7']:.0f} dB at 7 MHz, {r['a14']:.0f} dB at 14 MHz (0 dB = no filter; ideal parts, "
+                   f"real HF figures are worse)")]
 
 
 CASES = {"power_path": power_path, "usb_backfeed": usb_backfeed, "rtc_charge": rtc_charge,

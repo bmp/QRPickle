@@ -1,4 +1,4 @@
-* Candidate LC filter on the boost output (inside the shielded compartment), then the power path to the
+* The LC filter (L1, C1, C2) on the boost output (inside the shielded compartment), then the power path to the
 * CYD as in power_path.cir.in. DC: the CYD's voltage with the inductor's resistance. AC: how much of the
 * boost's switching noise at its output reaches the bus (1 V of noise injected at the boost output).
 .include models.inc

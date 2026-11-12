@@ -106,6 +106,8 @@ def _validate(data):
             raise HwError(f"cable {cid}: rating without a source")
         if str(c.get("awg")) not in data["awg_rating_a"]:
             raise HwError(f"cable {cid}: no rating for {c.get('awg')} AWG")
+        if "choke" in c and c["choke"]["part"] not in parts:
+            raise HwError(f"cable {cid}: unknown choke part {c['choke']['part']}")
         for m in c.get("feeds") or []:
             if m not in modules:
                 raise HwError(f"cable {cid}: feeds unknown module {m}")

@@ -25,21 +25,23 @@ OUT = os.path.join(HW, "generated")
 HEADER = "Generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py: do not edit."
 
 def _have(part):
-    return part.get("ordered", part.get("owned", 0))
+    return part.get("ordered", 0) + part.get("owned", 0)
 
 
 def parts_md(d):
     from check_hardware import part_usage  # noqa: E402 (sibling module)
     used = part_usage(d)
     rows = [f"<!-- {HEADER} -->", "# v0.4 parts", "",
-            "| ID | Part | Store | Price (INR) | Ordered | Used | Spare |", "|---|---|---|---|---|---|---|"]
+            "Planned: designed in and simulated, not ordered yet.", "",
+            "| ID | Part | Store | Price (INR) | Ordered | Planned | Used | Spare |",
+            "|---|---|---|---|---|---|---|---|"]
     for pid, p in d.parts.items():
         name = f"[{p['name']}]({p['url']})" if p.get("url") else p["name"]
         store = p.get("store", "owned")
         price = p.get("price_inr", "-")
-        have, n = _have(p), used.get(pid, 0)
-        spare = "-" if p.get("consumable") else have - n
-        rows.append(f"| {pid} | {name} | {store} | {price} | {have} | {n} | {spare} |")
+        have, planned, n = _have(p), p.get("planned", 0), used.get(pid, 0)
+        spare = "-" if p.get("consumable") else have + planned - n
+        rows.append(f"| {pid} | {name} | {store} | {price} | {have} | {planned or '-'} | {n} | {spare} |")
     return "\n".join(rows) + "\n"
 
 
