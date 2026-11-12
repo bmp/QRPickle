@@ -1,0 +1,11 @@
+Id	Description	Qty	Unit	Designators
+1	Cable, 1 x 28 AWG	0.62	m	INAJ, P3C, TAP1, TAP2
+2	Cable, 4 x 28 AWG	0.8	m	BMEW, CN1C, INAW, RTCW
+3	Connector, 1 kOhm 1/4 W carbon film resistor, 2 pins	1		R2
+4	Connector, 3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module, 4 pins	1		CHG
+5	Connector, BME280 module, 4 pins	1		BME
+6	Connector, CJMCU-219 INA219 I2C current/voltage module, 6 pins	1		INA
+7	Connector, DS3231 RTC Module Precise Real Time Clock I2C AT24C32 without cell, 6 pins	1		RTC
+8	Connector, ESP32-2432S028R Cheap Yellow Display, 12 pins	1		CYD
+9	Connector, NEO-M8N GPS Module with Ceramic Active Antenna, 4 pins	1		GPS
+10	Connector, Perfboard, 16 pins	1		BUSI

@@ -516,6 +516,15 @@ cables:
     wires:
       - [INA.VIN+, INA.VIN-]
 
+# Wiring diagrams: every cable in exactly one (check_hardware rule 8).
+diagrams:
+  power:
+    title: "v0.4 power: battery, charge module, switch, D1, power bus, CYD and GPS"
+    cables: [J1, J2, WSW, WD1, P1C, GPSP]
+  signals:
+    title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data, battery-level tap"
+    cables: [CN1C, RTCW, BMEW, INAW, P3C, TAP1, TAP2, INAJ]
+
 # Parts used outside the wiring (counted by the parts check).
 other_use:
   BERG: {count: 1, why: "4 pins for the breadboard adapter (desk testing)"}

@@ -5,9 +5,9 @@
     python3 scripts/hw/gen_hardware.py --check    exit 1 if a generated text file is stale (CI)
     python3 scripts/hw/gen_hardware.py --render   also draw the diagram with WireViz (dev container)
 
-Text outputs (checked in CI): wiring.yml (WireViz input), parts.md, connections.md,
-arrival-checks.md, hw_pins.h. Rendered by WireViz (not diff-checked: Graphviz output can vary):
-wiring.svg, wiring.png, wiring.html, wiring.bom.tsv.
+Text outputs (checked in CI): wiring-<diagram>.yml (WireViz input, one per `diagrams` entry),
+parts.md, connections.md, arrival-checks.md, hw_pins.h. Rendered by WireViz (not diff-checked:
+Graphviz output can vary): wiring-<diagram>.svg/.bom.tsv (committed), .png/.html (local only).
 """
 import argparse
 import os
@@ -42,18 +42,43 @@ def _colour(d, pin):
     return "WH"
 
 
-def wireviz_data(d):
+def _mod(pin):
+    return hwlib.split_pin(pin)[0]
+
+
+def _pin_no(d, pin):
+    mod, name = hwlib.split_pin(pin)
+    return list(d.modules[mod]["pins"]).index(name) + 1
+
+
+def _short(name):
+    return name.split(" (")[0]
+
+
+def wireviz_data(d, diagram):
+    """WireViz input for one diagram of station.yaml's `diagrams`: its cables and the modules they join."""
+    spec = d.data["diagrams"][diagram]
+    used = []
+    for cid in spec["cables"]:
+        for a, b in d.cables[cid]["wires"]:
+            for pin in (a, b):
+                mid = hwlib.split_pin(pin)[0]
+                if mid not in used:
+                    used.append(mid)
     connectors = {}
-    for mid, m in d.modules.items():
-        part = d.parts[m["part"]]
+    for mid in used:
+        m = d.modules[mid]
         connectors[mid] = {
-            "type": part["name"],
+            "type": _short(d.parts[m["part"]]["name"]),
             "pinlabels": list(m["pins"]),
-            "notes": m.get("note", ""),
+            "hide_disconnected_pins": True,
         }
+        if m.get("note"):
+            connectors[mid]["notes"] = m["note"]
     cables = {}
     connections = []
-    for cid, c in d.cables.items():
+    for cid in spec["cables"]:
+        c = d.cables[cid]
         cables[cid] = {
             "wirecount": len(c["wires"]),
             "gauge": f"{c['awg']} AWG",
@@ -62,9 +87,9 @@ def wireviz_data(d):
             "notes": c["kind"],
         }
         for i, (a, b) in enumerate(c["wires"], start=1):
-            (ma, pa), (mb, pb) = hwlib.split_pin(a), hwlib.split_pin(b)
-            connections.append([{ma: [pa]}, {cid: [i]}, {mb: [pb]}])
-    return {"metadata": {"title": d.data["title"]}, "connectors": connectors, "cables": cables,
+            # Pin numbers, not names: WireViz reads "VIN-" or "5V.1-..." as ranges.
+            connections.append([{_mod(a): [_pin_no(d, a)]}, {cid: [i]}, {_mod(b): [_pin_no(d, b)]}])
+    return {"metadata": {"title": spec["title"]}, "connectors": connectors, "cables": cables,
             "connections": connections}
 
 
@@ -153,9 +178,13 @@ def write_or_check(path, content, check):
 
 
 def outputs(d):
-    wv = f"# {HEADER}\n" + yaml.safe_dump(wireviz_data(d), sort_keys=False, allow_unicode=True, width=200)
-    return {"wiring.yml": wv, "parts.md": parts_md(d), "connections.md": connections_md(d),
-            "arrival-checks.md": arrival_md(d), "hw_pins.h": pins_h(d)}
+    out = {}
+    for name in d.data["diagrams"]:
+        out[f"wiring-{name}.yml"] = f"# {HEADER}\n" + yaml.safe_dump(
+            wireviz_data(d, name), sort_keys=False, allow_unicode=True, width=200)
+    out.update({"parts.md": parts_md(d), "connections.md": connections_md(d),
+                "arrival-checks.md": arrival_md(d), "hw_pins.h": pins_h(d)})
+    return out
 
 
 def main():
@@ -174,7 +203,9 @@ def main():
             print(f"gen_hardware: {os.path.relpath(p)} is stale; run scripts/hw/gen_hardware.py")
         return 1
     if args.render:
-        subprocess.run(["wireviz", "-f", "hpst", "-o", args.out, os.path.join(args.out, "wiring.yml")], check=True)
+        for name in d.data["diagrams"]:
+            subprocess.run(["wireviz", "-f", "hpst", "-o", args.out, os.path.join(args.out, f"wiring-{name}.yml")],
+                           check=True)
     print("gen_hardware: up to date" if args.check else f"gen_hardware: wrote {os.path.relpath(args.out)}")
     return 0
 

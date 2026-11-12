@@ -1,3 +1,3 @@
-# Rendered by scripts/dev.sh hw for local viewing; the SVG is the committed diagram (1 MB PNG churn).
-wiring.png
-wiring.html
+# Rendered by scripts/dev.sh hw for local viewing; the SVGs are the committed diagrams (PNG churn).
+wiring-*.png
+wiring-*.html

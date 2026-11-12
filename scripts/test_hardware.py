@@ -169,11 +169,27 @@ class GeneratorTest(unittest.TestCase):
                      "#define HW_ADDR_INA219 0x40", "#define HW_ADDR_DS3231 0x68"):
             self.assertIn(line, h)
 
-    def test_wireviz_has_every_cable(self):
+    def test_diagrams_cover_every_cable_once(self):
         d = hwlib.load(STATION)
-        wv = gen_hardware.wireviz_data(d)
-        self.assertEqual(set(wv["cables"]), set(d.cables))
-        self.assertTrue({"CYD", "GPS", "INA"} <= set(wv["connectors"]))
+        cables, connectors = [], set()
+        for name in d.data["diagrams"]:
+            wv = gen_hardware.wireviz_data(d, name)
+            cables += list(wv["cables"])
+            connectors |= set(wv["connectors"])
+        self.assertEqual(sorted(cables), sorted(d.cables))
+        self.assertTrue({"CYD", "GPS", "INA", "BAT"} <= connectors)
+
+    def test_diagram_uses_pin_numbers(self):
+        # INAJ joins VIN+ (pin 5) and VIN- (pin 6); by name WireViz drew it VIN- to VIN-.
+        d = hwlib.load(STATION)
+        wv = gen_hardware.wireviz_data(d, "signals")
+        inaj = [c for c in wv["connections"] if "INAJ" in c[1]]
+        self.assertEqual(inaj, [[{"INA": [5]}, {"INAJ": [1]}, {"INA": [6]}]])
+
+    def test_rule8_cable_in_no_diagram(self):
+        data = raw()
+        data["diagrams"]["signals"]["cables"].remove("INAJ")
+        self.assertTrue(any("INAJ" in e for e in errors_for(data, "rule8_diagrams")))
 
     def test_check_mode_reports_stale_file(self):
         with tempfile.TemporaryDirectory() as tmp:
