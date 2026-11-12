@@ -12,7 +12,7 @@ a check to do on the real part). Everything else is generated from it or checked
 
 | What | Where | Made by |
 |---|---|---|
-| Wiring diagram | [`v0.4/generated/wiring.svg`](v0.4/generated/wiring.svg) (`.png` and `.html` locally, not committed) | WireViz, from `generated/wiring.yml` |
+| Wiring diagrams | [`power`](v0.4/generated/wiring-power.svg), [`signals`](v0.4/generated/wiring-signals.svg) (`.png` and `.html` locally, not committed) | WireViz, from `generated/wiring-*.yml` |
 | Parts list (ordered, used, spare) | [`v0.4/generated/parts.md`](v0.4/generated/parts.md) | `scripts/hw/gen_hardware.py` |
 | Connection list | [`v0.4/generated/connections.md`](v0.4/generated/connections.md) | `scripts/hw/gen_hardware.py` |
 | Checks on the real parts | [`v0.4/generated/arrival-checks.md`](v0.4/generated/arrival-checks.md) | `scripts/hw/gen_hardware.py` |
