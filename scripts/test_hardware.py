@@ -181,6 +181,14 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual({c for _, _, c in all_drawn}, set(d.cables))
         self.assertIn(("INA.VIN+", "INA.VIN-", "INAJ"), all_drawn)
 
+    def test_wokwi_diagram_follows_the_nets(self):
+        import gen_wokwi  # noqa: E402
+        conns = {(a, b) for a, b, _, _ in gen_wokwi.diagram(hwlib.load(STATION))["connections"]}
+        for want in (("esp:IO35", "GPS:TX"), ("esp:IO27", "RTC:SDA"), ("esp:IO22", "BME:SCL"),
+                     ("esp:3.3V", "INA:VCC"), ("esp:VIN", "GPS:VCC")):
+            self.assertIn(want, conns)
+        self.assertFalse(any(b == "GPS:RX" for _, b in conns))  # the GPS's RX stays open
+
     def test_rule8_cable_in_no_diagram(self):
         data = raw()
         data["diagrams"]["signals"]["cables"].remove("INAJ")

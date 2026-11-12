@@ -1,0 +1,6 @@
+{
+  "name": "BME280 (QRPickle model)",
+  "author": "QRPickle",
+  "pins": ["VIN", "GND", "SCL", "SDA"],
+  "controls": []
+}

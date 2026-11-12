@@ -1,0 +1,6 @@
+{
+  "name": "AT24C32 EEPROM on the ZS-042 (QRPickle model)",
+  "author": "QRPickle",
+  "pins": ["VCC", "GND", "SDA", "SCL"],
+  "controls": []
+}

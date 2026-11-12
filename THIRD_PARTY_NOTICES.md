@@ -38,6 +38,12 @@ The libraries are fetched by PlatformIO at the versions pinned in `platformio.in
 |---|---|---|
 | CYD pinout image (`docs/pics/third-party/`) | CC BY-NC-ND 4.0 (not MIT) | © Renzo Mischianti, [mischianti.org](https://mischianti.org/esp32-2432s028-cheap-yellow-display-high-resolution-pinout-datasheet-schema-and-specs/). Unmodified; see [`docs/pics/third-party/README.md`](docs/pics/third-party/README.md). |
 
+## Hardware validation tools (not in the firmware)
+
+| Component | Licence | Copyright / source |
+|---|---|---|
+| Wokwi chip API header (`hardware/v0.4/wokwi/chips/wokwi-api.h`, from [wokwi/inverter-chip](https://github.com/wokwi/inverter-chip)) | MIT | © 2022 Uri Shaked |
+
 ## Web installer page
 
 The GitHub Pages installer loads [ESP Web Tools](https://github.com/esphome/esp-web-tools) (Apache-2.0) from a CDN; it is not bundled.

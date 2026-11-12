@@ -17,8 +17,12 @@
 
 static int n_pass, n_fail, n_skip;
 
+// The GPS prints its version lines ($GxTXT) once, at power-up: listen from the start of setup()
+// with a buffer large enough to hold them until the gps check reads it (found in Wokwi, 2026-11-12).
+static HardwareSerial gps(2);
+
 static void report(const char *name, const char *verdict, const String &detail) {
-    Serial.printf("HWTEST %s %s %s\n", name, verdict, detail.c_str());
+    Serial.printf("HWTEST %s %s %s\r\n", name, verdict, detail.c_str());
     if (verdict[0] == 'P') n_pass++;
     else if (verdict[0] == 'F') n_fail++;
     else n_skip++;
@@ -103,8 +107,6 @@ static bool nmea_ok(const String &line) {
 }
 
 static void check_gps() {
-    HardwareSerial gps(2);
-    gps.begin(HW_GPS_BAUD, SERIAL_8N1, HW_GPS_RX_PIN, -1);  // receive only: the GPS's RX stays open
     String line, version, fix;
     int good = 0, bad = 0;
     uint32_t start = millis();
@@ -115,7 +117,10 @@ static void check_gps() {
                 line.trim();
                 if (nmea_ok(line)) {
                     good++;
-                    if (line.indexOf("TXT") == 3 && version.length() < 120) version += " " + line;
+                    // Of the version lines, keep the chip and firmware ones (e.g. "HW UBX-M8030").
+                    if (line.indexOf("TXT") == 3 && (line.indexOf("HW ") > 0 || line.indexOf("FWVER") > 0) &&
+                        version.length() < 200)
+                        version += " " + line.substring(line.lastIndexOf(',') + 1, line.indexOf('*'));
                     if (line.indexOf("RMC") == 3) fix = line;
                 } else if (line.length()) {
                     bad++;
@@ -127,11 +132,10 @@ static void check_gps() {
         }
         delay(5);
     }
-    gps.end();
     if (good == 0 && bad == 0) return report("gps", "SKIP", "no data on IO" + String(HW_GPS_RX_PIN));
     String detail = String(good) + " good / " + String(bad) + " bad sentences";
     if (fix.length()) detail += "; " + fix;
-    if (version.length()) detail += ";" + version;
+    detail += version.length() ? "; version:" + version : "; no version lines (they come only at GPS power-up)";
     report("gps", good > 0 && bad <= good / 10 ? "PASS" : "FAIL", detail);
 }
 
@@ -158,17 +162,19 @@ static void check_sd() {
 
 static void run_all() {
     n_pass = n_fail = n_skip = 0;
-    Serial.println("HWTEST start");
+    Serial.print("HWTEST start\r\n");
     check_i2c_scan();
     check_bme280();
     check_rtc();
     check_ina219();
     check_gps();
     check_sd();
-    Serial.printf("HWTEST done pass=%d fail=%d skip=%d\n", n_pass, n_fail, n_skip);
+    Serial.printf("HWTEST done pass=%d fail=%d skip=%d\r\n", n_pass, n_fail, n_skip);
 }
 
 void setup() {
+    gps.setRxBufferSize(4096);
+    gps.begin(HW_GPS_BAUD, SERIAL_8N1, HW_GPS_RX_PIN, -1);  // receive only: the GPS's RX stays open
     Serial.begin(115200);
     delay(1500);
     Wire.begin(HW_I2C_SDA, HW_I2C_SCL);

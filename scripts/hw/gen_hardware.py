@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import draw_schematic  # noqa: E402
+import gen_wokwi  # noqa: E402
 import hwlib  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -120,6 +121,9 @@ def outputs(d):
     return out
 
 
+WOKWI = os.path.join(HW, "wokwi")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--station", default=os.path.join(HW, "station.yaml"))
@@ -131,6 +135,7 @@ def main():
     stale = []
     for name, content in outputs(d).items():
         stale += write_or_check(os.path.join(args.out, name), content, args.check)
+    stale += write_or_check(os.path.join(WOKWI, "diagram.json"), gen_wokwi.diagram_json(d), args.check)
     if stale:
         for p in stale:
             print(f"gen_hardware: {os.path.relpath(p)} is stale; run scripts/hw/gen_hardware.py")

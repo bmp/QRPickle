@@ -1,0 +1,6 @@
+{
+  "name": "DS3231 RTC, ZS-042 (QRPickle model)",
+  "author": "QRPickle",
+  "pins": ["VCC", "GND", "SDA", "SCL", "32K", "SQW"],
+  "controls": []
+}

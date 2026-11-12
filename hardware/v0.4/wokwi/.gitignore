@@ -1,0 +1,3 @@
+# Firmware images for the simulator (scripts/dev.sh wokwi-build) and compiled chips.
+build/
+chips/*.wasm
