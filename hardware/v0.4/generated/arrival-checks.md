@@ -5,6 +5,10 @@ Checks on the real parts that no simulation can make. Do them in build order.
 
 - [ ] **Module CYD:** USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)
 - [ ] **Module BAT:** 3.6-4.2 V across the leads on arrival, pack not swollen
+- [ ] **Module BAT:** Protection board visible under the tape at the wire end (else fit a 1S protection board before use)
+- [ ] **Module BAT:** Swap the JST-PH plug for a JST-SM half (J1): cut and insulate one wire at a time, never both together
+- [ ] **Module BAT:** CYD at full backlight with WiFi for 10 minutes on the battery: no cut-out, pack not warm (protection board's current limit unknown)
+- [ ] **Module BAT:** Capacity on a full discharge with the USB meter (replaces the assumed 2500 mAh)
 - [ ] **Module CHG:** Before connecting anything: set OUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1
 - [ ] **Module CHG:** Under load (CYD running, full backlight): OUT+ stays >= 5.2 V (replaces the assumed sag)
 - [ ] **Module CHG:** Continuity B- to OUT- (the INA219 tap and the joined grounds assume it)
@@ -16,6 +20,7 @@ Checks on the real parts that no simulation can make. Do them in build order.
 - [ ] **Module GPS:** A voltage regulator sits by VCC (else move VCC to BUSI 3V3 and re-run the checks)
 - [ ] **Module GPS:** Read the regulator's marking: input rating >= 5.5 V
 - [ ] **Module GPS:** hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)
+- [ ] **Module RTC:** Chip marked DS3231SN (a DS3231M is less accurate; anything else: return it)
 - [ ] **Module RTC:** Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)
 - [ ] **Module INA:** A0/A1 pads open (address 0x40): hwtest i2c_scan
 - [ ] **Cable J1:** Polarity: red to B+ (check twice before plugging in)

@@ -11,10 +11,11 @@ version: 1
 title: QRPickle v0.4 portable station
 
 # ---------------------------------------------------------------------------------------------
-# Parts: exactly what was ordered on 2026-11-12 (owner's carts), plus what the owner already has,
-# plus `planned` parts: designed in and simulated, not ordered yet (owner 2026-11-12: the RF
-# suppression parts are ordered only once the full simulation passes). The check fails if the
-# design uses more of a part than ordered + owned + planned, and lists the planned ones.
+# Parts: exactly what the owner ordered (Robu, MakerBazar, Amazon: revised carts 2026-11-15; Quartz
+# Components: order of 2026-11-15), plus what the owner already has, plus `planned` parts: designed in
+# and simulated, not ordered yet (owner 2026-11-12: the RF suppression parts are ordered only once
+# the full simulation passes). The check fails if the design uses more of a part than ordered +
+# owned + planned, and lists the planned ones.
 parts:
   CYD: {name: "ESP32-2432S028R Cheap Yellow Display", owned: 1}
   BME: {name: "BME280 module (in service on CN1)", owned: 1}
@@ -25,7 +26,7 @@ parts:
     name: "NEO-M8N GPS Module with Ceramic Active Antenna"
     store: Robu
     url: "https://robu.in/product/apm2-5-ublox-neo-m8n-gps-module-gygpsv1-8m-3-5v-gygpsv5-neo-pixhawk-apm-ceramic-active-antenna/"
-    price_inr: 869
+    price_inr: 919
     ordered: 1
   CHG:
     name: "3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C)"
@@ -34,17 +35,32 @@ parts:
     price_inr: 89
     ordered: 1
   BAT:
+    name: "3.7V 2500mAh LiPo 103450 (10 x 34 x 50 mm), protection board under the tape, JST-PH plug"
+    store: Quartz Components
+    url: "https://quartzcomponents.com/products/3-7v-2500mah-li-po-rechargeable-battery-103450"
+    price_inr: 273
+    ordered: 1
+    note: "Stand-in for desk testing (2026-11-15: every single-cell pack at Robu out of stock); NOVA is the field pack"
+  NOVA:
     name: "NOVA 125785 10000mAh 3.7V LiPo with PCB, 100 mm 22 AWG"
     store: Robu
     url: "https://robu.in/product/nova-125785-10000mah-3-7v-lipo-battery-pack/"
     price_inr: 1189
-    ordered: 1
+    planned: 1
+    note: "Field pack, out of stock 2026-11-15 (notify me): replaces BAT on the same J1 plug, no wiring change"
   RTC:
-    name: "DS3231 RTC Module Precise Real Time Clock I2C AT24C32 without cell"
-    store: Robu
-    url: "https://robu.in/product-category/electronic-modules/electronic-module/rtc-module/"
-    price_inr: 245
+    name: "DS3231 RTC Module Without Coin Cell (AT24C32)"
+    store: Quartz Components
+    url: "https://quartzcomponents.com/collections/non-rechargeable-cell/products/ds3231-rtc-module"
+    price_inr: 289
     ordered: 1
+  COMPASS:
+    name: "HMC5883L Triple-axis Magnetometer Board"
+    store: Quartz Components
+    url: "https://quartzcomponents.com/products/hmc5883l-triple-axis-magnetometer-board"
+    price_inr: 278
+    ordered: 1
+    note: "Not wired yet: for an antenna-pointing feature (to be designed). I2C 0x0D (QMC5883L) or 0x1E (HMC5883L); keep it away from BAT, L1, the CYD's speaker and steel"
   CELL:
     name: "Duracell CR2032 3V Lithium Coin Battery (Pack Of 5)"
     store: Robu
@@ -67,8 +83,9 @@ parts:
     store: MakerBazar
     url: "https://makerbazar.in/products/koptan-high-temperature-resistant-tape"
     price_inr: 99
-    ordered: 1
+    planned: 1
     consumable: true
+    note: "For the final build (plugs held in place once tested): removed from the 2026-11-15 cart"
   DIODE:
     name: "1N5819 Schottky diode (pack of 10)"
     store: MakerBazar
@@ -101,12 +118,9 @@ parts:
     price_inr: 25
     ordered: 5
   BB:
-    name: "SYB-170 mini breadboard"
-    store: MakerBazar
-    url: "https://makerbazar.in/products/mini-breadboard-170-pins"
-    price_inr: 19
-    ordered: 1
-    note: "Desk testing: stands in for the I2C bus board (BUSI)"
+    name: "Breadboard (owner's)"
+    owned: 1
+    note: "Desk testing: stands in for the bus boards (BUSP, BUSI)"
   INA:
     name: "CJMCU-219 INA219 I2C current/voltage module"
     store: MakerBazar
@@ -207,9 +221,14 @@ modules:
     pins:
       "+": {type: power_src}
       "-": {type: ground}
-    battery: {v_min: 3.0, v_nom: 3.7, v_max: 4.2, mah: 10000, source: "Robu listing: 3.7 V 10000 mAh LiPo with PCB; LiPo 3.0-4.2 V"}
+    battery: {v_min: 3.0, v_nom: 3.7, v_max: 4.2, mah: 2500,
+              source: "assumed: Quartz listing 3.7 V 2500 mAh 103450 (protection board seen in the listing photos, not stated); LiPo 3.0-4.2 V. Field pack NOVA: 10000 mAh (Robu listing, with PCB)"}
     arrival:
       - "3.6-4.2 V across the leads on arrival, pack not swollen"
+      - "Protection board visible under the tape at the wire end (else fit a 1S protection board before use)"
+      - "Swap the JST-PH plug for a JST-SM half (J1): cut and insulate one wire at a time, never both together"
+      - "CYD at full backlight with WiFi for 10 minutes on the battery: no cut-out, pack not warm (protection board's current limit unknown)"
+      - "Capacity on a full discharge with the USB meter (replaces the assumed 2500 mAh)"
 
   CHG:
     part: CHG
@@ -363,6 +382,7 @@ modules:
     load_ma: {typ: 2, max: 3, source: "DS3231 datasheet ~0.2 mA + AT24C32 + power LED, assumed ~2 mA"}
     i2c: [0x68, 0x57]
     arrival:
+      - "Chip marked DS3231SN (a DS3231M is less accurate; anything else: return it)"
       - "Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)"
 
   BME:
@@ -633,7 +653,7 @@ diagrams:
 # Parts used outside the wiring (counted by the parts check).
 other_use:
   BERG: {count: 1, why: "4 pins for the breadboard adapter (desk testing)"}
-  BB: {count: 1, why: "desk testing"}
+  BB: {count: 1, why: "desk testing (owner's breadboard)"}
   JMF: {count: 12, why: "desk testing: breadboard to RTC, BME280, INA219"}
   KAPTON: {count: 1, why: "holds plugs in place"}
   CUTAPE: {count: 1, why: "lines the charge module's compartment, grounded at CHG OUT- (one point)"}

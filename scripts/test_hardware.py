@@ -78,7 +78,7 @@ class RulesTest(unittest.TestCase):
 
     def test_planned_parts_are_reported(self):
         self.assertEqual(check_hardware.planned_parts(hwlib.load(STATION)),
-                         ["L1PART", "CAP100U", "CAP104", "TOROID", "CUTAPE"])
+                         ["KAPTON", "L1PART", "CAP100U", "CAP104", "TOROID", "CUTAPE"])
 
     def test_rule1_more_than_ordered(self):
         data = raw()
