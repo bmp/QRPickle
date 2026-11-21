@@ -43,6 +43,13 @@ scripts/dev.sh hw      # all of the below in the dev container (schemdraw, ngspi
 pio run -e hwtest -t upload && pio device monitor   # then: pio run -e cyd -t upload
 ```
 
+## Building it: the bring-up guide
+
+[`v0.4/bringup/`](v0.4/bringup/README.md) adds the modules to the CYD one at a time on a breadboard,
+with multimeter checks before power and a `hwtest` result after each step. Its pictures and wiring
+tables are drawn from [`v0.4/bringup.yaml`](v0.4/bringup.yaml) by `scripts/hw/draw_bringup.py`,
+which fails when a bench wire disagrees with `station.yaml` (in `scripts/dev.sh hw` and CI).
+
 ## Simulation in Wokwi (VS Code)
 
 `hardware/v0.4/wokwi/`: Wokwi's CYD part (`board-esp32-2432s028r`, with the display and touch) plus
