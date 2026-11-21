@@ -50,6 +50,18 @@ Only these. If a step seems to need something else, stop and ask.
   off. The only exception is a measured test at the end of page 1.
 - **Multimeter current socket:** after measuring current, move the red lead back to the V socket
   **before** you measure anything else. Left in the 10 A socket, it shorts whatever you touch.
+- **Power off before you change any wire:** station switch off, the CYD's USB unplugged, and J1
+  unplugged when you work near the battery or the charger. The one exception (2.4) says so.
+- **Never pull a jumper's male end out of a powered board.** A loose live pin can touch the 3.3 V rail
+  or the I2C rows, and 5 V there destroys the sensors and the CYD's pins. Lift the female end off the
+  module instead.
+- **Beep tests only on an unpowered circuit:** switch off, USB unplugged, J1 unplugged.
+- **Measure against a rail, not a neighbouring pin:** black probe in a − rail hole, red probe on the one
+  pin you're measuring. A slipped probe between two pins can short them.
+- **Label the rails** with tape in step 0.1 (5V, GND, 3V3, GND, and "unused" on the two empty halves),
+  and before every power-on that uses both rails, check that the top + rail and the bottom + rail
+  don't beep: 5 V on the 3.3 V rail destroys every I2C module.
+- **Use an anti-static mat** and touch it before handling the boards.
 
 ## Photos
 

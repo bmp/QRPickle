@@ -4,7 +4,8 @@ The GPS module (NEO-M8N with a ceramic antenna) sends its position as text lines
 pin. The CYD listens on IO35, through its P3 socket. The CYD never talks back, so the GPS's RX pin
 stays unused. The GPS runs from the 5 V rail and has its own 3.3 V regulator.
 
-The power setup from page 1 stays on the board. The pictures show only what this page adds.
+The power setup from page 1 stays on the board, and the pictures show all of it; this page's parts are
+marked NEW.
 
 You need: the GPS and its antenna, header pins, M-F and F-F jumpers, the second 1.25 mm 4-pin cable
 (for P3), a berg pin, heat-shrink, the multimeter, a magnifier, and a laptop you can take to a balcony
@@ -28,13 +29,15 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 ## 2.1 Prepare the GPS
 
-1. Look next to the VCC pin for a small black part with 3 or 5 legs: the regulator. **No regulator:
+1. Look at the GPS's connections: it needs **holes** marked VCC, RX, TX and GND for header pins. A small
+   plug socket instead (with or without a cable): **stop and ask**, with a photo.
+2. Look next to the VCC pin for a small black part with 3 or 5 legs: the regulator. **No regulator:
    stop and ask** (the module would need 3.3 V, not 5 V). Read its marking with the magnifier and
    note it. A photo is enough if you can't read it.
-2. Solder header pins into the GPS's VCC, RX, TX and GND holes, pins pointing up. Beep test each
+3. Solder header pins into the GPS's VCC, RX, TX and GND holes, pins pointing up. Beep test each
    pin to its pad: beep. Each pin to its neighbour: silent. If the board also has SDA and SCL holes
    (a compass on the board), leave them empty.
-3. Press the antenna's tiny round plug onto the GPS's socket until it clicks. It comes off easily.
+4. Press the antenna's tiny round plug onto the GPS's socket until it clicks. It comes off easily.
    Keep the antenna's flat ceramic face pointing up.
 
 
@@ -45,7 +48,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 P3 is the CYD's 4-pin socket at the bottom right (seen from the back), labelled **IO21, IO22, IO35,
 GND**. **IO35 is the pin next to GND.** Only IO35 is used. Confirm the wires by measuring, not by colour:
 
-1. Plug the cable into P3, with the CYD unplugged.
+1. Everything unpowered: CYD USB unplugged, station switch off. Plug the cable into P3.
 2. Beep test from each bare end to the BME280's **GND** pin: the one that beeps is **GND**.
 3. Beep test from each other bare end to the berg pin in **A40** (the CN1 cable's IO22, from page 1):
    the one that beeps is **IO22**. The CYD joins them inside.
@@ -68,10 +71,12 @@ Schematic, signals:
 Wiring table, every wire: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
 
 1. Power off. Two M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**.
-2. Beep test: top + rail to top − rail: silent.
+2. Beep tests: top + rail to top − rail: silent (a short chirp is the CYD's capacitors). Top + rail
+   to bottom + rail: **silent** (5 V and 3.3 V apart).
 3. Power on (see "Which power source" above). The GPS's power LED lights.
-4. DC volts, GPS VCC to GND: **4.6 to 5.3 V**.
-5. DC volts, GPS **TX** to GND: **2.8 to 3.6 V**, flickering slightly as it sends. **Above 3.6 V:
+4. DC volts, black probe in the top − rail, red probe on the GPS's VCC pin: **4.6 to 5.3 V**.
+5. Black probe still in the − rail, red probe on the GPS's **TX** pin only (the pins are close
+   together: don't let the probe slip onto VCC): **2.8 to 3.6 V**, flickering slightly as it sends. **Above 3.6 V:
    stop.** Don't connect TX: it would damage the CYD's IO35.
 6. Power off.
 
@@ -102,8 +107,9 @@ Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
    HWTEST gps PASS 52 good / 0 bad sentences; no fix yet; version: HW UBX-M8030 00080000 FWVER=SPG 3.01 (an M8 chip)
    ```
 
-   The version lines come only when the GPS powers up. If you missed them, pull the GPS's VCC
-   jumper out for 2 seconds and push it back in while the monitor runs.
+   The version lines come only when the GPS powers up. If you missed them, lift the VCC jumper's
+   **female end off the GPS's VCC pin** for 2 seconds and push it back on, while the monitor runs.
+   **Never pull the jumper's male end out of the board while it's powered**: that loose pin carries 5 V.
 
 **If it fails:**
 - `gps SKIP no data on IO35`: TX isn't reaching IO35. Check the F-F jumper, and that the berg pin is

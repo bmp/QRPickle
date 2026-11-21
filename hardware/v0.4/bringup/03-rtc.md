@@ -59,23 +59,24 @@ Schematic, signals:
 
 Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
-Power off. No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
+Power off: CYD USB unplugged, station switch off. No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
 **BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. The INA219 and the GPS can stay where
 they are.
 
-Beep test: bottom + rail (right half) to bottom − rail: silent. Column 46 to column 40: silent.
+Beep tests: bottom + rail (right half) to bottom − rail: silent. Column 46 to column 40: silent. Top
++ rail to bottom + rail: **silent** (5 V and 3.3 V apart).
 
 ## 3.5 Check the charging path is gone
 
 1. Power on: the CYD on USB, running `hwtest`.
-2. DC volts from the coin-cell holder's **+** contact (marked on the holder) to GND, with no cell
-   fitted: **below 0.1 V**.
+2. DC volts, black probe in the bottom − rail, red probe on the coin-cell holder's **+** contact (the
+   metal clip that presses on top of the cell), with no cell fitted: **below 0.1 V**.
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
 4. Power off.
 
 ## 3.6 Coin cell
 
-Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away from the board**. DC volts
+Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away from the board**. DC volts
 across the cell, measured on the holder's contacts: **2.9 to 3.3 V**.
 
 ## 3.7 Test

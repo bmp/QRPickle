@@ -25,6 +25,17 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 Turn the board so it looks like the picture: a red + line along the **outer** edge at the top, the
 groove across the middle, rows J to F above it and E to A below it, column 1 on the left.
 
+Then **label the rails with small pieces of tape**, as the guide uses them:
+
+| Rail | Left half (columns 1-30) | Right half (columns 31-60) |
+|---|---|---|
+| Top + (TP) | **5V** | unused |
+| Top − (TN) | **GND** | unused |
+| Bottom + (BP) | unused | **3V3** |
+| Bottom − (BN) | unused | **GND** |
+
+Nothing ever goes into an "unused" half. 5 V in the 3.3 V rail would destroy the I2C modules.
+
 Some boards print the letters and numbers twice, once for each way up. Use the set that reads the
 right way up when the board is held like this. If the numbers next to rows A-E don't run 1 to 60
 from left to right, count holes from the left end instead: in this guide, column 1 is always the
@@ -61,7 +72,8 @@ Expected: under 0.400 A in every row. First reading (2026-11-21, v0.3.1 dashboar
 ## 0.4 3.3 V on CN1
 
 CN1 is the 4-pin socket the BME280 plugs into. With the CYD running, put the multimeter on DC volts
-and touch the probes to the BME280's **VIN** (red probe) and **GND** (black probe) pins.
+and touch the probes to the BME280's **VIN** (red probe) and **GND** (black probe) pins. Hold the
+probes steady: the pins are close together, and a slipped probe shorts the 3.3 V supply.
 
 Expected: 3.2 to 3.4 V.
 
@@ -73,17 +85,22 @@ P1 is the CYD's 4-pin power socket on its left edge (seen from the back), labell
 GND** from the top. Its cable has bare ends. The measurements below confirm which wire is which:
 don't go by colour.
 
-1. Plug the cable into P1.
-2. With the CYD on USB, put the multimeter on DC volts and try pairs of bare ends (don't let them
-   touch each other). If one pair reads about **+5 V**, the end on the red probe is **VIN** and the end on
-   the black probe is **GND**. Note "P1 VIN live on USB: yes".
-3. If no pair reads 5 V, note "P1 VIN live on USB: no". Unplug the USB cable, then use the beep
-   test from each bare end to the BME280's **GND** pin (the CYD joins all its grounds): the one that
-   beeps is **GND**. **VIN** is the wire at the other end of the plug.
-4. Mark VIN (red tape or marker) and GND (black).
-5. Unplug the cable from P1. Solder a berg pin to the VIN end and to the GND end, with heat-shrink
-   over each joint. Cover the TX and RX ends with heat-shrink: don't cut them.
-6. Beep test: each berg pin to the matching wire's contact in the plug: beep. VIN pin to GND pin: silent.
+**Never touch the bare ends while the CYD has power:** VIN carries 5 V, and 5 V on TX or RX destroys
+the CYD's serial pins.
+
+1. **CYD unplugged** (no USB). Plug the cable into P1.
+2. Beep test from each bare end to the BME280's **GND** pin (the CYD joins all its grounds): the one
+   that beeps is **GND**. **VIN** is the wire at the other end of the plug (the order is VIN, TX, RX, GND).
+3. Mark VIN (red tape or marker) and GND (black).
+4. Unplug the cable from P1. Solder a berg pin to the VIN end and to the GND end, with heat-shrink
+   over each joint. Cover the TX and RX ends with heat-shrink, each separately: don't cut them.
+5. Beep test: VIN pin to GND pin: silent.
+6. Push the VIN pin into hole J5 and the GND pin into hole J10: two strips that touch nothing else.
+   Plug the cable into P1, then the CYD's USB. DC volts, red probe on J5's strip, black on J10's:
+   - about **+5 V**: note "P1 VIN live on USB: yes"
+   - about 0 V: note "no"
+   - **a negative reading: the marks are swapped.** Unplug USB, swap the marks, and repeat this step.
+7. Unplug USB, then take the two pins out of the board.
 
 TX and RX stay unused: they are the CYD's USB serial lines, used for flashing and logs.
 
@@ -93,12 +110,16 @@ The test firmware (`hwtest`) checks each module and prints one line per check: P
 for a module that isn't fitted yet. Your settings survive it.
 
 1. With the CYD unplugged, put the microSD card in its slot.
-2. Plug in USB, then from the QRPickle folder:
+2. Plug in USB. First back up the CYD's whole flash (it holds your settings; this takes a few minutes; the port may be ttyUSB1).
+   Then flash the test firmware. From the QRPickle folder:
 
    ```bash
+   ~/.platformio/penv/bin/python -m esptool --port /dev/ttyUSB0 read-flash 0 0x400000 release/backups/cyd-before-hwtest.bin
    pio run -e hwtest -t upload
    pio device monitor
    ```
+
+   The screen stays dark while `hwtest` runs: that's normal (it doesn't drive the backlight).
 
 3. Expected now (a run repeats every 20 seconds; your numbers differ):
 
