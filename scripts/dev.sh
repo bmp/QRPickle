@@ -47,8 +47,8 @@ steps_check='pio check -e cyd --severity=high --severity=medium --fail-on-defect
 steps_build='pio run -e cyd -t clean >/dev/null && (set -o pipefail; pio run -e cyd 2>&1 | tee /tmp/build.log) && \
   ! grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" /tmp/build.log && pio run -e cyd -t buildfs'
 steps_lint="ruff check && scripts/check_format.sh && python3 scripts/release_notes.py $VERSION >/dev/null"
-steps_hw='python3 -m unittest scripts/test_hardware.py && python3 scripts/hw/check_hardware.py && \
-  python3 scripts/hw/gen_hardware.py --render && python3 scripts/hw/sim_hardware.py'
+steps_hw='python3 -m unittest scripts/test_hardware.py scripts/test_bringup.py && python3 scripts/hw/check_hardware.py && \
+  python3 scripts/hw/gen_hardware.py --render && python3 scripts/hw/draw_bringup.py --render && python3 scripts/hw/sim_hardware.py'
 steps_manual="mkdir -p release && python3 scripts/build_manual.py --version $VERSION --out release/QRPickle_Documentation_${VERSION}-container.pdf"
 steps_pages="pio run -e cyd -t buildfs >/dev/null && python3 scripts/release_notes.py $VERSION > /tmp/n.txt && \
   python3 scripts/make_pages_site.py --build-dir /pio-workspace/build/cyd --out release/site --version $VERSION --notes-file /tmp/n.txt"

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="640" viewBox="0 0 1120 640" font-family="sans-serif">
+<!-- Generated from hardware/v0.4/bringup.yaml by scripts/hw/draw_bringup.py: do not edit. -->
+<rect width="1120" height="640" fill="white"/>
+<text x="20" y="22" font-size="15" font-weight="bold">b1-1-charger: Battery and charger, on their own</text>
+<path d="M110,106 C110,96.0 360,96.0 360,86" fill="none" stroke="#9467bd" stroke-width="2.5"/>
+<path d="M70,106 C70,96.0 400,96.0 400,86" fill="none" stroke="#222222" stroke-width="2.5"/>
+<rect x="40" y="60" width="120" height="46" rx="5" fill="#fffbe6" stroke="#333" stroke-width="1.2"/>
+<text x="100.0" y="87.0" text-anchor="middle" font-size="12" font-weight="bold">BAT</text>
+<circle cx="70" cy="106" r="3.5" fill="#333"/>
+<text x="70" y="119" text-anchor="middle" font-size="9">-</text>
+<circle cx="110" cy="106" r="3.5" fill="#333"/>
+<text x="110" y="119" text-anchor="middle" font-size="9">+</text>
+<rect x="330" y="40" width="180" height="46" rx="5" fill="#fffbe6" stroke="#333" stroke-width="1.2"/>
+<text x="420.0" y="67.0" text-anchor="middle" font-size="12" font-weight="bold">CHG</text>
+<circle cx="360" cy="86" r="3.5" fill="#333"/>
+<text x="360" y="99" text-anchor="middle" font-size="9">B+</text>
+<circle cx="400" cy="86" r="3.5" fill="#333"/>
+<text x="400" y="99" text-anchor="middle" font-size="9">B-</text>
+<circle cx="440" cy="86" r="3.5" fill="#333"/>
+<text x="440" y="99" text-anchor="middle" font-size="9">OUT+</text>
+<circle cx="480" cy="86" r="3.5" fill="#333"/>
+<text x="480" y="99" text-anchor="middle" font-size="9">OUT-</text>
+<line x1="20" y1="622" x2="38" y2="622" stroke="#222222" stroke-width="3"/>
+<text x="42" y="626" font-size="10">GND</text>
+<line x1="75" y1="622" x2="93" y2="622" stroke="#9467bd" stroke-width="3"/>
+<text x="97" y="626" font-size="10">battery +</text>
+</svg>

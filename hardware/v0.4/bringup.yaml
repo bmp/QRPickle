@@ -1,0 +1,118 @@
+# QRPickle v0.4 bring-up: where things sit on the owner's breadboard for each step of the guide
+# (hardware/v0.4/bringup/). A test layout, not the design: station.yaml stays the design, and
+# scripts/hw/draw_bringup.py checks every wire here against station.yaml's nets before it draws
+# hardware/v0.4/generated/bringup/<step>.svg and <step>.md.
+#
+# Holes: A1..J60 (rows A-E and F-J join in 5-hole strips per column), TP/TN = top rail + / -,
+# BP/BN = bottom rail + / -, followed by a column (TP3). Rails are split after column 30: the
+# left and right halves don't connect. Pins are MODULE.PIN as in station.yaml.
+# Modules sit beside the board (x, y in drawing units) and join it by jumpers matched to the labels
+# printed on the module, so the order of a module's header pins never matters.
+# Every wire names the station.yaml cable it stands for (`cable`) or says why it exists only on
+# the bench (`bench`).
+version: 1
+
+board:
+  columns: 60
+  split_after: 30
+  rails:
+    TP: "5 V"
+    TN: "GND"
+    BP: "3.3 V"
+    BN: "GND"
+
+# Bench variants: differences from station.yaml allowed while testing.
+variants:
+  no_filter:
+    why: "L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch"
+    same_net: [CHG.OUT+, L1.2]
+
+steps:
+  b0-board:
+    title: "How the breadboard is connected"
+    show_strips: true
+    modules: {}
+    wires: []
+
+  b1-1-charger:
+    title: "Battery and charger, on their own"
+    board: false
+    modules:
+      BAT: {x: 40, y: 60, pins: ["-", "+"]}
+      CHG: {x: 330, y: 40, pins: [B+, B-, OUT+, OUT-]}
+    wires:
+      - {from: BAT.+, to: CHG.B+, cable: J1}
+      - {from: BAT.-, to: CHG.B-, cable: J1}
+
+  b1-2-switch:
+    title: "Switch and diode to the 5 V rail"
+    variants: [no_filter]
+    modules:
+      BAT: {x: 20, y: 40, pins: ["-", "+"]}
+      CHG: {x: 160, y: 40, pins: [B+, B-, OUT+, OUT-]}
+      SW1: {x: 360, y: 40, pins: [COM, "NO"]}
+      D1: {x: 500, y: 40, pins: [A, K]}
+    wires:
+      - {from: BAT.+, to: CHG.B+, cable: J1}
+      - {from: BAT.-, to: CHG.B-, cable: J1}
+      - {from: CHG.OUT+, to: SW1.COM, cable: J2}
+      - {from: CHG.OUT-, to: TN22, cable: J2}
+      - {from: SW1.NO, to: D1.A, cable: WSW}
+      - {from: D1.K, to: TP26, cable: WD1}
+
+  b1-3-cyd:
+    title: "The battery feeds the CYD through P1"
+    variants: [no_filter]
+    modules:
+      BAT: {x: 20, y: 40, pins: ["-", "+"]}
+      CHG: {x: 160, y: 40, pins: [B+, B-, OUT+, OUT-]}
+      SW1: {x: 360, y: 40, pins: [COM, "NO"]}
+      D1: {x: 500, y: 40, pins: [A, K]}
+      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND]}
+    wires:
+      - {from: BAT.+, to: CHG.B+, cable: J1}
+      - {from: BAT.-, to: CHG.B-, cable: J1}
+      - {from: CHG.OUT+, to: SW1.COM, cable: J2}
+      - {from: CHG.OUT-, to: TN22, cable: J2}
+      - {from: SW1.NO, to: D1.A, cable: WSW}
+      - {from: D1.K, to: TP26, cable: WD1}
+      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
+      - {from: CYD.P1.GND, to: TN30, cable: P1C}
+
+  b1-4-ina:
+    title: "INA219 battery level on the I2C rows"
+    variants: [no_filter]
+    modules:
+      BAT: {x: 20, y: 40, pins: ["-", "+"]}
+      CHG: {x: 160, y: 40, pins: [B+, B-, OUT+, OUT-]}
+      SW1: {x: 360, y: 40, pins: [COM, "NO"]}
+      D1: {x: 500, y: 40, pins: [A, K]}
+      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND, CN1.3V3, CN1.IO27, CN1.IO22, CN1.GND]}
+      R2: {x: 160, y: 500, pins: ["1", "2"], top: true}
+      INA: {x: 400, y: 500, pins: [VIN+, VIN-, VCC, GND, SCL, SDA], top: true}
+      BME: {x: 720, y: 500, pins: [VIN, GND, SCL, SDA], top: true}
+    wires:
+      - {from: BAT.+, to: CHG.B+, cable: J1}
+      - {from: BAT.-, to: CHG.B-, cable: J1}
+      - {from: CHG.OUT+, to: SW1.COM, cable: J2}
+      - {from: CHG.OUT-, to: TN22, cable: J2}
+      - {from: SW1.NO, to: D1.A, cable: WSW}
+      - {from: D1.K, to: TP26, cable: WD1}
+      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
+      - {from: CYD.P1.GND, to: TN30, cable: P1C}
+      - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
+      - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
+      - {from: CYD.CN1.IO27, to: A46, cable: CN1C}
+      - {from: CYD.CN1.IO22, to: A40, cable: CN1C}
+      - {from: BME.VIN, to: BP57, cable: BMEW}
+      - {from: BME.GND, to: BN58, cable: BMEW}
+      - {from: BME.SDA, to: E46, cable: BMEW}
+      - {from: BME.SCL, to: E40, cable: BMEW}
+      - {from: INA.VCC, to: BP36, cable: INAW}
+      - {from: INA.GND, to: BN37, cable: INAW}
+      - {from: INA.SDA, to: C46, cable: INAW}
+      - {from: INA.SCL, to: C40, cable: INAW}
+      - {from: CHG.B+, to: R2.1, cable: TAP1}
+      - {from: R2.2, to: INA.VIN-, cable: TAP2}
+      - {from: INA.VIN+, to: INA.VIN-, cable: INAJ}
+      - {from: TN16, to: BN34, bench: "joins the two GND rails, so the bus has one ground even with P1 unplugged"}
