@@ -170,6 +170,7 @@ NET_STYLE = {   # net -> (colour, label)
     "BME.SCL": ("#17becf", "SCL"),
     "VBAT": ("#9467bd", "battery +"),
     "TAP": ("#e377c2", "battery tap"),
+    "CYD.P3.IO35": ("#2ca02c", "GPS data (GPS TX to IO35)"),
 }
 RAIL_COLOUR = {"TP": "#d62728", "TN": "#1f77b4", "BP": "#d62728", "BN": "#1f77b4"}
 

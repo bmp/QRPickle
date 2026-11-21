@@ -1,0 +1,103 @@
+# 3. Real-time clock (DS3231)
+
+The DS3231 module keeps the time while the station is off, so QRPickle knows the time before WiFi or
+the GPS do. A CR2032 coin cell keeps it running. It joins the BME280 and the INA219 on the I2C rows.
+
+The module comes with a charging circuit meant for rechargeable cells. Fed into a CR2032, which
+can't be recharged, it pushes up to 0.7 mA into the cell. So the charging part comes off **before**
+the coin cell goes in.
+
+You need: the DS3231 module, a CR2032, header pins, M-F jumpers, flux, the iron, tweezers, desoldering
+wick, a magnifier, the multimeter.
+
+## 3.1 Look at the chip
+
+With the magnifier, read the large chip: **DS3231SN** is the accurate one. **DS3231M** is less
+accurate (it still works: note it). Anything else: stop, it's a return.
+
+## 3.2 Remove the charging resistor
+
+Next to the coin-cell holder is a tiny resistor marked **201** (200 Ω), with a small diode beside it.
+**Not sure which part it is? Send a photo first.**
+
+1. Flux on the resistor.
+2. Put a blob of solder across the whole part so both ends melt together, then slide it off with
+   the tweezers. Or heat one end, then the other, lifting a little each time.
+3. Clean the pads with the desoldering wick. Check with the magnifier that no solder joins
+   neighbouring pads.
+
+If the resistor won't come off cleanly, removing the diode does the same job. Step 3.5 checks it either way.
+
+**Photo:** the module from above, before and after.
+
+## 3.3 Pins
+
+Solder header pins into the 6-pin side (32K, SQW, SCL, SDA, VCC, GND), pins pointing up. Beep test
+each pin to its pad: beep. Each pin to its neighbour: silent. The 4-pin side stays empty.
+
+## 3.4 Wire it
+
+![DS3231 real-time clock on the I2C rows](../generated/bringup/b3-rtc.svg)
+Wiring table: [b3-rtc](../generated/bringup/b3-rtc.md)
+
+Power off. No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
+**BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. The INA219 and the GPS can stay where
+they are.
+
+Beep test: bottom + rail (right half) to bottom − rail: silent. Column 46 to column 40: silent.
+
+## 3.5 Check the charging path is gone
+
+1. Power on: the CYD on USB, running `hwtest`.
+2. DC volts from the coin-cell holder's **+** contact (marked on the holder) to GND, with no cell
+   fitted: **below 0.1 V**.
+3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
+4. Power off.
+
+## 3.6 Coin cell
+
+Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away from the board**. DC volts
+across the cell, measured on the holder's contacts: **2.9 to 3.3 V**.
+
+## 3.7 Test
+
+Power on, then run `pio device monitor`. Expected:
+
+```
+HWTEST i2c_scan PASS found: 0x40 0x57 0x68 0x76
+HWTEST rtc PASS 2026-11-22 10:14:05 (time was lost: set to the build time Nov 22 2026 10:12:31) advanced 2 s in 2.1 s
+```
+
+0x68 is the clock, and 0x57 is a small memory chip on the same module. The "time was lost" note
+appears only once: `hwtest` then sets the clock to the moment it was built. Rebuild just before
+uploading (`pio run -e hwtest -t upload` does) to get it close. QRPickle sets the real time later.
+Runs after that show only the time.
+
+**If it fails:**
+- `rtc SKIP not on the bus`: check the SDA, SCL, VCC and GND jumpers.
+- `rtc FAIL ... advanced 0 s`: the clock isn't running. Check the chip's marking (3.1).
+
+## 3.8 Keeps time with the power off
+
+1. Note the time on an `rtc` line, and your phone's time at that moment.
+2. Unplug USB (and switch off) for **2 minutes**.
+3. Power on. The first `rtc` line shows a time about 2 minutes later, **without** "time was lost".
+
+"Time was lost" again means the coin cell isn't making contact, or it's flat.
+
+## 3.9 Drift over a day
+
+Note the difference between the `rtc` time and your phone's time, to the second. A day later, note
+it again. A DS3231SN drifts by well under a second a day: **a change of 2 seconds or more** means a
+poor chip.
+
+## Readings to record
+
+| Reading | Value |
+|---|---|
+| Chip marking | |
+| Part removed (resistor or diode) | |
+| Holder + with no cell, powered (V) | |
+| Coin cell (V) | |
+| After 2 min off: time kept? | |
+| Offset to phone: day 1, day 2 (s) | |

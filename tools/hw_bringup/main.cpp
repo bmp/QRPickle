@@ -18,7 +18,7 @@
 static int n_pass, n_fail, n_skip;
 
 // The GPS prints its version lines ($GxTXT) once, at power-up: listen from the start of setup()
-// with a buffer large enough to hold them until the gps check reads it (found in Wokwi, 2026-11-12).
+// (found in Wokwi, 2026-11-12); pump_gps() then reads it all the time, also between runs.
 static HardwareSerial gps(2);
 
 static void report(const char *name, const char *verdict, const String &detail) {
@@ -71,21 +71,51 @@ static void check_bme280() {
 
 static uint8_t bcd(uint8_t v) { return (v >> 4) * 10 + (v & 0x0F); }
 
+static uint8_t to_bcd(int v) { return (uint8_t)(((v / 10) << 4) | (v % 10)); }
+
+// Sets the DS3231 to the time this firmware was built (local time of the build machine) and clears the
+// oscillator-stopped flag, so the power-off test has a known starting point. Only when the flag says
+// the time was lost (first power-up, or the coin cell ran out); QRPickle sets the real time later.
+static bool set_rtc_from_build_time() {
+    static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    char mon[4] = {0};
+    int day, year, hh, mm, ss;
+    if (sscanf(__DATE__, "%3s %d %d", mon, &day, &year) != 3 || sscanf(__TIME__, "%d:%d:%d", &hh, &mm, &ss) != 3)
+        return false;
+    const char* m = strstr(months, mon);
+    if (!m) return false;
+    int month = (int)(m - months) / 3 + 1;
+    const uint8_t regs[] = {0x00, to_bcd(ss), to_bcd(mm), to_bcd(hh), 1, to_bcd(day), to_bcd(month), to_bcd(year % 100)};
+    Wire.beginTransmission(HW_ADDR_DS3231);
+    Wire.write(regs, sizeof regs);
+    if (Wire.endTransmission() != 0) return false;
+    uint8_t status = 0;
+    if (!read_regs(HW_ADDR_DS3231, 0x0F, &status, 1)) return false;
+    Wire.beginTransmission(HW_ADDR_DS3231);
+    Wire.write(0x0F);
+    Wire.write(status & 0x7F);  // clear OSF
+    return Wire.endTransmission() == 0;
+}
+
 static void check_rtc() {
     if (!present(HW_ADDR_DS3231)) return report("rtc", "SKIP", "not on the bus");
+    uint8_t status = 0;
+    if (!read_regs(HW_ADDR_DS3231, 0x0F, &status, 1)) return report("rtc", "FAIL", "status read failed");
+    String note;
+    if (status & 0x80) {  // OSF: the time was lost
+        if (!set_rtc_from_build_time()) return report("rtc", "FAIL", "time was lost and setting it failed");
+        note = " (time was lost: set to the build time " __DATE__ " " __TIME__ ")";
+    }
     uint8_t a[7], b[7];
     if (!read_regs(HW_ADDR_DS3231, 0x00, a, 7)) return report("rtc", "FAIL", "read failed");
     delay(2100);
     if (!read_regs(HW_ADDR_DS3231, 0x00, b, 7)) return report("rtc", "FAIL", "second read failed");
     int s1 = bcd(a[0] & 0x7F) + 60 * bcd(a[1]), s2 = bcd(b[0] & 0x7F) + 60 * bcd(b[1]);
     int dt = (s2 - s1 + 3600) % 3600;
-    uint8_t status = 0;
-    read_regs(HW_ADDR_DS3231, 0x0F, &status, 1);
     char when[40];
     snprintf(when, sizeof when, "20%02d-%02d-%02d %02d:%02d:%02d", bcd(b[6]), bcd(b[5] & 0x1F), bcd(b[4]),
              bcd(b[2] & 0x3F), bcd(b[1]), bcd(b[0] & 0x7F));
-    String detail = String(when) + (status & 0x80 ? " (oscillator had stopped: set the time)" : "");
-    report("rtc", (dt >= 1 && dt <= 3) ? "PASS" : "FAIL", detail + " advanced " + dt + " s in 2.1 s");
+    report("rtc", (dt >= 1 && dt <= 3) ? "PASS" : "FAIL", String(when) + note + " advanced " + dt + " s in 2.1 s");
 }
 
 static void check_ina219() {
@@ -106,37 +136,54 @@ static bool nmea_ok(const String &line) {
     return strtol(line.substring(star + 1, star + 3).c_str(), nullptr, 16) == sum;
 }
 
+// Read by pump_gps() all the time (also between runs), so the version lines the GPS sends once at
+// power-up are printed when they arrive instead of being lost in a full receive buffer.
+static String gps_line, gps_version, gps_fix;
+static int gps_good, gps_bad;
+
+static void pump_gps() {
+    while (gps.available()) {
+        char c = (char)gps.read();
+        if (c != '\n') {
+            if (gps_line.length() < 120) gps_line += c;
+            continue;
+        }
+        gps_line.trim();
+        if (nmea_ok(gps_line)) {
+            gps_good++;
+            if (gps_line.indexOf("TXT") == 3) {
+                Serial.printf("HWTEST gps_txt %s\r\n", gps_line.c_str());
+                // Of the version lines, keep the chip and firmware ones (e.g. "HW UBX-M8030").
+                if ((gps_line.indexOf("HW ") > 0 || gps_line.indexOf("FWVER") > 0) && gps_version.length() < 200)
+                    gps_version += " " + gps_line.substring(gps_line.lastIndexOf(',') + 1, gps_line.indexOf('*'));
+            }
+            if (gps_line.indexOf("RMC") == 3) gps_fix = gps_line;
+        } else if (gps_line.length()) {
+            gps_bad++;
+        }
+        gps_line = "";
+    }
+}
+
 static void check_gps() {
-    String line, version, fix;
-    int good = 0, bad = 0;
+    gps_good = gps_bad = 0;
+    gps_fix = "";
     uint32_t start = millis();
     while (millis() - start < 5000) {
-        while (gps.available()) {
-            char c = (char)gps.read();
-            if (c == '\n') {
-                line.trim();
-                if (nmea_ok(line)) {
-                    good++;
-                    // Of the version lines, keep the chip and firmware ones (e.g. "HW UBX-M8030").
-                    if (line.indexOf("TXT") == 3 && (line.indexOf("HW ") > 0 || line.indexOf("FWVER") > 0) &&
-                        version.length() < 200)
-                        version += " " + line.substring(line.lastIndexOf(',') + 1, line.indexOf('*'));
-                    if (line.indexOf("RMC") == 3) fix = line;
-                } else if (line.length()) {
-                    bad++;
-                }
-                line = "";
-            } else if (line.length() < 120) {
-                line += c;
-            }
-        }
+        pump_gps();
         delay(5);
     }
-    if (good == 0 && bad == 0) return report("gps", "SKIP", "no data on IO" + String(HW_GPS_RX_PIN));
-    String detail = String(good) + " good / " + String(bad) + " bad sentences";
-    if (fix.length()) detail += "; " + fix;
-    detail += version.length() ? "; version:" + version : "; no version lines (they come only at GPS power-up)";
-    report("gps", good > 0 && bad <= good / 10 ? "PASS" : "FAIL", detail);
+    if (gps_good == 0 && gps_bad == 0) return report("gps", "SKIP", "no data on IO" + String(HW_GPS_RX_PIN));
+    String detail = String(gps_good) + " good / " + String(gps_bad) + " bad sentences";
+    // RMC field 2 is the status: A = fix, V = no fix yet.
+    if (gps_fix.length()) detail += gps_fix.indexOf(",A,") > 0 ? "; FIX: " + gps_fix : "; no fix yet";
+    bool m8 = gps_version.indexOf("M8") >= 0;
+    if (gps_version.length())
+        detail += String("; version:") + gps_version + (m8 ? " (an M8 chip)" : " (NOT an M8 chip)");
+    else
+        detail += "; no version lines yet (they come only at GPS power-up: re-plug the GPS's VCC jumper)";
+    bool ok = gps_good > 0 && gps_bad <= gps_good / 10 && (gps_version.length() == 0 || m8);
+    report("gps", ok ? "PASS" : "FAIL", detail);
 }
 
 static void check_sd() {
@@ -182,6 +229,10 @@ void setup() {
 }
 
 void loop() {
-    delay(20000);  // repeat, so a monitor attached late still sees a full run
+    uint32_t start = millis();
+    while (millis() - start < 20000) {  // repeat, so a monitor attached late still sees a full run
+        pump_gps();
+        delay(5);
+    }
     run_all();
 }

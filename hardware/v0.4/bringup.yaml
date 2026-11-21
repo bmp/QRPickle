@@ -116,3 +116,49 @@ steps:
       - {from: R2.2, to: INA.VIN-, cable: TAP2}
       - {from: INA.VIN+, to: INA.VIN-, cable: INAJ}
       - {from: TN16, to: BN34, bench: "joins the two GND rails, so the bus has one ground even with P1 unplugged"}
+
+  # Slice 2: the GPS. The power setup from slice 1 stays on the board; only what this step adds or
+  # uses is drawn.
+  b2-1-gps-power:
+    title: "GPS on the 5 V rail, its TX still free"
+    modules:
+      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND, P3.IO35, P3.IO22, P3.IO21, P3.GND]}
+      GPS: {x: 400, y: 500, pins: [VCC, RX, TX, GND], top: true}
+    wires:
+      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
+      - {from: CYD.P1.GND, to: TN30, cable: P1C}
+      - {from: GPS.VCC, to: TP20, cable: GPSP}
+      - {from: GPS.GND, to: TN19, cable: GPSP}
+
+  b2-2-gps-tx:
+    title: "GPS TX to the CYD's IO35"
+    modules:
+      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND, P3.IO35, P3.IO22, P3.IO21, P3.GND]}
+      GPS: {x: 400, y: 500, pins: [VCC, RX, TX, GND], top: true}
+    wires:
+      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
+      - {from: CYD.P1.GND, to: TN30, cable: P1C}
+      - {from: GPS.VCC, to: TP20, cable: GPSP}
+      - {from: GPS.GND, to: TN19, cable: GPSP}
+      - {from: GPS.TX, to: CYD.P3.IO35, cable: P3C}
+
+  # Slice 3: the real-time clock joins the I2C rows (row B is free; A, C and E are taken).
+  b3-rtc:
+    title: "DS3231 real-time clock on the I2C rows"
+    modules:
+      CYD: {x: 640, y: 40, pins: [CN1.3V3, CN1.IO27, CN1.IO22, CN1.GND]}
+      RTC: {x: 300, y: 500, pins: [32K, SQW, SCL, SDA, VCC, GND], top: true}
+      BME: {x: 720, y: 500, pins: [VIN, GND, SCL, SDA], top: true}
+    wires:
+      - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
+      - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
+      - {from: CYD.CN1.IO27, to: A46, cable: CN1C}
+      - {from: CYD.CN1.IO22, to: A40, cable: CN1C}
+      - {from: BME.VIN, to: BP57, cable: BMEW}
+      - {from: BME.GND, to: BN58, cable: BMEW}
+      - {from: BME.SDA, to: E46, cable: BMEW}
+      - {from: BME.SCL, to: E40, cable: BMEW}
+      - {from: RTC.VCC, to: BP44, cable: RTCW}
+      - {from: RTC.GND, to: BN45, cable: RTCW}
+      - {from: RTC.SDA, to: B46, cable: RTCW}
+      - {from: RTC.SCL, to: B40, cable: RTCW}
