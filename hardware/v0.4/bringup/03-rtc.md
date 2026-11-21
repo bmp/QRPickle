@@ -70,32 +70,39 @@ is a short.
 
 ## 3.5 Check the charging path is gone
 
-1. Power on: the CYD on USB, running `hwtest`.
-2. DC volts, black probe in the bottom − rail, red probe on the coin-cell holder's **+** contact (the
-   metal clip that presses on top of the cell), with no cell fitted: **below 0.1 V**.
+1. Power on (USB). Flash a fresh `hwtest`, so the clock starts close to the right time in 3.6:
+
+   ```bash
+   touch tools/hw_bringup/main.cpp && pio run -e hwtest -t upload
+   ```
+
+   (Without the `touch`, PlatformIO reuses the old build and its old time.)
+2. DC volts, black probe on the spare pin in BN55 (page 1, 1.5d), red probe on the coin-cell
+   holder's **+** contact (the metal clip that presses on top of the cell), with no cell fitted:
+   **below 0.1 V**.
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
    Anything between 0.1 and 2.5 V: stop and ask.
 4. Power off.
 
 ## 3.6 Coin cell
 
-Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away from the board**. Power on (USB).
-DC volts from the bottom − rail (black probe) to the holder's top clip (red): **2.9 to 3.3 V**.
+Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away
+from the board**. Power on (USB). At this power-on `hwtest` finds the clock's "time was lost" flag and
+sets it to the time of the build in 3.5. DC volts from the spare pin in BN55 (black probe) to the
+holder's top clip (red): **2.9 to 3.3 V**.
 
 ## 3.7 Test
 
-Power on, then run `pio device monitor`. Expected:
+Run `pio device monitor` (it restarts the CYD). Expected:
 
 ```
 HWTEST i2c_scan PASS found: 0x40 0x57 0x68 0x76
-HWTEST rtc PASS 2026-11-22 10:14:05 (time was lost: set to the build time Nov 22 2026 10:12:31) advanced 2 s in 2.1 s
+HWTEST rtc PASS 2026-11-22 10:18:05 advanced 2 s in 2.1 s
 ```
 
-0x68 is the clock, and 0x57 is a small memory chip on the same module. The "time was lost" note
-appears only once: `hwtest` then sets the clock to the moment it was built. Rebuild just before
-uploading to get it close: `touch tools/hw_bringup/main.cpp && pio run -e hwtest -t upload` (without
-the `touch`, PlatformIO reuses the old build and its old time). QRPickle sets the real time later.
-Runs after that show only the time.
+0x68 is the clock, and 0x57 is a small memory chip on the same module. The time is a few minutes
+after you ran the build in 3.5 (QRPickle sets the real time later). If the line says "time was lost"
+again, the coin cell isn't making contact.
 
 **If it fails:**
 - `rtc SKIP not on the bus`: check the SDA, SCL, VCC and GND jumpers.

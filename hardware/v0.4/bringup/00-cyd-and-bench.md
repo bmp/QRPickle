@@ -16,7 +16,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `breadboard.jpg` | The breadboard from above, ruler beside it | Already sent (2026-11-21) |
 | `CYD-front.jpg` | The CYD, screen side | Before 0.3 |
 | `CYD-back.jpg` | The CYD's back: P1, P3, CN1, USB and the card slot, labels readable | Before 0.3 |
-| `P1-cable.jpg` | The P1 cable after 0.5: two berg pins, two covered ends, the VIN/GND marks | After 0.5 |
+| `P1-cable.jpg` | The P1 cable after 0.4: two berg pins, two covered ends, the VIN/GND marks | After 0.4 |
 
 ## 0.1 Hold the board the right way up
 
@@ -72,15 +72,7 @@ Plug the USB meter between the computer and the CYD, running the normal QRPickle
 
 Expected: under 0.400 A in every row. First reading (2026-11-21, v0.3.1 dashboard): 5.07 V, 0.178 A.
 
-## 0.4 3.3 V on CN1
-
-CN1 is the 4-pin socket the BME280 plugs into. With the CYD running, put the multimeter on DC volts
-and touch the probes to the BME280's **VIN** (red probe) and **GND** (black probe) pins. Hold the
-probes steady: the pins are close together, and a slipped probe shorts the 3.3 V supply.
-
-Expected: 3.2 to 3.4 V.
-
-## 0.5 Prepare the P1 cable and find its wires
+## 0.4 Prepare the P1 cable and find its wires
 
 ![The CYD's sockets, seen from the back](../generated/bringup/cyd-sockets.svg)
 
@@ -99,15 +91,16 @@ the CYD's serial pins.
    over each joint. Cover the TX and RX ends, each separately ("covered end" in the README): don't cut them.
 5. Beep test: VIN pin to GND pin: silent.
 6. Push the VIN pin into hole J5 and the GND pin into hole J10: two strips that touch nothing else.
-   Plug the cable into P1, then the CYD's USB. DC volts (20 V range), red probe on J5's pin, black on J10's:
+   Push spare berg pins into F5 and F10 (the same strips). Plug the cable into P1, then the
+   CYD's USB. DC volts (20 V range), red probe on F5's pin, black on F10's:
    - **+4.6 to 5.3 V**: right. Note the reading.
    - **anything else** (0 V, about 3.3 V, a negative reading): **stop**. Unplug USB. The marks are on
-     the wrong wires (3.3 V means a TX or RX wire) or a contact is open. Start 0.5 again from step 1.
+     the wrong wires (3.3 V means a TX or RX wire) or a contact is open. Start 0.4 again from step 1.
 7. Unplug USB, then take the two pins out of the board.
 
 TX and RX stay unused: they are the CYD's USB serial lines, used for flashing and logs.
 
-## 0.6 Run the test firmware
+## 0.5 Run the test firmware
 
 The test firmware (`hwtest`) checks each module and prints one line per check: PASS, FAIL, or SKIP
 for a module that isn't fitted yet. Your settings survive it.
@@ -147,6 +140,5 @@ retry. `bme280 FAIL ... 0x58`: the module is a BMP280, which has no humidity sen
 |---|---|
 | Board's rails split after column 30 (yes/no) | |
 | CYD current table (0.3) | |
-| CN1 3.3 V | |
 | P1 VIN to GND on USB (V) | |
 | `hwtest` lines | |

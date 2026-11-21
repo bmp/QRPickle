@@ -125,12 +125,10 @@ class Outputs(unittest.TestCase):
 
     def test_hole_to_hole_wires_take_their_strips_net(self):
         st = db.state(self.bring, "b2-1-gps-power")
-        bridge = next(w for w in st["wires"] if (w["from"], w["to"]) == ("TP20", "J20"))
+        bridge = {"from": "TP25", "to": "J25", "bench": "test"}  # a link out of the 5 V rail
         self.assertEqual(db.wire_net(bridge, st["wires"], self.design, {}), "BUS5V")  # 5 V, not GND
         link = next(w for w in st["wires"] if (w["from"], w["to"]) == ("TN16", "BN34"))
         self.assertEqual(db.wire_net(link, st["wires"], self.design, {}), "GND")
-        svg = db.render_svg("b2-1-gps-power", st, self.design, self.bring)
-        self.assertIn(db.NET_STYLE["BUS5V"][0], svg)
 
     def test_unwired_pins_listed(self):
         st = db.state(self.bring, "b1-3-cyd")

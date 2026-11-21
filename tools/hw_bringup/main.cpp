@@ -9,6 +9,7 @@
 // settings (NVS) and LittleFS survive; flash the cyd build again afterwards.
 #include <Adafruit_BME280.h>
 #include <Arduino.h>
+#include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -154,8 +155,16 @@ static void pump_gps() {
             if (gps_line.indexOf("TXT") == 3) {
                 Serial.printf("HWTEST gps_txt %s\r\n", gps_line.c_str());
                 // Of the version lines, keep the chip and firmware ones (e.g. "HW UBX-M8030").
-                if ((gps_line.indexOf("HW ") > 0 || gps_line.indexOf("FWVER") > 0) && gps_version.length() < 200)
+                if ((gps_line.indexOf("HW ") > 0 || gps_line.indexOf("FWVER") > 0) && gps_version.length() < 200) {
                     gps_version += " " + gps_line.substring(gps_line.lastIndexOf(',') + 1, gps_line.indexOf('*'));
+                    // Kept in NVS (own namespace): opening the serial monitor resets the CYD but not the
+                    // GPS, which sends these lines only at its own power-up.
+                    Preferences prefs;
+                    if (prefs.begin("hwtest", false)) {
+                        prefs.putString("gpsver", gps_version);
+                        prefs.end();
+                    }
+                }
             }
             if (gps_line.indexOf("RMC") == 3) gps_fix = gps_line;
         } else if (gps_line.length()) {
@@ -179,12 +188,22 @@ static void check_gps() {
     String detail = String(gps_good) + " good / " + String(gps_bad) + " bad sentences";
     // RMC field 2 is the status: A = fix, V = no fix yet.
     if (gps_fix.length()) detail += gps_fix.indexOf(",A,") > 0 ? "; FIX: " + gps_fix : "; no fix yet";
-    bool m8 = gps_version.indexOf("M8") >= 0;
-    if (gps_version.length())
-        detail += String("; version:") + gps_version + (m8 ? " (an M8 chip)" : " (NOT an M8 chip)");
+    String version = gps_version, seen = "";
+    if (!version.length()) {
+        Preferences prefs;
+        if (prefs.begin("hwtest", true)) {
+            version = prefs.getString("gpsver", "");
+            prefs.end();
+        }
+        seen = " (saved at an earlier GPS power-up)";
+    }
+    bool m8 = version.indexOf("M8") >= 0;
+    if (version.length())
+        detail += String("; version:") + version + seen + (m8 ? " (an M8 chip)" : " (NOT an M8 chip)");
     else
-        detail += "; no version lines yet (they come only at GPS power-up: re-plug the GPS's VCC jumper)";
-    bool ok = gps_good > 0 && gps_bad <= gps_good / 10 && (gps_version.length() == 0 || m8);
+        detail += "; no version lines yet (sent only at GPS power-up: unplug the CYD's USB, plug it back in, "
+                  "then open the monitor)";
+    bool ok = gps_good > 0 && gps_bad <= gps_good / 10 && (version.length() == 0 || m8);
     report("gps", ok ? "PASS" : "FAIL", detail);
 }
 

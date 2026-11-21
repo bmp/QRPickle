@@ -550,7 +550,7 @@ def wiring_md(name, st, design, bring, sheets=()):
             wired.update(e for e in (w["from"], w["to"]) if not is_hole(e))
         loose = [f"{m}.{p}" for m, mm in st["modules"].items() for p in mm["pins"] if f"{m}.{p}" not in wired]
         if loose:
-            rows += ["", "Not connected at this step (cover bare cable ends, don't cut them): "
+            rows += ["", "Not used at this step (nothing goes on these pins yet): "
                      + ", ".join(f"`{p}`" for p in loose)]
     for v in st["variants"]:
         rows += ["", f"Bench variant `{v}`: {bring['variants'][v]['why']}."]

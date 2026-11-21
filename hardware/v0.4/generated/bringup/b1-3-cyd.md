@@ -24,6 +24,6 @@ Schematic, power: [b1-3-cyd-power.svg](b1-3-cyd-power.svg)
 | 7 | `CYD.P1.VIN` | hole **TP29** (5 V rail, left half) | P1C: 1.25 mm cable, berg pin on the end | 5 V bus | **new** |
 | 8 | `CYD.P1.GND` | hole **TN30** (GND rail, left half) | P1C: 1.25 mm cable, berg pin on the end | GND | **new** |
 
-Not connected at this step (cover bare cable ends, don't cut them): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.CN1.3V3`, `CYD.CN1.IO27`, `CYD.CN1.IO22`, `CYD.CN1.GND`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`
+Not used at this step (nothing goes on these pins yet): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.CN1.3V3`, `CYD.CN1.IO27`, `CYD.CN1.IO22`, `CYD.CN1.GND`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`
 
 Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.

@@ -984,14 +984,9 @@
 <text x="266" y="367" font-size="9" font-weight="bold" fill="#222222" opacity="0.3">TN16</text>
 <circle cx="476" cy="544" r="4.5" fill="none" stroke="#222222" stroke-width="2" opacity="0.3"/>
 <text x="482" y="559" font-size="9" font-weight="bold" fill="#222222" opacity="0.3">BN34</text>
-<path d="M852,680 C852,510 308,570 308,400" fill="none" stroke="#d62728" stroke-width="2.2" opacity="0.3"/>
-<circle cx="308" cy="400" r="4.5" fill="none" stroke="#d62728" stroke-width="2" opacity="0.3"/>
-<text x="314" y="394" font-size="9" font-weight="bold" fill="#d62728" opacity="0.3">H20</text>
-<path d="M308,340 C308,365 308,351 308,376" fill="none" stroke="#d62728" stroke-width="2.2" stroke-dasharray="6 4" opacity="0.3"/>
+<path d="M852,680 C852,510 308,510 308,340" fill="none" stroke="#d62728" stroke-width="2.2" opacity="0.3"/>
 <circle cx="308" cy="340" r="4.5" fill="none" stroke="#d62728" stroke-width="2" opacity="0.3"/>
 <text x="314" y="334" font-size="9" font-weight="bold" fill="#d62728" opacity="0.3">TP20</text>
-<circle cx="308" cy="376" r="4.5" fill="none" stroke="#d62728" stroke-width="2" opacity="0.3"/>
-<text x="314" y="370" font-size="9" font-weight="bold" fill="#d62728" opacity="0.3">J20</text>
 <path d="M930,680 C930,510 296,522 296,352" fill="none" stroke="#222222" stroke-width="2.2" opacity="0.3"/>
 <circle cx="296" cy="352" r="4.5" fill="none" stroke="#222222" stroke-width="2" opacity="0.3"/>
 <text x="302" y="367" font-size="9" font-weight="bold" fill="#222222" opacity="0.3">TN19</text>

@@ -106,8 +106,7 @@ steps:
     adds:
       modules: [GPS]
       wires:
-        - {from: GPS.VCC, to: H20, cable: GPSP}
-        - {from: TP20, to: J20, bench: "the GPS's power switch: lift this jumper's female end off J20's pin to restart the GPS", kind: "F-F jumper, berg pin in each hole (bench only)"}
+        - {from: GPS.VCC, to: TP20, cable: GPSP}
         - {from: GPS.GND, to: TN19, cable: GPSP}
         - {from: GPS.TX, to: H45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
 

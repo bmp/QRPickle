@@ -15,4 +15,4 @@ Schematic, power: [b1-1-charger-power.svg](b1-1-charger-power.svg)
 | 1 | `BAT.+` | `CHG.B+` | J1: JST-SM plug pair | battery + | **new** |
 | 2 | `BAT.-` | `CHG.B-` | J1: JST-SM plug pair | GND | **new** |
 
-Not connected at this step (cover bare cable ends, don't cut them): `CHG.OUT+`, `CHG.OUT-`
+Not used at this step (nothing goes on these pins yet): `CHG.OUT+`, `CHG.OUT-`

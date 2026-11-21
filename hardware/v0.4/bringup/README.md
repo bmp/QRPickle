@@ -43,20 +43,17 @@ Only these. If a step seems to need something else, stop and ask.
 - **Multimeter settings** (the MAS830L picks no range by itself): DC volts on the **20 V** range,
   resistance on **2k** (2000 Ω), the diode/beep setting for beep tests and diodes (it shows millivolts).
 - **Covered end:** a cable end not used: slide heat-shrink on so it sticks out 5 mm past the end,
-  pinch the open end shut while it's still hot (or fold the wire back first), so no metal shows.
+  pinch the open end shut with pliers while it's still hot (or fold the wire back first), so no metal shows.
 
 ## Safety
 
 - **LiPo battery:** never short its wires, never pierce or bend it, never charge it unattended or
   on anything that burns. If it swells, gets hot or smells, unplug it and put it outside on a
   non-flammable surface. The battery and the charger never go on the breadboard.
-- **One power source at a time:** while the CYD's USB cable is plugged in, the station switch stays
-  off. The only exception is a measured test at the end of page 1.
 - **Multimeter current socket:** after measuring current, move the red lead back to the V socket
   **before** you measure anything else. Left in the 10 A socket, it shorts whatever you touch.
 - **Power off before you change any wire:** station switch off, the CYD's USB unplugged, and J1
-  unplugged when you work near the battery or the charger. The one exception (2.4, restarting the
-  GPS) lifts an insulated jumper end and says so.
+  unplugged when you work near the battery or the charger. No step changes a wire with power on.
 - **Never USB and battery together:** don't plug the CYD's USB in while the station switch is on, and
   don't switch on while USB is plugged in. Battery power could flow back into the computer's USB port.
 - **Move the bench only unpowered:** USB and J1 unplugged; check every jumper is still seated before
@@ -67,6 +64,8 @@ Only these. If a step seems to need something else, stop and ask.
 - **Beep tests only on an unpowered circuit:** switch off, USB unplugged, J1 unplugged.
 - **Measure against a rail, not a neighbouring pin:** black probe in a − rail hole, red probe on the one
   pin you're measuring. A slipped probe between two pins can short them.
+- **Probe a spare berg pin, not a wire's pin:** a pin soldered to a wire has its top under heat-shrink.
+  To measure a strip or rail, push a spare berg pin into another hole of it and probe that.
 - **Label the rails** with tape in step 0.1 (5V, GND, 3V3, GND, and "unused" on the two empty halves),
   and before every power-on that uses both rails, check that the top + rail and the bottom + rail
   don't beep: 5 V on the 3.3 V rail destroys every I2C module.
