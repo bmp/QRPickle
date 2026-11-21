@@ -94,14 +94,14 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 
 1. **Find the switch's lugs with the beep test.** Button out (off): the pair that beeps is COM and
    NC. Button pressed in (latched): the pair that beeps now is COM and NO. COM is the lug in both
-   pairs. NC stays unused. A switch with only two lugs: they are COM and NO (beep only when pressed in).
+   pairs. NC stays unused: **sleeve it with heat-shrink** (it is live whenever the button is out). A switch with only two lugs: they are COM and NO (beep only when pressed in).
    Anything else: stop and ask.
 2. **J2**, battery unplugged: plug its two halves together and beep red to red, as for J1. Whatever
    the colours, call the wire that continues the socket half's red **the COM wire**, and the other
    **the ground wire**; tag them. Solder the half with **sockets** to the charger's OUT pads: red to
    **OUT+**, black to **OUT−**. Beep test OUT+ to OUT−: **silent**.
    **J2's pin half:** the COM wire to the switch's **COM** lug (leave the tip of the lug bare, so it
-   can be measured). The ground wire: solder a berg pin to its end (heat-shrink): it goes into the
+   can be measured; cap it with a short piece of heat-shrink, not shrunk, whenever you're not measuring). The ground wire: solder a berg pin to its end (heat-shrink): it goes into the
    top − rail.
 3. **D1:** the stripe end is the cathode (K). Solder the other leg (anode, A) to the switch's **NO** lug.
    Solder half of an F-F jumper (cut it in the middle) to the cathode, keeping the female end.
@@ -111,10 +111,11 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
    (millivolts). Swapped round: "1" or OL. A reading the other way round means D1 is soldered
    backwards: fix it now. Take the spare pin out.
 5. Battery unplugged, switch off: put a berg pin in **TP26** and push D1's jumper onto it. Push the
-   ground wire's pin into **TN22**. Push a spare berg pin into TN25 and one into TP24, to measure on.
-6. Beep test: top + rail to top − rail: **silent**.
+   ground wire's pin into **TN22**. Push a spare berg pin into TN12 and one into TP24, to measure on
+   (12 columns apart, so a slipped probe can't bridge them).
+6. Beep test: TP24's spare pin to TN12's: **silent**.
 7. **First power, and set 5.4 V.** Switch **off**. Plug J1 and J2. DC volts (20 V range): black
-   probe on the spare pin in TN25, red probe on the bare tip of the switch's **COM** lug (that's the
+   probe on the spare pin in TN12, red probe on the bare tip of the switch's **COM** lug (that's the
    charger's OUT+). Away from the charger's pads, a slipped probe can't short anything.
    - A negative reading: **unplug J1 at once**. J2's wires are crossed.
    - Turn the trimmer slowly until it reads **5.40 V** (5.37 to 5.40 is fine). It may take many
@@ -125,7 +126,7 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 8. Wait 2 minutes and read it again. If it fell to the battery's voltage (about 4 V) or to 0 V, the
    charger switches itself off when nothing draws current: note how long it took (step 1.4d tests it
    with the CYD), and wake it again before step 9.
-9. Switch **on**. DC volts, red probe on the spare pin in TP24, black on TN25's: **+5.0 to 5.4 V**
+9. Switch **on**. DC volts, red probe on the spare pin in TP24, black on TN12's: **+5.0 to 5.4 V**
    (the diode drops little with nothing connected). Anything else: switch off and stop. (About 4 V or
    0 V: the charger switched itself off, see step 8.)
 10. Switch off.
@@ -137,7 +138,9 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
     watch, on a surface that doesn't burn, until the pack reads 3.9 V or more (unplug the phone charger, then
     J1, and measure at the battery's plug as in 1.1).
 
-Re-measure at COM at the start of **every** session: the trimmer moves when it's bumped.
+Re-measure at COM at the start of **every** session that uses the battery: the trimmer moves when
+it's bumped. Switch **off**, USB unplugged, J1 plugged; measure as in step 7; above 5.4 V, turn it
+back before switching on.
 
 ## 1.4 The battery feeds the CYD
 
@@ -153,12 +156,13 @@ Wiring table, every wire: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
 
 1. The CYD runs the normal dashboard firmware (page 0, step 0.5.4), so you can see it working.
 2. **Unplug the CYD's USB cable.** Switch off.
-3. **Polarity against the CYD** (unpowered): plug the P1 cable into P1. Beep test from its **GND**
+3. **Polarity against the CYD** (unpowered): plug the cable flagged **P1** into the socket printed
+   **P1** (P3 takes the same plug: check the print every time). Beep test from its **GND**
    pin to the BME280's GND pin: **beep**. From its **VIN** pin to the BME280's GND pin: **no steady
    beep** (a short chirp is the CYD's capacitors charging). Unplug the cable from P1.
 4. Pins into the board, cable **not** in P1 yet: VIN pin into **TP29**, GND pin into **TN30**.
-5. Switch on. DC volts, red probe on the spare pin in TP24, black on TN25's: **+5.0 to 5.4 V**. Switch off.
-6. Plug the cable into P1.
+5. Switch on. DC volts, red probe on the spare pin in TP24, black on TN12's: **+5.0 to 5.4 V**. Switch off.
+6. Plug the P1 cable into the socket printed **P1**.
 
 ### b. First power
 
@@ -167,7 +171,7 @@ off at once and note what you saw.
 
 ### c. Under load
 
-Set the backlight to full and let WiFi connect. DC volts across the spare pins in TP24 and TN25 (the rail feeding the CYD):
+Set the backlight to full and let WiFi connect. DC volts across the spare pins in TP24 and TN12 (the rail feeding the CYD):
 **4.6 to 5.3 V** (the design expects about 4.8 V). Leave it running for 10 minutes. Then check:
 
 - It didn't restart: in the web console, **System Info** uptime is over 10 minutes.
@@ -232,6 +236,8 @@ Switch off, USB unplugged.
    its four ends** with the BME280 pin it sits on (VIN, GND, SCL, SDA). Then unplug it, push four
    berg pins into **BP52, BN53, A46, A40** and put the ends on them by those tags:
    VIN → BP52 (3.3 V), GND → BN53, SDA → A46, SCL → A40.
+   Also push spare berg pins, to measure on, into D40 and D46 (the SCL and SDA strips) and
+   into BP55 and BN48 (3.3 V and GND, 7 columns apart).
 2. BME280, four M-F jumpers (female end on the module): VIN → **BP57**, GND → **BN58**, SDA → **E46**,
    SCL → **E40**.
 3. INA219, four M-F jumpers: VCC → **BP36**, GND → **BN37**, SDA → **C46**, SCL → **C40**.
@@ -242,15 +248,15 @@ Switch off, USB unplugged.
 
 | Probe on | Probe on | Expected |
 |---|---|---|
-| Bottom + rail, right half | Bottom − rail | silent (3.3 V not shorted) |
-| Top + rail | Top − rail | silent |
-| **Top + rail** | **Bottom + rail** | **silent (5 V and 3.3 V apart)** |
-| INA219's VCC pin | Bottom + rail | beep (on 3.3 V) |
-| INA219's VCC pin | Top + rail | **silent** (not on 5 V) |
-| BME280's VIN pin | Bottom + rail | beep |
-| BME280's VIN pin | Top + rail | **silent** |
-| Column 46 | Column 40 | silent (SDA and SCL apart) |
-| Top − rail | Bottom − rail | beep (the ground link) |
+| BP55's spare pin | BN48's spare pin | silent (3.3 V not shorted) |
+| TP24's spare pin | TN12's spare pin | silent |
+| **TP24's spare pin** | **BP55's spare pin** | **silent (5 V and 3.3 V apart)** |
+| INA219's VCC pin (its solder joint) | BP55's spare pin | beep (on 3.3 V) |
+| INA219's VCC pin (its solder joint) | TP24's spare pin | **silent** (not on 5 V) |
+| BME280's VIN pin (its solder joint) | BP55's spare pin | beep |
+| BME280's VIN pin (its solder joint) | TP24's spare pin | **silent** |
+| D46's spare pin | D40's spare pin | silent (SDA and SCL apart) |
+| TN12's spare pin | BN48's spare pin | beep (the ground link) |
 
 "Silent" with the CYD connected can start with a short chirp: that's its capacitors charging. A steady
 beep is a short.
@@ -267,11 +273,11 @@ beep is a short.
    HWTEST ina219 PASS 3.912 V (LiPo 3.0-4.25 V)
    ```
 
-3. DC volts, black probe on the spare pin in TN25 (the charger's B− and OUT− are joined), red probe
+3. DC volts, black probe on the spare pin in TN12 (the charger's B− and OUT− are joined), red probe
    on the INA219's **VIN+** pin (free: its shunt joins it to VIN−, which R2 feeds): it must agree with
    the `ina219` line to within **0.05 V**. Probe there, not on the charger's pads: B+ and B− sit side
    by side, and a slip between them shorts the battery.
-4. The 3.3 V rail: push spare berg pins into BP55 and BN55; DC volts across them: **3.2 to 3.4 V**.
+4. The 3.3 V rail: DC volts from BN48's spare pin (black) to BP55's (red): **3.2 to 3.4 V**.
 
 **If it fails:**
 - `ina219 SKIP`: check the INA219's SDA, SCL, VCC and GND jumpers, and that its A0/A1 pads are open.

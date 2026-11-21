@@ -129,7 +129,8 @@ def rtc():
          _r(30, 40, 44, 34, "#222", rx=2), _t(52, 61, "DS3231", 8, colour="#fff"),
          _r(108, 70, 12, 7, "#111", rx=0),
          '<circle cx="114" cy="73" r="11" fill="none" stroke="#ff5252" stroke-width="2"/>',
-         _t(114, 96, "201: remove (3.2)", 7, colour="#fff"), _t(52, 100, "ZS-042", 8, colour="#fff")]
+         _t(114, 92, "201: remove (3.2), position varies", 7, colour="#fff"), _t(52, 100, "ZS-042", 8, colour="#fff"),
+         _note(150, 106, "cell holder: usually on the underside")]
     hb, pins = _header(names, 16, 0, 26)
     return Art(240, 110, "".join(b + hb), pins)
 

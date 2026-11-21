@@ -10,8 +10,10 @@
 <rect x="219.3131949090452" y="331.8868050909548" width="75.60000000000001" height="13" rx="3" fill="#fff" stroke="#ff7f0e" opacity="0.95"/>
 <text x="257.1131949090452" y="341.8868050909548" font-size="8.5" text-anchor="middle">WSW: soldered</text>
 <line x1="120" y1="254" x2="120" y2="364" stroke="#ff7f0e" stroke-width="4"/>
-<text x="126" y="382" font-size="11" text-anchor="middle">J2&#x27;s red wire (from the charger&#x27;s</text>
-<text x="126" y="395" font-size="11" text-anchor="middle">OUT+), soldered to COM</text>
+<text x="126" y="382" font-size="11" text-anchor="middle">J2&#x27;s COM wire (the one that</text>
+<text x="126" y="395" font-size="11" text-anchor="middle">continues the charger&#x27;s OUT+),</text>
+<text x="126" y="408" font-size="11" text-anchor="middle">soldered to COM; tip left bare to</text>
+<text x="126" y="421" font-size="11" text-anchor="middle">measure, capped otherwise</text>
 <line x1="660" y1="290" x2="730" y2="290" stroke="#d62728" stroke-width="4"/>
 <text x="736" y="294" font-size="11" text-anchor="start">half an F-F jumper, soldered on;</text>
 <text x="736" y="307" font-size="11" text-anchor="start">its female end goes on a berg pin</text>

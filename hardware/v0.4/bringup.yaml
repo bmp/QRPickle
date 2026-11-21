@@ -147,5 +147,5 @@ figures:
     wires:
       - {from: SW1.NO, to: D1.A, cable: WSW}
     callouts:
-      - {pin: SW1.COM, length: 110, text: "J2's red wire (from the charger's OUT+), soldered to COM"}
+      - {pin: SW1.COM, length: 110, text: "J2's COM wire (the one that continues the charger's OUT+), soldered to COM; tip left bare to measure, capped otherwise"}
       - {pin: D1.K, text: "half an F-F jumper, soldered on; its female end goes on a berg pin in TP26 (5 V rail)"}

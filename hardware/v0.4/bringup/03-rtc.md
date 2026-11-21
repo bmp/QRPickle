@@ -16,9 +16,9 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 | File | What | When |
 |---|---|---|
-| `RTC-front-before.jpg` | The clock module (RTC), the side with the coin-cell holder, before 3.2 | Before 3.2 |
-| `RTC-front-after.jpg` | The same side after the resistor came off | After 3.2 |
-| `RTC-back.jpg` | The other side | 3.3 |
+| `RTC-front-before.jpg` | The clock module (RTC), the side with the big chip, before 3.2 | Before 3.2 |
+| `RTC-back.jpg` | The other side (usually the coin-cell holder) | Before 3.2 |
+| `RTC-front-after.jpg` | The chip side after the part came off | After 3.2 |
 | `b3-rtc.jpg` | The bench after 3.7 | After 3.7 |
 
 ## 3.1 Look at the chip
@@ -28,8 +28,10 @@ accurate (it still works: note it). Anything else: stop, it's a return.
 
 ## 3.2 Remove the charging resistor
 
-Next to the coin-cell holder is a tiny resistor marked **201** (200 Ω), with a small diode beside it.
-**Not sure which part it is? Send a photo first.**
+On the usual ZS-042 board the coin-cell holder is on the **underside**, and the charging parts are
+on the **chip side, near the 6-pin header**: a tiny resistor marked **201** (200 Ω) with a small diode
+beside it. Boards differ, and the drawing in this guide is only a stand-in: **send both photos and
+wait for the part to be confirmed before you remove anything.**
 
 1. Flux on the resistor.
 2. Put a blob of solder across the whole part so both ends melt together, then slide it off with
@@ -59,13 +61,13 @@ Schematic, signals:
 
 Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
-Power off: CYD USB unplugged, station switch off. No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
+Power off: CYD USB unplugged, station switch off, J1 unplugged (this page runs on USB). No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
 **BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. The INA219 and the GPS can stay where
 they are.
 
-Beep tests: bottom + rail (right half) to bottom − rail: silent. Column 46 to column 40: silent. Top
-+ rail to bottom + rail: **silent** (5 V and 3.3 V apart). The clock's VCC pin to the bottom + rail:
-beep; to the top + rail: **silent** (not on 5 V). A short chirp is the CYD's capacitors; a steady beep
+Beep tests: BP55's spare pin to BN48's: silent. D46's spare pin to D40's: silent. TP24's spare pin
+to BP55's: **silent** (5 V and 3.3 V apart). The clock's VCC pin (its solder joint) to BP55's spare
+pin: beep; to TP24's: **silent** (not on 5 V). A short chirp is the CYD's capacitors; a steady beep
 is a short.
 
 ## 3.5 Check the charging path is gone
@@ -77,18 +79,18 @@ is a short.
    ```
 
    (Without the `touch`, PlatformIO reuses the old build and its old time.)
-2. DC volts, black probe on the spare pin in BN55 (page 1, 1.5d), red probe on the coin-cell
+2. DC volts, black probe on the spare pin in BN48 (page 1, 1.5d), red probe on the coin-cell
    holder's **+** contact (the metal clip that presses on top of the cell), with no cell fitted:
-   **below 0.1 V**.
+   **below 0.5 V** (with no cell the pin floats, so a few hundred millivolts is normal).
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
-   Anything between 0.1 and 2.5 V: stop and ask.
+   Anything between 0.5 and 2.5 V: stop and ask.
 4. Power off.
 
 ## 3.6 Coin cell
 
 Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away
 from the board**. Power on (USB). At this power-on `hwtest` finds the clock's "time was lost" flag and
-sets it to the time of the build in 3.5. DC volts from the spare pin in BN55 (black probe) to the
+sets it to the time of the build in 3.5. DC volts from the spare pin in BN48 (black probe) to the
 holder's top clip (red): **2.9 to 3.3 V**.
 
 ## 3.7 Test

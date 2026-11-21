@@ -12,7 +12,7 @@ and wiring tables in this guide are drawn from [`../bringup.yaml`](../bringup.ya
 |---|---|---|
 | [0. The CYD and the bench](00-cyd-and-bench.md) | Learn the breadboard, measure the CYD, prepare the P1 cable, run the test firmware | You have the CYD's readings and `bme280 PASS` |
 | [1. Power](01-power.md) | Battery, charger, switch and diode, the CYD on the battery, the INA219 battery level | The CYD runs on the battery and `ina219 PASS` |
-| [2. GPS](02-gps.md) | Check the regulator and TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` names an M8 chip; a fix |
+| [2. GPS](02-gps.md) | Check the regulator and TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
 | [3. Real-time clock](03-rtc.md) | Remove the charging resistor, check it's gone, fit the coin cell | `rtc PASS`; keeps time with the power off |
 | 4. microSD card | (to come) | |
 
@@ -65,7 +65,14 @@ Only these. If a step seems to need something else, stop and ask.
 - **Measure against a rail, not a neighbouring pin:** black probe in a − rail hole, red probe on the one
   pin you're measuring. A slipped probe between two pins can short them.
 - **Probe a spare berg pin, not a wire's pin:** a pin soldered to a wire has its top under heat-shrink.
-  To measure a strip or rail, push a spare berg pin into another hole of it and probe that.
+  To measure a strip or rail, push a spare berg pin into another hole of it and probe that. The two
+  pins of a measuring pair sit **at least 5 columns apart**, never side by side on neighbouring rails.
+- **Beep tests on a module pin with a jumper on it:** touch the probe to the pin's solder joint on the
+  underside of the module.
+- **Label the cables:** tape flags "P1" and "P3" on the two 1.25 mm cables, and read the socket's
+  printed label before every plug-in. The plugs fit each other's sockets, and 5 V in P3 destroys IO21.
+- **J1 only when the battery is needed:** unplug J1 whenever a step doesn't use the battery (pages 2
+  and 3 run on USB). If the station button gets pressed while USB is in: unplug USB at once.
 - **Label the rails** with tape in step 0.1 (5V, GND, 3V3, GND, and "unused" on the two empty halves),
   and before every power-on that uses both rails, check that the top + rail and the bottom + rail
   don't beep: 5 V on the 3.3 V rail destroys every I2C module.
