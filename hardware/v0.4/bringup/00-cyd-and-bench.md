@@ -3,7 +3,8 @@
 Before any module: learn how the breadboard is joined inside, measure what the CYD draws, prepare
 the cable that will feed it from the battery, and run the test firmware once.
 
-You need: the CYD and its USB cable, the USB meter, the multimeter, the breadboard, a few berg pins,
+You need: the CYD and its USB cable, the USB meter, the multimeter, the breadboard, a few berg pins (single pins snapped off
+the 2.54 mm male header strip, also called a pin header),
 the 1.25 mm 4-pin cable for P1 (the CYD's power socket), heat-shrink, the microSD card.
 
 ## 0.1 Hold the board the right way up

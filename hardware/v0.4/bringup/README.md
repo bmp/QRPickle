@@ -35,8 +35,10 @@ Only these. If a step seems to need something else, stop and ask.
   Touch the two probes to two points: a beep means they're joined.
 - **Rail:** the long rows along the board's edges, marked + (red) and − (blue).
 - **Strip:** five holes in one column (A-E, or F-J) that are joined inside the board.
-- **Berg pin:** one pin snapped off the 2.54 mm header strip. Push it into a hole to give a jumper's
-  female end something to plug onto.
+- **Berg pin:** one pin snapped off a 2.54 mm male header strip: the black plastic strip of 40 pins
+  (sold in India as a "berg strip", elsewhere as a "pin header"). Snap off as many as you need. Soldered
+  onto a module, they let jumpers plug on; pushed loose into a hole, one gives a jumper's female end or
+  a multimeter probe something to hold.
 - **M-F jumper:** a jumper wire with a pin (male) at one end and a socket (female) at the other.
 
 ## Safety
