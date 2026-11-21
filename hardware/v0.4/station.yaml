@@ -213,8 +213,11 @@ modules:
     load_ma: {typ: 250, max: 400, source: "assumed: ESP32 WiFi + backlight; to be measured with the USB meter (Phase 0)"}
     i2c_bus: {sda: CN1.IO27, scl: CN1.IO22, level_v: 3.3}
     sd_slot: {cs: 5, sck: 18, miso: 19, mosi: 23, source: "CYD schematic (witnessmenow ESP32-Cheap-Yellow-Display PINS.md): microSD on VSPI"}
+    note: "First reading 2026-11-21 (USB meter): 5.07 V, 0.178 A, 0.9 W running the v0.3.1 dashboard"
     arrival:
       - "USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)"
+      - "USB only: P1 VIN to P1 GND reads ~5 V (multimeter on the P1 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB"
+      - "On the battery at full backlight with WiFi: VIN at P1 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)"
 
   BAT:
     part: BAT
@@ -228,7 +231,8 @@ modules:
       - "Protection board visible under the tape at the wire end (else fit a 1S protection board before use)"
       - "Swap the JST-PH plug for a JST-SM half (J1): cut and insulate one wire at a time, never both together"
       - "CYD at full backlight with WiFi for 10 minutes on the battery: no cut-out, pack not warm (protection board's current limit unknown)"
-      - "Capacity on a full discharge with the USB meter (replaces the assumed 2500 mAh)"
+      - "Capacity estimate: the mAh the USB meter counts while charging a flat pack through CHG's USB-C (includes charger losses); confirmed by the runtime measured with the v0.4 battery level"
+      - "Its JST-SM half is the one whose contacts are shrouded (no exposed live metal on the pack)"
 
   CHG:
     part: CHG
@@ -246,7 +250,10 @@ modules:
       - "Before connecting anything: set OUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1"
       - "Under load (CYD running, full backlight): OUT+ stays >= 5.2 V (replaces the assumed sag)"
       - "Continuity B- to OUT- (the INA219 tap and the joined grounds assume it)"
-      - "Efficiency: battery-side and output-side power with the USB meter (replaces the assumed 0.85)"
+      - "Efficiency: battery-side and output-side current with the multimeter in series on the 10 A range, volts at each side (replaces the assumed 0.85); red lead back to V afterwards"
+      - "OUT+ re-measured at the start of every session (the trimmer moves when bumped)"
+      - "Low load: CYD with the screen asleep for 5 minutes, the output doesn't switch off"
+      - "Charging while running: plug a charger into CHG's USB-C with the CYD on the battery; the CYD doesn't restart (else: charge with the station off)"
 
   SW1:
     part: SWITCH

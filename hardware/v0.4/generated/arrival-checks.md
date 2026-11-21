@@ -4,15 +4,21 @@
 Checks on the real parts that no simulation can make. Do them in build order.
 
 - [ ] **Module CYD:** USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)
+- [ ] **Module CYD:** USB only: P1 VIN to P1 GND reads ~5 V (multimeter on the P1 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB
+- [ ] **Module CYD:** On the battery at full backlight with WiFi: VIN at P1 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)
 - [ ] **Module BAT:** 3.6-4.2 V across the leads on arrival, pack not swollen
 - [ ] **Module BAT:** Protection board visible under the tape at the wire end (else fit a 1S protection board before use)
 - [ ] **Module BAT:** Swap the JST-PH plug for a JST-SM half (J1): cut and insulate one wire at a time, never both together
 - [ ] **Module BAT:** CYD at full backlight with WiFi for 10 minutes on the battery: no cut-out, pack not warm (protection board's current limit unknown)
-- [ ] **Module BAT:** Capacity on a full discharge with the USB meter (replaces the assumed 2500 mAh)
+- [ ] **Module BAT:** Capacity estimate: the mAh the USB meter counts while charging a flat pack through CHG's USB-C (includes charger losses); confirmed by the runtime measured with the v0.4 battery level
+- [ ] **Module BAT:** Its JST-SM half is the one whose contacts are shrouded (no exposed live metal on the pack)
 - [ ] **Module CHG:** Before connecting anything: set OUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1
 - [ ] **Module CHG:** Under load (CYD running, full backlight): OUT+ stays >= 5.2 V (replaces the assumed sag)
 - [ ] **Module CHG:** Continuity B- to OUT- (the INA219 tap and the joined grounds assume it)
-- [ ] **Module CHG:** Efficiency: battery-side and output-side power with the USB meter (replaces the assumed 0.85)
+- [ ] **Module CHG:** Efficiency: battery-side and output-side current with the multimeter in series on the 10 A range, volts at each side (replaces the assumed 0.85); red lead back to V afterwards
+- [ ] **Module CHG:** OUT+ re-measured at the start of every session (the trimmer moves when bumped)
+- [ ] **Module CHG:** Low load: CYD with the screen asleep for 5 minutes, the output doesn't switch off
+- [ ] **Module CHG:** Charging while running: plug a charger into CHG's USB-C with the CYD on the battery; the CYD doesn't restart (else: charge with the station off)
 - [ ] **Module SW1:** With the station on for 10 minutes the switch is not warm
 - [ ] **Module L1:** Voltage across L1 with the CYD at full backlight <= 0.04 V (confirms its resistance, ~0.065 Ohm)
 - [ ] **Module C1:** Polarity: the stripe (-) to OUT-
