@@ -109,5 +109,23 @@ class Outputs(unittest.TestCase):
         self.assertIn("CYD.P1.TX", md)  # listed as not connected
 
 
+class GuidePages(unittest.TestCase):
+    """The hand-written pages repeat hole names and link the pictures: they must match bringup.yaml."""
+
+    def test_holes_and_links_match(self):
+        import re
+        _, bring = load()
+        holes = {e for st in bring["steps"].values() for w in st.get("wires") or []
+                 for e in (w["from"], w["to"]) if db.is_hole(e)}
+        pages = os.path.join(HW, "bringup")
+        for name in sorted(os.listdir(pages)):
+            text = open(os.path.join(pages, name), encoding="utf-8").read()
+            for h in re.findall(r"\*\*((?:TP|TN|BP|BN|[A-J])\d+)\*\*", text):
+                self.assertIn(h, holes, f"{name}: hole {h} isn't wired in bringup.yaml")
+            for link in re.findall(r"\]\(([^)#]+)\)", text):
+                if "://" not in link:
+                    self.assertTrue(os.path.exists(os.path.join(pages, link)), f"{name}: broken link {link}")
+
+
 if __name__ == "__main__":
     unittest.main()
