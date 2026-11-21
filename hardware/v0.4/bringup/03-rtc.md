@@ -10,6 +10,17 @@ the coin cell goes in.
 You need: the DS3231 module, a CR2032, header pins, M-F jumpers, flux, the iron, tweezers, desoldering
 wick, a magnifier, the multimeter.
 
+## Photos needed
+
+Send these as you go (how: [README](README.md#photos)). They replace the drawings of these parts.
+
+| File | What | When |
+|---|---|---|
+| `RTC-front-before.jpg` | The clock module (RTC), the side with the coin-cell holder, before 3.2 | Before 3.2 |
+| `RTC-front-after.jpg` | The same side after the resistor came off | After 3.2 |
+| `RTC-back.jpg` | The other side | 3.3 |
+| `b3-rtc.jpg` | The bench after 3.7 | After 3.7 |
+
 ## 3.1 Look at the chip
 
 With the magnifier, read the large chip: **DS3231SN** is the accurate one. **DS3231M** is less
@@ -28,7 +39,6 @@ Next to the coin-cell holder is a tiny resistor marked **201** (200 Ω), with a 
 
 If the resistor won't come off cleanly, removing the diode does the same job. Step 3.5 checks it either way.
 
-**Photo:** the module from above, before and after.
 
 ## 3.3 Pins
 
@@ -38,7 +48,16 @@ each pin to its pad: beep. Each pin to its neighbour: silent. The 4-pin side sta
 ## 3.4 Wire it
 
 ![DS3231 real-time clock on the I2C rows](../generated/bringup/b3-rtc.svg)
-Wiring table: [b3-rtc](../generated/bringup/b3-rtc.md)
+
+Schematic, power:
+
+![DS3231 real-time clock on the I2C rows: power schematic](../generated/bringup/b3-rtc-power.svg)
+
+Schematic, signals:
+
+![DS3231 real-time clock on the I2C rows: signals schematic](../generated/bringup/b3-rtc-signals.svg)
+
+Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
 Power off. No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
 **BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. The INA219 and the GPS can stay where

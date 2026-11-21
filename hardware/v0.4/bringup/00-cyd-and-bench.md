@@ -7,6 +7,17 @@ You need: the CYD and its USB cable, the USB meter, the multimeter, the breadboa
 the 2.54 mm male header strip, also called a pin header),
 the 1.25 mm 4-pin cable for P1 (the CYD's power socket), heat-shrink, the microSD card.
 
+## Photos needed
+
+Send these as you go (how: [README](README.md#photos)). They replace the drawings of these parts.
+
+| File | What | When |
+|---|---|---|
+| `breadboard.jpg` | The breadboard from above, ruler beside it | Already sent (2026-11-21) |
+| `CYD-front.jpg` | The CYD, screen side | Before 0.3 |
+| `CYD-back.jpg` | The CYD's back: P1, P3, CN1, USB and the card slot, labels readable | Before 0.3 |
+| `P1-cable.jpg` | The P1 cable after 0.5: two berg pins, two covered ends, the VIN/GND marks | After 0.5 |
+
 ## 0.1 Hold the board the right way up
 
 ![How the breadboard is connected](../generated/bringup/b0-board.svg)
@@ -56,7 +67,11 @@ Expected: 3.2 to 3.4 V.
 
 ## 0.5 Prepare the P1 cable and find its wires
 
-P1 is the CYD's 4-pin power socket, labelled **VIN, TX, RX, GND** on the board. Its cable has bare ends.
+![The CYD's sockets, seen from the back](../generated/bringup/cyd-sockets.svg)
+
+P1 is the CYD's 4-pin power socket on its left edge (seen from the back), labelled **VIN, TX, RX,
+GND** from the top. Its cable has bare ends. The measurements below confirm which wire is which:
+don't go by colour.
 
 1. Plug the cable into P1.
 2. With the CYD on USB, put the multimeter on DC volts and try pairs of bare ends (don't let them
@@ -101,11 +116,6 @@ for a module that isn't fitted yet. Your settings survive it.
 
 **If it fails:** `sd SKIP` with a card in: the card isn't FAT32. Format it FAT32 on the computer and
 retry. `bme280 FAIL ... 0x58`: the module is a BMP280, which has no humidity sensor.
-
-## 0.7 Photos
-
-- The CYD, from directly above, both sides, with a ruler beside it.
-- The P1 cable with its two pins and the covered ends.
 
 ## Readings to record
 

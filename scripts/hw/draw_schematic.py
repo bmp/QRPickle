@@ -4,6 +4,10 @@ The layout (where each part sits) is written here; the wires are not: every wire
 diagram (station.yaml `diagrams`) is drawn from the YAML between the two pins it joins, labelled with
 its cable ID. `draw(design, name)` returns the SVG and the set of wires it drew, and the tests check
 that set equals the YAML's, so the picture can't leave out or invent a connection.
+
+`draw(design, name, present)` draws one bring-up step (scripts/hw/draw_bringup.py): parts and
+cables not on the bench yet are grey, and the bench variant `no_filter` adds the link that stands in
+for L1. Every sheet ends with a legend of its parts (station.yaml `title` and `role`).
 """
 import re
 
@@ -18,6 +22,7 @@ NET_COLOUR = {"GND": "black", "VBAT": "#c00000", "VBOOST": "#c00000", "BUS5V": "
 TYPE_COLOUR = {"i2c_sda": "#0050c0", "i2c_scl": "#a08000", "uart_tx": "#008000"}
 
 SHORT = {"RTC": "DS3231 clock (ZS-042)", "BME": "BME280 sensor", "INA": "INA219 battery level"}
+GREY = "#c4c4c4"
 
 # Pin order on the I2C modules' top side, matching the rails from top to bottom.
 RAIL_ORDER = ("power_in", "i2c_sda", "i2c_scl", "ground")
@@ -43,9 +48,10 @@ def _colour(design, pin):
 class Sheet:
     """A drawing plus the anchor point of every YAML pin placed on it."""
 
-    def __init__(self, design, diagram):
+    def __init__(self, design, diagram, present=None):
         self.d = design
         self.diagram = diagram
+        self.present = present  # None (the full design) or (modules, cables, variants) on the bench
         self.draw = schemdraw.Drawing(show=False)
         self.draw.config(unit=2.5, fontsize=10, lw=1.4)
         self.at = {}       # "MOD.PIN" -> (x, y)
@@ -55,6 +61,12 @@ class Sheet:
     def add(self, e):
         self.draw.add(e)
         return e
+
+    def has(self, mid):
+        return self.present is None or mid in self.present[0] or mid in ("BUSP", "BUSI")
+
+    def has_cable(self, cid):
+        return self.present is None or cid in self.present[1]
 
     def box(self, mid, x, y, left=(), right=(), top=(), bottom=(), label=None, w=None, anchor="center",
             pinspacing=0.9):
@@ -74,7 +86,8 @@ class Sheet:
         if w:
             kw["size"] = w
         # theta(0): an element otherwise takes the drawing's last direction (e.g. "up" after the battery).
-        ic = self.add(elm.Ic(**kw).theta(0).at((x, y)).anchor(_safe(anchor) if anchor != "center" else "center"))
+        ic = elm.Ic(**kw).theta(0).at((x, y)).anchor(_safe(anchor) if anchor != "center" else "center")
+        ic = self.add(ic if self.has(mid) else ic.color(GREY))
         for n in (*left, *right, *top, *bottom):
             self.at[f"{mid}.{n}"] = ic.absanchors[_safe(n)]
         return ic
@@ -83,7 +96,7 @@ class Sheet:
         """A two-terminal part (battery, switch, diode, resistor): pins[0] at start, pins[1] at end."""
         e = getattr(element.at(start), direction)().length(length)
         e = e.label(label or mid, fontsize=9)
-        e = self.add(e)
+        e = self.add(e if self.has(mid) else e.color(GREY))
         self.at[f"{mid}.{pins[0]}"] = e.absanchors["start"]
         self.at[f"{mid}.{pins[1]}"] = e.absanchors["end"]
         return e
@@ -97,15 +110,32 @@ class Sheet:
 
     def wire(self, a, b, cable, shape="-|", dot_b=False, label=True):
         """One YAML wire from pin a to pin b."""
-        w = elm.Wire(shape).at(self.at[a]).to(self.at[b]).color(_colour(self.d, a))
+        on = self.has_cable(cable)
+        w = elm.Wire(shape).at(self.at[a]).to(self.at[b]).color(_colour(self.d, a) if on else GREY)
         if label:
-            w = w.label(cable, fontsize=8, color="#555555", loc="bottom")
+            w = w.label(cable, fontsize=8, color="#555555" if on else GREY, loc="bottom")
         self.add(w)
         if dot_b:
             self.add(elm.Dot(radius=0.08).at(self.at[b]))
         self.drawn.add((a, b, cable))
 
+    def legend(self):
+        """A list of the parts on this sheet under the drawing."""
+        mids = sorted({k.split(".", 1)[0] for k in self.at} & set(self.d.modules))
+        lines = ["Parts:"]
+        for mid in mids:
+            m = self.d.modules[mid]
+            mark = "" if self.has(mid) else "  [grey: not on the bench yet]"
+            lines.append(f"{mid}: {m.get('title', mid)} - {m.get('role', '')}{mark}")
+        if self.present is not None:
+            lines.append("Grey wires: not fitted yet. "
+                         "BUSP = breadboard top rails, BUSI = bottom rails + columns 40/46.")
+        bb = self.draw.get_bbox()
+        self.add(elm.Label().at((bb.xmin, bb.ymin - 0.6)).label("\n".join(lines), fontsize=9, halign="left",
+                                                                 valign="top"))
+
     def svg(self):
+        self.legend()
         data = self.draw.get_imagedata("svg")
         return data.decode() if isinstance(data, bytes) else data
 
@@ -115,8 +145,8 @@ def _yaml_wires(design, diagram):
             for a, b in design.cables[cid]["wires"]}
 
 
-def power(design):
-    s = Sheet(design, "power")
+def power(design, present=None):
+    s = Sheet(design, "power", present)
     # Battery on the left, + at the top; the charge module beside it.
     s.two_pin("BAT", elm.Battery(), (0, 0), "up", ["-", "+"], length=3, label="BAT LiPo\n3.0-4.2 V\n+ top")
     s.box("CHG", 5.5, 1.5, left=["B-", "B+"], right=["OUT-", "OUT+"], w=(3.6, 3.0), pinspacing=2.0,
@@ -156,14 +186,22 @@ def power(design):
     for a, b, cid in sorted(_yaml_wires(design, "power")):
         s.wire(a, b, cid, shapes.get((a, b), "-|"), label=cid not in ("WC1", "WC2"))
     for a in ("C1.+", "C1.-", "C2.1", "C2.2"):
-        s.add(elm.Dot(radius=0.08).at(s.at[a]))
+        dot = elm.Dot(radius=0.08).at(s.at[a])
+        s.add(dot if s.has(a.split(".")[0]) else dot.color(GREY))
+    if present is not None and "no_filter" in present[2] and not s.has("L1") and s.has_cable("J2"):
+        # On the bench J2 runs from OUT+ straight to the switch: a link over the missing filter.
+        a, b = s.at["CHG.OUT+"], s.at["L1.2"]
+        top = a[1] + 1.2
+        link = elm.Wire("|-").at(a).to((b[0] + 0.6, top)).color(NET_COLOUR["VBOOST"])
+        s.add(link.label("bench: J2 straight to SW1 (L1, C1, C2 not fitted)", fontsize=8, loc="top"))
+        s.add(elm.Wire("|-").at((b[0] + 0.6, top)).to((b[0] + 0.6, b[1])).color(NET_COLOUR["VBOOST"]))
     for a in ("BUSP.5V.1", "BUSP.5V.2", "BUSP.5V.3", "BUSP.GND.1", "BUSP.GND.2", "BUSP.GND.3"):
         s.add(elm.Dot(radius=0.08).at(s.at[a]))
     return s
 
 
-def signals(design):
-    s = Sheet(design, "signals")
+def signals(design, present=None):
+    s = Sheet(design, "signals", present)
     cyd = ["CN1.GND", "CN1.IO22", "CN1.IO27", "CN1.3V3", "P3.IO35"]
     s.box("CYD", 0, 0, right=cyd, label="CYD\nP3 and CN1", w=(5.0, 5.6))
     rail_y = {"3V3": 3.0, "SDA": 2.2, "SCL": 1.4, "GND": 0.6}
@@ -220,7 +258,8 @@ def signals(design):
 SHEETS = {"power": power, "signals": signals}
 
 
-def draw(design, diagram):
-    """(svg text, set of drawn wires) for one diagram."""
-    s = SHEETS[diagram](design)
+def draw(design, diagram, present=None):
+    """(svg text, set of drawn wires, the YAML's wires) for one diagram; `present` = (modules, cables,
+    variants) on the bench for a bring-up step, None for the full design."""
+    s = SHEETS[diagram](design, present)
     return s.svg(), s.drawn, _yaml_wires(design, diagram)

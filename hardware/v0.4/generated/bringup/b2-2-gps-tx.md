@@ -3,12 +3,52 @@
 
 ![GPS TX to the CYD's IO35](b2-2-gps-tx.svg)
 
-| # | From | To | Stands for | Net |
-|---|---|---|---|---|
-| 1 | `CYD.P1.VIN` | hole **TP29** (5 V rail, left half) | P1C: 1.25 mm 4-pin cable to CYD P1 (TX and RX wires left unconnected, ends covered) | 5 V bus |
-| 2 | `CYD.P1.GND` | hole **TN30** (GND rail, left half) | P1C: 1.25 mm 4-pin cable to CYD P1 (TX and RX wires left unconnected, ends covered) | GND |
-| 3 | `GPS.VCC` | hole **TP20** (5 V rail, left half) | GPSP: 2 F-F jumpers, bus to GPS power | 5 V bus |
-| 4 | `GPS.GND` | hole **TN19** (GND rail, left half) | GPSP: 2 F-F jumpers, bus to GPS power | GND |
-| 5 | `GPS.TX` | `CYD.P3.IO35` | P3C: 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered) | GPS data (GPS TX to IO35) |
+Schematic, power: [b2-2-gps-tx-power.svg](b2-2-gps-tx-power.svg)
 
-Not connected in this step (cover bare ends, don't cut them): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.P3.IO22`, `CYD.P3.IO21`, `CYD.P3.GND`, `GPS.RX`
+Schematic, signals: [b2-2-gps-tx-signals.svg](b2-2-gps-tx-signals.svg)
+
+| Part | What it is | |
+|---|---|---|
+| BAT | LiPo battery: 3.7 V 2500 mAh pack with protection board |  |
+| CHG | Charger / boost module: charges the battery from USB-C and boosts it to 5.4 V (not the INA219) |  |
+| SW1 | Power switch: 16 mm latching push button: station on/off |  |
+| D1 | Diode 1N5819: drops 5.4 V to about 5 V; stops USB power flowing back into the charger |  |
+| CYD | CYD display: the ESP32 board with the screen; runs QRPickle |  |
+| R2 | Resistor 1 kOhm: battery tap to the INA219: limits current if anything slips |  |
+| INA | INA219 board: measures the battery voltage for the battery level |  |
+| BME | BME280 sensor: indoor temperature, humidity and pressure |  |
+| GPS | GPS module NEO-M8N: position and time; sends NMEA text to the CYD's IO35 |  |
+
+| # | From | To | What it is | Net | |
+|---|---|---|---|---|---|
+| 1 | `BAT.+` | `CHG.B+` | J1: JST-SM plug pair | battery + |  |
+| 2 | `BAT.-` | `CHG.B-` | J1: JST-SM plug pair | GND |  |
+| 3 | `CHG.OUT+` | `SW1.COM` | J2: JST-SM plug pair | charger output 5.4 V |  |
+| 4 | `CHG.OUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
+| 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
+| 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus |  |
+| 7 | `CYD.P1.VIN` | hole **TP29** (5 V rail, left half) | P1C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
+| 8 | `CYD.P1.GND` | hole **TN30** (GND rail, left half) | P1C: 1.25 mm cable, berg pin on the end | GND |  |
+| 9 | `CYD.CN1.3V3` | hole **BP52** (3.3 V rail, right half) | CN1C: the CYD's cable, its end on a berg pin | 3.3 V |  |
+| 10 | `CYD.CN1.GND` | hole **BN53** (GND rail, right half) | CN1C: the CYD's cable, its end on a berg pin | GND |  |
+| 11 | `CYD.CN1.IO27` | hole **A46** (column 46, row A) | CN1C: the CYD's cable, its end on a berg pin | SDA (I2C data) |  |
+| 12 | `CYD.CN1.IO22` | hole **A40** (column 40, row A) | CN1C: the CYD's cable, its end on a berg pin | SCL (I2C clock) |  |
+| 13 | `BME.VIN` | hole **BP57** (3.3 V rail, right half) | BMEW: M-F jumper, female end on the module | 3.3 V |  |
+| 14 | `BME.GND` | hole **BN58** (GND rail, right half) | BMEW: M-F jumper, female end on the module | GND |  |
+| 15 | `BME.SDA` | hole **E46** (column 46, row E) | BMEW: M-F jumper, female end on the module | SDA (I2C data) |  |
+| 16 | `BME.SCL` | hole **E40** (column 40, row E) | BMEW: M-F jumper, female end on the module | SCL (I2C clock) |  |
+| 17 | `INA.VCC` | hole **BP36** (3.3 V rail, right half) | INAW: M-F jumper, female end on the module | 3.3 V |  |
+| 18 | `INA.GND` | hole **BN37** (GND rail, right half) | INAW: M-F jumper, female end on the module | GND |  |
+| 19 | `INA.SDA` | hole **C46** (column 46, row C) | INAW: M-F jumper, female end on the module | SDA (I2C data) |  |
+| 20 | `INA.SCL` | hole **C40** (column 40, row C) | INAW: M-F jumper, female end on the module | SCL (I2C clock) |  |
+| 21 | `CHG.B+` | `R2.1` | TAP1: soldered | battery + |  |
+| 22 | `R2.2` | `INA.VIN-` | TAP2: half an F-F jumper, soldered on | battery tap (through R2) |  |
+| 23 | `INA.VIN+` | `INA.VIN-` | INAJ: F-F jumper | battery tap (through R2) |  |
+| 24 | hole **TN16** (GND rail, left half) | hole **BN34** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P1 unplugged | GND |  |
+| 25 | `GPS.VCC` | hole **TP20** (5 V rail, left half) | GPSP: M-F jumper, female end on the module | 5 V bus |  |
+| 26 | `GPS.GND` | hole **TN19** (GND rail, left half) | GPSP: M-F jumper, female end on the module | GND |  |
+| 27 | `GPS.TX` | `CYD.P3.IO35` | P3C: 1.25 mm cable + F-F jumper | GPS data (GPS TX to IO35) | **new** |
+
+Not connected at this step (cover bare cable ends, don't cut them): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.GND`, `GPS.RX`
+
+Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.

@@ -51,10 +51,42 @@ Only these. If a step seems to need something else, stop and ask.
 - **Multimeter current socket:** after measuring current, move the red lead back to the V socket
   **before** you measure anything else. Left in the 10 A socket, it shorts whatever you touch.
 
+## Photos
+
+Each page starts with a **Photos needed** list. Take those photos as you reach each step and send
+them in. They replace the drawings in the pictures, so the guide ends up showing the real parts.
+
+- **Parts:** from directly above (phone held flat, a step back, zoomed in a little), on a plain
+  background, a ruler beside the part in the same plane, the printed pin labels readable. Front and back.
+- **Finished steps:** from above, the whole bench, after the step's test has passed.
+- **File names** as listed (for example `CHG-front.jpg`). They go in
+  [`photos/`](photos/README.md), published under CC BY 4.0 with the rest of the guide.
+
 ## How the pictures work
 
-Modules are drawn as boxes beside the board; each wire goes from a labelled pin to a hole. Match the
-pins by the **labels printed on your module**, not by their position: the order on your board may
-differ from the picture. Hole names are row + column (`C40`), or a rail + column (`TP26` = top +
-rail, column 26). Dashed wires exist only on the bench. Photos of the real modules replace the
-boxes as each step is tested.
+Every step has three pictures, all drawn from the design so they can't disagree with it:
+
+- **Breadboard view:** everything on the bench at that step. Parts added in the step have an orange
+  dashed box marked NEW; parts and wires from earlier steps are faint. Each new cable has a tag
+  saying what it is (JST-SM plug, M-F jumper, soldered, ...). Each wire ends at a labelled pin or at
+  a hole, circled and named: row + column (`C40`), or a rail + column (`TP26` = top + rail, column 26).
+  Dashed wires exist only on the bench.
+- **Schematics** (power and signals): the circuit with standard symbols. Parts not on the bench yet are grey.
+- **Wiring table:** every wire with both ends, what it physically is and its line.
+
+Every picture has a **legend** naming each part (its ID, what it is and what it does), the wire colours
+and the line styles. The parts are drawings until your photos replace them: match pins by the
+**labels printed on your part**, not by their position in the picture.
+
+| ID | Part |
+|---|---|
+| BAT | LiPo battery, 3.7 V 2500 mAh |
+| CHG | Charger / boost module: charges the battery from USB-C, boosts it to 5.4 V. **Not** the INA219. |
+| SW1 | Power switch: 16 mm latching push button |
+| D1 | Diode 1N5819 |
+| R2 | Resistor 1 kΩ (battery tap) |
+| INA | INA219 board (CJMCU-219): measures the battery voltage |
+| BME | BME280 sensor |
+| GPS | GPS module NEO-M8N with its ceramic antenna |
+| RTC | Real-time clock DS3231 (ZS-042 board) |
+| CYD | The display board |

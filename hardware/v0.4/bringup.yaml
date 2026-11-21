@@ -1,16 +1,19 @@
-# QRPickle v0.4 bring-up: where things sit on the owner's breadboard for each step of the guide
+# QRPickle v0.4 bring-up: what is on the owner's bench at each step of the guide
 # (hardware/v0.4/bringup/). A test layout, not the design: station.yaml stays the design, and
 # scripts/hw/draw_bringup.py checks every wire here against station.yaml's nets before it draws
-# hardware/v0.4/generated/bringup/<step>.svg and <step>.md.
+# hardware/v0.4/generated/bringup/<step>.svg (breadboard view), <step>-power.svg and
+# <step>-signals.svg (schematics) and <step>.md (wiring table).
+#
+# Steps build on each other in the order written: each step lists only what it adds, and every
+# picture shows everything on the bench at that step (added parts highlighted). Each module has one
+# place in all pictures (`place`, drawing units).
 #
 # Holes: A1..J60 (rows A-E and F-J join in 5-hole strips per column), TP/TN = top rail + / -,
-# BP/BN = bottom rail + / -, followed by a column (TP3). Rails are split after column 30: the
-# left and right halves don't connect. Pins are MODULE.PIN as in station.yaml.
-# Modules sit beside the board (x, y in drawing units) and join it by jumpers matched to the labels
-# printed on the module, so the order of a module's header pins never matters.
-# Every wire names the station.yaml cable it stands for (`cable`) or says why it exists only on
-# the bench (`bench`).
-version: 1
+# BP/BN = bottom rail + / -, followed by a column (TP3). Rails are split after column 30.
+# Pins are MODULE.PIN as in station.yaml. Modules sit beside the board and join it by jumpers
+# matched to the labels printed on the module. Every wire names the station.yaml cable it stands
+# for (`cable`) or says why it exists only on the bench (`bench`).
+version: 2
 
 board:
   columns: 60
@@ -21,6 +24,18 @@ board:
     BP: "3.3 V"
     BN: "GND"
 
+place:
+  BAT: [20, 40]
+  CHG: [260, 30]
+  SW1: [520, 30]
+  D1: [645, 60]
+  CYD: [780, 24]
+  R2: [40, 720]
+  INA: [190, 680]
+  RTC: [420, 680]
+  BME: [690, 680]
+  GPS: [830, 680]
+
 # Bench variants: differences from station.yaml allowed while testing.
 variants:
   no_filter:
@@ -29,136 +44,108 @@ variants:
 
 steps:
   b0-board:
+    page: 00-cyd-and-bench.md
     title: "How the breadboard is connected"
     show_strips: true
-    modules: {}
-    wires: []
 
   b1-1-charger:
+    page: 01-power.md
     title: "Battery and charger, on their own"
-    board: false
-    modules:
-      BAT: {x: 40, y: 60, pins: ["-", "+"]}
-      CHG: {x: 330, y: 40, pins: [B+, B-, OUT+, OUT-]}
-    wires:
-      - {from: BAT.+, to: CHG.B+, cable: J1}
-      - {from: BAT.-, to: CHG.B-, cable: J1}
+    adds:
+      modules: [BAT, CHG]
+      wires:
+        - {from: BAT.+, to: CHG.B+, cable: J1}
+        - {from: BAT.-, to: CHG.B-, cable: J1}
 
   b1-2-switch:
+    page: 01-power.md
     title: "Switch and diode to the 5 V rail"
     variants: [no_filter]
-    modules:
-      BAT: {x: 20, y: 40, pins: ["-", "+"]}
-      CHG: {x: 160, y: 40, pins: [B+, B-, OUT+, OUT-]}
-      SW1: {x: 360, y: 40, pins: [COM, "NO"]}
-      D1: {x: 500, y: 40, pins: [A, K]}
-    wires:
-      - {from: BAT.+, to: CHG.B+, cable: J1}
-      - {from: BAT.-, to: CHG.B-, cable: J1}
-      - {from: CHG.OUT+, to: SW1.COM, cable: J2}
-      - {from: CHG.OUT-, to: TN22, cable: J2}
-      - {from: SW1.NO, to: D1.A, cable: WSW}
-      - {from: D1.K, to: TP26, cable: WD1}
+    adds:
+      modules: [SW1, D1]
+      wires:
+        - {from: CHG.OUT+, to: SW1.COM, cable: J2}
+        - {from: CHG.OUT-, to: TN22, cable: J2}
+        - {from: SW1.NO, to: D1.A, cable: WSW}
+        - {from: D1.K, to: TP26, cable: WD1}
 
   b1-3-cyd:
+    page: 01-power.md
     title: "The battery feeds the CYD through P1"
-    variants: [no_filter]
-    modules:
-      BAT: {x: 20, y: 40, pins: ["-", "+"]}
-      CHG: {x: 160, y: 40, pins: [B+, B-, OUT+, OUT-]}
-      SW1: {x: 360, y: 40, pins: [COM, "NO"]}
-      D1: {x: 500, y: 40, pins: [A, K]}
-      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND]}
-    wires:
-      - {from: BAT.+, to: CHG.B+, cable: J1}
-      - {from: BAT.-, to: CHG.B-, cable: J1}
-      - {from: CHG.OUT+, to: SW1.COM, cable: J2}
-      - {from: CHG.OUT-, to: TN22, cable: J2}
-      - {from: SW1.NO, to: D1.A, cable: WSW}
-      - {from: D1.K, to: TP26, cable: WD1}
-      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
-      - {from: CYD.P1.GND, to: TN30, cable: P1C}
+    adds:
+      modules: [CYD]
+      wires:
+        - {from: CYD.P1.VIN, to: TP29, cable: P1C}
+        - {from: CYD.P1.GND, to: TN30, cable: P1C}
 
   b1-4-ina:
+    page: 01-power.md
     title: "INA219 battery level on the I2C rows"
-    variants: [no_filter]
-    modules:
-      BAT: {x: 20, y: 40, pins: ["-", "+"]}
-      CHG: {x: 160, y: 40, pins: [B+, B-, OUT+, OUT-]}
-      SW1: {x: 360, y: 40, pins: [COM, "NO"]}
-      D1: {x: 500, y: 40, pins: [A, K]}
-      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND, CN1.3V3, CN1.IO27, CN1.IO22, CN1.GND]}
-      R2: {x: 160, y: 500, pins: ["1", "2"], top: true}
-      INA: {x: 400, y: 500, pins: [VIN+, VIN-, VCC, GND, SCL, SDA], top: true}
-      BME: {x: 720, y: 500, pins: [VIN, GND, SCL, SDA], top: true}
-    wires:
-      - {from: BAT.+, to: CHG.B+, cable: J1}
-      - {from: BAT.-, to: CHG.B-, cable: J1}
-      - {from: CHG.OUT+, to: SW1.COM, cable: J2}
-      - {from: CHG.OUT-, to: TN22, cable: J2}
-      - {from: SW1.NO, to: D1.A, cable: WSW}
-      - {from: D1.K, to: TP26, cable: WD1}
-      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
-      - {from: CYD.P1.GND, to: TN30, cable: P1C}
-      - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
-      - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
-      - {from: CYD.CN1.IO27, to: A46, cable: CN1C}
-      - {from: CYD.CN1.IO22, to: A40, cable: CN1C}
-      - {from: BME.VIN, to: BP57, cable: BMEW}
-      - {from: BME.GND, to: BN58, cable: BMEW}
-      - {from: BME.SDA, to: E46, cable: BMEW}
-      - {from: BME.SCL, to: E40, cable: BMEW}
-      - {from: INA.VCC, to: BP36, cable: INAW}
-      - {from: INA.GND, to: BN37, cable: INAW}
-      - {from: INA.SDA, to: C46, cable: INAW}
-      - {from: INA.SCL, to: C40, cable: INAW}
-      - {from: CHG.B+, to: R2.1, cable: TAP1}
-      - {from: R2.2, to: INA.VIN-, cable: TAP2}
-      - {from: INA.VIN+, to: INA.VIN-, cable: INAJ}
-      - {from: TN16, to: BN34, bench: "joins the two GND rails, so the bus has one ground even with P1 unplugged"}
+    adds:
+      modules: [R2, INA, BME]
+      wires:
+        - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
+        - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
+        - {from: CYD.CN1.IO27, to: A46, cable: CN1C}
+        - {from: CYD.CN1.IO22, to: A40, cable: CN1C}
+        - {from: BME.VIN, to: BP57, cable: BMEW}
+        - {from: BME.GND, to: BN58, cable: BMEW}
+        - {from: BME.SDA, to: E46, cable: BMEW}
+        - {from: BME.SCL, to: E40, cable: BMEW}
+        - {from: INA.VCC, to: BP36, cable: INAW}
+        - {from: INA.GND, to: BN37, cable: INAW}
+        - {from: INA.SDA, to: C46, cable: INAW}
+        - {from: INA.SCL, to: C40, cable: INAW}
+        - {from: CHG.B+, to: R2.1, cable: TAP1}
+        - {from: R2.2, to: INA.VIN-, cable: TAP2}
+        - {from: INA.VIN+, to: INA.VIN-, cable: INAJ}
+        - {from: TN16, to: BN34, bench: "joins the two GND rails, so the bus has one ground even with P1 unplugged"}
 
-  # Slice 2: the GPS. The power setup from slice 1 stays on the board; only what this step adds or
-  # uses is drawn.
   b2-1-gps-power:
+    page: 02-gps.md
     title: "GPS on the 5 V rail, its TX still free"
-    modules:
-      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND, P3.IO35, P3.IO22, P3.IO21, P3.GND]}
-      GPS: {x: 400, y: 500, pins: [VCC, RX, TX, GND], top: true}
-    wires:
-      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
-      - {from: CYD.P1.GND, to: TN30, cable: P1C}
-      - {from: GPS.VCC, to: TP20, cable: GPSP}
-      - {from: GPS.GND, to: TN19, cable: GPSP}
+    adds:
+      modules: [GPS]
+      wires:
+        - {from: GPS.VCC, to: TP20, cable: GPSP}
+        - {from: GPS.GND, to: TN19, cable: GPSP}
 
   b2-2-gps-tx:
+    page: 02-gps.md
     title: "GPS TX to the CYD's IO35"
-    modules:
-      CYD: {x: 640, y: 40, pins: [P1.VIN, P1.TX, P1.RX, P1.GND, P3.IO35, P3.IO22, P3.IO21, P3.GND]}
-      GPS: {x: 400, y: 500, pins: [VCC, RX, TX, GND], top: true}
-    wires:
-      - {from: CYD.P1.VIN, to: TP29, cable: P1C}
-      - {from: CYD.P1.GND, to: TN30, cable: P1C}
-      - {from: GPS.VCC, to: TP20, cable: GPSP}
-      - {from: GPS.GND, to: TN19, cable: GPSP}
-      - {from: GPS.TX, to: CYD.P3.IO35, cable: P3C}
+    adds:
+      wires:
+        - {from: GPS.TX, to: CYD.P3.IO35, cable: P3C}
 
-  # Slice 3: the real-time clock joins the I2C rows (row B is free; A, C and E are taken).
   b3-rtc:
+    page: 03-rtc.md
     title: "DS3231 real-time clock on the I2C rows"
-    modules:
-      CYD: {x: 640, y: 40, pins: [CN1.3V3, CN1.IO27, CN1.IO22, CN1.GND]}
-      RTC: {x: 300, y: 500, pins: [32K, SQW, SCL, SDA, VCC, GND], top: true}
-      BME: {x: 720, y: 500, pins: [VIN, GND, SCL, SDA], top: true}
+    adds:
+      modules: [RTC]
+      wires:
+        - {from: RTC.VCC, to: BP44, cable: RTCW}
+        - {from: RTC.GND, to: BN45, cable: RTCW}
+        - {from: RTC.SDA, to: B46, cable: RTCW}
+        - {from: RTC.SCL, to: B40, cable: RTCW}
+
+# Close-ups without the breadboard (one picture each in the guide).
+figures:
+  cyd-sockets:
+    page: 00-cyd-and-bench.md
+    title: "The CYD's sockets, seen from the back"
+    modules: [CYD]
+    place: {CYD: [300, 60]}
+    callouts:
+      - {pin: CYD.P1.VIN, length: 60, text: "P1: VIN, TX, RX, GND from the top (battery power in)"}
+      - {pin: CYD.CN1.IO22, length: 50, text: "CN1: 3.3V, IO27, IO22, GND (I2C: BME280, INA219, DS3231)"}
+      - {pin: CYD.P3.IO35, length: 110, text: "P3: IO21, IO22, IO35, GND (GPS TX to IO35, next to GND)"}
+  switch-assembly:
+    page: 01-power.md
+    title: "The switch assembly: SW1 with D1 soldered to its NO lug"
+    modules: [SW1, D1]
+    place: {SW1: [60, 70], D1: [420, 250]}
     wires:
-      - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
-      - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
-      - {from: CYD.CN1.IO27, to: A46, cable: CN1C}
-      - {from: CYD.CN1.IO22, to: A40, cable: CN1C}
-      - {from: BME.VIN, to: BP57, cable: BMEW}
-      - {from: BME.GND, to: BN58, cable: BMEW}
-      - {from: BME.SDA, to: E46, cable: BMEW}
-      - {from: BME.SCL, to: E40, cable: BMEW}
-      - {from: RTC.VCC, to: BP44, cable: RTCW}
-      - {from: RTC.GND, to: BN45, cable: RTCW}
-      - {from: RTC.SDA, to: B46, cable: RTCW}
-      - {from: RTC.SCL, to: B40, cable: RTCW}
+      - {from: SW1.NO, to: D1.A, cable: WSW}
+    callouts:
+      - {pin: SW1.COM, length: 110, text: "J2's red wire (from the charger's OUT+), soldered to COM"}
+      - {pin: D1.K, text: "half an F-F jumper, soldered on; its female end goes on a berg pin in TP26 (5 V rail)"}

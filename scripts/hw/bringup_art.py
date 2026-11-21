@@ -1,0 +1,186 @@
+"""Placeholder drawings of the v0.4 parts for the bring-up pictures (scripts/hw/draw_bringup.py).
+
+Each drawing looks enough like the real part to find it on the bench (shape, colour, connectors) and
+marks every pin the wiring uses. A photo of the owner's part replaces a drawing later: the photo
+goes in hardware/v0.4/bringup/photos/<ID>.jpg and its pin positions in bringup.yaml.
+
+`art(mid)` returns an Art: size, SVG body (local coordinates, 0,0 top-left) and pins
+{name: (x, y, direction)}; the direction ('u', 'd', 'l', 'r') is where a wire leaves the pin.
+Positions of the CYD's sockets follow the CYD 2.8" pinout (P1 on the left edge, CN1 and P3 on the
+bottom edge, seen from the back).
+"""
+from dataclasses import dataclass
+from html import escape
+
+
+@dataclass
+class Art:
+    w: int
+    h: int
+    body: str
+    pins: dict
+
+
+def _t(x, y, text, size=9, anchor="middle", colour="#111", weight="normal", rotate=None):
+    rot = f' transform="rotate({rotate} {x} {y})"' if rotate is not None else ""
+    return (f'<text x="{x}" y="{y}" font-size="{size}" text-anchor="{anchor}" fill="{colour}" '
+            f'font-weight="{weight}"{rot}>{escape(text)}</text>')
+
+
+def _r(x, y, w, h, fill, stroke="#333", rx=3, sw=1):
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" '
+            f'stroke-width="{sw}"/>')
+
+
+def _header(names, x0, y, step, side="u", label_colour="#fff"):
+    """A row of header pins along a board edge at height y; labels on the board side."""
+    out, pins = [], {}
+    for i, n in enumerate(names):
+        x = x0 + i * step
+        out.append(_r(x - 3.5, y - 3.5, 7, 7, "#d4a017", "#7a5c00", rx=1))
+        ly = y + 14 if side == "u" else y - 8
+        out.append(_t(x, ly, n, 8, colour=label_colour, weight="bold"))
+        pins[n] = (x, y, side)
+    return out, pins
+
+
+def _note(x, y, text):
+    return _t(x, y, text, 7, anchor="start", colour="#eee")
+
+
+def bat():
+    b = [_r(0, 8, 112, 64, "#c9cdd2", rx=6),
+         _t(56, 34, "LiPo 3.7 V", 10, weight="bold"), _t(56, 48, "2500 mAh"),
+         _r(112, 18, 10, 44, "#2e7d32", rx=1), _t(117, 80, "protection", 7),
+         '<path d="M122,32 C130,32 128,28 136,28" stroke="#d00" stroke-width="2.5" fill="none"/>',
+         '<path d="M122,50 C130,50 128,52 136,52" stroke="#111" stroke-width="2.5" fill="none"/>',
+         _r(136, 18, 18, 44, "#fafafa", rx=2), _t(145, 14, "J1", 8, weight="bold")]
+    return Art(160, 84, "".join(b), {"+": (154, 28, "r"), "-": (154, 52, "r")})
+
+
+def chg():
+    b = [_r(0, 0, 200, 100, "#2f6b3a", rx=4),
+         _t(100, 16, "CHARGER / BOOST", 10, colour="#fff", weight="bold"),
+         _r(82, 84, 36, 16, "#bfc5cc", rx=5), _t(100, 80, "USB-C in", 8, colour="#fff"),
+         _r(130, 30, 18, 18, "#1e63c6", rx=2), '<line x1="133" y1="39" x2="145" y2="39" stroke="#fff"/>',
+         _t(139, 60, "trimmer", 7, colour="#fff"),
+         _r(60, 32, 30, 26, "#222", rx=2), _t(75, 68, "coil", 7, colour="#fff"),
+         _r(0, 22, 14, 14, "#d4a017", rx=1), _r(0, 62, 14, 14, "#d4a017", rx=1),
+         _t(18, 32, "B+", 8, "start", "#fff", "bold"), _t(18, 72, "B-", 8, "start", "#fff", "bold"),
+         _r(186, 22, 14, 14, "#d4a017", rx=1), _r(186, 62, 14, 14, "#d4a017", rx=1),
+         _t(182, 32, "OUT+", 8, "end", "#fff", "bold"), _t(182, 72, "OUT-", 8, "end", "#fff", "bold")]
+    return Art(200, 100, "".join(b), {"B+": (0, 29, "l"), "B-": (0, 69, "l"),
+                                      "OUT+": (200, 29, "r"), "OUT-": (200, 69, "r")})
+
+
+def sw1():
+    b = [_r(20, 0, 70, 70, "#555", rx=35), '<circle cx="55" cy="35" r="26" fill="#d32f2f" stroke="#7f0000"/>',
+         _t(55, 39, "SW1", 9, colour="#fff", weight="bold")]
+    for i, n in enumerate(("COM", "NO", "NC")):
+        x = 30 + i * 25
+        b.append(_r(x - 4, 74, 8, 18, "#c0c0c0", rx=1))
+        b.append(_t(x, 104, n, 8, weight="bold"))
+    b.append(_t(55, 116, "lugs: find with the beep test", 7))
+    return Art(110, 118, "".join(b), {"COM": (30, 92, "d"), "NO": (55, 92, "d")})
+
+
+def d1():
+    b = ['<line x1="0" y1="20" x2="34" y2="20" stroke="#888" stroke-width="2"/>',
+         '<line x1="86" y1="20" x2="120" y2="20" stroke="#888" stroke-width="2"/>',
+         _r(34, 10, 52, 20, "#222", rx=4), _r(76, 10, 6, 20, "#ccc", rx=0),
+         _t(10, 12, "A", 9, weight="bold"), _t(110, 12, "K", 9, weight="bold"), _t(60, 44, "stripe = K", 7)]
+    return Art(120, 46, "".join(b), {"A": (0, 20, "l"), "K": (120, 20, "r")})
+
+
+def r2():
+    # Standing on its legs: both leads bent up, so wires leave upwards.
+    b = ['<path d="M6,2 L6,18 L30,18" stroke="#888" stroke-width="2" fill="none"/>',
+         '<path d="M104,2 L104,18 L80,18" stroke="#888" stroke-width="2" fill="none"/>',
+         _r(30, 8, 50, 20, "#e8d5a8", rx=8)]
+    for x, c in ((40, "#7b4a12"), (50, "#111"), (60, "#c62828"), (72, "#c9a227")):
+        b.append(f'<rect x="{x}" y="8" width="5" height="20" fill="{c}"/>')
+    b.append(_t(55, 42, "1 kOhm: brown black red", 7))
+    b += [_t(6, -4 + 16, "1", 8, weight="bold"), _t(104, 12, "2", 8, weight="bold")]
+    return Art(110, 46, "".join(b), {"1": (6, 2, "u"), "2": (104, 2, "u")})
+
+
+def ina():
+    names = ["VCC", "GND", "SCL", "SDA", "VIN-", "VIN+"]
+    b = [_r(0, 0, 200, 92, "#6a1b9a", rx=4), _t(100, 52, "INA219 (CJMCU-219)", 9, colour="#fff", weight="bold"),
+         _r(140, 60, 30, 14, "#222", rx=1), _t(155, 86, "shunt R100", 7, colour="#fff"),
+         _r(20, 60, 40, 22, "#1e88e5", rx=2), _t(40, 90, "screw terminal", 6, colour="#fff"),
+         _note(70, 40, "pin order: check your board")]
+    hb, pins = _header(names, 25, 0, 30)
+    return Art(200, 92, "".join(b + hb), pins)
+
+
+def bme():
+    names = ["VIN", "GND", "SCL", "SDA"]
+    b = [_r(0, 0, 110, 80, "#4a148c", rx=4), _r(42, 36, 22, 22, "#cfd8dc", rx=2),
+         _t(55, 72, "BME280", 9, colour="#fff", weight="bold")]
+    hb, pins = _header(names, 22, 0, 22)
+    return Art(110, 80, "".join(b + hb), pins)
+
+
+def rtc():
+    names = ["32K", "SQW", "SCL", "SDA", "VCC", "GND"]
+    b = [_r(0, 0, 240, 110, "#1565c0", rx=4),
+         '<circle cx="190" cy="62" r="36" fill="#9e9e9e" stroke="#333"/>', _t(190, 66, "CR2032", 9, colour="#fff"),
+         _r(30, 40, 44, 34, "#222", rx=2), _t(52, 61, "DS3231", 8, colour="#fff"),
+         _r(108, 70, 12, 7, "#111", rx=0),
+         '<circle cx="114" cy="73" r="11" fill="none" stroke="#ff5252" stroke-width="2"/>',
+         _t(114, 96, "201: remove (3.2)", 7, colour="#fff"), _t(52, 100, "ZS-042", 8, colour="#fff")]
+    hb, pins = _header(names, 16, 0, 26)
+    return Art(240, 110, "".join(b + hb), pins)
+
+
+def gps():
+    names = ["VCC", "RX", "TX", "GND"]
+    b = [_r(0, 0, 130, 104, "#0d47a1", rx=4), _r(30, 34, 60, 50, "#b0bec5", rx=2),
+         _t(60, 62, "NEO-M8N", 9, weight="bold"), _t(60, 98, "regulator by VCC", 7, colour="#fff"),
+         '<circle cx="124" cy="60" r="4" fill="#d4a017"/>',
+         '<path d="M124,60 C150,60 150,40 170,40" stroke="#333" stroke-width="1.5" fill="none"/>',
+         _r(170, 10, 70, 70, "#e0c9a6", rx=3), _r(190, 30, 30, 30, "#bdbdbd", rx=2),
+         _t(205, 94, "antenna, face up", 7)]
+    hb, pins = _header(names, 22, 0, 26)
+    return Art(240, 104, "".join(b + hb), pins)
+
+
+CYD_SOCKETS = {  # pin -> x on the bottom edge (seen from the back), or y on the left edge for P1
+    "P1.VIN": 60, "P1.TX": 76, "P1.RX": 92, "P1.GND": 108,
+    "CN1.3V3": 232, "CN1.IO27": 250, "CN1.IO22": 268, "CN1.GND": 286,
+    "P3.IO21": 330, "P3.IO22": 348, "P3.IO35": 366, "P3.GND": 384,
+}
+
+
+def cyd():
+    w, h = 420, 250
+    b = [_r(0, 0, w, h, "#e8b923", rx=10), _t(200, 50, "CYD, back (screen facing down)", 10, weight="bold"),
+         _r(300, 70, 100, 120, "#c0c4c8", rx=2), _t(350, 134, "ESP32", 9),
+         _r(0, 160, 16, 30, "#bfc5cc", rx=3), _t(22, 180, "USB", 8, anchor="start"),
+         _r(110, 190, 80, 60, "#555", rx=2), _t(150, 224, "microSD", 8, colour="#fff"),
+         _r(120, 0, 50, 14, "#fafafa", rx=1), _t(145, 30, "speaker", 7),
+         _r(345, 8, 14, 14, "#999", rx=2), _r(365, 8, 14, 14, "#999", rx=2), _t(362, 36, "BOOT RST", 7),
+         _r(0, 52, 14, 64, "#fafafa", rx=1), _t(24, 50, "P1", 9, anchor="start", weight="bold"),
+         _r(224, 236, 70, 14, "#fafafa", rx=1), _t(259, 196, "CN1", 9, weight="bold"),
+         _r(322, 236, 70, 14, "#fafafa", rx=1), _t(357, 196, "P3", 9, weight="bold")]
+    pins = {}
+    for pin, v in CYD_SOCKETS.items():
+        name = pin.split(".", 1)[1]
+        if pin.startswith("P1."):
+            pins[pin] = (0, v, "l")
+            b.append(_t(20, v + 3, name, 7, anchor="start", weight="bold"))
+        else:
+            pins[pin] = (v, h, "d")
+            b.append(_t(v + 3, h - 18, name, 7, anchor="start", weight="bold", rotate=-90))
+    return Art(w, h, "".join(b), pins)
+
+
+ART = {"BAT": bat, "CHG": chg, "SW1": sw1, "D1": d1, "R2": r2, "INA": ina, "BME": bme, "RTC": rtc,
+       "GPS": gps, "CYD": cyd}
+
+
+def art(mid):
+    if mid not in ART:
+        raise KeyError(f"no drawing for {mid}")
+    return ART[mid]()

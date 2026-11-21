@@ -3,9 +3,16 @@
 
 ![Battery and charger, on their own](b1-1-charger.svg)
 
-| # | From | To | Stands for | Net |
-|---|---|---|---|---|
-| 1 | `BAT.+` | `CHG.B+` | J1: JST-SM 2-pin plug pair | battery + |
-| 2 | `BAT.-` | `CHG.B-` | J1: JST-SM 2-pin plug pair | GND |
+Schematic, power: [b1-1-charger-power.svg](b1-1-charger-power.svg)
 
-Not connected in this step (cover bare ends, don't cut them): `CHG.OUT+`, `CHG.OUT-`
+| Part | What it is | |
+|---|---|---|
+| BAT | LiPo battery: 3.7 V 2500 mAh pack with protection board | **new** |
+| CHG | Charger / boost module: charges the battery from USB-C and boosts it to 5.4 V (not the INA219) | **new** |
+
+| # | From | To | What it is | Net | |
+|---|---|---|---|---|---|
+| 1 | `BAT.+` | `CHG.B+` | J1: JST-SM plug pair | battery + | **new** |
+| 2 | `BAT.-` | `CHG.B-` | J1: JST-SM plug pair | GND | **new** |
+
+Not connected at this step (cover bare cable ends, don't cut them): `CHG.OUT+`, `CHG.OUT-`

@@ -1,6 +1,7 @@
 # 1. Power: battery, charger, switch, diode and battery level
 
-The battery feeds a charge-and-boost module (the charger) that turns 3.7 V into 5.4 V. A latching
+The battery feeds the **charger** (CHG in the pictures): a small charge-and-boost board that charges the
+battery from its USB-C port and turns 3.7 V into 5.4 V. It is a separate board from the INA219. A latching
 push switch turns the station on. A diode (D1) drops the voltage to about 5 V and stops the CYD's USB
 power flowing back into the charger. The INA219 then reads the battery's voltage for the battery level.
 
@@ -16,6 +17,23 @@ phone charger.
 charger to keep its switching noise off HF. They aren't fitted for these tests (`no_filter` in the
 wiring tables), which changes nothing electrically.
 
+## Photos needed
+
+Send these as you go (how: [README](README.md#photos)). They replace the drawings of these parts.
+
+| File | What | When |
+|---|---|---|
+| `BAT-front.jpg`, `BAT-back.jpg` | The battery (BAT), both sides, the protection board end visible | 1.1, before cutting the plug |
+| `CHG-front.jpg`, `CHG-back.jpg` | The charger (CHG), both sides: pad labels, trimmer, USB-C, any button | 1.2, before soldering |
+| `SW1-lugs.jpg` | The switch (SW1) from the side, its lugs visible | 1.3, before soldering |
+| `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | 1.3 |
+| `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | After 1.3 |
+| `b1-2-switch.jpg` | The bench after 1.3 | After 1.3 |
+| `b1-3-cyd.jpg` | The bench with the CYD running on the battery | After 1.4 |
+| `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | 1.5 a |
+| `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | 1.5 b |
+| `b1-4-ina.jpg` | The bench after 1.5 | After 1.5 |
+
 ## 1.1 The battery
 
 1. Look: the pack is flat (not swollen), and there's a small circuit board under the tape where the
@@ -30,12 +48,16 @@ wiring tables), which changes nothing electrically.
    3. Then the black wire the same way.
 4. DC volts at the new plug: 3.6 to 4.2 V, red positive.
 
-**Photo:** the battery from above, ruler beside it, with its new plug.
 
 ## 1.2 The charger, on its own
 
 ![Battery and charger, on their own](../generated/bringup/b1-1-charger.svg)
-Wiring table: [b1-1-charger](../generated/bringup/b1-1-charger.md)
+
+Schematic, power:
+
+![Battery and charger, on their own: power schematic](../generated/bringup/b1-1-charger-power.svg)
+
+Wiring table, every wire: [b1-1-charger](../generated/bringup/b1-1-charger.md)
 
 1. Solder the other half of J1 to the charger's battery pads (marked B+ and B−, or BAT+ and BAT−):
    red to B+, black to B−.
@@ -51,12 +73,18 @@ Wiring table: [b1-1-charger](../generated/bringup/b1-1-charger.md)
 
 Re-measure OUT+ at the start of **every** session: the trimmer moves when it's bumped.
 
-**Photo:** the charger from above, both sides.
 
 ## 1.3 Switch and diode to the 5 V rail
 
 ![Switch and diode to the 5 V rail](../generated/bringup/b1-2-switch.svg)
-Wiring table: [b1-2-switch](../generated/bringup/b1-2-switch.md)
+
+Schematic, power:
+
+![Switch and diode to the 5 V rail: power schematic](../generated/bringup/b1-2-switch-power.svg)
+
+Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
+
+![The switch assembly: SW1 with D1 soldered to its NO lug](../generated/bringup/switch-assembly.svg)
 
 1. **Find the switch's lugs with the beep test.** Button out (off): the pair that beeps is COM and
    NC. Button pressed in (latched): the pair that beeps now is COM and NO. COM is the lug in both
@@ -79,12 +107,16 @@ Wiring table: [b1-2-switch](../generated/bringup/b1-2-switch.md)
    Above 5.4 V: switch off and re-check the trimmer (1.2 step 4).
 9. Switch off.
 
-**Photo:** the switch assembly from above.
 
 ## 1.4 The battery feeds the CYD
 
 ![The battery feeds the CYD through P1](../generated/bringup/b1-3-cyd.svg)
-Wiring table: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
+
+Schematic, power:
+
+![The battery feeds the CYD through P1: power schematic](../generated/bringup/b1-3-cyd-power.svg)
+
+Wiring table, every wire: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
 
 ### a. Connect
 
@@ -128,12 +160,20 @@ With the CYD running on the battery, plug the computer's USB into the CYD **thro
 The meter must show current flowing (more than 0.05 A): the computer then supplies the CYD, and D1
 keeps it out of the charger. If it shows 0.000 A, unplug USB at once and note it. Then unplug USB.
 
-**Photo:** the whole setup from above, CYD running.
 
 ## 1.5 Battery level: the INA219
 
 ![INA219 battery level on the I2C rows](../generated/bringup/b1-4-ina.svg)
-Wiring table: [b1-4-ina](../generated/bringup/b1-4-ina.md)
+
+Schematic, power:
+
+![INA219 battery level on the I2C rows: power schematic](../generated/bringup/b1-4-ina-power.svg)
+
+Schematic, signals:
+
+![INA219 battery level on the I2C rows: signals schematic](../generated/bringup/b1-4-ina-signals.svg)
+
+Wiring table, every wire: [b1-4-ina](../generated/bringup/b1-4-ina.md)
 
 The INA219 measures only the battery's voltage here. It's wired through R2 (1 kΩ), so a slip can't
 short the battery.
@@ -191,7 +231,6 @@ Switch off, USB unplugged.
 
 When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
 
-**Photo:** the INA219 from above, both sides; the finished setup.
 
 ## Readings to record
 

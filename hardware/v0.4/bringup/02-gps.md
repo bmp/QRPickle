@@ -15,6 +15,17 @@ or outdoors.
 - **No:** the rail needs the battery. Switch **on** with USB plugged in, but **only if step 1.4f
   passed** (the USB meter showed current).
 
+## Photos needed
+
+Send these as you go (how: [README](README.md#photos)). They replace the drawings of these parts.
+
+| File | What | When |
+|---|---|---|
+| `GPS-front.jpg`, `GPS-back.jpg` | The GPS module (GPS) with its antenna, both sides; the regulator by VCC readable | 2.1 |
+| `P3-cable.jpg` | The P3 cable after 2.2: one berg pin, three covered ends | After 2.2 |
+| `b2-1-gps-power.jpg` | The bench after 2.3 | After 2.3 |
+| `b2-2-gps-tx.jpg` | The bench after 2.4 | After 2.4 |
+
 ## 2.1 Prepare the GPS
 
 1. Look next to the VCC pin for a small black part with 3 or 5 legs: the regulator. **No regulator:
@@ -26,25 +37,35 @@ or outdoors.
 3. Press the antenna's tiny round plug onto the GPS's socket until it clicks. It comes off easily.
    Keep the antenna's flat ceramic face pointing up.
 
-**Photo:** the GPS from above, both sides, with the ruler.
 
 ## 2.2 Prepare the P3 cable
 
-P3 is the CYD's 4-pin socket labelled with **IO35, IO22, IO21** and **GND**. Only IO35 is used.
+![The CYD's sockets, seen from the back](../generated/bringup/cyd-sockets.svg)
+
+P3 is the CYD's 4-pin socket at the bottom right (seen from the back), labelled **IO21, IO22, IO35,
+GND**. **IO35 is the pin next to GND.** Only IO35 is used. Confirm the wires by measuring, not by colour:
 
 1. Plug the cable into P3, with the CYD unplugged.
 2. Beep test from each bare end to the BME280's **GND** pin: the one that beeps is **GND**.
 3. Beep test from each other bare end to the berg pin in **A40** (the CN1 cable's IO22, from page 1):
    the one that beeps is **IO22**. The CYD joins them inside.
-4. The labels printed next to P3 give the order of the pins. With GND and IO22 found, that tells
-   you which of the last two is **IO35**. Mark it.
+4. **IO35** is the wire next to GND in the plug, the one that isn't IO22. Mark it. The last wire is IO21.
 5. Unplug the cable. Solder a berg pin to the IO35 end, with heat-shrink. Cover the IO22, IO21 and
    GND ends with heat-shrink: don't cut them. IO21 drives the backlight, and IO22 is the I2C clock.
 
 ## 2.3 Power, with TX still free
 
 ![GPS on the 5 V rail, its TX still free](../generated/bringup/b2-1-gps-power.svg)
-Wiring table: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
+
+Schematic, power:
+
+![GPS on the 5 V rail, its TX still free: power schematic](../generated/bringup/b2-1-gps-power-power.svg)
+
+Schematic, signals:
+
+![GPS on the 5 V rail, its TX still free: signals schematic](../generated/bringup/b2-1-gps-power-signals.svg)
+
+Wiring table, every wire: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
 
 1. Power off. Two M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**.
 2. Beep test: top + rail to top − rail: silent.
@@ -57,7 +78,16 @@ Wiring table: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
 ## 2.4 TX to IO35
 
 ![GPS TX to the CYD's IO35](../generated/bringup/b2-2-gps-tx.svg)
-Wiring table: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
+
+Schematic, power:
+
+![GPS TX to the CYD's IO35: power schematic](../generated/bringup/b2-2-gps-tx-power.svg)
+
+Schematic, signals:
+
+![GPS TX to the CYD's IO35: signals schematic](../generated/bringup/b2-2-gps-tx-signals.svg)
+
+Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
 1. The CYD runs `hwtest` (page 0, step 0.6).
 2. Plug the P3 cable into P3. Run an F-F jumper from the GPS's **TX** pin to the cable's IO35 berg
@@ -92,7 +122,6 @@ longitude in it. Many of these boards also blink an LED once a second when they 
 
 Note how long it took. A second fix soon after should take under a minute.
 
-**Photo:** the finished setup.
 
 ## Readings to record
 

@@ -192,6 +192,8 @@ awg_ohm_per_m:
 # uart_tx, uart_rx, input_only, i2c_sda, i2c_scl, passive, reserved (must not be wired).
 modules:
   CYD:
+    title: "CYD display"
+    role: "the ESP32 board with the screen; runs QRPickle"
     part: CYD
     uses: {SD: 1}
     pins:
@@ -220,6 +222,8 @@ modules:
       - "On the battery at full backlight with WiFi: VIN at P1 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)"
 
   BAT:
+    title: "LiPo battery"
+    role: "3.7 V 2500 mAh pack with protection board"
     part: BAT
     pins:
       "+": {type: power_src}
@@ -235,6 +239,8 @@ modules:
       - "Its JST-SM half is the one whose contacts are shrouded (no exposed live metal on the pack)"
 
   CHG:
+    title: "Charger / boost module"
+    role: "charges the battery from USB-C and boosts it to 5.4 V (not the INA219)"
     part: CHG
     pins:
       B+: {type: power_in}
@@ -256,6 +262,8 @@ modules:
       - "Charging while running: plug a charger into CHG's USB-C with the CYD on the battery; the CYD doesn't restart (else: charge with the station off)"
 
   SW1:
+    title: "Power switch"
+    role: "16 mm latching push button: station on/off"
     part: SWITCH
     pins:
       COM: {type: passive}
@@ -267,6 +275,8 @@ modules:
       - "With the station on for 10 minutes the switch is not warm"
 
   D1:
+    title: "Diode 1N5819"
+    role: "drops 5.4 V to about 5 V; stops USB power flowing back into the charger"
     part: DIODE
     pins:
       A: {type: passive}
@@ -274,6 +284,8 @@ modules:
     rating: {a: 1.0, vf_1a: 0.6, source: "onsemi 1N5817-1N5819 datasheet: 1 A, VF max 0.6 V at 1 A"}
 
   L1:
+    title: "Filter coil 22 uH"
+    role: "keeps the charger's switching noise off HF (planned, not fitted yet)"
     part: L1PART
     note: "RF filter inductor, inside the shielded compartment"
     pins:
@@ -285,6 +297,8 @@ modules:
       - "Voltage across L1 with the CYD at full backlight <= 0.04 V (confirms its resistance, ~0.065 Ohm)"
 
   C1:
+    title: "Filter capacitor 100 uF"
+    role: "with L1, smooths the 5 V (planned, not fitted yet)"
     part: CAP100U
     note: "RF filter: bulk capacitor after L1 (electrolytic: + to L1, - to OUT-)"
     pins:
@@ -296,6 +310,8 @@ modules:
       - "Polarity: the stripe (-) to OUT-"
 
   C2:
+    title: "Filter capacitor 0.1 uF"
+    role: "with L1, filters HF noise (planned, not fitted yet)"
     part: CAP104
     note: "RF filter: ceramic capacitor beside C1, short leads"
     pins:
@@ -307,6 +323,8 @@ modules:
       - "Leads cut as short as possible (long leads undo it at HF)"
 
   R2:
+    title: "Resistor 1 kOhm"
+    role: "battery tap to the INA219: limits current if anything slips"
     part: RES1K
     pins:
       "1": {type: passive}
@@ -314,6 +332,8 @@ modules:
     rating: {ohm: 1000, w: 0.25, source: "MakerBazar listing: 1 kOhm 1/4 W"}
 
   BUSP:
+    title: "Power bus"
+    role: "5 V and GND rows (on the bench: the breadboard's top rails)"
     part: PERF
     uses: {BERG: 1}
     note: "Power bus board: 5V row and GND row, 4 pins each, soldered together underneath"
@@ -331,6 +351,8 @@ modules:
       - [GND.1, GND.2, GND.3, GND.4]
 
   BUSI:
+    title: "I2C bus"
+    role: "3.3 V, SDA, SCL, GND rows (on the bench: bottom rails and columns 40, 46)"
     part: PERF
     shared_part: true   # the same perfboard as BUSP
     note: "I2C bus board (same perfboard as BUSP): 3V3, SDA, SCL, GND rows, 4 pins each"
@@ -358,6 +380,8 @@ modules:
       - [GND.1, GND.2, GND.3, GND.4]
 
   GPS:
+    title: "GPS module NEO-M8N"
+    role: "position and time; sends NMEA text to the CYD's IO35"
     part: GPS
     pins:
       VCC: {type: power_in}
@@ -373,6 +397,8 @@ modules:
       - "hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)"
 
   RTC:
+    title: "Real-time clock DS3231"
+    role: "keeps the time with the power off (CR2032 coin cell)"
     part: RTC
     uses: {CELL: 1}
     pins:
@@ -393,6 +419,8 @@ modules:
       - "Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)"
 
   BME:
+    title: "BME280 sensor"
+    role: "indoor temperature, humidity and pressure"
     part: BME
     pins:
       VIN: {type: power_in}
@@ -404,6 +432,8 @@ modules:
     i2c: [0x76, 0x77]
 
   INA:
+    title: "INA219 board"
+    role: "measures the battery voltage for the battery level"
     part: INA
     pins:
       VCC: {type: power_in}
