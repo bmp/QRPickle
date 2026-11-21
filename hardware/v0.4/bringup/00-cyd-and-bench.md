@@ -86,7 +86,7 @@ the CYD's serial pins.
 1. **CYD unplugged** (no USB). Plug the cable into P1.
 2. Beep test from each bare end to the BME280's **GND** pin (the CYD joins all its grounds): the one
    that beeps is **GND**. **VIN** is the wire at the other end of the plug (the order is VIN, TX, RX, GND).
-3. Mark VIN (red tape or marker) and GND (black).
+3. Mark VIN (red tape or marker) and GND (black), and flag the cable itself **P1** with a piece of tape.
 4. Unplug the cable from P1. Solder a berg pin to the VIN end and to the GND end, with heat-shrink
    over each joint. Cover the TX and RX ends, each separately ("covered end" in the README): don't cut them.
 5. Beep test: VIN pin to GND pin: silent.

@@ -62,7 +62,8 @@ Schematic, signals:
 Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
 Power off: CYD USB unplugged, station switch off, J1 unplugged (this page runs on USB). No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
-**BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. The INA219 and the GPS can stay where
+**BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. Lay the module coin-cell-holder side up, so the
+holder can be probed in 3.5 without tugging its jumpers. The INA219 and the GPS can stay where
 they are.
 
 Beep tests: BP55's spare pin to BN48's: silent. D46's spare pin to D40's: silent. TP24's spare pin
@@ -79,7 +80,7 @@ is a short.
    ```
 
    (Without the `touch`, PlatformIO reuses the old build and its old time.)
-2. DC volts, black probe on the spare pin in BN48 (page 1, 1.5d), red probe on the coin-cell
+2. DC volts, black probe on the spare pin in BN48 (page 1, 1.5b), red probe on the coin-cell
    holder's **+** contact (the metal clip that presses on top of the cell), with no cell fitted:
    **below 0.5 V** (with no cell the pin floats, so a few hundred millivolts is normal).
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
@@ -102,7 +103,8 @@ HWTEST i2c_scan PASS found: 0x40 0x57 0x68 0x76
 HWTEST rtc PASS 2026-11-22 10:18:05 advanced 2 s in 2.1 s
 ```
 
-0x68 is the clock, and 0x57 is a small memory chip on the same module. The time is a few minutes
+0x68 is the clock, and 0x57 is a small memory chip on the same module. The `ina219` line shows FAIL,
+near 0 V: expected with J1 unplugged. The time is a few minutes
 after you ran the build in 3.5 (QRPickle sets the real time later). If the line says "time was lost"
 again, the coin cell isn't making contact.
 

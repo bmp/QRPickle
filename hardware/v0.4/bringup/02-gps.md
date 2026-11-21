@@ -13,7 +13,7 @@ or outdoors.
 
 **Power for this page:** the CYD's USB cable. It feeds the 5 V rail through the P1 cable (page 0
 measured it). **Unplug J1** before you start (the battery isn't needed, and it keeps the switch's lugs
-dead); the station switch stays **off**. With J1 out, `hwtest`'s `ina219` line shows FAIL 0.000 V:
+dead); the station switch stays **off**. With J1 out, `hwtest`'s `ina219` line shows FAIL, near 0 V:
 expected on this page.
 
 ## Photos needed
@@ -129,7 +129,7 @@ Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 A first fix needs open sky and can take up to 15 minutes; indoors it may never come. Unplug USB
 (and J1) before you move the bench: jumpers can shake loose on the way. Carry the breadboard flat
 with the CYD, the laptop and the GPS to a balcony or outdoors, check every jumper is seated, then
-plug in USB and start the monitor. Antenna face up. The `ina219` line shows FAIL 0.000 V out there:
+plug in USB and start the monitor. Antenna face up. The `ina219` line shows FAIL, near 0 V, out there:
 that's expected with J1 unplugged.
 
 Expected: the `gps` line changes from `no fix yet` to `FIX: $GNRMC,...,A,...` with your latitude and

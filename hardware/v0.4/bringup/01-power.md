@@ -114,7 +114,7 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
    ground wire's pin into **TN22**. Push a spare berg pin into TN12 and one into TP24, to measure on
    (12 columns apart, so a slipped probe can't bridge them).
 6. Beep test: TP24's spare pin to TN12's: **silent**.
-7. **First power, and set 5.4 V.** Switch **off**. Plug J1 and J2. DC volts (20 V range): black
+7. **First power, and set 5.4 V.** Switch **off**. Take the cap off the COM lug. Plug J1 and J2. DC volts (20 V range): black
    probe on the spare pin in TN12, red probe on the bare tip of the switch's **COM** lug (that's the
    charger's OUT+). Away from the charger's pads, a slipped probe can't short anything.
    - A negative reading: **unplug J1 at once**. J2's wires are crossed.
@@ -129,7 +129,7 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 9. Switch **on**. DC volts, red probe on the spare pin in TP24, black on TN12's: **+5.0 to 5.4 V**
    (the diode drops little with nothing connected). Anything else: switch off and stop. (About 4 V or
    0 V: the charger switched itself off, see step 8.)
-10. Switch off.
+10. Switch off. Put the cap back on the COM lug.
 11. **If the pack read under 3.6 V in 1.1, charge it now, before the CYD runs on it.** Switch off. Plug
     a USB phone charger into the charger's USB-C port through the USB meter (you need a cable from
     the meter's output to a USB-C plug; without one, plug the phone charger in directly and skip the
@@ -155,13 +155,13 @@ Wiring table, every wire: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
 ### a. Connect
 
 1. The CYD runs the normal dashboard firmware (page 0, step 0.5.4), so you can see it working.
-2. **Unplug the CYD's USB cable.** Switch off.
+2. **Unplug the CYD's USB cable** and **J1**. Switch off.
 3. **Polarity against the CYD** (unpowered): plug the cable flagged **P1** into the socket printed
    **P1** (P3 takes the same plug: check the print every time). Beep test from its **GND**
    pin to the BME280's GND pin: **beep**. From its **VIN** pin to the BME280's GND pin: **no steady
    beep** (a short chirp is the CYD's capacitors charging). Unplug the cable from P1.
 4. Pins into the board, cable **not** in P1 yet: VIN pin into **TP29**, GND pin into **TN30**.
-5. Switch on. DC volts, red probe on the spare pin in TP24, black on TN12's: **+5.0 to 5.4 V**. Switch off.
+5. Plug J1 back in. Switch on. DC volts, red probe on the spare pin in TP24, black on TN12's: **+5.0 to 5.4 V**. Switch off.
 6. Plug the P1 cable into the socket printed **P1**.
 
 ### b. First power
