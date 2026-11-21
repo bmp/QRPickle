@@ -173,7 +173,9 @@ static void check_gps() {
         pump_gps();
         delay(5);
     }
-    if (gps_good == 0 && gps_bad == 0) return report("gps", "SKIP", "no data on IO" + String(HW_GPS_RX_PIN));
+    // No valid sentence: not fitted (an open IO35 can pick up noise that looks like bad sentences).
+    if (gps_good == 0)
+        return report("gps", "SKIP", "no valid NMEA on IO" + String(HW_GPS_RX_PIN) + " (" + String(gps_bad) + " noise lines)");
     String detail = String(gps_good) + " good / " + String(gps_bad) + " bad sentences";
     // RMC field 2 is the status: A = fix, V = no fix yet.
     if (gps_fix.length()) detail += gps_fix.indexOf(",A,") > 0 ? "; FIX: " + gps_fix : "; no fix yet";

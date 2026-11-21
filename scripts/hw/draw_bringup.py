@@ -180,6 +180,8 @@ def check(st, design, variants):
 
 def wire_kind(w, design):
     """What a wire physically is, in a few words."""
+    if "kind" in w:
+        return w["kind"]
     if "bench" in w:
         return "F-F jumper, berg pin in each hole (bench only)"
     c = design.cables[w["cable"]]
@@ -313,10 +315,23 @@ def _module(out, mid, x, y, new, faded, scale=1):
                f'{escape(mid)}</text>')
 
 
-def _wire(out, w, places, design, alias, new, scale=1):
-    a, b = _end(w["from"], places, scale), _end(w["to"], places, scale)
+def wire_net(w, wires, design, alias):
+    """The net a wire carries: from its pin end, or (hole to hole) from a pin in the same strip or rail half."""
     pin = next((e for e in (w["from"], w["to"]) if not is_hole(e)), None)
-    n = net(pin, design, alias) if pin else "GND"
+    if pin:
+        return net(pin, design, alias)
+    groups = {hole_group(e) for e in (w["from"], w["to"])}
+    for other in wires:
+        ends = (other["from"], other["to"])
+        p = next((e for e in ends if not is_hole(e)), None)
+        if p and any(is_hole(e) and hole_group(e) in groups for e in ends):
+            return net(p, design, alias)
+    raise BringupError(f"wire {w['from']} -> {w['to']}: no pin on its strips, so its net is unknown")
+
+
+def _wire(out, w, places, design, alias, new, scale=1, wires=()):
+    a, b = _end(w["from"], places, scale), _end(w["to"], places, scale)
+    n = wire_net(w, wires or [w], design, alias)
     colour, _ = _style(n)
     path, mid = _curve(a, b)
     dash = ' stroke-dasharray="6 4"' if w.get("bench") else ""
@@ -336,12 +351,13 @@ def _tags(out, wires, mids, design):
     """One tag per cable added in this step (e.g. 'RTCW: 4 M-F jumpers'), at the middle of its wires."""
     groups = {}
     for w, (mid, colour) in zip(wires, mids, strict=True):
-        key = w.get("cable", "bench")
+        key = w.get("cable") or f"bench {w['from']}-{w['to']}"
         groups.setdefault(key, []).append((w, mid, colour))
     for key, items in groups.items():
         kind = wire_kind(items[0][0], design).split(",")[0]
         n = len(items)
-        tag = f"{key}: {kind}" if n == 1 else f"{key}: {n} wires, {kind}"
+        name = "bench" if key.startswith("bench ") else key
+        tag = f"{name}: {kind}" if n == 1 else f"{name}: {n} wires, {kind}"
         x = sum(m[0] for _, m, _ in items) / n
         y = sum(m[1] for _, m, _ in items) / n
         if not any(is_hole(e) for w, _, _ in items for e in (w["from"], w["to"])):
@@ -438,7 +454,7 @@ def render_svg(name, st, design, bring):
         _module(out, mid, *places[mid], new, not new)
     nets, new_mids = set(), []
     for w in st["wires"]:
-        n, mid, colour = _wire(out, w, places, design, alias, w in st["new_wires"])
+        n, mid, colour = _wire(out, w, places, design, alias, w in st["new_wires"], wires=st["wires"])
         nets.add(n)
         if w in st["new_wires"]:
             new_mids.append((mid, colour))
@@ -527,8 +543,7 @@ def wiring_md(name, st, design, bring, sheets=()):
         rows += ["| # | From | To | What it is | Net | |", "|---|---|---|---|---|---|"]
         wired = set()
         for i, w in enumerate(st["wires"], 1):
-            pin = next((e for e in (w["from"], w["to"]) if not is_hole(e)), None)
-            n = _style(net(pin, design, alias))[1] if pin else "GND"
+            n = _style(wire_net(w, st["wires"], design, alias))[1]
             what = f"{w['cable']}: {wire_kind(w, design)}" if "cable" in w else f"bench only: {w['bench']}"
             new = "**new**" if w in st["new_wires"] else ""
             rows.append(f"| {i} | {_where(w['from'], bring)} | {_where(w['to'], bring)} | {what} | {n} | {new} |")

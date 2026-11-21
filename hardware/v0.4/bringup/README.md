@@ -40,6 +40,10 @@ Only these. If a step seems to need something else, stop and ask.
   onto a module, they let jumpers plug on; pushed loose into a hole, one gives a jumper's female end or
   a multimeter probe something to hold.
 - **M-F jumper:** a jumper wire with a pin (male) at one end and a socket (female) at the other.
+- **Multimeter settings** (the MAS830L picks no range by itself): DC volts on the **20 V** range,
+  resistance on **2k** (2000 Ω), the diode/beep setting for beep tests and diodes (it shows millivolts).
+- **Covered end:** a cable end not used: slide heat-shrink on so it sticks out 5 mm past the end,
+  pinch the open end shut while it's still hot (or fold the wire back first), so no metal shows.
 
 ## Safety
 
@@ -51,7 +55,12 @@ Only these. If a step seems to need something else, stop and ask.
 - **Multimeter current socket:** after measuring current, move the red lead back to the V socket
   **before** you measure anything else. Left in the 10 A socket, it shorts whatever you touch.
 - **Power off before you change any wire:** station switch off, the CYD's USB unplugged, and J1
-  unplugged when you work near the battery or the charger. The one exception (2.4) says so.
+  unplugged when you work near the battery or the charger. The one exception (2.4, restarting the
+  GPS) lifts an insulated jumper end and says so.
+- **Never USB and battery together:** don't plug the CYD's USB in while the station switch is on, and
+  don't switch on while USB is plugged in. Battery power could flow back into the computer's USB port.
+- **Move the bench only unpowered:** USB and J1 unplugged; check every jumper is still seated before
+  powering it again.
 - **Never pull a jumper's male end out of a powered board.** A loose live pin can touch the 3.3 V rail
   or the I2C rows, and 5 V there destroys the sensors and the CYD's pins. Lift the female end off the
   module instead.

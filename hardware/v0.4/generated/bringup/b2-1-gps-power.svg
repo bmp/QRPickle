@@ -977,20 +977,31 @@
 <text x="554" y="478" font-size="9" font-weight="bold" fill="#17becf" opacity="0.3">C40</text>
 <path d="M260,59 C90,59 46,552 46,722" fill="none" stroke="#9467bd" stroke-width="2.2" opacity="0.3"/>
 <path d="M144,722 C144.0,643.7746844045996 335.0,601.7746844045996 335,680" fill="none" stroke="#e377c2" stroke-width="2.2" opacity="0.3"/>
-<path d="M365,680 C365,655 335,655 335,680" fill="none" stroke="#e377c2" stroke-width="2.2" opacity="0.3"/>
 <path d="M260,352 C260.0,467.59930795640605 476.0,428.40069204359395 476,544" fill="none" stroke="#222222" stroke-width="2.2" stroke-dasharray="6 4" opacity="0.3"/>
 <circle cx="260" cy="352" r="4.5" fill="none" stroke="#222222" stroke-width="2" opacity="0.3"/>
 <text x="266" y="367" font-size="9" font-weight="bold" fill="#222222" opacity="0.3">TN16</text>
 <circle cx="476" cy="544" r="4.5" fill="none" stroke="#222222" stroke-width="2" opacity="0.3"/>
 <text x="482" y="559" font-size="9" font-weight="bold" fill="#222222" opacity="0.3">BN34</text>
-<path d="M852,680 C852,510 308,510 308,340" fill="none" stroke="#d62728" stroke-width="3"/>
+<path d="M852,680 C852,510 308,570 308,400" fill="none" stroke="#d62728" stroke-width="3"/>
+<circle cx="308" cy="400" r="4.5" fill="none" stroke="#d62728" stroke-width="2"/>
+<text x="314" y="394" font-size="9" font-weight="bold" fill="#d62728">H20</text>
+<path d="M308,340 C308,365 308,351 308,376" fill="none" stroke="#d62728" stroke-width="3" stroke-dasharray="6 4"/>
 <circle cx="308" cy="340" r="4.5" fill="none" stroke="#d62728" stroke-width="2"/>
 <text x="314" y="334" font-size="9" font-weight="bold" fill="#d62728">TP20</text>
+<circle cx="308" cy="376" r="4.5" fill="none" stroke="#d62728" stroke-width="2"/>
+<text x="314" y="370" font-size="9" font-weight="bold" fill="#d62728">J20</text>
 <path d="M930,680 C930,510 296,522 296,352" fill="none" stroke="#222222" stroke-width="3"/>
 <circle cx="296" cy="352" r="4.5" fill="none" stroke="#222222" stroke-width="2"/>
 <text x="302" y="367" font-size="9" font-weight="bold" fill="#222222">TN19</text>
-<rect x="527.5" y="505.0" width="138.0" height="13" rx="3" fill="#fff" stroke="#d62728" opacity="0.95"/>
-<text x="596.5" y="515.0" font-size="8.5" text-anchor="middle">GPSP: 2 wires, M-F jumper</text>
+<path d="M904,680 C904.0,517.0197557984404 608.0,562.9802442015596 608,400" fill="none" stroke="#2ca02c" stroke-width="3" stroke-dasharray="6 4"/>
+<circle cx="608" cy="400" r="4.5" fill="none" stroke="#2ca02c" stroke-width="2"/>
+<text x="614" y="394" font-size="9" font-weight="bold" fill="#2ca02c">H45</text>
+<rect x="527.5" y="520.0" width="138.0" height="13" rx="3" fill="#fff" stroke="#d62728" opacity="0.95"/>
+<text x="596.5" y="530.0" font-size="8.5" text-anchor="middle">GPSP: 2 wires, M-F jumper</text>
+<rect x="259.8" y="350.0" width="96.4" height="13" rx="3" fill="#fff" stroke="#d62728" opacity="0.95"/>
+<text x="308.0" y="360.0" font-size="8.5" text-anchor="middle">bench: F-F jumper</text>
+<rect x="707.8" y="532.0" width="96.4" height="13" rx="3" fill="#fff" stroke="#2ca02c" opacity="0.95"/>
+<text x="756.0" y="542.0" font-size="8.5" text-anchor="middle">bench: M-F jumper</text>
 <text x="1220" y="50" font-size="13" fill="#111" font-weight="bold">Legend</text>
 <text x="1220" y="70" font-size="10.5" fill="#111" font-weight="bold">Parts (NEW = added in this step)</text>
 <text x="1220" y="84" font-size="10" fill="#111" font-weight="bold">BAT: LiPo battery</text>
@@ -1021,26 +1032,28 @@
 <text x="1248" y="382" font-size="10" fill="#111">5 V bus</text>
 <line x1="1220" y1="391" x2="1242" y2="391" stroke="#222222" stroke-width="3"/>
 <text x="1248" y="395" font-size="10" fill="#111">GND</text>
-<line x1="1220" y1="404" x2="1242" y2="404" stroke="#17becf" stroke-width="3"/>
-<text x="1248" y="408" font-size="10" fill="#111">SCL (I2C clock)</text>
-<line x1="1220" y1="417" x2="1242" y2="417" stroke="#1f77b4" stroke-width="3"/>
-<text x="1248" y="421" font-size="10" fill="#111">SDA (I2C data)</text>
-<line x1="1220" y1="430" x2="1242" y2="430" stroke="#9467bd" stroke-width="3"/>
-<text x="1248" y="434" font-size="10" fill="#111">battery +</text>
-<line x1="1220" y1="443" x2="1242" y2="443" stroke="#e377c2" stroke-width="3"/>
-<text x="1248" y="447" font-size="10" fill="#111">battery tap (through R2)</text>
-<line x1="1220" y1="456" x2="1242" y2="456" stroke="#ff7f0e" stroke-width="3"/>
-<text x="1248" y="460" font-size="10" fill="#111">charger output 5.4 V</text>
-<text x="1220" y="477" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
-<text x="1220" y="491" font-size="9.5" fill="#111">thick wire = added in this step; faint = from earlier</text>
-<text x="1220" y="503" font-size="9.5" fill="#111">steps</text>
-<text x="1220" y="515" font-size="9.5" fill="#111">tag on a new wire = its cable ID and what it is</text>
-<text x="1220" y="527" font-size="9.5" fill="#111">orange dashed box = part added in this step</text>
-<text x="1220" y="539" font-size="9.5" fill="#111">circle + name = the hole a wire goes into</text>
-<text x="1220" y="551" font-size="9.5" fill="#111">dashed wire = exists only on the bench</text>
-<text x="1220" y="563" font-size="9.5" fill="#111">Parts are drawings until your photos replace them: match</text>
-<text x="1220" y="575" font-size="9.5" fill="#111">each pin by the label printed on your part, not by its</text>
-<text x="1220" y="587" font-size="9.5" fill="#111">position.</text>
-<text x="1220" y="599" font-size="9.5" fill="#111">Bench variant no_filter: L1, C1 and C2 are planned, not</text>
-<text x="1220" y="611" font-size="9.5" fill="#111">ordered: J2 goes from CHG OUT+ straight to the switch.</text>
+<line x1="1220" y1="404" x2="1242" y2="404" stroke="#2ca02c" stroke-width="3"/>
+<text x="1248" y="408" font-size="10" fill="#111">GPS data (GPS TX to IO35)</text>
+<line x1="1220" y1="417" x2="1242" y2="417" stroke="#17becf" stroke-width="3"/>
+<text x="1248" y="421" font-size="10" fill="#111">SCL (I2C clock)</text>
+<line x1="1220" y1="430" x2="1242" y2="430" stroke="#1f77b4" stroke-width="3"/>
+<text x="1248" y="434" font-size="10" fill="#111">SDA (I2C data)</text>
+<line x1="1220" y1="443" x2="1242" y2="443" stroke="#9467bd" stroke-width="3"/>
+<text x="1248" y="447" font-size="10" fill="#111">battery +</text>
+<line x1="1220" y1="456" x2="1242" y2="456" stroke="#e377c2" stroke-width="3"/>
+<text x="1248" y="460" font-size="10" fill="#111">battery tap (through R2)</text>
+<line x1="1220" y1="469" x2="1242" y2="469" stroke="#ff7f0e" stroke-width="3"/>
+<text x="1248" y="473" font-size="10" fill="#111">charger output 5.4 V</text>
+<text x="1220" y="490" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
+<text x="1220" y="504" font-size="9.5" fill="#111">thick wire = added in this step; faint = from earlier</text>
+<text x="1220" y="516" font-size="9.5" fill="#111">steps</text>
+<text x="1220" y="528" font-size="9.5" fill="#111">tag on a new wire = its cable ID and what it is</text>
+<text x="1220" y="540" font-size="9.5" fill="#111">orange dashed box = part added in this step</text>
+<text x="1220" y="552" font-size="9.5" fill="#111">circle + name = the hole a wire goes into</text>
+<text x="1220" y="564" font-size="9.5" fill="#111">dashed wire = exists only on the bench</text>
+<text x="1220" y="576" font-size="9.5" fill="#111">Parts are drawings until your photos replace them: match</text>
+<text x="1220" y="588" font-size="9.5" fill="#111">each pin by the label printed on your part, not by its</text>
+<text x="1220" y="600" font-size="9.5" fill="#111">position.</text>
+<text x="1220" y="612" font-size="9.5" fill="#111">Bench variant no_filter: L1, C1 and C2 are planned, not</text>
+<text x="1220" y="624" font-size="9.5" fill="#111">ordered: J2 goes from CHG OUT+ straight to the switch.</text>
 </svg>

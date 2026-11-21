@@ -979,7 +979,6 @@
 <text x="554" y="478" font-size="9" font-weight="bold" fill="#17becf">C40</text>
 <path d="M260,59 C90,59 46,552 46,722" fill="none" stroke="#9467bd" stroke-width="3"/>
 <path d="M144,722 C144.0,643.7746844045996 335.0,601.7746844045996 335,680" fill="none" stroke="#e377c2" stroke-width="3"/>
-<path d="M365,680 C365,655 335,655 335,680" fill="none" stroke="#e377c2" stroke-width="3"/>
 <path d="M260,352 C260.0,467.59930795640605 476.0,428.40069204359395 476,544" fill="none" stroke="#222222" stroke-width="3" stroke-dasharray="6 4"/>
 <circle cx="260" cy="352" r="4.5" fill="none" stroke="#222222" stroke-width="2"/>
 <text x="266" y="367" font-size="9" font-weight="bold" fill="#222222">TN16</text>
@@ -995,8 +994,6 @@
 <text x="89.25" y="358.75" font-size="8.5" text-anchor="middle">TAP1: soldered</text>
 <rect x="173.1" y="664.3310133034497" width="132.8" height="13" rx="3" fill="#fff" stroke="#e377c2" opacity="0.95"/>
 <text x="239.5" y="674.3310133034497" font-size="8.5" text-anchor="middle">TAP2: half an F-F jumper</text>
-<rect x="304.4" y="683.25" width="91.2" height="13" rx="3" fill="#fff" stroke="#e377c2" opacity="0.95"/>
-<text x="350.0" y="693.25" font-size="8.5" text-anchor="middle">INAJ: F-F jumper</text>
 <rect x="319.8" y="440.0" width="96.4" height="13" rx="3" fill="#fff" stroke="#222222" opacity="0.95"/>
 <text x="368.0" y="450.0" font-size="8.5" text-anchor="middle">bench: F-F jumper</text>
 <text x="1220" y="50" font-size="13" fill="#111" font-weight="bold">Legend</text>

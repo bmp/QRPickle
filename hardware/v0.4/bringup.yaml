@@ -98,7 +98,6 @@ steps:
         - {from: INA.SCL, to: C40, cable: INAW}
         - {from: CHG.B+, to: R2.1, cable: TAP1}
         - {from: R2.2, to: INA.VIN-, cable: TAP2}
-        - {from: INA.VIN+, to: INA.VIN-, cable: INAJ}
         - {from: TN16, to: BN34, bench: "joins the two GND rails, so the bus has one ground even with P1 unplugged"}
 
   b2-1-gps-power:
@@ -107,15 +106,17 @@ steps:
     adds:
       modules: [GPS]
       wires:
-        - {from: GPS.VCC, to: TP20, cable: GPSP}
+        - {from: GPS.VCC, to: H20, cable: GPSP}
+        - {from: TP20, to: J20, bench: "the GPS's power switch: lift this jumper's female end off J20's pin to restart the GPS", kind: "F-F jumper, berg pin in each hole (bench only)"}
         - {from: GPS.GND, to: TN19, cable: GPSP}
+        - {from: GPS.TX, to: H45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
 
   b2-2-gps-tx:
     page: 02-gps.md
     title: "GPS TX to the CYD's IO35"
     adds:
       wires:
-        - {from: GPS.TX, to: CYD.P3.IO35, cable: P3C}
+        - {from: CYD.P3.IO35, to: J45, cable: P3C}
 
   b3-rtc:
     page: 03-rtc.md

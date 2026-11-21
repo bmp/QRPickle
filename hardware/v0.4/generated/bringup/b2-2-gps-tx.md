@@ -43,12 +43,13 @@ Schematic, signals: [b2-2-gps-tx-signals.svg](b2-2-gps-tx-signals.svg)
 | 20 | `INA.SCL` | hole **C40** (column 40, row C) | INAW: M-F jumper, female end on the module | SCL (I2C clock) |  |
 | 21 | `CHG.B+` | `R2.1` | TAP1: soldered | battery + |  |
 | 22 | `R2.2` | `INA.VIN-` | TAP2: half an F-F jumper, soldered on | battery tap (through R2) |  |
-| 23 | `INA.VIN+` | `INA.VIN-` | INAJ: F-F jumper | battery tap (through R2) |  |
-| 24 | hole **TN16** (GND rail, left half) | hole **BN34** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P1 unplugged | GND |  |
-| 25 | `GPS.VCC` | hole **TP20** (5 V rail, left half) | GPSP: M-F jumper, female end on the module | 5 V bus |  |
+| 23 | hole **TN16** (GND rail, left half) | hole **BN34** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P1 unplugged | GND |  |
+| 24 | `GPS.VCC` | hole **H20** (column 20, row H) | GPSP: M-F jumper, female end on the module | 5 V bus |  |
+| 25 | hole **TP20** (5 V rail, left half) | hole **J20** (column 20, row J) | bench only: the GPS's power switch: lift this jumper's female end off J20's pin to restart the GPS | 5 V bus |  |
 | 26 | `GPS.GND` | hole **TN19** (GND rail, left half) | GPSP: M-F jumper, female end on the module | GND |  |
-| 27 | `GPS.TX` | `CYD.P3.IO35` | P3C: 1.25 mm cable + F-F jumper | GPS data (GPS TX to IO35) | **new** |
+| 27 | `GPS.TX` | hole **H45** (column 45, row H) | bench only: TX into an empty strip, so it is measured alone; IO35 joins it in 2.4 | GPS data (GPS TX to IO35) |  |
+| 28 | `CYD.P3.IO35` | hole **J45** (column 45, row J) | P3C: 1.25 mm cable, berg pin on the end | GPS data (GPS TX to IO35) | **new** |
 
-Not connected at this step (cover bare cable ends, don't cut them): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.GND`, `GPS.RX`
+Not connected at this step (cover bare cable ends, don't cut them): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.GND`, `INA.VIN+`, `GPS.RX`
 
 Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.

@@ -11,10 +11,8 @@ You need: the GPS and its antenna, header pins, M-F and F-F jumpers, the second 
 (for P3), a berg pin, heat-shrink, the multimeter, a magnifier, and a laptop you can take to a balcony
 or outdoors.
 
-**Which power source.** Page 0 told you whether P1 VIN is live on USB.
-- **Yes:** the CYD's USB cable powers the 5 V rail through the P1 cable. Keep the station switch **off**.
-- **No:** the rail needs the battery. Switch **on** with USB plugged in, but **only if step 1.4f
-  passed** (the USB meter showed current).
+**Power for this page:** the CYD's USB cable. It feeds the 5 V rail through the P1 cable (page 0
+measured it). The station switch stays **off** the whole time.
 
 ## Photos needed
 
@@ -33,7 +31,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
    plug socket instead (with or without a cable): **stop and ask**, with a photo.
 2. Look next to the VCC pin for a small black part with 3 or 5 legs: the regulator. **No regulator:
    stop and ask** (the module would need 3.3 V, not 5 V). Read its marking with the magnifier and
-   note it. A photo is enough if you can't read it.
+   note it, or send a photo. **Wait for the answer before 2.3:** the regulator must be confirmed to
+   take at least 5.5 V, or the 5 V rail destroys the GPS.
 3. Solder header pins into the GPS's VCC, RX, TX and GND holes, pins pointing up. Beep test each
    pin to its pad: beep. Each pin to its neighbour: silent. If the board also has SDA and SCL holes
    (a compass on the board), leave them empty.
@@ -54,7 +53,7 @@ GND**. **IO35 is the pin next to GND.** Only IO35 is used. Confirm the wires by 
    the one that beeps is **IO22**. The CYD joins them inside.
 4. **IO35** is the wire next to GND in the plug, the one that isn't IO22. Mark it. The last wire is IO21.
 5. Unplug the cable. Solder a berg pin to the IO35 end, with heat-shrink. Cover the IO22, IO21 and
-   GND ends with heat-shrink: don't cut them. IO21 drives the backlight, and IO22 is the I2C clock.
+   GND ends ("covered end" in the README): don't cut them. IO21 drives the backlight, and IO22 is the I2C clock.
 
 ## 2.3 Power, with TX still free
 
@@ -70,15 +69,20 @@ Schematic, signals:
 
 Wiring table, every wire: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
 
-1. Power off. Two M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**.
-2. Beep tests: top + rail to top − rail: silent (a short chirp is the CYD's capacitors). Top + rail
-   to bottom + rail: **silent** (5 V and 3.3 V apart).
-3. Power on (see "Which power source" above). The GPS's power LED lights.
-4. DC volts, black probe in the top − rail, red probe on the GPS's VCC pin: **4.6 to 5.3 V**.
-5. Black probe still in the − rail, red probe on the GPS's **TX** pin only (the pins are close
-   together: don't let the probe slip onto VCC): **2.8 to 3.6 V**, flickering slightly as it sends. **Above 3.6 V:
-   stop.** Don't connect TX: it would damage the CYD's IO35.
-6. Power off.
+1. Power off. **The GPS's power switch:** an F-F jumper with a berg pin in each end, from **TP20**
+   to **J20**. To restart the GPS later you lift this jumper's female end off J20's pin: no live pin
+   ever comes loose.
+2. Three M-F jumpers, female end on the GPS: VCC → **H20** (the strip the switch feeds), GND →
+   **TN19**, TX → **H45** (an empty strip: TX is measured there on its own).
+3. Beep tests: top + rail to top − rail: silent (a short chirp is the CYD's capacitors). Top + rail
+   to bottom + rail: **silent** (5 V and 3.3 V apart). GPS VCC pin to the top + rail: beep. Column 45
+   to anything else: silent.
+4. Power on (USB). The GPS's power LED lights.
+5. DC volts (20 V range), black probe in the top − rail, red probe on a berg pin in **J20**'s strip:
+   **4.6 to 5.3 V**.
+6. Black probe still in the − rail, red probe on a berg pin in column 45 (F to J): **2.8 to 3.6 V**,
+   flickering slightly as the GPS sends. **Above 3.6 V: stop.** Don't connect IO35: it would be damaged.
+7. Power off.
 
 ## 2.4 TX to IO35
 
@@ -95,8 +99,8 @@ Schematic, signals:
 Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
 1. The CYD runs `hwtest` (page 0, step 0.6).
-2. Plug the P3 cable into P3. Run an F-F jumper from the GPS's **TX** pin to the cable's IO35 berg
-   pin. This wire doesn't go into the breadboard.
+2. Power off. Plug the P3 cable into P3 and push its IO35 berg pin into **J45**, the strip GPS TX
+   is in.
 3. Power on, then run `pio device monitor`.
 4. Expected, as the GPS starts (your numbers differ):
 
@@ -107,21 +111,24 @@ Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
    HWTEST gps PASS 52 good / 0 bad sentences; no fix yet; version: HW UBX-M8030 00080000 FWVER=SPG 3.01 (an M8 chip)
    ```
 
-   The version lines come only when the GPS powers up. If you missed them, lift the VCC jumper's
-   **female end off the GPS's VCC pin** for 2 seconds and push it back on, while the monitor runs.
-   **Never pull the jumper's male end out of the board while it's powered**: that loose pin carries 5 V.
+   The version lines come only when the GPS powers up. If you missed them, with the monitor running:
+   lift the GPS power switch's **female end off J20's pin** for 2 seconds, then push it back onto the
+   same pin. Nothing else sits near that pin, so it can't land on the wrong one. **Never pull a male
+   end out of the board while it's powered.**
 
 **If it fails:**
-- `gps SKIP no data on IO35`: TX isn't reaching IO35. Check the F-F jumper, and that the berg pin is
-  on the IO35 wire (2.2).
+- `gps SKIP no valid NMEA on IO35`: TX isn't reaching IO35. Check that the GPS's TX jumper is in
+  column 45 and the P3 cable's IO35 pin in J45 (2.2).
 - `gps FAIL ... bad sentences`: loose contact on TX or GND.
 - `gps FAIL ... (NOT an M8 chip)`: the module isn't the NEO-M8N it was sold as. Note the version
   line and stop: it's a return.
 
 ## 2.5 A position fix
 
-A first fix needs open sky and can take up to 15 minutes; indoors it may never come. Take the CYD
-and the laptop to a balcony or outdoors with the monitor running, antenna face up.
+A first fix needs open sky and can take up to 15 minutes; indoors it may never come. Unplug USB
+(and J1) before you move the bench: jumpers can shake loose on the way. Carry the breadboard flat
+with the CYD, the laptop and the GPS to a balcony or outdoors, check every jumper is seated, then
+plug in USB and start the monitor. Antenna face up.
 
 Expected: the `gps` line changes from `no fix yet` to `FIX: $GNRMC,...,A,...` with your latitude and
 longitude in it. Many of these boards also blink an LED once a second when they have a fix.

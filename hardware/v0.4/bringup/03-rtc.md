@@ -64,7 +64,9 @@ Power off: CYD USB unplugged, station switch off. No coin cell yet. Four M-F jum
 they are.
 
 Beep tests: bottom + rail (right half) to bottom − rail: silent. Column 46 to column 40: silent. Top
-+ rail to bottom + rail: **silent** (5 V and 3.3 V apart).
++ rail to bottom + rail: **silent** (5 V and 3.3 V apart). The clock's VCC pin to the bottom + rail:
+beep; to the top + rail: **silent** (not on 5 V). A short chirp is the CYD's capacitors; a steady beep
+is a short.
 
 ## 3.5 Check the charging path is gone
 
@@ -72,12 +74,13 @@ Beep tests: bottom + rail (right half) to bottom − rail: silent. Column 46 to 
 2. DC volts, black probe in the bottom − rail, red probe on the coin-cell holder's **+** contact (the
    metal clip that presses on top of the cell), with no cell fitted: **below 0.1 V**.
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
+   Anything between 0.1 and 2.5 V: stop and ask.
 4. Power off.
 
 ## 3.6 Coin cell
 
-Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away from the board**. DC volts
-across the cell, measured on the holder's contacts: **2.9 to 3.3 V**.
+Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away from the board**. Power on (USB).
+DC volts from the bottom − rail (black probe) to the holder's top clip (red): **2.9 to 3.3 V**.
 
 ## 3.7 Test
 
@@ -90,7 +93,8 @@ HWTEST rtc PASS 2026-11-22 10:14:05 (time was lost: set to the build time Nov 22
 
 0x68 is the clock, and 0x57 is a small memory chip on the same module. The "time was lost" note
 appears only once: `hwtest` then sets the clock to the moment it was built. Rebuild just before
-uploading (`pio run -e hwtest -t upload` does) to get it close. QRPickle sets the real time later.
+uploading to get it close: `touch tools/hw_bringup/main.cpp && pio run -e hwtest -t upload` (without
+the `touch`, PlatformIO reuses the old build and its old time). QRPickle sets the real time later.
 Runs after that show only the time.
 
 **If it fails:**
