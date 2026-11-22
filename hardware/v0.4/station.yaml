@@ -266,7 +266,7 @@ modules:
 
   SW1:
     title: "Power switch"
-    role: "16 mm latching push button: station on/off"
+    role: "16 mm latching push button, lugs moulded + and − (on only when latched in): station on/off"
     part: SWITCH
     pins:
       "+": {type: passive, note: "lug moulded + on the owner's R16-503AD: from the charger"}

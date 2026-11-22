@@ -6,7 +6,9 @@
 #
 # Steps build on each other in the order written: each step lists only what it adds, and every
 # picture shows everything on the bench at that step (added parts highlighted). A step marked
-# `alone: true` is undone at its end, so later steps don't carry it. Each module has one
+# `alone: true` is undone at its end, so later steps don't carry it. A wire's `colour` is the real
+# insulation colour of the owner's cable (drawn as is); `covered` lists taped-off wires of a cable
+# (drawn as short stubs); `probes` are spare berg pins pushed in only to measure on. Each module has one
 # place in all pictures (`place`, drawing units).
 #
 # Holes, named as printed on the owner's board (photos/breadboard.jpg): A1..J60 (rows A-E, next to
@@ -59,8 +61,12 @@ steps:
     adds:
       modules: [CYD]
       wires:
-        - {from: CYD.P5.VIN, to: A5, cable: P5C}
-        - {from: CYD.P5.GND, to: A10, cable: P5C}
+        - {from: CYD.P5.VIN, to: A5, cable: P5C, colour: yellow}
+        - {from: CYD.P5.GND, to: A10, cable: P5C, colour: black}
+      covered:
+        - {pin: CYD.P5.TX, colour: blue, label: "blue TX, red RX: taped"}
+        - {pin: CYD.P5.RX, colour: red, label: "blue TX, red RX: taped"}
+      probes: [E5, E10]
 
   b1-1-charger:
     page: 01-power.md
@@ -68,8 +74,8 @@ steps:
     adds:
       modules: [BAT, CHG]
       wires:
-        - {from: BAT.+, to: CHG.BAT+, cable: J1}
-        - {from: BAT.-, to: CHG.BAT-, cable: J1}
+        - {from: BAT.+, to: CHG.BAT+, cable: J1, colour: red}
+        - {from: BAT.-, to: CHG.BAT-, cable: J1, colour: black}
 
   b1-2-switch:
     page: 01-power.md
@@ -78,10 +84,11 @@ steps:
     adds:
       modules: [SW1, D1]
       wires:
-        - {from: CHG.VOUT+, to: SW1.+, cable: J2}
-        - {from: CHG.VOUT-, to: TN22, cable: J2}
-        - {from: SW1.-, to: D1.A, cable: WSW}
-        - {from: D1.K, to: TP26, cable: WD1}
+        - {from: CHG.VOUT+, to: SW1.+, cable: J2, colour: red}
+        - {from: CHG.VOUT-, to: TN22, cable: J2, colour: black}
+        - {from: SW1.-, to: D1.A, cable: WSW, colour: grey}
+        - {from: D1.K, to: TP26, cable: WD1, colour: white}
+      probes: [TP25, TN11]
 
   b1-3-cyd:
     page: 01-power.md
@@ -89,8 +96,11 @@ steps:
     adds:
       modules: [CYD]
       wires:
-        - {from: CYD.P5.VIN, to: TP29, cable: P5C}
-        - {from: CYD.P5.GND, to: TN28, cable: P5C}
+        - {from: CYD.P5.VIN, to: TP29, cable: P5C, colour: yellow}
+        - {from: CYD.P5.GND, to: TN28, cable: P5C, colour: black}
+      covered:
+        - {pin: CYD.P5.TX, colour: blue, label: "blue TX, red RX: taped"}
+        - {pin: CYD.P5.RX, colour: red, label: "blue TX, red RX: taped"}
 
   b1-4-ina:
     page: 01-power.md
@@ -113,6 +123,7 @@ steps:
         - {from: CHG.BAT+, to: R2.1, cable: TAP1}
         - {from: R2.2, to: INA.VIN-, cable: TAP2}
         - {from: TN16, to: BN32, bench: "joins the two GND rails, so the bus has one ground even with P5 unplugged"}
+      probes: [G40, G46, BP55, BN47]
 
   b2-1-gps-power:
     page: 02-gps.md
@@ -123,6 +134,7 @@ steps:
         - {from: GPS.VCC, to: TP20, cable: GPSP}
         - {from: GPS.GND, to: TN19, cable: GPSP}
         - {from: GPS.TX, to: C45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
+      probes: [E45]
 
   b2-2-gps-tx:
     page: 02-gps.md

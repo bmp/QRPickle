@@ -115,8 +115,6 @@ def sw1():
     for x, n, dx in ((35, "+", -12), (75, "−", 12)):
         b.append(_r(x - 4, 74, 8, 18, "#c0c0c0", rx=1))
         b.append(_t(x + dx, 88, n, 13, weight="bold"))   # beside the lug: the wire leaves downwards
-    b.append(_t(95, 30, "lugs moulded + and −", 7, anchor="start"))
-    b.append(_t(95, 40, "on only when latched in", 7, anchor="start"))
     return Art(110, 120, "".join(b), {"+": (35, 92, "d"), "-": (75, 92, "d")})
 
 

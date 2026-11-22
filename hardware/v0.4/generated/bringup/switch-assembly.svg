@@ -2,7 +2,7 @@
 <!-- Generated from hardware/v0.4/bringup.yaml by scripts/hw/draw_bringup.py: do not edit. -->
 <rect width="1160" height="512" fill="white"/>
 <text x="20" y="26" font-size="15" font-weight="bold">The switch assembly: SW1 with D1 soldered to its − lug</text>
-<g transform="translate(60,70) scale(2)"><rect x="20" y="0" width="70" height="70" rx="35" fill="#555" stroke="#333" stroke-width="1"/><circle cx="55" cy="35" r="26" fill="#d32f2f" stroke="#7f0000"/><text x="55" y="39" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">SW1</text><rect x="31" y="74" width="8" height="18" rx="1" fill="#c0c0c0" stroke="#333" stroke-width="1"/><text x="23" y="88" font-size="13" text-anchor="middle" fill="#111" font-weight="bold">+</text><rect x="71" y="74" width="8" height="18" rx="1" fill="#c0c0c0" stroke="#333" stroke-width="1"/><text x="87" y="88" font-size="13" text-anchor="middle" fill="#111" font-weight="bold">−</text><text x="95" y="30" font-size="7" text-anchor="start" fill="#111" font-weight="normal">lugs moulded + and −</text><text x="95" y="40" font-size="7" text-anchor="start" fill="#111" font-weight="normal">on only when latched in</text></g>
+<g transform="translate(60,70) scale(2)"><rect x="20" y="0" width="70" height="70" rx="35" fill="#555" stroke="#333" stroke-width="1"/><circle cx="55" cy="35" r="26" fill="#d32f2f" stroke="#7f0000"/><text x="55" y="39" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">SW1</text><rect x="31" y="74" width="8" height="18" rx="1" fill="#c0c0c0" stroke="#333" stroke-width="1"/><text x="23" y="88" font-size="13" text-anchor="middle" fill="#111" font-weight="bold">+</text><rect x="71" y="74" width="8" height="18" rx="1" fill="#c0c0c0" stroke="#333" stroke-width="1"/><text x="87" y="88" font-size="13" text-anchor="middle" fill="#111" font-weight="bold">−</text></g>
 <text x="60" y="328" font-size="10" font-weight="bold">SW1</text>
 <g transform="translate(420,250) scale(2)"><line x1="0" y1="20" x2="34" y2="20" stroke="#888" stroke-width="2"/><line x1="86" y1="20" x2="120" y2="20" stroke="#888" stroke-width="2"/><rect x="34" y="10" width="52" height="20" rx="4" fill="#222" stroke="#333" stroke-width="1"/><rect x="76" y="10" width="6" height="20" rx="0" fill="#ccc" stroke="#333" stroke-width="1"/><text x="10" y="12" font-size="9" text-anchor="middle" fill="#111" font-weight="bold">A</text><text x="110" y="12" font-size="9" text-anchor="middle" fill="#111" font-weight="bold">K</text><text x="60" y="44" font-size="7" text-anchor="middle" fill="#111" font-weight="normal">stripe = K</text></g>
 <text x="420" y="360" font-size="10" font-weight="bold">D1</text>
@@ -22,16 +22,17 @@
 <text x="750" y="50" font-size="13" fill="#111" font-weight="bold">Legend</text>
 <text x="750" y="70" font-size="10.5" fill="#111" font-weight="bold">Parts</text>
 <text x="750" y="84" font-size="10" fill="#111" font-weight="bold">SW1: Power switch</text>
-<text x="760" y="96" font-size="9" fill="#444">16 mm latching push button: station on/off</text>
-<text x="750" y="110" font-size="10" fill="#111" font-weight="bold">D1: Diode 1N5819</text>
-<text x="760" y="122" font-size="9" fill="#444">drops 5.4 V to about 5 V; stops USB power flowing back</text>
-<text x="760" y="133" font-size="9" fill="#444">into the charger</text>
-<text x="750" y="151" font-size="10.5" fill="#111" font-weight="bold">Wire colours</text>
-<line x1="750" y1="161" x2="772" y2="161" stroke="#ff7f0e" stroke-width="3"/>
-<text x="778" y="165" font-size="10" fill="#111">charger output 5.4 V</text>
-<text x="750" y="182" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
-<text x="750" y="196" font-size="9.5" fill="#111">tag on a wire = its cable ID and what it is</text>
-<text x="750" y="208" font-size="9.5" fill="#111">coloured stub = a wire that continues elsewhere</text>
-<text x="750" y="220" font-size="9.5" fill="#111">Parts without a photo yet are drawings: match each pin by</text>
-<text x="750" y="232" font-size="9.5" fill="#111">the label printed on your part, not by its position.</text>
+<text x="760" y="96" font-size="9" fill="#444">16 mm latching push button, lugs moulded + and − (on</text>
+<text x="760" y="107" font-size="9" fill="#444">only when latched in): station on/off</text>
+<text x="750" y="121" font-size="10" fill="#111" font-weight="bold">D1: Diode 1N5819</text>
+<text x="760" y="133" font-size="9" fill="#444">drops 5.4 V to about 5 V; stops USB power flowing back</text>
+<text x="760" y="144" font-size="9" fill="#444">into the charger</text>
+<text x="750" y="162" font-size="10.5" fill="#111" font-weight="bold">Wire colours</text>
+<line x1="750" y1="172" x2="772" y2="172" stroke="#ff7f0e" stroke-width="3"/>
+<text x="778" y="176" font-size="10" fill="#111">charger output 5.4 V</text>
+<text x="750" y="193" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
+<text x="750" y="207" font-size="9.5" fill="#111">tag on a wire = its cable ID and what it is</text>
+<text x="750" y="219" font-size="9.5" fill="#111">coloured stub = a wire that continues elsewhere</text>
+<text x="750" y="231" font-size="9.5" fill="#111">Parts without a photo yet are drawings: match each pin by</text>
+<text x="750" y="243" font-size="9.5" fill="#111">the label printed on your part, not by its position.</text>
 </svg>

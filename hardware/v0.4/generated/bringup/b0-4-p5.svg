@@ -897,29 +897,39 @@
 <rect x="775" y="19" width="430" height="254" rx="8" fill="none" stroke="#ff6f00" stroke-width="2.5" stroke-dasharray="7 4"/>
 <text x="1208" y="30" font-size="10" font-weight="bold" fill="#ff6f00">NEW</text>
 <text x="780" y="286" font-size="10" font-weight="bold">CYD</text>
-<path d="M780,86.0 C610,86.0 152,206 152,376" fill="none" stroke="#d62728" stroke-width="3"/>
-<circle cx="152" cy="376" r="4.5" fill="none" stroke="#d62728" stroke-width="2"/>
-<text x="158" y="370" font-size="9" font-weight="bold" fill="#d62728">A5</text>
+<path d="M780,86.0 C610,86.0 152,206 152,376" fill="none" stroke="#e3b505" stroke-width="3"/>
+<circle cx="152" cy="376" r="4.5" fill="none" stroke="#e3b505" stroke-width="2"/>
+<text x="159" y="379" font-size="9" font-weight="bold" fill="#e3b505" stroke="#fff" stroke-width="3" paint-order="stroke">A5</text>
 <path d="M780,104.8 C610,104.8 212,206 212,376" fill="none" stroke="#222222" stroke-width="3"/>
 <circle cx="212" cy="376" r="4.5" fill="none" stroke="#222222" stroke-width="2"/>
-<text x="218" y="370" font-size="9" font-weight="bold" fill="#222222">A10</text>
-<rect x="343.05" y="163.95" width="148.4" height="13" rx="3" fill="#fff" stroke="#d62728" opacity="0.95"/>
+<text x="219" y="379" font-size="9" font-weight="bold" fill="#222222" stroke="#fff" stroke-width="3" paint-order="stroke">A10</text>
+<rect x="343.05" y="163.95" width="148.4" height="13" rx="3" fill="#fff" stroke="#e3b505" opacity="0.95"/>
 <text x="417.25" y="173.95" font-size="8.5" text-anchor="middle">P5C: 2 wires, 1.25 mm cable</text>
+<line x1="780" y1="92.0" x2="756" y2="92.0" stroke="#1f5fd6" stroke-width="2.5"/>
+<rect x="751" y="89.0" width="10" height="6" rx="1" fill="#9e9e9e"/>
+<line x1="780" y1="98.5" x2="756" y2="98.5" stroke="#d62728" stroke-width="2.5"/>
+<rect x="751" y="95.5" width="10" height="6" rx="1" fill="#9e9e9e"/>
+<text x="762" y="124.5" font-size="8" text-anchor="end">blue TX, red RX: taped</text>
+<rect x="148.5" y="420.5" width="7" height="7" fill="#fff" stroke="#6a1b9a" stroke-width="1.5"/>
+<text x="146" y="427" font-size="7.5" fill="#6a1b9a" text-anchor="end" stroke="#fff" stroke-width="2.5" paint-order="stroke">E5 probe</text>
+<rect x="208.5" y="420.5" width="7" height="7" fill="#fff" stroke="#6a1b9a" stroke-width="1.5"/>
+<text x="206" y="427" font-size="7.5" fill="#6a1b9a" text-anchor="end" stroke="#fff" stroke-width="2.5" paint-order="stroke">E10 probe</text>
 <text x="1220" y="50" font-size="13" fill="#111" font-weight="bold">Legend</text>
 <text x="1220" y="70" font-size="10.5" fill="#111" font-weight="bold">Parts (NEW = added in this step)</text>
 <text x="1220" y="84" font-size="10" fill="#ff6f00" font-weight="bold">NEW  CYD: CYD display</text>
 <text x="1230" y="96" font-size="9" fill="#444">the ESP32 board with the screen; runs QRPickle</text>
-<text x="1220" y="114" font-size="10.5" fill="#111" font-weight="bold">Wire colours</text>
-<line x1="1220" y1="124" x2="1242" y2="124" stroke="#d62728" stroke-width="3"/>
-<text x="1248" y="128" font-size="10" fill="#111">5 V bus</text>
-<line x1="1220" y1="137" x2="1242" y2="137" stroke="#222222" stroke-width="3"/>
-<text x="1248" y="141" font-size="10" fill="#111">GND</text>
-<text x="1220" y="158" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
-<text x="1220" y="172" font-size="9.5" fill="#111">thick wire = added in this step; faint = from earlier</text>
-<text x="1220" y="184" font-size="9.5" fill="#111">steps</text>
-<text x="1220" y="196" font-size="9.5" fill="#111">tag on a new wire = its cable ID and what it is</text>
-<text x="1220" y="208" font-size="9.5" fill="#111">orange dashed box = part added in this step</text>
-<text x="1220" y="220" font-size="9.5" fill="#111">circle + name = the hole a wire goes into</text>
-<text x="1220" y="232" font-size="9.5" fill="#111">Parts without a photo yet are drawings: match each pin by</text>
-<text x="1220" y="244" font-size="9.5" fill="#111">the label printed on your part, not by its position.</text>
+<text x="1220" y="114" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
+<text x="1220" y="128" font-size="9.5" fill="#111">thick wire = added in this step; faint = from earlier</text>
+<text x="1220" y="140" font-size="9.5" fill="#111">steps</text>
+<text x="1220" y="152" font-size="9.5" fill="#111">tag on a new wire = its cable ID and what it is</text>
+<text x="1220" y="164" font-size="9.5" fill="#111">orange dashed box = part added in this step</text>
+<text x="1220" y="176" font-size="9.5" fill="#111">circle + name = the hole a wire goes into</text>
+<text x="1220" y="188" font-size="9.5" fill="#111">Parts without a photo yet are drawings: match each pin by</text>
+<text x="1220" y="200" font-size="9.5" fill="#111">the label printed on your part, not by its position.</text>
+<text x="1220" y="212" font-size="9.5" fill="#111">Your cables are drawn in their real colours: P5C yellow</text>
+<text x="1220" y="224" font-size="9.5" fill="#111">VIN, black GND.</text>
+<text x="1220" y="236" font-size="9.5" fill="#111">Short stub with a grey end = a wire of that cable that is</text>
+<text x="1220" y="248" font-size="9.5" fill="#111">taped off and stays off the board.</text>
+<text x="1220" y="260" font-size="9.5" fill="#111">Small square + &#x27;probe&#x27; = a spare berg pin pushed in only</text>
+<text x="1220" y="272" font-size="9.5" fill="#111">to measure on.</text>
 </svg>

@@ -80,7 +80,8 @@ def is_hole(x):
 
 def state(bring, name):
     """Everything on the bench at step `name`: the steps before it plus its own additions."""
-    st = {"modules": {}, "wires": [], "variants": [], "new_modules": [], "new_wires": []}
+    st = {"modules": {}, "wires": [], "variants": [], "new_modules": [], "new_wires": [],
+          "covered": [], "probes": [], "new_probes": []}
     for sname, step in bring["steps"].items():
         adds = step.get("adds") or {}
         last = sname == name
@@ -94,6 +95,12 @@ def state(bring, name):
             st["wires"].append(w)
             if last:
                 st["new_wires"].append(w)
+        st["covered"] += [dict(c, new=last) for c in adds.get("covered") or []]
+        for h in adds.get("probes") or []:
+            parse_hole(h)  # a probe pin must be a real hole
+            st["probes"].append(h)
+            if last:
+                st["new_probes"].append(h)
         for v in step.get("variants") or []:
             if v not in st["variants"]:
                 st["variants"].append(v)
@@ -207,7 +214,7 @@ def wire_kind(w, design):
     if "JST-SM" in kind:
         return "JST-SM plug pair"
     if "half of a" in kind and "jumper" in kind:
-        return "half an F-F jumper, soldered on"
+        return "half a jumper, soldered on"
     if part == "PICO":
         return "1.25 mm cable, berg pin on the end" if hole else "1.25 mm cable + F-F jumper"
     if part == "CYD_CABLE":
@@ -240,6 +247,9 @@ NET_STYLE = {   # net -> (colour, label)
     "TAP": ("#e377c2", "battery tap (through R2)"),
     "CYD.P3.IO35": ("#2ca02c", "GPS data (GPS TX to IO35)"),
 }
+# Real insulation colours of the owner's cables (a wire's `colour` in bringup.yaml), drawn as they are.
+REAL_COLOUR = {"red": "#d62728", "black": "#222222", "yellow": "#e3b505", "blue": "#1f5fd6",
+               "white": "#c8c8c8", "grey": "#8a8a8a"}
 RAIL_COLOUR = {"TP": "#d62728", "TN": "#1f77b4", "BP": "#d62728", "BN": "#1f77b4"}
 DIRS = {"u": (0, -1), "d": (0, 1), "l": (-1, 0), "r": (1, 0)}
 
@@ -355,24 +365,30 @@ def wire_net(w, wires, design, alias):
 def _wire(out, w, places, design, alias, new, scale=1, wires=()):
     a, b = _end(w["from"], places, scale), _end(w["to"], places, scale)
     n = wire_net(w, wires or [w], design, alias)
-    colour, _ = _style(n)
+    colour = REAL_COLOUR[w["colour"]] if w.get("colour") else _style(n)[0]
     path, mid = _curve(a, b)
     dash = ' stroke-dasharray="6 4"' if w.get("bench") else ""
     op = "" if new else ' opacity="0.3"'
+    if w.get("colour") == "white":   # a white wire on a white page: a dark edge so it shows
+        out.append(f'<path d="{path}" fill="none" stroke="#777" stroke-width="{4.6 if new else 3.6}"{dash}{op}/>')
     out.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="{3 if new else 2.2}"{dash}{op}/>')
     for end, p in ((w["from"], a), (w["to"], b)):
         if is_hole(end):
-            ty = p[1] + 15 if parse_hole(end)[0] in ("TN", "BN") else p[1] - 6
+            row = parse_hole(end)[0]
+            # rails: label above/below the rail; main rows: beside the hole, on its own line (rows are close)
+            ty = p[1] + 15 if row in ("TN", "BN") else p[1] - 6 if row in RAILS else p[1] + 3
             out.append(f'<circle cx="{p[0]}" cy="{p[1]}" r="4.5" fill="none" stroke="{colour}" '
                        f'stroke-width="2"{op}/>')
-            out.append(f'<text x="{p[0] + 6}" y="{ty}" font-size="9" font-weight="bold" fill="{colour}"{op}>'
+            tc = "#555" if w.get("colour") == "white" else colour
+            out.append(f'<text x="{p[0] + 7}" y="{ty}" font-size="9" font-weight="bold" fill="{tc}" '
+                       f'stroke="#fff" stroke-width="3" paint-order="stroke"{op}>'
                        f'{end}</text>')
     return n, mid, colour
 
 
 def _tags(out, wires, mids, design):
     """One tag per cable added in this step (e.g. 'RTCW: 4 M-F jumpers'), at the middle of its wires."""
-    groups = {}
+    groups, placed = {}, []
     for w, (mid, colour) in zip(wires, mids, strict=True):
         key = w.get("cable") or f"bench {w['from']}-{w['to']}"
         groups.setdefault(key, []).append((w, mid, colour))
@@ -386,6 +402,9 @@ def _tags(out, wires, mids, design):
         if not any(is_hole(e) for w, _, _ in items for e in (w["from"], w["to"])):
             y += 30  # part to part: below the wires, clear of the plug or joint
         tw = 5.2 * len(tag) + 8
+        while any(abs(x - px) < (tw + pw) / 2 + 4 and abs(y - py) < 16 for px, py, pw in placed):
+            y += 16   # a tag never covers another tag
+        placed.append((x, y, tw))
         out.append(f'<rect x="{x - tw / 2}" y="{y - 8}" width="{tw}" height="13" rx="3" fill="#fff" '
                    f'stroke="{items[0][2]}" opacity="0.95"/>')
         out.append(f'<text x="{x}" y="{y + 2}" font-size="8.5" text-anchor="middle">{escape(tag)}</text>')
@@ -481,16 +500,60 @@ def render_svg(name, st, design, bring):
     nets, new_mids = set(), []
     for w in st["wires"]:
         n, mid, colour = _wire(out, w, places, design, alias, w in st["new_wires"], wires=st["wires"])
-        nets.add(n)
+        if not w.get("colour"):
+            nets.add(n)   # the colour key lists only wires drawn in their net's colour
         if w in st["new_wires"]:
             new_mids.append((mid, colour))
     _tags(out, st["new_wires"], new_mids, design)
+    _covered(out, st["covered"], places)
+    _probes(out, st["probes"], st["new_probes"])
     for v in st["variants"]:
         note.append(f"Bench variant {v}: {bring['variants'][v]['why']}.")
+    real = {}
+    for w in st["wires"]:
+        if w.get("colour"):
+            real.setdefault(w.get("cable", "bench"), []).append(f"{w['colour']} {w['from'].split('.')[-1]}")
+    if real:
+        note.append("Your cables are drawn in their real colours: " + "; ".join(
+            f"{cable} {', '.join(v)}" for cable, v in real.items()) + ".")
+    if st["covered"]:
+        note.append("Short stub with a grey end = a wire of that cable that is taped off and stays off the board.")
+    if st["probes"]:
+        note.append("Small square + 'probe' = a spare berg pin pushed in only to measure on.")
     _legend(out, LEGEND_X, 50, design, list(st["modules"]), st["new_modules"], nets,
             any(w.get("bench") for w in st["wires"]), note)
     out.append("</svg>")
     return "\n".join(out) + "\n"
+
+
+def _covered(out, covered, places):
+    """Taped-off wires: a short stub in the wire's real colour, a grey taped end, one label per group."""
+    labels = {}
+    for c in covered:
+        x, y, d = _end(c["pin"], places)
+        dx, dy = DIRS[d]
+        ex, ey = x + dx * 24, y + dy * 24
+        op = "" if c["new"] else ' opacity="0.35"'
+        out.append(f'<line x1="{x}" y1="{y}" x2="{ex}" y2="{ey}" stroke="{REAL_COLOUR[c["colour"]]}" '
+                   f'stroke-width="2.5"{op}/>')
+        out.append(f'<rect x="{ex - 5}" y="{ey - 3}" width="10" height="6" rx="1" fill="#9e9e9e"{op}/>')
+        labels.setdefault(c["label"], []).append((ex, ey, op))
+    for text, ends in labels.items():   # one label under the lowest stub of the group, clear of other parts
+        x, y, op = max(ends, key=lambda e: e[1])
+        out.append(f'<text x="{x + 6}" y="{y + 26}" font-size="8" text-anchor="end"{op}>{escape(text)}</text>')
+
+
+def _probes(out, probes, new):
+    for h in probes:
+        x, y = hole_xy(h)
+        op = "" if h in new else ' opacity="0.35"'
+        out.append(f'<rect x="{x - 3.5}" y="{y - 3.5}" width="7" height="7" fill="#fff" stroke="#6a1b9a" '
+                   f'stroke-width="1.5"{op}/>')
+        row = parse_hole(h)[0]
+        ty = y + 15 if row in ("TN", "BN") else y - 6 if row in RAILS else y + 3
+        out.append(f'<text x="{x - 6}" y="{ty}" font-size="7.5" fill="#6a1b9a" text-anchor="end" stroke="#fff" '
+                   f'stroke-width="2.5" paint-order="stroke"{op}>'
+                   f'{h} probe</text>')
 
 
 def render_figure(name, fig, design, bring):
@@ -571,10 +634,20 @@ def wiring_md(name, st, design, bring, sheets=()):
         for i, w in enumerate(st["wires"], 1):
             n = _style(wire_net(w, st["wires"], design, alias))[1]
             what = f"{w['cable']}: {wire_kind(w, design)}" if "cable" in w else f"bench only: {w['bench']}"
+            if w.get("colour"):
+                what += f" ({w['colour']} wire)"
             new = "**new**" if w in st["new_wires"] else ""
             rows.append(f"| {i} | {_where(w['from'], bring)} | {_where(w['to'], bring)} | {what} | {n} | {new} |")
             wired.update(e for e in (w["from"], w["to"]) if not is_hole(e))
-        loose = [f"{m}.{p}" for m, mm in st["modules"].items() for p in mm["pins"] if f"{m}.{p}" not in wired]
+        taped = {c["pin"] for c in st["covered"]}
+        if taped:
+            rows += ["", "Taped off, off the board: " + ", ".join(
+                f"`{c['pin']}` ({c['colour']} wire)" for c in st["covered"])]
+        if st["probes"]:
+            rows += ["", "Probe pins (spare berg pins, only to measure on): "
+                     + ", ".join(f"**{h}**" for h in st["probes"])]
+        loose = [f"{m}.{p}" for m, mm in st["modules"].items() for p in mm["pins"]
+                 if f"{m}.{p}" not in wired and f"{m}.{p}" not in taped]
         if loose:
             rows += ["", "Not used at this step (nothing goes on these pins yet): "
                      + ", ".join(f"`{p}`" for p in loose)]
