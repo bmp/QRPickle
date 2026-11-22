@@ -194,10 +194,14 @@ off at once and note what you saw.
 ### c. Under load
 
 Set the backlight to full and let WiFi connect. DC volts across the spare pins in TP25 and TN11 (the rail feeding the CYD):
-**4.6 to 5.3 V** (the design expects about 4.8 V). Leave it running for 10 minutes. Then check:
+**4.6 to 5.3 V** (the design expects about 4.8 V; owner's first run: 4.86-4.90 V). Then, black probe
+still on TN11, red probe on the bare tip of the switch's **+** lug (the charger's output under load):
+**5.2 V or more** (the design assumes it sags at most 0.2 V from the 5.4 V setting; below 5.2 V,
+note it: the low-battery margin then needs re-checking). Leave it running for 10 minutes. Then check:
 
-- It didn't restart: in the web console, **System Info** uptime is over 10 minutes.
-- The switch, the diode and the battery aren't warm.
+- It didn't restart: in the web console, **System Info** uptime is over 10 minutes (the CYD's IP is
+  on its Network screen).
+- The switch, the diode, the charger board and the battery aren't warm.
 
 If it restarted: note the voltage. The fix is the 100 µF capacitor the design already plans (not
 bought yet).
@@ -210,10 +214,17 @@ off at low load: note it and stop here.
 
 ### e. Charging while running
 
-With the CYD running on the battery, plug a USB phone charger into the charger module's USB-C port.
+**First, the charging current alone** (always: it was skipped in 1.3 step 11 because the pack wasn't
+low). Switch **off**, J1 plugged in. Plug a USB **wall** phone charger (never the computer) into the
+charger module's USB-C port through the USB meter, with a USB-A to USB-C cable (a C-to-C cable may
+give nothing on this board). Read the current after 1 minute: **under 1.1 A** (about 1.25 A into
+this 2500 mAh pack is too fast). Above 1.1 A: unplug and stop. Note the reading.
+
+Then switch **on**, with the phone charger still plugged in, so the CYD runs while the battery charges.
 The CYD must not restart (check uptime). If it does, the rule becomes "charge with the station off".
-Unplug the phone charger. (The USB meter here would show the CYD's load and the charging together,
-so the charging limit is checked in 1.3 step 11, with the station off.)
+Keep this to a few minutes. Switch off, then unplug the phone charger. (With the CYD running, the USB
+meter shows the CYD's load and the charging together, which is why the current is read first, with
+the station off.)
 
 Charge only while you're there to watch, on a surface that doesn't burn.
 
@@ -254,7 +265,7 @@ short the battery.
 
 ### b. Wire it
 
-Switch off, USB unplugged.
+Switch off, USB unplugged, **J1 unplugged** (all of 1.5b and 1.5c are done unpowered).
 
 1. The CYD's own cable is on the BME280 today, and that works. **Before unplugging it, tag each of
    its four ends** with the BME280 pin it sits on (VIN, GND, SCL, SDA). Then unplug it, push four
@@ -321,7 +332,9 @@ When it passes, leave `hwtest` on: pages 2 and 3 use it. Unplug USB, then J1.
 | 5 V rail, switch on, nothing connected (V) | 5.26 before setting; 5.35 at 5.42 V (2026-11-23) |
 | CYD input on the battery at full backlight (V), restarts in 10 min | 4.86-4.90 V across brightness levels, first run 2026-11-23 (10-minute run not done yet) |
 | Screen asleep 5 min: still running? | |
+| Charging current, station off (A) | |
 | Charging while running: restarted? (yes/no) | |
+| Charger output at the + lug under load, 1.4c (V) | |
 | R2 (kΩ) | |
 | `ina219` reading vs multimeter (V) | |
 | 3.3 V rail (V) | |

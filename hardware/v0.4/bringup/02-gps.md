@@ -57,6 +57,9 @@ is probably **IO35** (the GPS signal here, not power). Go by the beep tests:
 3. Beep test from each other bare end to the spare pin in G40 (the SCL strip with the CN1 cable's IO22, from page 1):
    the one that beeps is **IO22**. The CYD joins them inside.
 4. **IO35** is the wire next to GND in the plug, the one that isn't IO22. Mark it. The last wire is IO21.
+   Take a photo of the plug in P3 with the print readable (`P3-cable.jpg`) and check the marked wire
+   sits beside the printed **IO35**. Never flash the dashboard until `gps PASS`: a GPS on IO21 by
+   mistake would fight the backlight.
 5. Unplug the cable. Solder a berg pin to the IO35 end, with heat-shrink. Cover the IO22, IO21 and
    GND ends ("covered end" in the README): don't cut them. IO21 drives the backlight, and IO22 is the I2C clock.
 
@@ -140,6 +143,20 @@ longitude in it. Many of these boards also blink an LED once a second when they 
 
 Note how long it took. A second fix soon after should take under a minute.
 
+## 2.6 The CYD and the GPS together on the battery
+
+Pages 1 and 2 never ran the CYD and the GPS from the battery at the same time. Back at the bench:
+
+1. Unpowered: **USB unplugged**, switch off. Plug J1 in.
+2. Switch **on**: the CYD (running `hwtest`, screen dark) and the GPS both run from the battery. The
+   GPS's power LED lights.
+3. DC volts, red on TP25's spare pin, black on TN11's: **4.6 V or more**. Note it.
+4. Leave it 10 minutes and read it again: still **4.6 V or more**. The switch, the diode, the charger
+   and the battery aren't warm.
+5. Switch **off**, unplug J1.
+
+Restarts under this load are checked later with the dashboard (its uptime), once page 3 is done.
+
 
 ## Readings to record
 
@@ -148,6 +165,7 @@ Note how long it took. A second fix soon after should take under a minute.
 | Regulator marking | |
 | GPS VCC (V) | |
 | GPS TX before connecting (V) | |
+| Rail with CYD + GPS on the battery, start / 10 min (V) | |
 | Version line (HW ... / FWVER ...) | |
 | First fix: where, how long | |
 | Second fix: how long | |

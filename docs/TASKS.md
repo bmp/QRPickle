@@ -167,12 +167,38 @@ Each item is built and tested before any module is bought; only the last check o
 ### Phase 1: hardware, one module at a time (owner 2026-11-21; parts arrived 2026-11-21)
 Each slice: **bench** (checks before power, wiring, the guide page and its diagrams) -> **`hwtest` check** made to match the real part -> **firmware feature** (phase 0 item above: native tests, then the CYD with the part) -> **Hardware check line** (PASS / FAIL / Not fitted with a reason, web console + serial; the page grows one module per slice and replaces `hwtest` at the end). After each slice: full build checklist and flash use (85.5 % of the slot before v0.4), owner confirms before the next. Guide: `hardware/v0.4/bringup/`; design: docs/private/specs/2026-11-21-v04-breadboard-bringup-design.md.
 - [ ] **Slice 0, CYD and bench:** learn the breadboard with the multimeter; CYD current (first reading 5.07 V, 0.178 A on the v0.3.1 dashboard, 2026-11-21; 2026-11-22: 0.13 A asleep to 0.238 A peak at 5.07-5.10 V, done); breadboard checked 2026-11-22 (rails split at 30; guide redrawn for its printed numbering, 63 columns, rail holes in fives); 3.3 V on CN1; P5 VIN live on USB or not (live: 4.67 V on USB, 2026-11-22, ~0.4 V below USB); P5 cable wires identified 2026-11-22: the owner's 1.25 mm cable, berg pins soldered on all four (yellow VIN, blue TX, red RX, black GND; TX/RX tips covered), 4.67 V on USB; the CYD's own cable (red VIN ... black GND) back on CN1 with the BME280; `hwtest` built and run 2026-11-22 (bme280 + sd PASS; backup release/backups/cyd-before-hwtest-2026-11-22.bin; dashboard v0.3.1 flashed back, settings kept; harmless `E gpio` line at start: IO35 has no pull-up); Hardware check page started with the BME280 line.
+- **NEXT BENCH SESSION (from 2026-11-24), in this order** (guide: hardware/v0.4/bringup/01-power.md):
+  0. Start: switch off, CYD USB unplugged, J1 plugged: the switch's + lug reads 5.37-5.46 V (to TN11).
+  1. 1.4c full: P5 cable in (yellow TP29, black TN28), switch on, backlight full: rail TP25-TN11 >= 4.6 V
+     and the NEW reading at the + lug under load (>= 5.2 V); 10 minutes, uptime > 10 min (CYD IP on its
+     Network screen; it was .4 on USB); switch, diode, charger, battery not warm.
+  2. 1.4d: shortest screen sleep, 5 minutes asleep, wakes on touch, uptime still counting.
+  3. 1.4e: FIRST the charging current with the station off (wall charger via the USB meter, A-to-C
+     cable, after 1 minute, < 1.1 A), then switched on while charging for a few minutes: no restart.
+  4. Iron on (switch off, J1 unplugged, USB unplugged): INA219 header pins (1.5a), then R2 on BAT+
+     with a female-ended jumper half, end taped (1.5a.4). Batch GPS headers and the P3 cable's berg
+     pin too if wanted (page 2: the second Robu cable; red is probably IO35 there).
+  5. 1.5b-d: wire the I2C rows (CN1 cable ends tagged by the BME280 pin first), beep table, then
+     flash `hwtest`; `ina219 PASS` within 0.05 V of the meter at the INA219's VIN+; leave `hwtest` on.
+  Photos still wanted: INA-front/back (1.5a), b1-3-cyd.jpg and b1-4-ina.jpg (bench after each step).
 - [ ] **Slice 1, power (battery, charger, D1, switch, INA219):** (2026-11-23: 1.1-1.3 done: battery 3.89 V, J1/J2 fitted, D1 143 mV, charger set 5.42 V (creeps up ~0.06 V after setting), rail 5.35 V switched on; charger pad joints hooked on the pad edges, not through the holes: owner judged them fine (2026-11-23); 1.4's VIN >= 4.6 V / 10 min no-restart check is the test. 1.4 first run 2026-11-23: CYD runs on the battery via P5, rail 4.86-4.90 V across brightness (10-minute no-restart, sleep and charge-while-running checks still to do). Next: rest of 1.4, then 1.5 (R2 on BAT+, INA219 headers). D1's legs taped (heat-shrink for the case build). No b1-2-switch bench photo (owner: use the photos already sent)) battery checks, charger set to 5.4 V alone, low-load cut-off and charge-while-running tests, battery feeds the CYD (dashboard firmware, no resets for 10 min, VIN at P5 >= 4.6 V), then the INA219 tap; firmware: battery level; Hardware check line.
 - [ ] **Slice 2, GPS:** TX <= 3.6 V before IO35, fix outdoors; `hwtest` reads the GPS all the time (version lines); firmware: GPS item; line.
 - [ ] **Slice 3, DS3231:** charge path removed and measured (0 V at the empty holder with VCC on), coin cell; firmware: RTC item (after GPS: time order NTP > GPS > RTC); line.
 - [ ] **Slice 4, microSD:** firmware: microSD item; line.
 - [ ] **Slice 5, all together:** every module on the breadboard; power save mode, offline state, I2C devices listed.
 - [ ] **Slice 6, after:** runtime on the battery with the power-save presets (estimate ~25-30 h for the NOVA pack; needs the battery level logged without USB); `hwtest` retired.
+- [ ] **Design data to reconcile with the bench (adversarial review 2026-11-23):**
+  (a) station.yaml limits contradict accepted readings: BUS5V max 5.25 and CYD supply max 5.3 vs 5.35 V
+  measured on the rail with no load; VBOOST max 5.4 / `v_out` 5.4 vs the accepted 5.37-5.46 window
+  (the 5.46 V sim run isn't recorded in station.yaml). (b) `v_out_min` 5.2 (0.2 V sag) is assumed: the
+  owner's 4.86-4.90 V at 0.14-0.23 A suggests about 5.2 V at the charger already at half the
+  simulated load; set it from 1.4c's new "+ lug under load" reading and re-run the sims, then repeat
+  1.4c near the end of a runtime test (low battery). (c) The light-load sim uses the high-drop diode
+  model, which understates the bus maximum: add a low-drop case. (d) INAJ (VIN+ to VIN- jumper) is in
+  station.yaml but the bench uses the INA219's shunt: mark it a bench variant or drop it.
+  (e) RTCW/BMEW/INAW/GPSP are F-F in station.yaml, the bench uses M-F; JMF `other_use` doesn't count the
+  GPS's 3 M-F jumpers. (f) From b2-2 on, P3's taped IO21/IO22/GND ends should be `covered` in
+  bringup.yaml once their colours are known (2.2).
 - [ ] **USB and battery together (open, independent review 2026-11-21):** unknown whether the CYD's USB 5 V and P5 VIN are joined (measured 2026-11-22 on USB-C: the CYD's own D1 is a Schottky, 5.03 V on its USB end, 4.67 V on its supply end = P5 VIN; VIN joins the supply after D1 through a part that doesn't beep unpowered, probably Q1. So D1 blocks VIN -> USB-C back-feed (leakage only). Still open: micro-USB's path, and a battery + USB-C test with the USB meter watching for reverse current before relaxing the 'never both' rule); if they are, the battery path (5.4 V minus D1, about 5.1 V at light load) can push current back into a computer's USB port, and the USB meter may not show reverse current (sim `usb_backfeed` covers USB at 5.25 V only). Until settled the guide forbids USB with the station switch on. Settle it with a wall charger, not a computer: add a sim case at USB 4.75-5.0 V, then measure.
 - [ ] **INAJ (owner to decide when the INA219 photo arrives):** the design puts R2's jumper and INAJ on the INA219's one VIN- pin, which can't physically be done. If the CJMCU-219's 0.1 Ohm shunt joins VIN+ and VIN- (beep test, guide 1.5a), remove INAJ from station.yaml and join the pins in the INA module instead. The bench already leaves INAJ off.
 - [ ] **Photos:** each module from directly above, front and back, ruler in the same plane, taken as its step is tested; they replace the outlines in the pictures. Measure each part for the case.

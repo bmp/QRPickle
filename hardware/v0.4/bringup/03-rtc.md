@@ -10,6 +10,10 @@ the coin cell goes in.
 You need: the DS3231 module, a CR2032, header pins, M-F jumpers, flux, the iron, tweezers, desoldering
 wick, a magnifier, the multimeter.
 
+**Power for this page:** the CYD's USB cable, as on page 2. **Unplug J1** before you start and keep
+the station switch **off** throughout. With J1 out, `hwtest`'s `ina219` line shows FAIL, near 0 V:
+expected on this page.
+
 ## Photos needed
 
 Send these as you go (how: [README](README.md#photos)). They replace the drawings of these parts.
