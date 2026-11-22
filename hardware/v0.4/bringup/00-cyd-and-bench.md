@@ -91,32 +91,46 @@ The table: 2026-11-22, v0.3.1 dashboard: 5.07 to 5.10 V throughout, all under 0.
 
 P5 is the CYD's 4-pin power socket on its left edge (seen from the back), labelled **VIN, TX, RX,
 GND** from the top. (CYDs with only a micro-USB port print the same socket **P1**; the owner's CYD,
-with USB-C and micro-USB, prints **P5**.) Its cable has bare ends. The measurements below confirm which wire is which:
-don't go by colour.
+with USB-C and micro-USB, prints **P5**.) The cable has a 1.25 mm plug at one end. Its other end is
+either **female jumper ends** (the cable that comes with the CYD) or **bare wires**. Step 6 proves
+which wire is which: until then, don't trust the colours.
 
-**Never touch the bare ends while the CYD has power:** VIN carries 5 V, and 5 V on TX or RX destroys
-the CYD's serial pins.
+**Never touch a free end while the CYD has power:** VIN carries 5 V, and 5 V on TX or RX destroys
+the CYD's serial pins. Only the VIN and GND ends ever go on the board.
 
 1. **CYD unplugged** (no USB). Plug the cable into the socket printed **P5** (not P3: it takes the same plug).
-2. Beep test from each bare end to the BME280's **GND** pin (the CYD joins all its grounds): the one
-   that beeps is **GND**. **VIN** is the wire at the other end of the plug (the order is VIN, TX, RX, GND).
+2. Find VIN and GND at the plug: the wire that enters next to the printed **VIN** is VIN, the one
+   next to **GND** is GND (the order is VIN, TX, RX, GND). On the owner's cable: red VIN, yellow TX,
+   blue RX, black GND.
 3. Mark VIN (red tape or marker) and GND (black), and flag the cable itself **P5** with a piece of tape.
-4. Unplug the cable from P5. Solder a berg pin to the VIN end and to the GND end, with heat-shrink
-   over each joint. Cover the TX and RX ends, each separately ("covered end" in the README): don't cut them.
+4. Give the VIN and GND ends a pin, and cover TX and RX ("covered end" in the README), each separately:
+   - **Female ends:** push a berg pin into the VIN end and one into the GND end. Wrap the TX and RX
+     ends in tape (or heat-shrink) so they can't be pushed onto a pin. Nothing to cut or solder.
+   - **Bare wires:** unplug the cable, solder a berg pin to the VIN end and to the GND end, with
+     heat-shrink over each joint. Don't cut TX and RX.
+
+   From here on, "the VIN pin" and "the GND pin" mean these two pins, with their ends on them.
 5. Beep test: VIN pin to GND pin: silent.
 6. On the breadboard (picture below): push the VIN pin into hole **A5** and the GND pin into hole
-   **A10**: two strips that touch nothing else.
-   Push spare berg pins into E5 and E10 (the same strips). Plug the cable into P5, then the
-   CYD's USB. DC volts (20 V range), red probe on E5's pin, black on E10's:
+   **A10** (columns are the printed numbers), straight down and fully in: two strips that touch
+   nothing else. Push spare berg pins into E5 and E10 (the same strips). Check that the
+   TX and RX ends are covered and off the board.
+   Multimeter: black lead in **COM**, red lead in **VΩmA** (never 10A), dial on DC volts **20**.
+   Plug the cable into P5 if it isn't, then the CYD's USB. Red probe on E5's pin, black on E10's:
    - **+4.6 to 5.3 V**: right. Note the reading.
    - **anything else** (0 V, about 3.3 V, a negative reading): **stop**. Unplug USB. The marks are on
      the wrong wires (3.3 V means a TX or RX wire) or a contact is open. Start 0.4 again from step 1.
+
    ![Which P5 cable wire is VIN: measured on the breadboard](../generated/bringup/b0-4-p5.svg)
 
    A5 to E5 is one strip (column 5, rows A-E), and A10 to E10 another, so the spare pins in E5 and
    E10 carry the same voltage as the cable's pins: the probes touch only the spare pins, never the
-   soldered ones. Wiring table: [b0-4-p5](../generated/bringup/b0-4-p5.md).
-7. Unplug USB, then take the two pins out of the board.
+   cable's. Wiring table: [b0-4-p5](../generated/bringup/b0-4-p5.md).
+
+   Owner's reading (2026-11-22): **4.67 V**, about 0.4 V below the USB meter's 5.07-5.10 V. That
+   looks like a diode between USB and VIN on the CYD (its own D1, next to USB-C): to be confirmed
+   before page 1 relies on it (tracker: USB and battery together).
+7. Unplug USB, then take the two pins out of the board (keep the berg pins in the female ends).
 
 TX and RX stay unused: they are the CYD's USB serial lines, used for flashing and logs.
 
@@ -160,5 +174,5 @@ retry. `bme280 FAIL ... 0x58`: the module is a BMP280, which has no humidity sen
 |---|---|
 | Board's rails split at column 30 (yes/no) | yes (2026-11-22) |
 | CYD current table (0.3) | 0.13 to 0.238 A (2026-11-22, table in 0.3) |
-| P5 VIN to GND on USB (V) | |
+| P5 VIN to GND on USB (V) | 4.67 (2026-11-22) |
 | `hwtest` lines | |

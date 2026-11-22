@@ -41,6 +41,8 @@ Only these. If a step seems to need something else, stop and ask.
   onto a module, they let jumpers plug on; pushed loose into a hole, one gives a jumper's female end or
   a multimeter probe something to hold.
 - **M-F jumper:** a jumper wire with a pin (male) at one end and a socket (female) at the other.
+- **Multimeter leads:** black always in **COM**; red in **VΩmA** for volts, resistance and beep tests
+  (the 10A socket only where a step measures current).
 - **Multimeter settings** (the MAS830L picks no range by itself): DC volts on the **20 V** range,
   resistance on **2k** (2000 Ω), the diode/beep setting for beep tests and diodes (it shows millivolts).
 - **Covered end:** a cable end not used: slide heat-shrink on so it sticks out 5 mm past the end,
