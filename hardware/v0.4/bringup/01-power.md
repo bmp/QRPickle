@@ -14,7 +14,7 @@ You need: the battery (BAT), the charger (CHG), the JST-SM plug pairs (J1, J2), 
 1N5819 diode (D1), a 1 kΩ resistor (R2: brown, black, red), the INA219 board, header pins, F-F and
 M-F jumpers, berg pins, heat-shrink, the P5 cable from page 0, the multimeter, the USB meter, a USB
 phone charger and a cable from the USB meter's output to the charger's USB-C port (without one, skip the
-current reading in 1.4e).
+current reading in 1.3 step 11).
 
 **The charger isn't filtered yet.** The final design puts a coil and two capacitors after the
 charger to keep its switching noise off HF. They aren't fitted for these tests (`no_filter` in the
@@ -161,8 +161,8 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
     J1, and measure at the battery's plug as in 1.1).
 
 Re-measure at the switch's + lug at the start of **every** session that uses the battery: the trimmer moves when
-it's bumped. Switch **off**, USB unplugged, J1 plugged; measure as in step 7; above 5.4 V, turn it
-back before switching on.
+it's bumped. Switch **off**, USB unplugged, J1 plugged; measure as in step 7; above 5.46 V, turn it
+back to about 5.40 V before switching on.
 
 ## 1.4 The battery feeds the CYD
 
@@ -245,8 +245,10 @@ short the battery.
    them). Silent: stop and ask.
 4. **Unplug J1** (the tap is live whenever the battery is plugged in, even with the switch off).
    Solder one leg of R2 to the charger's BAT+ pad, next to the J1 wire, **leg cut short and sleeved
-   with heat-shrink right up to the pad**: bare, it could touch BAT− and short the battery. Solder half
-   of an F-F jumper to R2's other leg. Heat-shrink that joint.
+   with heat-shrink right up to the pad**: bare, it could touch BAT− and short the battery. Solder half of a
+   jumper with a **female** end to R2's other leg (the INA219's VIN− pin takes it). Heat-shrink that
+   joint. Do this **after 1.4 is finished**: from now on the jumper's end carries battery voltage
+   (through 1 kΩ) whenever J1 is plugged in, so keep its female end taped until it goes on VIN−.
 5. Resistance from the charger's BAT+ pad to the jumper's end: **0.95 to 1.05 kΩ**. Beep test BAT+ to BAT−:
    **silent**.
 
@@ -285,8 +287,9 @@ beep is a short.
 
 ### d. Test
 
-1. Switch **off**. Plug in J1. Plug the CYD into USB (it runs `hwtest`; flash it again if you put
-   the dashboard back: `pio run -e hwtest -t upload`). Then `pio device monitor`.
+1. Switch **off**. Plug in J1. Plug the CYD into USB and flash the test firmware (the CYD runs the
+   dashboard since 1.4): `pio run -e hwtest -t upload`. Then `pio device monitor`. (The switch stays
+   off: USB powers the CYD, J1 only feeds the battery tap to the INA219.)
 2. Expected:
 
    ```
@@ -306,7 +309,7 @@ beep is a short.
 - `ina219 FAIL 0.000 V`: the R2 jumper or the VIN+/VIN− link is loose, or J1 is unplugged.
 - `i2c_scan FAIL unexpected`: an address bridge on the INA219.
 
-When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
+When it passes, leave `hwtest` on: pages 2 and 3 use it. Unplug USB, then J1.
 
 
 ## Readings to record
@@ -318,7 +321,7 @@ When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
 | 5 V rail, switch on, nothing connected (V) | 5.26 before setting; 5.35 at 5.42 V (2026-11-23) |
 | CYD input on the battery at full backlight (V), restarts in 10 min | 4.86-4.90 V across brightness levels, first run 2026-11-23 (10-minute run not done yet) |
 | Screen asleep 5 min: still running? | |
-| Charging while running: current (A), restart? | |
+| Charging while running: restarted? (yes/no) | |
 | R2 (kΩ) | |
 | `ina219` reading vs multimeter (V) | |
 | 3.3 V rail (V) | |

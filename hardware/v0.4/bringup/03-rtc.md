@@ -44,8 +44,9 @@ If the resistor won't come off cleanly, removing the diode does the same job. St
 
 ## 3.3 Pins
 
-Solder header pins into the 6-pin side (32K, SQW, SCL, SDA, VCC, GND), pins pointing up. Beep test
-each pin to its pad: beep. Each pin to its neighbour: silent. The 4-pin side stays empty.
+If the 6-pin side (32K, SQW, SCL, SDA, VCC, GND) already has pins (ZS-042 boards usually come with
+angled ones fitted), skip the soldering. Otherwise solder header pins there, on the chip side. Beep
+test each pin to its pad: beep. Each pin to its neighbour: silent. The 4-pin side stays empty.
 
 ## 3.4 Wire it
 
@@ -62,8 +63,10 @@ Schematic, signals:
 Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
 Power off: CYD USB unplugged, station switch off, J1 unplugged (this page runs on USB). No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
-**BN45**, SDA → **I46**, SCL → **I40**. 32K and SQW stay unused. Lay the module coin-cell-holder side up, so the
-holder can be probed in 3.5 without tugging its jumpers. The INA219 and the GPS can stay where
+**BN45**, SDA → **I46**, SCL → **I40**. 32K and SQW stay unused. Lay the module so the jumpers
+aren't strained and the coin-cell holder can still be reached in 3.5 (with angled pins: holder side
+up; with straight pins pointing up from the chip side: chip side up, and probe the holder from the
+side). The INA219 and the GPS can stay where
 they are.
 
 Beep tests: BP55's spare pin to BN47's: silent. G46's spare pin to G40's: silent. TP25's spare pin

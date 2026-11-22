@@ -30,10 +30,10 @@ Schematic, signals: [b3-rtc-signals.svg](b3-rtc-signals.svg)
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half a jumper, soldered on (white wire) | 5 V bus |  |
 | 7 | `CYD.P5.VIN` | hole **TP29** (5 V rail, left half) | P5C: 1.25 mm cable, berg pin on the end (yellow wire) | 5 V bus |  |
 | 8 | `CYD.P5.GND` | hole **TN28** (GND rail, left half) | P5C: 1.25 mm cable, berg pin on the end (black wire) | GND |  |
-| 9 | `CYD.CN1.3V3` | hole **BP52** (3.3 V rail, right half) | CN1C: the CYD's cable, its end on a berg pin | 3.3 V |  |
-| 10 | `CYD.CN1.GND` | hole **BN53** (GND rail, right half) | CN1C: the CYD's cable, its end on a berg pin | GND |  |
-| 11 | `CYD.CN1.IO27` | hole **J46** (column 46, row J) | CN1C: the CYD's cable, its end on a berg pin | SDA (I2C data) |  |
-| 12 | `CYD.CN1.IO22` | hole **J40** (column 40, row J) | CN1C: the CYD's cable, its end on a berg pin | SCL (I2C clock) |  |
+| 9 | `CYD.CN1.3V3` | hole **BP52** (3.3 V rail, right half) | CN1C: the CYD's cable, its end on a berg pin (red wire) | 3.3 V |  |
+| 10 | `CYD.CN1.GND` | hole **BN53** (GND rail, right half) | CN1C: the CYD's cable, its end on a berg pin (black wire) | GND |  |
+| 11 | `CYD.CN1.IO27` | hole **J46** (column 46, row J) | CN1C: the CYD's cable, its end on a berg pin (yellow wire) | SDA (I2C data) |  |
+| 12 | `CYD.CN1.IO22` | hole **J40** (column 40, row J) | CN1C: the CYD's cable, its end on a berg pin (blue wire) | SCL (I2C clock) |  |
 | 13 | `BME.VIN` | hole **BP57** (3.3 V rail, right half) | BMEW: M-F jumper, female end on the module | 3.3 V |  |
 | 14 | `BME.GND` | hole **BN58** (GND rail, right half) | BMEW: M-F jumper, female end on the module | GND |  |
 | 15 | `BME.SDA` | hole **F46** (column 46, row F) | BMEW: M-F jumper, female end on the module | SDA (I2C data) |  |

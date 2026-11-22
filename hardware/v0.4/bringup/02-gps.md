@@ -7,8 +7,8 @@ stays unused. The GPS runs from the 5 V rail and has its own 3.3 V regulator.
 The power setup from page 1 stays on the board, and the pictures show all of it; this page's parts are
 marked NEW.
 
-You need: the GPS and its antenna, header pins, M-F and F-F jumpers, the second 1.25 mm 4-pin cable
-(for P3), a berg pin, heat-shrink, the multimeter, a magnifier, and a laptop you can take to a balcony
+You need: the GPS and its antenna, header pins, M-F and F-F jumpers, the **second Robu 1.25 mm
+cable** (bare ends, the same make as your P5 cable; the CYD's own cable stays on CN1) for P3, a berg pin, heat-shrink, the multimeter, a magnifier, and a laptop you can take to a balcony
 or outdoors.
 
 **Power for this page:** the CYD's USB cable. It feeds the 5 V rail through the P5 cable (page 0
@@ -47,11 +47,13 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 ![The CYD's sockets, seen from the back](../generated/bringup/cyd-sockets.svg)
 
 P3 is the CYD's 4-pin socket at the bottom right (seen from the back), labelled **IO21, IO22, IO35,
-GND**. **IO35 is the pin next to GND.** Only IO35 is used. Confirm the wires by measuring, not by colour:
+GND**. **IO35 is the pin next to GND.** Only IO35 is used. Confirm the wires by measuring, not by colour.
+On the owner's cables the colours run yellow, blue, red, black from one end, so in P3 the **red** wire
+is probably **IO35** (the GPS signal here, not power). Go by the beep tests:
 
 1. Everything unpowered: CYD USB unplugged, station switch off, J1 unplugged. Flag this cable **P3**
    with tape and plug it into the socket printed **P3**.
-2. Beep test from each bare end to the BME280's **GND** pin: the one that beeps is **GND**.
+2. Beep test from each bare end to the spare pin in BN47 (the GND rail, from page 1): the one that beeps is **GND**.
 3. Beep test from each other bare end to the spare pin in G40 (the SCL strip with the CN1 cable's IO22, from page 1):
    the one that beeps is **IO22**. The CYD joins them inside.
 4. **IO35** is the wire next to GND in the plug, the one that isn't IO22. Mark it. The last wire is IO21.
@@ -80,7 +82,8 @@ Wiring table, every wire: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.m
    to TP25's, BP55's, TN11's and BN47's spare pins: silent.
 3. Power on (USB). The GPS's power LED lights.
 4. DC volts (20 V range), black probe on the spare pin in TN11, red probe on the spare pin in TP25:
-   **4.6 to 5.3 V** (the 5 V rail the GPS is on).
+   **4.4 to 5.3 V** (the 5 V rail the GPS is on; on USB it is lower than on the battery: yours
+   read 4.67 V at P5 without the GPS, in 0.4). **Below 4.4 V: power off and ask.**
 5. Red probe on E45's pin: **2.8 to 3.6 V**, flickering slightly as the GPS sends. **Above 3.6 V:
    stop**: IO35 must never see it. Below 2.8 V: stop and ask.
 6. Power off.
@@ -99,7 +102,7 @@ Schematic, signals:
 
 Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
-1. The CYD runs `hwtest`: if you put the dashboard back, flash it again with `pio run -e hwtest -t upload`.
+1. The CYD runs `hwtest` (left on since 1.5). If it shows the dashboard, flash it: `pio run -e hwtest -t upload`.
 2. Power off. Plug the cable flagged **P3** into the socket printed **P3** and push its IO35 berg
    pin into **A45**, the strip GPS TX is in.
 3. Power on, then run `pio device monitor`.

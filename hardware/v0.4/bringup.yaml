@@ -36,7 +36,7 @@ place:
   SW1: [520, 30]
   D1: [645, 60]
   CYD: [780, 24]
-  R2: [40, 720]
+  R2: [465, 190]
   INA: [190, 680]
   RTC: [420, 680]
   BME: [690, 680]
@@ -108,10 +108,10 @@ steps:
     adds:
       modules: [R2, INA, BME]
       wires:
-        - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
-        - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
-        - {from: CYD.CN1.IO27, to: J46, cable: CN1C}
-        - {from: CYD.CN1.IO22, to: J40, cable: CN1C}
+        - {from: CYD.CN1.3V3, to: BP52, cable: CN1C, colour: red}
+        - {from: CYD.CN1.GND, to: BN53, cable: CN1C, colour: black}
+        - {from: CYD.CN1.IO27, to: J46, cable: CN1C, colour: yellow}
+        - {from: CYD.CN1.IO22, to: J40, cable: CN1C, colour: blue}
         - {from: BME.VIN, to: BP57, cable: BMEW}
         - {from: BME.GND, to: BN58, cable: BMEW}
         - {from: BME.SDA, to: F46, cable: BMEW}
