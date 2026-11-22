@@ -158,7 +158,7 @@ Wiring table, every wire: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
 2. **Unplug the CYD's USB cable** and **J1**. Switch off.
 3. **Polarity against the CYD** (unpowered): plug the cable flagged **P5** into the socket printed
    **P5** (P3 takes the same plug: check the print every time). Beep test from its **GND**
-   pin to the BME280's GND pin: **beep**. From its **VIN** pin to the BME280's GND pin: **no steady
+   pin to the BME280's GND pin (the BME280 is still on the CN1 cable from page 0): **beep**. From its **VIN** pin to the BME280's GND pin: **no steady
    beep** (a short chirp is the CYD's capacitors charging). Unplug the cable from P5.
 4. Pins into the board, cable **not** in P5 yet: VIN pin into **TP29**, GND pin into **TN28**.
 5. Plug J1 back in. Switch on. DC volts, red probe on the spare pin in TP25, black on TN11's: **+5.0 to 5.4 V**. Switch off.
