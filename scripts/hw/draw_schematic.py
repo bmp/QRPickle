@@ -149,14 +149,14 @@ def power(design, present=None):
     s = Sheet(design, "power", present)
     # Battery on the left, + at the top; the charge module beside it.
     s.two_pin("BAT", elm.Battery(), (0, 0), "up", ["-", "+"], length=3, label="BAT LiPo\n3.0-4.2 V\n+ top")
-    s.box("CHG", 5.5, 1.5, left=["B-", "B+"], right=["OUT-", "OUT+"], w=(3.6, 3.0), pinspacing=2.0,
+    s.box("CHG", 5.5, 1.5, left=["BAT-", "BAT+"], right=["VOUT-", "VOUT+"], w=(3.6, 3.0), pinspacing=2.0,
           label="CHG\ncharge + boost\nset to 5.4 V")
-    y_out = s.at["CHG.OUT+"][1]
-    # RF filter in the shielded compartment: L1 in series, C1 and C2 down to OUT-.
-    xl = s.at["CHG.OUT+"][0] + 1.5
+    y_out = s.at["CHG.VOUT+"][1]
+    # RF filter in the shielded compartment: L1 in series, C1 and C2 down to VOUT-.
+    xl = s.at["CHG.VOUT+"][0] + 1.5
     s.two_pin("L1", elm.Inductor2(loops=3), (xl, y_out), "right", ["1", "2"], length=2, label="L1 22 µH")
-    # C1 and C2 stand between the + line (after L1) and the OUT- line, as in any filter schematic.
-    y_minus = s.at["CHG.OUT-"][1]
+    # C1 and C2 stand between the + line (after L1) and the VOUT- line, as in any filter schematic.
+    y_minus = s.at["CHG.VOUT-"][1]
     span = y_out - y_minus
     s.two_pin("C1", elm.Capacitor(polar=True), (xl + 3.0, y_out), "down", ["+", "-"], length=span,
               label="C1 100 µF")
@@ -167,7 +167,7 @@ def power(design, present=None):
     # Power bus board: the 5V row level with the diode, the GND row below.
     s.rail_label = "top"
     xb = x + 7.5
-    y_gnd = s.at["CHG.OUT-"][1] - 2.0
+    y_gnd = s.at["CHG.VOUT-"][1] - 2.0
     s.box("CYD", xb + 8.5, y_out, left=["P5.GND", "P5.VIN"], w=(4.0, 2.4), anchor="P5.VIN",
           label="CYD\nP5 power input")
     s.box("GPS", xb + 8.5, y_gnd - 2.5, left=["GND", "VCC"], w=(4.0, 2.4), anchor="VCC", label="GPS\nNEO-M8N")
@@ -176,9 +176,9 @@ def power(design, present=None):
     s.rail({"BUSP.GND.1": xb, "BUSP.GND.2": xb + 4, "BUSP.GND.3": xb + 3, "BUSP.GND.4": xb + 3.6},
            y_gnd, xb, xb + 4, "BUSP GND row", "black")
     shapes = {
-        ("BAT.+", "CHG.B+"): "-|", ("BAT.-", "CHG.B-"): "-|",
-        ("CHG.OUT+", "L1.1"): "-", ("L1.2", "SW1.COM"): "-", ("CHG.OUT-", "BUSP.GND.1"): "-|",
-        ("L1.2", "C1.+"): "-", ("L1.2", "C2.1"): "-", ("C1.-", "CHG.OUT-"): "-", ("C2.2", "CHG.OUT-"): "-",
+        ("BAT.+", "CHG.BAT+"): "-|", ("BAT.-", "CHG.BAT-"): "-|",
+        ("CHG.VOUT+", "L1.1"): "-", ("L1.2", "SW1.COM"): "-", ("CHG.VOUT-", "BUSP.GND.1"): "-|",
+        ("L1.2", "C1.+"): "-", ("L1.2", "C2.1"): "-", ("C1.-", "CHG.VOUT-"): "-", ("C2.2", "CHG.VOUT-"): "-",
         ("SW1.NO", "D1.A"): "-", ("D1.K", "BUSP.5V.1"): "-",
         ("BUSP.5V.2", "CYD.P5.VIN"): "-", ("BUSP.GND.2", "CYD.P5.GND"): "|-",
         ("BUSP.5V.3", "GPS.VCC"): "|-", ("BUSP.GND.3", "GPS.GND"): "|-",
@@ -189,8 +189,8 @@ def power(design, present=None):
         dot = elm.Dot(radius=0.08).at(s.at[a])
         s.add(dot if s.has(a.split(".")[0]) else dot.color(GREY))
     if present is not None and "no_filter" in present[2] and not s.has("L1") and s.has_cable("J2"):
-        # On the bench J2 runs from OUT+ straight to the switch: a link over the missing filter.
-        a, b = s.at["CHG.OUT+"], s.at["L1.2"]
+        # On the bench J2 runs from VOUT+ straight to the switch: a link over the missing filter.
+        a, b = s.at["CHG.VOUT+"], s.at["L1.2"]
         top = a[1] + 1.2
         link = elm.Wire("|-").at(a).to((b[0] + 0.6, top)).color(NET_COLOUR["VBOOST"])
         s.add(link.label("bench: J2 straight to SW1 (L1, C1, C2 not fitted)", fontsize=8, loc="top"))
@@ -225,11 +225,11 @@ def signals(design, present=None):
         s.rail(pins, y, x0 - 0.3, xs["INA"] + 2.5, f"BUSI {RAILS[row]}", colour)
     # GPS above, its TX to IO35.
     s.box("GPS", x0 + 7, 6.0, left=["TX"], label="GPS\nNEO-M8N", w=(3.2, 1.6))
-    # Battery-level tap: CHG B+ -> R2 -> INA VIN-; VIN+ joined to VIN-.
-    s.box("CHG", x0 + 2, -8.0, right=["B+"], label="CHG\nbattery +", w=(3.4, 1.4))
-    s.two_pin("R2", elm.Resistor(), (s.at["CHG.B+"][0] + 1.5, s.at["CHG.B+"][1]), "right", ["1", "2"],
+    # Battery-level tap: CHG BAT+ -> R2 -> INA VIN-; VIN+ joined to VIN-.
+    s.box("CHG", x0 + 2, -8.0, right=["BAT+"], label="CHG\nbattery +", w=(3.4, 1.4))
+    s.two_pin("R2", elm.Resistor(), (s.at["CHG.BAT+"][0] + 1.5, s.at["CHG.BAT+"][1]), "right", ["1", "2"],
               length=2.5, label="R2 1 kΩ")
-    shapes = {("GPS.TX", "CYD.P3.IO35"): "-|", ("CHG.B+", "R2.1"): "-", ("R2.2", "INA.VIN-"): "-|"}
+    shapes = {("GPS.TX", "CYD.P3.IO35"): "-|", ("CHG.BAT+", "R2.1"): "-", ("R2.2", "INA.VIN-"): "-|"}
     s.add(elm.Label().at((s.at["CYD.P3.IO35"][0] + 0.9, 4.2)).label("P3C", fontsize=8, color="#555555"))
     for a, b, cid in sorted(_yaml_wires(design, "signals")):
         if (a, b) == ("INA.VIN+", "INA.VIN-"):

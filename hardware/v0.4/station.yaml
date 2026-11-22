@@ -32,6 +32,7 @@ parts:
     name: "3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C)"
     store: Robu
     url: "https://robu.in/product/3-7v-to-9v-5v-2a-multimeter-modified-charger-boost/"
+    sku: "R261477"   # confirmed by the owner 2026-11-22; the board's chip is J5019
     price_inr: 89
     ordered: 1
   BAT:
@@ -243,21 +244,21 @@ modules:
     role: "charges the battery from USB-C and boosts it to 5.4 V (not the INA219)"
     part: CHG
     pins:
-      B+: {type: power_in}
-      B-: {type: ground}
-      OUT+: {type: power_out, v: 5.4, max_ma: 925, source: "Robu listing (notes 2026-11-06): adjustable output, 5 W max; set to 5.4 V -> 0.93 A"}
-      OUT-: {type: ground}
+      BAT+: {type: power_in}
+      BAT-: {type: ground}
+      VOUT+: {type: power_out, v: 5.4, max_ma: 925, source: "Robu listing (notes 2026-11-06): adjustable output, 5 W max; set to 5.4 V -> 0.93 A"}
+      VOUT-: {type: ground}
     joined:
-      - [B-, OUT-]
-    supply: {pin: B+, min_v: 3.0, max_v: 4.2, source: "Robu listing: 3.7 V 18650 input"}
+      - [BAT-, VOUT-]
+    supply: {pin: BAT+, min_v: 3.0, max_v: 4.2, source: "Robu listing: 3.7 V 18650 input"}
     boost: {v_out: 5.4, v_out_min: 5.2, max_w: 5.0, derate: 0.8, efficiency: 0.85,
             source: "Robu listing (notes 2026-11-06): 5 W max; set to 5.4 V with the trimmer (D1 drops ~0.5 V: sim power_path); sag of 0.2 V and efficiency 0.85 assumed"}
     arrival:
-      - "Before connecting anything: set OUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1"
-      - "Under load (CYD running, full backlight): OUT+ stays >= 5.2 V (replaces the assumed sag)"
-      - "Continuity B- to OUT- (the INA219 tap and the joined grounds assume it)"
+      - "Before connecting anything: set VOUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1"
+      - "Under load (CYD running, full backlight): VOUT+ stays >= 5.2 V (replaces the assumed sag)"
+      - "Continuity BAT- to VOUT- (the INA219 tap and the joined grounds assume it)"
       - "Efficiency: battery-side and output-side current with the multimeter in series on the 10 A range, volts at each side (replaces the assumed 0.85); red lead back to V afterwards"
-      - "OUT+ re-measured at the start of every session (the trimmer moves when bumped)"
+      - "VOUT+ re-measured at the start of every session (the trimmer moves when bumped)"
       - "Low load: CYD with the screen asleep for 5 minutes, the output doesn't switch off"
       - "Charging while running: plug a charger into CHG's USB-C with the CYD on the battery; the CYD doesn't restart (else: charge with the station off)"
 
@@ -300,14 +301,14 @@ modules:
     title: "Filter capacitor 100 uF"
     role: "with L1, smooths the 5 V (planned, not fitted yet)"
     part: CAP100U
-    note: "RF filter: bulk capacitor after L1 (electrolytic: + to L1, - to OUT-)"
+    note: "RF filter: bulk capacitor after L1 (electrolytic: + to L1, - to VOUT-)"
     pins:
       "+": {type: passive}
       "-": {type: ground}
     rating: {v: 16, uf: 100, esr_ohm: 0.5, esl_nh: 10,
              source: "MakerBazar listing: 100 uF 16 V; ESR and ESL assumed for a general-purpose electrolytic"}
     arrival:
-      - "Polarity: the stripe (-) to OUT-"
+      - "Polarity: the stripe (-) to VOUT-"
 
   C2:
     title: "Filter capacitor 0.1 uF"
@@ -454,7 +455,7 @@ modules:
 # supply range against it.
 nets:
   VBAT:   {pin: BAT.+, min_v: 3.0, max_v: 4.2}
-  VBOOST: {pin: CHG.OUT+, min_v: 5.2, max_v: 5.4}
+  VBOOST: {pin: CHG.VOUT+, min_v: 5.2, max_v: 5.4}
   VFILT:  {pin: L1.2, min_v: 5.1, max_v: 5.4, note: "after L1 (its resistance drops < 0.04 V)"}
   BUS5V:  {pin: BUSP.5V.1, min_v: 4.5, max_v: 5.25, note: "max: USB 5.25 V when plugged in (D1 blocks back-feed)"}
   V3V3:   {pin: CYD.CN1.3V3, min_v: 3.2, max_v: 3.4}
@@ -478,10 +479,10 @@ cables:
     feeds: [CYD, GPS]
     choke: {part: TOROID, turns: 3, note: "the twisted battery pair wound 3 turns (2 if 22 AWG doesn't fit) through an FT37-43 at the compartment wall"}
     wires:
-      - [BAT.+, CHG.B+]
-      - [BAT.-, CHG.B-]
+      - [BAT.+, CHG.BAT+]
+      - [BAT.-, CHG.BAT-]
     arrival:
-      - "Polarity: red to B+ (check twice before plugging in)"
+      - "Polarity: red to BAT+ (check twice before plugging in)"
       - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
   J2:
     part: JSTSM
@@ -495,28 +496,28 @@ cables:
     choke: {part: TOROID, turns: 3, note: "the twisted pair wound 3 turns through an FT37-43 where J2 leaves the compartment"}
     wires:
       - [L1.2, SW1.COM]
-      - [CHG.OUT-, BUSP.GND.1]
+      - [CHG.VOUT-, BUSP.GND.1]
     arrival:
-      - "Plugged only after CHG OUT+ reads 5.4 V"
+      - "Plugged only after CHG VOUT+ reads 5.4 V"
       - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
   WL1:
-    kind: "L1 soldered to CHG's OUT+ pad, inside the shielded compartment"
+    kind: "L1 soldered to CHG's VOUT+ pad, inside the shielded compartment"
     awg: 22
     length_mm: 15
     rating_a: 3.5
     rating_source: "solder joint; wire per awg_rating_a"
     feeds: [CYD, GPS]
     wires:
-      - [CHG.OUT+, L1.1]
+      - [CHG.VOUT+, L1.1]
   WC1:
-    kind: "C1 soldered between L1's output and CHG's OUT- pad"
+    kind: "C1 soldered between L1's output and CHG's VOUT- pad"
     awg: 22
     length_mm: 15
     rating_a: 3.5
     rating_source: "solder joint; wire per awg_rating_a"
     wires:
       - [L1.2, C1.+]
-      - [C1.-, CHG.OUT-]
+      - [C1.-, CHG.VOUT-]
   WC2:
     kind: "C2 soldered beside C1, leads as short as possible"
     awg: 22
@@ -525,7 +526,7 @@ cables:
     rating_source: "solder joint; wire per awg_rating_a"
     wires:
       - [L1.2, C2.1]
-      - [C2.2, CHG.OUT-]
+      - [C2.2, CHG.VOUT-]
   WSW:
     kind: "soldered lead inside the switch assembly"
     awg: 22
@@ -646,13 +647,13 @@ cables:
       - [BUSI.SCL.4, INA.SCL]
       - [BUSI.GND.4, INA.GND]
   TAP1:
-    kind: "R2 soldered to CHG's B+ pad, heat-shrunk"
+    kind: "R2 soldered to CHG's BAT+ pad, heat-shrunk"
     awg: 28
     length_mm: 20
     rating_a: 0.7
     rating_source: "wire per awg_rating_a"
     wires:
-      - [CHG.B+, R2.1]
+      - [CHG.BAT+, R2.1]
   TAP2:
     part: JFF
     count: 1
@@ -693,6 +694,6 @@ other_use:
   BB: {count: 1, why: "desk testing (owner's breadboard)"}
   JMF: {count: 12, why: "desk testing: breadboard to RTC, BME280, INA219"}
   KAPTON: {count: 1, why: "holds plugs in place"}
-  CUTAPE: {count: 1, why: "lines the charge module's compartment, grounded at CHG OUT- (one point)"}
+  CUTAPE: {count: 1, why: "lines the charge module's compartment, grounded at CHG VOUT- (one point)"}
   HS: {count: 1, why: "solder joints"}
 

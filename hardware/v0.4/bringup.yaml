@@ -30,7 +30,7 @@ board:
 
 place:
   BAT: [20, 40]
-  CHG: [260, 30]
+  CHG: [260, 75]
   SW1: [520, 30]
   D1: [645, 60]
   CYD: [780, 24]
@@ -43,8 +43,8 @@ place:
 # Bench variants: differences from station.yaml allowed while testing.
 variants:
   no_filter:
-    why: "L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch"
-    same_net: [CHG.OUT+, L1.2]
+    why: "L1, C1 and C2 are planned, not ordered: J2 goes from CHG VOUT+ straight to the switch"
+    same_net: [CHG.VOUT+, L1.2]
 
 steps:
   b0-board:
@@ -68,8 +68,8 @@ steps:
     adds:
       modules: [BAT, CHG]
       wires:
-        - {from: BAT.+, to: CHG.B+, cable: J1}
-        - {from: BAT.-, to: CHG.B-, cable: J1}
+        - {from: BAT.+, to: CHG.BAT+, cable: J1}
+        - {from: BAT.-, to: CHG.BAT-, cable: J1}
 
   b1-2-switch:
     page: 01-power.md
@@ -78,8 +78,8 @@ steps:
     adds:
       modules: [SW1, D1]
       wires:
-        - {from: CHG.OUT+, to: SW1.COM, cable: J2}
-        - {from: CHG.OUT-, to: TN22, cable: J2}
+        - {from: CHG.VOUT+, to: SW1.COM, cable: J2}
+        - {from: CHG.VOUT-, to: TN22, cable: J2}
         - {from: SW1.NO, to: D1.A, cable: WSW}
         - {from: D1.K, to: TP26, cable: WD1}
 
@@ -110,7 +110,7 @@ steps:
         - {from: INA.GND, to: BN37, cable: INAW}
         - {from: INA.SDA, to: H46, cable: INAW}
         - {from: INA.SCL, to: H40, cable: INAW}
-        - {from: CHG.B+, to: R2.1, cable: TAP1}
+        - {from: CHG.BAT+, to: R2.1, cable: TAP1}
         - {from: R2.2, to: INA.VIN-, cable: TAP2}
         - {from: TN16, to: BN32, bench: "joins the two GND rails, so the bus has one ground even with P5 unplugged"}
 
@@ -161,5 +161,5 @@ figures:
     wires:
       - {from: SW1.NO, to: D1.A, cable: WSW}
     callouts:
-      - {pin: SW1.COM, length: 110, text: "J2's COM wire (the one that continues the charger's OUT+), soldered to COM; tip left bare to measure, capped otherwise"}
+      - {pin: SW1.COM, length: 110, text: "J2's COM wire (the one that continues the charger's VOUT+), soldered to COM; tip left bare to measure, capped otherwise"}
       - {pin: D1.K, text: "half an F-F jumper, soldered on; its female end goes on a berg pin in TP26 (5 V rail)"}

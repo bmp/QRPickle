@@ -194,7 +194,7 @@ def rule6_current(d):
         b = m.get("boost")
         if not b:
             continue
-        out = [cid for cid, c in d.cables.items() if any(w[0].startswith(f"{mid}.OUT+") for w in c["wires"])]
+        out = [cid for cid, c in d.cables.items() if any(w[0].startswith(f"{mid}.VOUT+") for w in c["wires"])]
         ma = sum(d.modules[f]["load_ma"]["max"] for cid in out for f in d.cables[cid].get("feeds") or [])
         watts = b["v_out"] * ma / 1000
         if watts > b["max_w"] * b["derate"]:

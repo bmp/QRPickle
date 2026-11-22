@@ -20,10 +20,10 @@ Schematic, signals: [b1-4-ina-signals.svg](b1-4-ina-signals.svg)
 
 | # | From | To | What it is | Net | |
 |---|---|---|---|---|---|
-| 1 | `BAT.+` | `CHG.B+` | J1: JST-SM plug pair | battery + |  |
-| 2 | `BAT.-` | `CHG.B-` | J1: JST-SM plug pair | GND |  |
-| 3 | `CHG.OUT+` | `SW1.COM` | J2: JST-SM plug pair | charger output 5.4 V |  |
-| 4 | `CHG.OUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
+| 1 | `BAT.+` | `CHG.BAT+` | J1: JST-SM plug pair | battery + |  |
+| 2 | `BAT.-` | `CHG.BAT-` | J1: JST-SM plug pair | GND |  |
+| 3 | `CHG.VOUT+` | `SW1.COM` | J2: JST-SM plug pair | charger output 5.4 V |  |
+| 4 | `CHG.VOUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
 | 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus |  |
 | 7 | `CYD.P5.VIN` | hole **TP29** (5 V rail, left half) | P5C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
@@ -40,10 +40,10 @@ Schematic, signals: [b1-4-ina-signals.svg](b1-4-ina-signals.svg)
 | 18 | `INA.GND` | hole **BN37** (GND rail, right half) | INAW: M-F jumper, female end on the module | GND | **new** |
 | 19 | `INA.SDA` | hole **H46** (column 46, row H) | INAW: M-F jumper, female end on the module | SDA (I2C data) | **new** |
 | 20 | `INA.SCL` | hole **H40** (column 40, row H) | INAW: M-F jumper, female end on the module | SCL (I2C clock) | **new** |
-| 21 | `CHG.B+` | `R2.1` | TAP1: soldered | battery + | **new** |
+| 21 | `CHG.BAT+` | `R2.1` | TAP1: soldered | battery + | **new** |
 | 22 | `R2.2` | `INA.VIN-` | TAP2: half an F-F jumper, soldered on | battery tap (through R2) | **new** |
 | 23 | hole **TN16** (GND rail, left half) | hole **BN32** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P5 unplugged | GND | **new** |
 
 Not used at this step (nothing goes on these pins yet): `CYD.P5.TX`, `CYD.P5.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`, `INA.VIN+`
 
-Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.
+Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG VOUT+ straight to the switch.

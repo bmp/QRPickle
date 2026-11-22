@@ -12,7 +12,7 @@ Schematic, power: [b1-1-charger-power.svg](b1-1-charger-power.svg)
 
 | # | From | To | What it is | Net | |
 |---|---|---|---|---|---|
-| 1 | `BAT.+` | `CHG.B+` | J1: JST-SM plug pair | battery + | **new** |
-| 2 | `BAT.-` | `CHG.B-` | J1: JST-SM plug pair | GND | **new** |
+| 1 | `BAT.+` | `CHG.BAT+` | J1: JST-SM plug pair | battery + | **new** |
+| 2 | `BAT.-` | `CHG.BAT-` | J1: JST-SM plug pair | GND | **new** |
 
-Not used at this step (nothing goes on these pins yet): `CHG.OUT+`, `CHG.OUT-`
+Not used at this step (nothing goes on these pins yet): `CHG.VOUT+`, `CHG.VOUT-`

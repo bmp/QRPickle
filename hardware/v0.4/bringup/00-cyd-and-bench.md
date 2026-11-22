@@ -17,7 +17,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `CYD-front.jpg` | The CYD, screen side | Sent (2026-11-22) |
 | `CYD-back.jpg` | The CYD's back: P5, P3, CN1, USB and the card slot, labels readable | Sent (2026-11-22) |
 | `b0-4-p5.jpg` | The bench at 0.4 step 6: pins in A5 and A10, spare pins in E5 and E10 (USB unplugged) | 0.4, after the reading |
-| `P5-cable.jpg` | The P5 cable after 0.4: two berg pins, two covered ends, the VIN/GND marks | After 0.4 |
+| `P5-cable.jpg` | The P5 cable after 0.4: two berg pins, two covered ends, the VIN/GND marks | Sent (2026-11-22) |
 
 ## 0.1 Hold the board the right way up
 

@@ -11,7 +11,7 @@ Planned: designed in and simulated, not ordered yet.
 | PERF | Perfboard | owned | - | 1 | - | 1 | 0 |
 | HS | Heat-shrink | owned | - | 1 | - | 1 | - |
 | GPS | [NEO-M8N GPS Module with Ceramic Active Antenna](https://robu.in/product/apm2-5-ublox-neo-m8n-gps-module-gygpsv1-8m-3-5v-gygpsv5-neo-pixhawk-apm-ceramic-active-antenna/) | Robu | 919 | 1 | - | 1 | 0 |
-| CHG | [3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C)](https://robu.in/product/3-7v-to-9v-5v-2a-multimeter-modified-charger-boost/) | Robu | 89 | 1 | - | 1 | 0 |
+| CHG | [3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C)](https://robu.in/product/3-7v-to-9v-5v-2a-multimeter-modified-charger-boost/) | Robu (SKU R261477) | 89 | 1 | - | 1 | 0 |
 | BAT | [3.7V 2500mAh LiPo 103450 (10 x 34 x 50 mm), protection board under the tape, JST-PH plug](https://quartzcomponents.com/products/3-7v-2500mah-li-po-rechargeable-battery-103450) | Quartz Components | 273 | 1 | - | 1 | 0 |
 | NOVA | [NOVA 125785 10000mAh 3.7V LiPo with PCB, 100 mm 22 AWG](https://robu.in/product/nova-125785-10000mah-3-7v-lipo-battery-pack/) | Robu | 1189 | 0 | 1 | 0 | 1 |
 | RTC | [DS3231 RTC Module Without Coin Cell (AT24C32)](https://quartzcomponents.com/collections/non-rechargeable-cell/products/ds3231-rtc-module) | Quartz Components | 289 | 1 | - | 1 | 0 |

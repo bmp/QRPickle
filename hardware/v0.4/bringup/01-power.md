@@ -26,8 +26,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 | File | What | When |
 |---|---|---|
-| `BAT-front.jpg`, `BAT-back.jpg` | The battery (BAT), both sides, the protection board end visible | 1.1, before cutting the plug |
-| `CHG-front.jpg`, `CHG-back.jpg` | The charger (CHG), both sides: pad labels, trimmer, USB-C, any button | 1.2, before soldering |
+| `BAT-front.jpg`, `BAT-back.jpg` | The battery (BAT), both sides, the protection board end visible | Sent (2026-11-22) |
+| `CHG-front.jpg`, `CHG-back.jpg` | The charger (CHG), both sides: pad labels, trimmer, USB-C, any button | Sent (2026-11-22) |
 | `SW1-lugs.jpg` | The switch (SW1) from the side, its lugs visible | 1.3, before soldering |
 | `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | 1.3 |
 | `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | After 1.3 |
@@ -66,17 +66,29 @@ Schematic, power:
 
 Wiring table, every wire: [b1-1-charger](../generated/bringup/b1-1-charger.md)
 
-Before you start, look at the charger (and its photo): it needs pads marked B+ and B− (or BAT+ and
-BAT−), OUT+ and OUT−, and a **trimmer** (a small adjusting screw). **No trimmer, or a 5 V / 9 V
-selector instead: stop and ask.** The steps below depend on setting 5.4 V.
+Before you start, look at the charger and its photo ([`CHG-front.jpg`](photos/CHG-front.jpg); the
+owner's board has the chip J5019). Its pads, as printed:
+
+| Printed | Where (USB-C at the bottom) | Used for |
+|---|---|---|
+| **BAT+**, **BAT−** | the two big holes along the top edge: BAT+ the left one (label on its left), BAT− the right one | the battery (J1) |
+| **VOUT+**, **VOUT−** | the two big holes at the bottom-left: VOUT+ the hole in the very corner, VOUT− the next big hole to its right, beside the printed VOUT− | the boosted output (J2) |
+| **IN+**, **IN−** | either side of the USB-C socket | **nothing**: a second charging input. Never the battery |
+
+The row of three small holes just above the two VOUT holes stays empty. The **trimmer** is the small round part with a cross
+slot, beside the resistor printed 222. **A board without a trimmer, or with a 5 V / 9 V selector
+instead: stop and ask.** The steps below depend on setting 5.4 V.
 
 1. **Find J1's + wire before it touches the charger.** Plug the other half of J1 (the half with pins,
    its wires still free) onto the battery's plug. Keep its two bare ends apart (tape one). DC volts
    (20 V range) across the two ends: the end under the red probe when it reads **+3.0 to 4.2 V** (the
    same as in 1.1) is **+**. Mark it, then unplug.
-2. Solder that half to the charger's battery pads: the marked + wire to **B+**, the other to **B−**.
-3. Battery unplugged, beep tests: B+ to B−: **silent**. B− to OUT−: **beep** (the design relies on
-   it; silent: stop and ask).
+2. Solder that half to the charger's battery pads: the marked + wire to **BAT+**, the other to **BAT−**.
+3. Battery unplugged, beep tests: BAT+ to BAT−: **silent**. BAT− to VOUT−: **beep** (the design relies on
+   it; silent: stop and ask). Then check the soldered J1 half the right way round: its **marked +**
+   pin (in the plug) to VOUT−: **silent**; its other pin to VOUT−: **beep**. Otherwise the wires are
+   swapped on the pads: re-solder before J1 is ever plugged (a battery the wrong way round damages
+   the charger).
 
 The charger gets its first power in 1.3, once the switch and diode give a safe place to measure.
 
@@ -98,8 +110,8 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
    Anything else: stop and ask.
 2. **J2**, battery unplugged: plug its two halves together and beep red to red, as for J1. Whatever
    the colours, call the wire that continues the socket half's red **the COM wire**, and the other
-   **the ground wire**; tag them. Solder the half with **sockets** to the charger's OUT pads: red to
-   **OUT+**, black to **OUT−**. Beep test OUT+ to OUT−: **silent**.
+   **the ground wire**; tag them. Solder the half with **sockets** to the charger's VOUT pads (the
+   two big holes at the bottom-left corner, not IN+/IN−): red to **VOUT+**, black to **VOUT−**. Beep test VOUT+ to VOUT−: **silent**.
    **J2's pin half:** the COM wire to the switch's **COM** lug (leave the tip of the lug bare, so it
    can be measured; cap it with a short piece of heat-shrink, not shrunk, whenever you're not measuring). The ground wire: solder a berg pin to its end (heat-shrink): it goes into the
    top − rail.
@@ -116,10 +128,12 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 6. Beep test: TP25's spare pin to TN11's: **silent**.
 7. **First power, and set 5.4 V.** Switch **off**. Take the cap off the COM lug. Plug J1 and J2. DC volts (20 V range): black
    probe on the spare pin in TN11, red probe on the bare tip of the switch's **COM** lug (that's the
-   charger's OUT+). Away from the charger's pads, a slipped probe can't short anything.
+   charger's VOUT+). Away from the charger's pads, a slipped probe can't short anything.
    - A negative reading: **unplug J1 at once**. J2's wires are crossed.
-   - Turn the trimmer slowly until it reads **5.40 V** (5.37 to 5.40 is fine). It may take many
-     turns. Use a screwdriver whose shaft is covered (heat-shrink or tape up to the tip) and touch
+   - Turn the trimmer slowly until it reads **5.40 V** (5.37 to 5.40 is fine), a few degrees at a
+     time. A small round trimmer like the owner's turns less than one turn: it may have stops (never
+     force past one) or turn freely, and then the reading can jump past the gap: if it jumps,
+     turn back (a multi-turn one may need many turns). Use a screwdriver whose shaft is covered (heat-shrink or tape up to the tip) and touch
      nothing but the trimmer. **Above 5.5 V, don't connect anything.**
    - About 3.6 to 4.2 V, or 0 V: the charger's output is off. It may need a press on its button (if
      it has one). If that doesn't help, stop and ask.
@@ -222,10 +236,10 @@ short the battery.
    VIN−: **beep** (the board's 0.1 Ω shunt resistor joins them, so the bench needs no jumper between
    them). Silent: stop and ask.
 4. **Unplug J1** (the tap is live whenever the battery is plugged in, even with the switch off).
-   Solder one leg of R2 to the charger's B+ pad, next to the J1 wire, **leg cut short and sleeved
-   with heat-shrink right up to the pad**: bare, it could touch B− and short the battery. Solder half
+   Solder one leg of R2 to the charger's BAT+ pad, next to the J1 wire, **leg cut short and sleeved
+   with heat-shrink right up to the pad**: bare, it could touch BAT− and short the battery. Solder half
    of an F-F jumper to R2's other leg. Heat-shrink that joint.
-5. Resistance from the charger's B+ pad to the jumper's end: **0.95 to 1.05 kΩ**. Beep test B+ to B−:
+5. Resistance from the charger's BAT+ pad to the jumper's end: **0.95 to 1.05 kΩ**. Beep test BAT+ to BAT−:
    **silent**.
 
 ### b. Wire it
@@ -273,9 +287,9 @@ beep is a short.
    HWTEST ina219 PASS 3.912 V (LiPo 3.0-4.25 V)
    ```
 
-3. DC volts, black probe on the spare pin in TN11 (the charger's B− and OUT− are joined), red probe
+3. DC volts, black probe on the spare pin in TN11 (the charger's BAT− and VOUT− are joined), red probe
    on the INA219's **VIN+** pin (free: its shunt joins it to VIN−, which R2 feeds): it must agree with
-   the `ina219` line to within **0.05 V**. Probe there, not on the charger's pads: B+ and B− sit side
+   the `ina219` line to within **0.05 V**. Probe there, not on the charger's pads: BAT+ and BAT− sit side
    by side, and a slip between them shorts the battery.
 4. The 3.3 V rail: DC volts from BN47's spare pin (black) to BP55's (red): **3.2 to 3.4 V**.
 

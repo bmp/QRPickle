@@ -37,7 +37,7 @@ def parts_md(d):
             "|---|---|---|---|---|---|---|---|"]
     for pid, p in d.parts.items():
         name = f"[{p['name']}]({p['url']})" if p.get("url") else p["name"]
-        store = p.get("store", "owned")
+        store = p.get("store", "owned") + (f" (SKU {p['sku']})" if p.get("sku") else "")
         price = p.get("price_inr", "-")
         have, planned, n = _have(p), p.get("planned", 0), used.get(pid, 0)
         spare = "-" if p.get("consumable") else have + planned - n

@@ -39,7 +39,7 @@ class LoaderTest(unittest.TestCase):
     def test_grounds_are_one_net(self):
         d = hwlib.load(STATION)
         gnd = d.net_of("CYD.P5.GND")
-        for pin in ("GPS.GND", "RTC.GND", "BME.GND", "INA.GND", "BAT.-", "CHG.OUT-", "BUSI.GND.4"):
+        for pin in ("GPS.GND", "RTC.GND", "BME.GND", "INA.GND", "BAT.-", "CHG.VOUT-", "BUSI.GND.4"):
             self.assertEqual(d.net_of(pin), gnd, pin)
 
     def test_unknown_pin_in_cable_is_rejected(self):

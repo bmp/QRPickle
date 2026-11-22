@@ -82,19 +82,30 @@ def bat():
     return Art(160, 84, "".join(b), {"+": (154, 28, "r"), "-": (154, 52, "r")})
 
 
+# Measured on photos/CHG-front.jpg (868 x 637 px, the board edge to edge, USB-C at the bottom): x 200/868.
+CHG_W, CHG_H = 200, 147
+_CHG_K = CHG_W / 868
+CHG_PADS = {"BAT+": (484, 66, "u"), "BAT-": (720, 64, "u"), "VOUT+": (64, 589, "d"), "VOUT-": (244, 589, "d")}
+
+
 def chg():
-    b = [_r(0, 0, 200, 100, "#2f6b3a", rx=4),
-         _t(100, 16, "CHARGER / BOOST", 10, colour="#fff", weight="bold"),
-         _r(82, 84, 36, 16, "#bfc5cc", rx=5), _t(100, 80, "USB-C in", 8, colour="#fff"),
-         _r(130, 30, 18, 18, "#1e63c6", rx=2), '<line x1="133" y1="39" x2="145" y2="39" stroke="#fff"/>',
-         _t(139, 60, "trimmer", 7, colour="#fff"),
-         _r(60, 32, 30, 26, "#222", rx=2), _t(75, 68, "coil", 7, colour="#fff"),
-         _r(0, 22, 14, 14, "#d4a017", rx=1), _r(0, 62, 14, 14, "#d4a017", rx=1),
-         _t(18, 32, "B+", 8, "start", "#fff", "bold"), _t(18, 72, "B-", 8, "start", "#fff", "bold"),
-         _r(186, 22, 14, 14, "#d4a017", rx=1), _r(186, 62, 14, 14, "#d4a017", rx=1),
-         _t(182, 32, "OUT+", 8, "end", "#fff", "bold"), _t(182, 72, "OUT-", 8, "end", "#fff", "bold")]
-    return Art(200, 100, "".join(b), {"B+": (0, 29, "l"), "B-": (0, 69, "l"),
-                                      "OUT+": (200, 29, "r"), "OUT-": (200, 69, "r")})
+    k = _CHG_K
+    b = [_photo("CHG-front-400.jpg", CHG_W, CHG_H), _r(0, 0, CHG_W, CHG_H, "none", "#555", rx=3),
+         _tag(100, 60, "CHARGER / BOOST (J5019): photo", 6.5),
+         _tag(95, 128, "IN+ / IN-: never the battery", 5.5, "start")]
+    pins = {}
+    for name, (x, y, d) in CHG_PADS.items():
+        px, py = round(x * k, 1), round(y * k, 1)
+        pins[name] = (px, py, d)
+        # Top pads: tag below the hole. Bottom pads: tag on the outer side of each hole (the row of
+        # small holes is above them, and a tag between the two would point at both).
+        if d == "u":
+            b.append(_tag(px, py + 14, name, 6))
+        elif name == "VOUT+":
+            b.append(_tag(px - 7, py + 2, name, 6, "end"))
+        else:
+            b.append(_tag(px + 7, py + 2, name, 6, "start"))
+    return Art(CHG_W, CHG_H, "".join(b), pins)
 
 
 def sw1():
