@@ -308,7 +308,7 @@ When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
 
 | Reading | Value |
 |---|---|
-| Battery on arrival (V) | |
+| Battery on arrival (V) | 3.89 (2026-11-22) |
 | Charger output at COM, set to (V); after 2 min | |
 | 5 V rail, switch on, nothing connected (V) | |
 | CYD input on the battery at full backlight (V), restarts in 10 min | |
