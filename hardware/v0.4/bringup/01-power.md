@@ -314,8 +314,8 @@ When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
 | Reading | Value |
 |---|---|
 | Battery on arrival (V) | 3.89 (2026-11-22) |
-| Charger output at the switch's + lug, set to (V); after 2 min | 5.46 rose to 5.52; reset to 5.42 (2026-11-23) |
-| 5 V rail, switch on, nothing connected (V) | 5.26 (2026-11-23) |
+| Charger output at the switch's + lug, set to (V); after 2 min | 5.46 rose to 5.52; reset to 5.42, steady at 5.41-5.42 (2026-11-23) |
+| 5 V rail, switch on, nothing connected (V) | 5.26 before setting; 5.35 at 5.42 V (2026-11-23) |
 | CYD input on the battery at full backlight (V), restarts in 10 min | |
 | Screen asleep 5 min: still running? | |
 | Charging while running: current (A), restart? | |
