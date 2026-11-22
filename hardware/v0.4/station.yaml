@@ -271,7 +271,7 @@ modules:
       "NO": {type: passive}
     joined:
       - [COM, "NO"]   # closed (station on): the analysis case
-    rating: {a: 1.0, ohm: 0.05, source: "assumed: R16-503AD rating not in the listing; similar R16-503 parts state 1-3 A"}
+    rating: {a: 1.0, ohm: 0.05, source: "printed on the owner's switch: 3A 250VAC (photo bringup/photos/SW1-lugs.jpg, 2026-11-22); no DC rating printed, so 1 A (the load is up to 0.93 A) stays the design limit; contact resistance assumed"}
     arrival:
       - "With the station on for 10 minutes the switch is not warm"
 

@@ -28,7 +28,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 |---|---|---|
 | `BAT-front.jpg`, `BAT-back.jpg` | The battery (BAT), both sides, the protection board end visible | Sent (2026-11-22) |
 | `CHG-front.jpg`, `CHG-back.jpg` | The charger (CHG), both sides: pad labels, trimmer, USB-C, any button | Sent (2026-11-22) |
-| `SW1-lugs.jpg` | The switch (SW1) from the side, its lugs visible | 1.3, before soldering |
+| `SW1-lugs.jpg` | The switch (SW1) from the side, its lugs visible | Sent (2026-11-22) |
 | `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | 1.3 |
 | `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | After 1.3 |
 | `b1-2-switch.jpg` | The bench after 1.3 | After 1.3 |
@@ -106,7 +106,10 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 
 1. **Find the switch's lugs with the beep test.** Button out (off): the pair that beeps is COM and
    NC. Button pressed in (latched): the pair that beeps now is COM and NO. COM is the lug in both
-   pairs. NC stays unused: **sleeve it with heat-shrink** (it is live whenever the button is out). A switch with only two lugs: they are COM and NO (beep only when pressed in).
+   pairs. NC stays unused: **sleeve it with heat-shrink** (it is live whenever the button is out). A switch with only two lugs: they are COM and NO (beep only when pressed in); either lug can be COM.
+   The owner's R16-503AD has two lugs and "−" and "+" moulded beside them: those marks are for the
+   LED version of the same housing and mean nothing here. A pair that never beeps, in or out, is not
+   a switch (an LED version's LED pins): stop and ask.
    Anything else: stop and ask.
 2. **J2**, battery unplugged: plug its two halves together and beep red to red, as for J1. Whatever
    the colours, call the wire that continues the socket half's red **the COM wire**, and the other
