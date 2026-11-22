@@ -78,9 +78,9 @@ steps:
     adds:
       modules: [SW1, D1]
       wires:
-        - {from: CHG.VOUT+, to: SW1.COM, cable: J2}
+        - {from: CHG.VOUT+, to: SW1.+, cable: J2}
         - {from: CHG.VOUT-, to: TN22, cable: J2}
-        - {from: SW1.NO, to: D1.A, cable: WSW}
+        - {from: SW1.-, to: D1.A, cable: WSW}
         - {from: D1.K, to: TP26, cable: WD1}
 
   b1-3-cyd:
@@ -155,11 +155,11 @@ figures:
       - {pin: CYD.P3.IO35, length: 110, text: "P3: IO21, IO22, IO35, GND (GPS TX to IO35, next to GND)"}
   switch-assembly:
     page: 01-power.md
-    title: "The switch assembly: SW1 with D1 soldered to its NO lug"
+    title: "The switch assembly: SW1 with D1 soldered to its − lug"
     modules: [SW1, D1]
     place: {SW1: [60, 70], D1: [420, 250]}
     wires:
-      - {from: SW1.NO, to: D1.A, cable: WSW}
+      - {from: SW1.-, to: D1.A, cable: WSW}
     callouts:
-      - {pin: SW1.COM, length: 110, text: "J2's COM wire (the one that continues the charger's VOUT+), soldered to COM; tip left bare to measure, capped otherwise"}
+      - {pin: SW1.+, length: 110, text: "J2's charger wire (the one that continues the charger's VOUT+), soldered to the + lug; tip left bare to measure, capped otherwise"}
       - {pin: D1.K, text: "half an F-F jumper, soldered on; its female end goes on a berg pin in TP26 (5 V rail)"}

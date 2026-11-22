@@ -16,9 +16,9 @@ Schematic, power: [b1-2-switch-power.svg](b1-2-switch-power.svg)
 |---|---|---|---|---|---|
 | 1 | `BAT.+` | `CHG.BAT+` | J1: JST-SM plug pair | battery + |  |
 | 2 | `BAT.-` | `CHG.BAT-` | J1: JST-SM plug pair | GND |  |
-| 3 | `CHG.VOUT+` | `SW1.COM` | J2: JST-SM plug pair | charger output 5.4 V | **new** |
+| 3 | `CHG.VOUT+` | `SW1.+` | J2: JST-SM plug pair | charger output 5.4 V | **new** |
 | 4 | `CHG.VOUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND | **new** |
-| 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V | **new** |
+| 5 | `SW1.-` | `D1.A` | WSW: soldered | charger output 5.4 V | **new** |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus | **new** |
 
 Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG VOUT+ straight to the switch.

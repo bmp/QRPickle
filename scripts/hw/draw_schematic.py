@@ -162,7 +162,7 @@ def power(design, present=None):
               label="C1 100 µF")
     s.two_pin("C2", elm.Capacitor(), (xl + 4.8, y_out), "down", ["1", "2"], length=span, label="C2 0.1 µF")
     x = xl + 6.5
-    s.two_pin("SW1", elm.Switch(), (x, y_out), "right", ["COM", "NO"], length=2, label="SW1 power")
+    s.two_pin("SW1", elm.Switch(), (x, y_out), "right", ["+", "-"], length=2, label="SW1 power")
     s.two_pin("D1", elm.Diode(), (x + 3.5, y_out), "right", ["A", "K"], length=2, label="D1 1N5819")
     # Power bus board: the 5V row level with the diode, the GND row below.
     s.rail_label = "top"
@@ -177,9 +177,9 @@ def power(design, present=None):
            y_gnd, xb, xb + 4, "BUSP GND row", "black")
     shapes = {
         ("BAT.+", "CHG.BAT+"): "-|", ("BAT.-", "CHG.BAT-"): "-|",
-        ("CHG.VOUT+", "L1.1"): "-", ("L1.2", "SW1.COM"): "-", ("CHG.VOUT-", "BUSP.GND.1"): "-|",
+        ("CHG.VOUT+", "L1.1"): "-", ("L1.2", "SW1.+"): "-", ("CHG.VOUT-", "BUSP.GND.1"): "-|",
         ("L1.2", "C1.+"): "-", ("L1.2", "C2.1"): "-", ("C1.-", "CHG.VOUT-"): "-", ("C2.2", "CHG.VOUT-"): "-",
-        ("SW1.NO", "D1.A"): "-", ("D1.K", "BUSP.5V.1"): "-",
+        ("SW1.-", "D1.A"): "-", ("D1.K", "BUSP.5V.1"): "-",
         ("BUSP.5V.2", "CYD.P5.VIN"): "-", ("BUSP.GND.2", "CYD.P5.GND"): "|-",
         ("BUSP.5V.3", "GPS.VCC"): "|-", ("BUSP.GND.3", "GPS.GND"): "|-",
     }

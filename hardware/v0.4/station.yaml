@@ -269,10 +269,10 @@ modules:
     role: "16 mm latching push button: station on/off"
     part: SWITCH
     pins:
-      COM: {type: passive}
-      "NO": {type: passive}
+      "+": {type: passive, note: "lug moulded + on the owner's R16-503AD: from the charger"}
+      "-": {type: passive, note: "lug moulded - : to D1 (the marks are the LED version's; this switch has no LED)"}
     joined:
-      - [COM, "NO"]   # closed (station on): the analysis case
+      - ["+", "-"]   # closed (station on): the analysis case
     rating: {a: 1.0, ohm: 0.05, source: "printed on the owner's switch: 3A 250VAC (photo bringup/photos/SW1-lugs.jpg, 2026-11-22); no DC rating printed, so 1 A (the load is up to 0.93 A) stays the design limit; contact resistance assumed"}
     arrival:
       - "With the station on for 10 minutes the switch is not warm"
@@ -497,7 +497,7 @@ cables:
     feeds: [CYD, GPS]
     choke: {part: TOROID, turns: 3, note: "the twisted pair wound 3 turns through an FT37-43 where J2 leaves the compartment"}
     wires:
-      - [L1.2, SW1.COM]
+      - [L1.2, SW1.+]
       - [CHG.VOUT-, BUSP.GND.1]
     arrival:
       - "Plugged only after CHG VOUT+ reads 5.4 V"
@@ -537,7 +537,7 @@ cables:
     rating_source: "solder joint; wire per awg_rating_a"
     feeds: [CYD, GPS]
     wires:
-      - [SW1.NO, D1.A]
+      - [SW1.-, D1.A]
   WD1:
     part: JFF
     count: 1

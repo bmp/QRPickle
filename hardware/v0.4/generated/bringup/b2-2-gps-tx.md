@@ -23,9 +23,9 @@ Schematic, signals: [b2-2-gps-tx-signals.svg](b2-2-gps-tx-signals.svg)
 |---|---|---|---|---|---|
 | 1 | `BAT.+` | `CHG.BAT+` | J1: JST-SM plug pair | battery + |  |
 | 2 | `BAT.-` | `CHG.BAT-` | J1: JST-SM plug pair | GND |  |
-| 3 | `CHG.VOUT+` | `SW1.COM` | J2: JST-SM plug pair | charger output 5.4 V |  |
+| 3 | `CHG.VOUT+` | `SW1.+` | J2: JST-SM plug pair | charger output 5.4 V |  |
 | 4 | `CHG.VOUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
-| 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
+| 5 | `SW1.-` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus |  |
 | 7 | `CYD.P5.VIN` | hole **TP29** (5 V rail, left half) | P5C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
 | 8 | `CYD.P5.GND` | hole **TN28** (GND rail, left half) | P5C: 1.25 mm cable, berg pin on the end | GND |  |

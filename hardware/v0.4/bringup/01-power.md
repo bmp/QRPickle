@@ -102,35 +102,32 @@ Schematic, power:
 
 Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 
-![The switch assembly: SW1 with D1 soldered to its NO lug](../generated/bringup/switch-assembly.svg)
+![The switch assembly: SW1 with D1 soldered to its − lug](../generated/bringup/switch-assembly.svg)
 
-1. **Find the switch's lugs with the beep test.** Button out (off): the pair that beeps is COM and
-   NC. Button pressed in (latched): the pair that beeps now is COM and NO. COM is the lug in both
-   pairs. NC stays unused: **sleeve it with heat-shrink** (it is live whenever the button is out). A switch with only two lugs: they are COM and NO (beep only when pressed in); either lug can be COM.
-   The owner's R16-503AD has two lugs and "−" and "+" moulded beside them: those marks are for the
-   LED version of the same housing and mean nothing here. A pair that never beeps, in or out, is not
-   a switch (an LED version's LED pins): stop and ask.
-   Anything else: stop and ask.
+1. **Check the switch** (SW1, the red R16-503AD). It has two lugs, moulded **+** and **−** on its
+   back. The marks belong to the version with a light; this one has none, so they say nothing about
+   polarity: the guide uses them only as names. Beep test **+ lug to − lug**: **silent** with the
+   button out, **beep** with it latched in. Anything else: stop and ask.
 2. **J2**, battery unplugged: plug its two halves together and beep red to red, as for J1. Whatever
-   the colours, call the wire that continues the socket half's red **the COM wire**, and the other
-   **the ground wire**; tag them. Solder the half with **sockets** to the charger's VOUT pads (the
+   the colours, call the wire that continues the socket half's red **the charger wire**, and the
+   other **the ground wire**; tag them. Solder the half with **sockets** to the charger's VOUT pads (the
    two big holes at the bottom-left corner, not IN+/IN−): red to **VOUT+**, black to **VOUT−**. Beep test VOUT+ to VOUT−: **silent**.
-   **J2's pin half:** the COM wire to the switch's **COM** lug (leave the tip of the lug bare, so it
+   **J2's pin half:** the charger wire to the switch's **+** lug (leave the tip of the lug bare, so it
    can be measured; cap it with a short piece of heat-shrink, not shrunk, whenever you're not measuring). The ground wire: solder a berg pin to its end (heat-shrink): it goes into the
    top − rail.
-3. **D1:** the stripe end is the cathode (K). Solder the other leg (anode, A) to the switch's **NO** lug.
+3. **D1:** the stripe end is the cathode (K). Solder the other leg (anode, A) to the switch's **−** lug.
    Solder half of an F-F jumper (cut it in the middle) to the cathode, keeping the female end.
    Heat-shrink both joints.
 4. **Check D1 as fitted**, with the multimeter's diode setting: push a spare berg pin into the
-   jumper's female end. Red probe on the switch's **NO** lug, black on that pin: about **150 to 350**
+   jumper's female end. Red probe on the switch's **−** lug, black on that pin: about **150 to 350**
    (millivolts). Swapped round: "1" or OL. A reading the other way round means D1 is soldered
    backwards: fix it now. Take the spare pin out.
 5. Battery unplugged, switch off: put a berg pin in **TP26** and push D1's jumper onto it. Push the
    ground wire's pin into **TN22**. Push a spare berg pin into TN11 and one into TP25, to measure on
    (14 columns apart, so a slipped probe can't bridge them).
 6. Beep test: TP25's spare pin to TN11's: **silent**.
-7. **First power, and set 5.4 V.** Switch **off**. Take the cap off the COM lug. Plug J1 and J2. DC volts (20 V range): black
-   probe on the spare pin in TN11, red probe on the bare tip of the switch's **COM** lug (that's the
+7. **First power, and set 5.4 V.** Switch **off**. Take the cap off the + lug. Plug J1 and J2. DC volts (20 V range): black
+   probe on the spare pin in TN11, red probe on the bare tip of the switch's **+** lug (that's the
    charger's VOUT+). Away from the charger's pads, a slipped probe can't short anything.
    - A negative reading: **unplug J1 at once**. J2's wires are crossed.
    - Turn the trimmer slowly until it reads **5.40 V** (5.37 to 5.40 is fine), a few degrees at a
@@ -146,7 +143,7 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
 9. Switch **on**. DC volts, red probe on the spare pin in TP25, black on TN11's: **+5.0 to 5.4 V**
    (the diode drops little with nothing connected). Anything else: switch off and stop. (About 4 V or
    0 V: the charger switched itself off, see step 8.)
-10. Switch off. Put the cap back on the COM lug.
+10. Switch off. Put the cap back on the + lug.
 11. **If the pack read under 3.6 V in 1.1, charge it now, before the CYD runs on it.** Switch off. Plug
     a USB phone charger into the charger's USB-C port through the USB meter (you need a cable from
     the meter's output to a USB-C plug; without one, plug the phone charger in directly and skip the
@@ -155,7 +152,7 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
     watch, on a surface that doesn't burn, until the pack reads 3.9 V or more (unplug the phone charger, then
     J1, and measure at the battery's plug as in 1.1).
 
-Re-measure at COM at the start of **every** session that uses the battery: the trimmer moves when
+Re-measure at the switch's + lug at the start of **every** session that uses the battery: the trimmer moves when
 it's bumped. Switch **off**, USB unplugged, J1 plugged; measure as in step 7; above 5.4 V, turn it
 back before switching on.
 
@@ -309,7 +306,7 @@ When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
 | Reading | Value |
 |---|---|
 | Battery on arrival (V) | 3.89 (2026-11-22) |
-| Charger output at COM, set to (V); after 2 min | |
+| Charger output at the switch's + lug, set to (V); after 2 min | |
 | 5 V rail, switch on, nothing connected (V) | |
 | CYD input on the battery at full backlight (V), restarts in 10 min | |
 | Screen asleep 5 min: still running? | |

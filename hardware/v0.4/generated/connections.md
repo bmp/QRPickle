@@ -5,14 +5,14 @@
 |---|---|---|---|---|
 | J1 | JST-SM 2-pin plug pair | BAT.+ | CHG.BAT+ | VBAT |
 | J1 | JST-SM 2-pin plug pair | BAT.- | CHG.BAT- | GND |
-| J2 | JST-SM 2-pin plug pair | L1.2 | SW1.COM | VFILT |
+| J2 | JST-SM 2-pin plug pair | L1.2 | SW1.+ | VFILT |
 | J2 | JST-SM 2-pin plug pair | CHG.VOUT- | BUSP.GND.1 | GND |
 | WL1 | L1 soldered to CHG's VOUT+ pad, inside the shielded compartment | CHG.VOUT+ | L1.1 | VBOOST |
 | WC1 | C1 soldered between L1's output and CHG's VOUT- pad | L1.2 | C1.+ | VFILT |
 | WC1 | C1 soldered between L1's output and CHG's VOUT- pad | C1.- | CHG.VOUT- | GND |
 | WC2 | C2 soldered beside C1, leads as short as possible | L1.2 | C2.1 | VFILT |
 | WC2 | C2 soldered beside C1, leads as short as possible | C2.2 | CHG.VOUT- | GND |
-| WSW | soldered lead inside the switch assembly | SW1.NO | D1.A | VFILT |
+| WSW | soldered lead inside the switch assembly | SW1.- | D1.A | VFILT |
 | WD1 | half of a F-F jumper soldered to D1's cathode | D1.K | BUSP.5V.1 | BUS5V |
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.5V.2 | CYD.P5.VIN | BUS5V |
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.GND.2 | CYD.P5.GND | GND |

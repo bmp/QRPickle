@@ -111,12 +111,13 @@ def chg():
 def sw1():
     b = [_r(20, 0, 70, 70, "#555", rx=35), '<circle cx="55" cy="35" r="26" fill="#d32f2f" stroke="#7f0000"/>',
          _t(55, 39, "SW1", 9, colour="#fff", weight="bold")]
-    for i, n in enumerate(("COM", "NO", "NC")):
-        x = 30 + i * 25
+    # The owner's R16-503AD: two lugs, moulded + and - (no LED: the marks mean nothing electrically).
+    for x, n, dx in ((35, "+", -12), (75, "−", 12)):
         b.append(_r(x - 4, 74, 8, 18, "#c0c0c0", rx=1))
-        b.append(_t(x, 104, n, 8, weight="bold"))
-    b.append(_t(55, 116, "lugs: find with the beep test", 7))
-    return Art(110, 118, "".join(b), {"COM": (30, 92, "d"), "NO": (55, 92, "d")})
+        b.append(_t(x + dx, 88, n, 13, weight="bold"))   # beside the lug: the wire leaves downwards
+    b.append(_t(95, 30, "lugs moulded + and −", 7, anchor="start"))
+    b.append(_t(95, 40, "on only when latched in", 7, anchor="start"))
+    return Art(110, 120, "".join(b), {"+": (35, 92, "d"), "-": (75, 92, "d")})
 
 
 def d1():
