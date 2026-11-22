@@ -38,7 +38,7 @@ class LoaderTest(unittest.TestCase):
 
     def test_grounds_are_one_net(self):
         d = hwlib.load(STATION)
-        gnd = d.net_of("CYD.P1.GND")
+        gnd = d.net_of("CYD.P5.GND")
         for pin in ("GPS.GND", "RTC.GND", "BME.GND", "INA.GND", "BAT.-", "CHG.OUT-", "BUSI.GND.4"):
             self.assertEqual(d.net_of(pin), gnd, pin)
 
@@ -82,7 +82,7 @@ class RulesTest(unittest.TestCase):
 
     def test_rule1_more_than_ordered(self):
         data = raw()
-        data["cables"]["P3C"]["count"] = 2  # P1C + 2 = 3 PICO cables, 2 ordered
+        data["cables"]["P3C"]["count"] = 2  # P5C + 2 = 3 PICO cables, 2 ordered
         self.assertTrue(any("PICO" in e for e in errors_for(data, "rule1_parts")))
 
     def test_rule2_reserved_pin_wired(self):
@@ -142,8 +142,8 @@ class RulesTest(unittest.TestCase):
 
     def test_rule6_thin_wire(self):
         data = raw()
-        data["cables"]["P1C"]["rating_a"] = 0.3
-        self.assertTrue(any("P1C" in e for e in errors_for(data, "rule6_current")))
+        data["cables"]["P5C"]["rating_a"] = 0.3
+        self.assertTrue(any("P5C" in e for e in errors_for(data, "rule6_current")))
 
     def test_rule7_no_ground(self):
         data = raw()
@@ -159,11 +159,11 @@ class RulesTest(unittest.TestCase):
 class ShoppingListTest(unittest.TestCase):
     def test_tags(self):
         d = hwlib.load(STATION)
-        text = "Step 1: plug [J1] in. Step 2: [XYZ] then [P1C]."
+        text = "Step 1: plug [J1] in. Step 2: [XYZ] then [P5C]."
         errs = check_hardware.check_steps(d, text)
         self.assertTrue(any("XYZ" in e for e in errs))
         self.assertTrue(any("J2" in e for e in errs))  # a cable no step mentions
-        self.assertFalse(any("P1C" in e and "unknown" in e for e in errs))
+        self.assertFalse(any("P5C" in e and "unknown" in e for e in errs))
 
 
 class GeneratorTest(unittest.TestCase):
@@ -216,7 +216,7 @@ class SimTest(unittest.TestCase):
     def test_wire_resistance(self):
         d = hwlib.load(STATION)
         # 300 mm of 28 AWG, there and back: 2 x 0.3 m x 0.2129 Ohm/m
-        self.assertAlmostEqual(sim_hardware.loop_ohm(d, "P1C"), 0.1277, places=3)
+        self.assertAlmostEqual(sim_hardware.loop_ohm(d, "P5C"), 0.1277, places=3)
 
     def test_parse_ngspice_print(self):
         out = "Index   v(vin)\n0\t4.712000e+00\n"
@@ -249,8 +249,8 @@ class SimTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_weak_design_fails(self):
         data = raw()
-        data["cables"]["P1C"]["awg"] = 28
-        data["cables"]["P1C"]["length_mm"] = 3000
+        data["cables"]["P5C"]["awg"] = 28
+        data["cables"]["P5C"]["length_mm"] = 3000
         results = sim_hardware.run_all(hwlib.build(data), only=["power_path"])
         self.assertTrue(any(not r.ok for r in results))
 

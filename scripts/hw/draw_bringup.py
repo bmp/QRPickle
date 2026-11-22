@@ -5,7 +5,8 @@
     python3 scripts/hw/draw_bringup.py --check    exit 1 if a step breaks a rule or a file is stale (CI)
     python3 scripts/hw/draw_bringup.py --render   also PNG previews (rsvg-convert, local only)
 
-Steps build on each other: `state(bring, step)` is everything on the bench at that step. Every wire
+Steps build on each other: `state(bring, step)` is everything on the bench at that step (a step
+marked `alone` is undone at its end and isn't carried into later steps). Every wire
 is checked against station.yaml before anything is drawn: the pins and holes it joins, through the
 breadboard's strips and rails, must all be on one station.yaml net (bench variants may merge two
 nets), and pins that station.yaml puts on one net must be joined on the board.
@@ -30,8 +31,15 @@ HW = os.path.normpath(os.path.join(HERE, "..", "..", "hardware", "v0.4"))
 OUT = os.path.join(HW, "generated", "bringup")
 HEADER = "Generated from hardware/v0.4/bringup.yaml by scripts/hw/draw_bringup.py: do not edit."
 
+# The owner's board (photo: hardware/v0.4/bringup/photos/breadboard.jpg), named by its printed numbers:
+# 63 columns printed -1 (unlabelled), 0, 1 .. 60, 61; the guide uses 1-60. Rows A-E are the half next
+# to the top rails. Rail holes come in fives with a gap: none at columns 6, 12, .. 60 (and none
+# before 1 or after 59). The rails are split at column 30: 1-29 and 31-59 are separate halves.
 COLUMNS = 60
-SPLIT = 30          # rails: columns 1-30 and 31-60 are separate
+FIRST_HOLE, LAST_HOLE = -1, 61   # columns drawn (holes that exist), beyond the named 1-60
+SPLIT = 30          # rails: no hole at 30; columns 1-29 and 31-59 are separate
+RAIL_GAP = 6        # no rail hole at multiples of 6
+PRINTED_60 = 59     # the board prints "60" one hole early, over column 59 (count from 55)
 RAILS = ("TP", "TN", "BP", "BN")
 _HOLE = re.compile(r"^(?:(TP|TN|BP|BN)|([A-J]))(\d+)$")
 
@@ -44,14 +52,21 @@ def parse_hole(hole):
     m = _HOLE.match(str(hole))
     if not m or not 1 <= int(m.group(3)) <= COLUMNS:
         raise BringupError(f"{hole!r} is not a hole on the board")
+    if m.group(1) and not rail_hole(int(m.group(3))):
+        raise BringupError(f"{hole!r}: the rails have no hole at column {m.group(3)}")
     return m.group(1) or m.group(2), int(m.group(3))
+
+
+def rail_hole(col):
+    """True where the rails have a hole: in fives, none at multiples of 6, none past 59."""
+    return 1 <= col < COLUMNS and col % RAIL_GAP != 0
 
 
 def hole_group(hole):
     """The set of holes a hole is joined to: a 5-hole strip (S<col>L for A-E, S<col>U for F-J) or a rail half."""
     row, col = parse_hole(hole)
     if row in RAILS:
-        return f"{row}-{'L' if col <= SPLIT else 'R'}"
+        return f"{row}-{'L' if col < SPLIT else 'R'}"
     return f"S{col}{'L' if row <= 'E' else 'U'}"
 
 
@@ -69,6 +84,8 @@ def state(bring, name):
     for sname, step in bring["steps"].items():
         adds = step.get("adds") or {}
         last = sname == name
+        if step.get("alone") and not last:
+            continue  # a check undone at its end: later steps don't carry it
         for mid in adds.get("modules") or []:
             st["modules"][mid] = {"pins": list(bringup_art.art(mid).pins)}
             if last:
@@ -209,8 +226,8 @@ PITCH = 12
 BX, BY = 60, 340            # board's top-left
 W, H = 1560, 830
 LEGEND_X = 1220
-ROW_Y = {"TP": 0, "TN": 12, "J": 36, "I": 48, "H": 60, "G": 72, "F": 84,
-         "E": 120, "D": 132, "C": 144, "B": 156, "A": 168, "BP": 192, "BN": 204}
+ROW_Y = {"TP": 0, "TN": 12, "A": 36, "B": 48, "C": 60, "D": 72, "E": 84,
+         "F": 120, "G": 132, "H": 144, "I": 156, "J": 168, "BP": 192, "BN": 204}
 NET_STYLE = {   # net -> (colour, label)
     "GND": ("#222222", "GND"),
     "BUS5V": ("#d62728", "5 V bus"),
@@ -227,9 +244,13 @@ RAIL_COLOUR = {"TP": "#d62728", "TN": "#1f77b4", "BP": "#d62728", "BN": "#1f77b4
 DIRS = {"u": (0, -1), "d": (0, 1), "l": (-1, 0), "r": (1, 0)}
 
 
+def col_x(col):
+    return BX + 20 + (col - FIRST_HOLE) * PITCH
+
+
 def hole_xy(hole):
     row, col = parse_hole(hole)
-    return BX + 20 + (col - 1) * PITCH, BY + ROW_Y[row]
+    return col_x(col), BY + ROW_Y[row]
 
 
 def _style(n):
@@ -263,42 +284,44 @@ def _curve(a, b):
 
 
 def _board(out, bring, strips):
-    width = 40 + (COLUMNS - 1) * PITCH
+    width = 40 + (LAST_HOLE - FIRST_HOLE) * PITCH
     out.append(f'<rect x="{BX}" y="{BY - 14}" width="{width}" height="232" rx="6" fill="#f4f1ea" stroke="#bbb"/>')
     out.append(f'<rect x="{BX}" y="{BY + 96}" width="{width}" height="12" fill="#e2ddd2"/>')
-    x0, x1 = BX + 14, BX + 26 + (COLUMNS - 1) * PITCH
-    xs = BX + 20 + (SPLIT - 0.5) * PITCH
+    x0, x1 = col_x(1) - 6, col_x(COLUMNS - 1) + 6
+    xs = col_x(SPLIT)
     for r in RAILS:
         y = BY + ROW_Y[r] + (-6 if r in ("TP", "BP") else 6) * (1 if r[0] == "T" else -1)
-        for xa, xb in ((x0, xs - 4), (xs + 4, x1)):
+        for xa, xb in ((x0, xs - 8), (xs + 8, x1)):
             out.append(f'<line x1="{xa}" y1="{y}" x2="{xb}" y2="{y}" stroke="{RAIL_COLOUR[r]}" stroke-width="1.5"/>')
         label = "" if strips else " " + bring["board"]["rails"][r]
         sign = "+" if r[1] == "P" else "−"
         out.append(f'<text x="{BX - 4}" y="{BY + ROW_Y[r] + 4}" text-anchor="end" font-size="10" '
                    f'fill="{RAIL_COLOUR[r]}">{sign}{escape(label)}</text>')
     out.append(f'<text x="{xs}" y="{BY + 228}" text-anchor="middle" font-size="9" fill="#a00">rails split here</text>')
+    xl, xr = col_x(FIRST_HOLE), col_x(LAST_HOLE)
     for row, dy in ROW_Y.items():
-        for c in range(1, COLUMNS + 1):
-            x, y = BX + 20 + (c - 1) * PITCH, BY + dy
+        for c in range(FIRST_HOLE, LAST_HOLE + 1):
+            if row in RAILS and not rail_hole(c):
+                continue
+            x, y = col_x(c), BY + dy
             out.append(f'<rect x="{x - 2}" y="{y - 2}" width="4" height="4" fill="#555"/>')
         if row not in RAILS:
-            out.append(f'<text x="{BX + 8}" y="{BY + dy + 3}" font-size="8" text-anchor="middle">{row}</text>')
-            out.append(f'<text x="{x1 + 6}" y="{BY + dy + 3}" font-size="8" text-anchor="middle">{row}</text>')
-    for c in [1] + list(range(5, COLUMNS + 1, 5)):
-        x = BX + 20 + (c - 1) * PITCH
+            out.append(f'<text x="{xl - 12}" y="{BY + dy + 3}" font-size="8" text-anchor="middle">{row}</text>')
+            out.append(f'<text x="{xr + 12}" y="{BY + dy + 3}" font-size="8" text-anchor="middle">{row}</text>')
+    for c in range(0, COLUMNS + 1, 5):   # printed like the board: 0, 5 .. 55, and 60 over column 59
+        x = col_x(PRINTED_60 if c == 60 else c)
         out.append(f'<text x="{x}" y="{BY + 28}" font-size="8" text-anchor="middle">{c}</text>')
         out.append(f'<text x="{x}" y="{BY + 184}" font-size="8" text-anchor="middle">{c}</text>')
     if strips:
-        for c in range(1, COLUMNS + 1):
-            x = BX + 20 + (c - 1) * PITCH
-            for top, bot in (("J", "F"), ("E", "A")):
+        for c in range(FIRST_HOLE, LAST_HOLE + 1):
+            x = col_x(c)
+            for top, bot in (("A", "E"), ("F", "J")):
                 out.append(f'<line x1="{x}" y1="{BY + ROW_Y[top]}" x2="{x}" y2="{BY + ROW_Y[bot]}" '
                            'stroke="#2ca02c" stroke-width="2.5" opacity="0.45"/>')
         for r in RAILS:
             y = BY + ROW_Y[r]
-            for a, b in ((1, SPLIT), (SPLIT + 1, COLUMNS)):
-                xa, xb = BX + 20 + (a - 1) * PITCH, BX + 20 + (b - 1) * PITCH
-                out.append(f'<line x1="{xa}" y1="{y}" x2="{xb}" y2="{y}" stroke="#2ca02c" '
+            for a, b in ((1, SPLIT - 1), (SPLIT + 1, COLUMNS - 1)):
+                out.append(f'<line x1="{col_x(a)}" y1="{y}" x2="{col_x(b)}" y2="{y}" stroke="#2ca02c" '
                            'stroke-width="2.5" opacity="0.45"/>')
 
 
@@ -430,8 +453,8 @@ def _legend(out, x, y, design, mids, new_mids, nets, bench, note, figure=False):
     return yy
 
 
-NOTE = ["Parts are drawings until your photos replace them: match each pin by the label printed on "
-        "your part, not by its position."]
+NOTE = ["Parts without a photo yet are drawings: match each pin by the label printed on your part, "
+        "not by its position."]
 
 
 def _svg_open(w, h):
@@ -448,7 +471,10 @@ def render_svg(name, st, design, bring):
     note = list(NOTE)
     if st.get("show_strips"):
         note = ["Green: holes joined inside the board. Each column's A-E is one strip, F-J another; each rail "
-                "is joined along its half only (split after column 30)."]
+                "is joined along its half only (columns 1-29 and 31-59: split at 30).",
+                "Columns are the numbers printed on the board. The rails have no hole at 30 and at "
+                "every sixth column (6, 12, 18 ..), so rail holes come in groups of five. The board prints 60 one "
+                "hole early, over column 59: count on from 55."]
     for mid in st["modules"]:
         new = mid in st["new_modules"]
         _module(out, mid, *places[mid], new, not new)
@@ -522,7 +548,7 @@ def _where(end, bring):
         return f"`{end}`"
     row, col = parse_hole(end)
     if row in RAILS:
-        half = "left" if col <= SPLIT else "right"
+        half = "left" if col < SPLIT else "right"
         return f"hole **{end}** ({bring['board']['rails'][row]} rail, {half} half)"
     return f"hole **{end}** (column {col}, row {row})"
 
@@ -602,8 +628,8 @@ def main(argv=None):
     design = hwlib.load(os.path.join(HW, "station.yaml"))
     bring = hwlib.read_yaml(os.path.join(HW, "bringup.yaml"))
     b = bring["board"]
-    if b["columns"] != COLUMNS or b["split_after"] != SPLIT:
-        print("draw_bringup: board in bringup.yaml doesn't match the drawing (columns/split)")
+    if (b["columns"], b["rail_split_at"], b["rail_gap_every"]) != (COLUMNS, SPLIT, RAIL_GAP):
+        print("draw_bringup: board in bringup.yaml doesn't match the drawing (columns/split/gaps)")
         return 1
     errs = all_errors(design, bring)
     for e in errs:

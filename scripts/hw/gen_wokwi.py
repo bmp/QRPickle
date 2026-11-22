@@ -12,7 +12,7 @@ import json
 # station.yaml CYD pin -> Wokwi board pin. CN1's IO22 isn't a separate pin on the Wokwi board;
 # it is the same signal as P3's IO22.
 CYD_PINS = {
-    "P1.VIN": "VIN", "P1.TX": "TX", "P1.RX": "RX", "P1.GND": "GND.1",
+    "P5.VIN": "VIN", "P5.TX": "TX", "P5.RX": "RX", "P5.GND": "GND.1",
     "P3.IO21": "IO21", "P3.IO22": "IO22", "P3.IO35": "IO35", "P3.GND": "GND.2",
     "CN1.3V3": "3.3V", "CN1.IO27": "IO27", "CN1.IO22": "IO22", "CN1.GND": "GND.3",
 }

@@ -5,7 +5,7 @@ the cable that will feed it from the battery, and run the test firmware once.
 
 You need: the CYD and its USB cable, the USB meter, the multimeter, the breadboard, a few berg pins (single pins snapped off
 the 2.54 mm male header strip, also called a pin header),
-the 1.25 mm 4-pin cable for P1 (the CYD's power socket), heat-shrink, the microSD card.
+the 1.25 mm 4-pin cable for P5 (the CYD's power socket), heat-shrink, the microSD card.
 
 ## Photos needed
 
@@ -13,21 +13,30 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 | File | What | When |
 |---|---|---|
-| `breadboard.jpg` | The breadboard from above, ruler beside it | Already sent (2026-11-21) |
-| `CYD-front.jpg` | The CYD, screen side | Before 0.3 |
-| `CYD-back.jpg` | The CYD's back: P1, P3, CN1, USB and the card slot, labels readable | Before 0.3 |
-| `P1-cable.jpg` | The P1 cable after 0.4: two berg pins, two covered ends, the VIN/GND marks | After 0.4 |
+| `breadboard.jpg` | The breadboard from above, ruler beside it | Sent (2026-11-22, rails taped) |
+| `CYD-front.jpg` | The CYD, screen side | Sent (2026-11-22) |
+| `CYD-back.jpg` | The CYD's back: P5, P3, CN1, USB and the card slot, labels readable | Sent (2026-11-22) |
+| `b0-4-p5.jpg` | The bench at 0.4 step 6: pins in A5 and A10, spare pins in E5 and E10 (USB unplugged) | 0.4, after the reading |
+| `P5-cable.jpg` | The P5 cable after 0.4: two berg pins, two covered ends, the VIN/GND marks | After 0.4 |
 
 ## 0.1 Hold the board the right way up
 
 ![How the breadboard is connected](../generated/bringup/b0-board.svg)
 
 Turn the board so it looks like the picture: a red + line along the **outer** edge at the top, the
-groove across the middle, rows J to F above it and E to A below it, column 1 on the left.
+groove across the middle, rows A to E above it and F to J below it, the printed numbers reading
+0 to 60 from left to right.
+
+**Columns are the numbers printed on the board.** The board prints letters and numbers twice, once
+for each way up: use the set that reads the right way up. The guide uses columns 1 to 60 only (the
+unnumbered column left of 0 and the last one on the right stay empty). **One misprint:** the "60"
+stands one hole early, over column 59. Count on from the nearest number up to 55 instead (column
+57 is two holes right of the "55"). The rails have fewer holes: they
+come in groups of five, with no rail hole at column 30 or at any multiple of 6 (6, 12, 18 ...).
 
 Then **label the rails with small pieces of tape**, as the guide uses them:
 
-| Rail | Left half (columns 1-30) | Right half (columns 31-60) |
+| Rail | Left half (columns 1-29) | Right half (columns 31-59) |
 |---|---|---|
 | Top + (TP) | **5V** | unused |
 | Top − (TN) | **GND** | unused |
@@ -38,10 +47,9 @@ Nothing ever goes into an "unused" half. 5 V in the 3.3 V rail would destroy the
 Go by the **+ and − lines printed on your board**: if the picture shows the rails in a different
 order (+ outside, − inside), your board's print is what counts.
 
-Some boards print the letters and numbers twice, once for each way up. Use the set that reads the
-right way up when the board is held like this. If the numbers next to rows A-E don't run 1 to 60
-from left to right, count holes from the left end instead: in this guide, column 1 is always the
-leftmost hole.
+This guide is drawn for the owner's board (photo: [`photos/breadboard.jpg`](photos/breadboard.jpg)).
+A board with other numbering, other row order or rail holes in other places needs the guide
+redrawn first (`bringup.yaml`): **stop and ask**.
 
 ## 0.2 Find what's joined, with the beep test
 
@@ -52,12 +60,16 @@ Push a berg pin into each hole you test and touch the probes to the pins.
 | A10 | E10 | beep (one strip) |
 | E10 | F10 | silent (the groove separates them) |
 | A10 | A11 | silent (different columns) |
-| Top + rail, column 2 | Top + rail, column 29 | beep (one rail half) |
-| Top + rail, column 29 | Top + rail, column 32 | **silent: the rails are split after column 30** |
+| Top + rail, column 3 | Top + rail, column 29 | beep (one rail half) |
+| Top + rail, column 29 | Top + rail, column 31 | **silent: the rails are split at column 30** |
 | Top + rail | Top − rail | silent |
 
 If the split rail beeps, your board isn't split: **stop and ask**. The guide relies on the unused
 halves being dead.
+
+Then **cover the holes of the four unused rail halves with tape**, so nothing can be plugged in there.
+
+Done 2026-11-22 on the owner's board: the rails are split at 30.
 
 ## 0.3 What the CYD draws (USB meter)
 
@@ -65,37 +77,45 @@ Plug the USB meter between the computer and the CYD, running the normal QRPickle
 
 | Condition | Volts | Amps |
 |---|---|---|
-| Just after a restart (WiFi connecting, downloads starting), backlight full | | |
-| Running, backlight full | | |
-| Running, backlight at its lowest setting | | |
-| Screen asleep (Settings: shortest sleep time, wait for it) | | |
+| Just after a restart (WiFi connecting, downloads starting), backlight full | 5.07-5.10 | 0.238 (highest seen) |
+| Running, backlight full | 5.07-5.10 | 0.23 |
+| Running, backlight at its lowest setting | 5.07-5.10 | 0.138 |
+| Screen asleep (Settings: shortest sleep time, wait for it) | 5.07-5.10 | 0.13 |
 
 Expected: under 0.400 A in every row. First reading (2026-11-21, v0.3.1 dashboard): 5.07 V, 0.178 A.
+The table: 2026-11-22, v0.3.1 dashboard: 5.07 to 5.10 V throughout, all under 0.400 A.
 
-## 0.4 Prepare the P1 cable and find its wires
+## 0.4 Prepare the P5 cable and find its wires
 
 ![The CYD's sockets, seen from the back](../generated/bringup/cyd-sockets.svg)
 
-P1 is the CYD's 4-pin power socket on its left edge (seen from the back), labelled **VIN, TX, RX,
-GND** from the top. Its cable has bare ends. The measurements below confirm which wire is which:
+P5 is the CYD's 4-pin power socket on its left edge (seen from the back), labelled **VIN, TX, RX,
+GND** from the top. (CYDs with only a micro-USB port print the same socket **P1**; the owner's CYD,
+with USB-C and micro-USB, prints **P5**.) Its cable has bare ends. The measurements below confirm which wire is which:
 don't go by colour.
 
 **Never touch the bare ends while the CYD has power:** VIN carries 5 V, and 5 V on TX or RX destroys
 the CYD's serial pins.
 
-1. **CYD unplugged** (no USB). Plug the cable into P1.
+1. **CYD unplugged** (no USB). Plug the cable into the socket printed **P5** (not P3: it takes the same plug).
 2. Beep test from each bare end to the BME280's **GND** pin (the CYD joins all its grounds): the one
    that beeps is **GND**. **VIN** is the wire at the other end of the plug (the order is VIN, TX, RX, GND).
-3. Mark VIN (red tape or marker) and GND (black), and flag the cable itself **P1** with a piece of tape.
-4. Unplug the cable from P1. Solder a berg pin to the VIN end and to the GND end, with heat-shrink
+3. Mark VIN (red tape or marker) and GND (black), and flag the cable itself **P5** with a piece of tape.
+4. Unplug the cable from P5. Solder a berg pin to the VIN end and to the GND end, with heat-shrink
    over each joint. Cover the TX and RX ends, each separately ("covered end" in the README): don't cut them.
 5. Beep test: VIN pin to GND pin: silent.
-6. Push the VIN pin into hole J5 and the GND pin into hole J10: two strips that touch nothing else.
-   Push spare berg pins into F5 and F10 (the same strips). Plug the cable into P1, then the
-   CYD's USB. DC volts (20 V range), red probe on F5's pin, black on F10's:
+6. On the breadboard (picture below): push the VIN pin into hole **A5** and the GND pin into hole
+   **A10**: two strips that touch nothing else.
+   Push spare berg pins into E5 and E10 (the same strips). Plug the cable into P5, then the
+   CYD's USB. DC volts (20 V range), red probe on E5's pin, black on E10's:
    - **+4.6 to 5.3 V**: right. Note the reading.
    - **anything else** (0 V, about 3.3 V, a negative reading): **stop**. Unplug USB. The marks are on
      the wrong wires (3.3 V means a TX or RX wire) or a contact is open. Start 0.4 again from step 1.
+   ![Which P5 cable wire is VIN: measured on the breadboard](../generated/bringup/b0-4-p5.svg)
+
+   A5 to E5 is one strip (column 5, rows A-E), and A10 to E10 another, so the spare pins in E5 and
+   E10 carry the same voltage as the cable's pins: the probes touch only the spare pins, never the
+   soldered ones. Wiring table: [b0-4-p5](../generated/bringup/b0-4-p5.md).
 7. Unplug USB, then take the two pins out of the board.
 
 TX and RX stay unused: they are the CYD's USB serial lines, used for flashing and logs.
@@ -138,7 +158,7 @@ retry. `bme280 FAIL ... 0x58`: the module is a BMP280, which has no humidity sen
 
 | Reading | Value |
 |---|---|
-| Board's rails split after column 30 (yes/no) | |
-| CYD current table (0.3) | |
-| P1 VIN to GND on USB (V) | |
+| Board's rails split at column 30 (yes/no) | yes (2026-11-22) |
+| CYD current table (0.3) | 0.13 to 0.238 A (2026-11-22, table in 0.3) |
+| P5 VIN to GND on USB (V) | |
 | `hwtest` lines | |

@@ -197,10 +197,10 @@ modules:
     part: CYD
     uses: {SD: 1}
     pins:
-      P1.VIN: {type: power_in}
-      P1.TX: {type: reserved, why: "IO1, USB serial (flashing and logs)"}
-      P1.RX: {type: reserved, why: "IO3, USB serial (flashing and logs)"}
-      P1.GND: {type: ground}
+      P5.VIN: {type: power_in}
+      P5.TX: {type: reserved, why: "IO1, USB serial (flashing and logs)"}
+      P5.RX: {type: reserved, why: "IO3, USB serial (flashing and logs)"}
+      P5.GND: {type: ground}
       P3.IO21: {type: reserved, why: "display backlight"}
       P3.IO22: {type: reserved, why: "same signal as CN1.IO22 (I2C SCL)"}
       P3.IO35: {type: input_only, gpio: 35, max_v: 3.6, level_v: 3.3, source: "ESP32 datasheet: input-only GPIO, VIH max VDD+0.3"}
@@ -210,16 +210,16 @@ modules:
       CN1.IO22: {type: i2c_scl, gpio: 22, level_v: 3.3, source: "docs/HARDWARE.md (in service)"}
       CN1.GND: {type: ground}
     joined:
-      - [P1.GND, P3.GND, CN1.GND]
-    supply: {pin: P1.VIN, min_v: 4.5, max_v: 5.3, source: "assumed: AMS1117-3.3 needs ~1.1 V headroom at 0.4 A (datasheet dropout); the CH340 USB chip on the same 5 V rail tops out near 5.3 V"}
+      - [P5.GND, P3.GND, CN1.GND]
+    supply: {pin: P5.VIN, min_v: 4.5, max_v: 5.3, source: "assumed: AMS1117-3.3 needs ~1.1 V headroom at 0.4 A (datasheet dropout); the CH340 USB chip on the same 5 V rail tops out near 5.3 V"}
     load_ma: {typ: 250, max: 400, source: "assumed: ESP32 WiFi + backlight; to be measured with the USB meter (Phase 0)"}
     i2c_bus: {sda: CN1.IO27, scl: CN1.IO22, level_v: 3.3}
     sd_slot: {cs: 5, sck: 18, miso: 19, mosi: 23, source: "CYD schematic (witnessmenow ESP32-Cheap-Yellow-Display PINS.md): microSD on VSPI"}
     note: "First reading 2026-11-21 (USB meter): 5.07 V, 0.178 A, 0.9 W running the v0.3.1 dashboard"
     arrival:
       - "USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)"
-      - "USB only: P1 VIN to P1 GND reads ~5 V (multimeter on the P1 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB"
-      - "On the battery at full backlight with WiFi: VIN at P1 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)"
+      - "USB only: P5 VIN to P5 GND reads ~5 V (multimeter on the P5 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB"
+      - "On the battery at full backlight with WiFi: VIN at P5 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)"
 
   BAT:
     title: "LiPo battery"
@@ -458,7 +458,7 @@ nets:
   VFILT:  {pin: L1.2, min_v: 5.1, max_v: 5.4, note: "after L1 (its resistance drops < 0.04 V)"}
   BUS5V:  {pin: BUSP.5V.1, min_v: 4.5, max_v: 5.25, note: "max: USB 5.25 V when plugged in (D1 blocks back-feed)"}
   V3V3:   {pin: CYD.CN1.3V3, min_v: 3.2, max_v: 3.4}
-  GND:    {pin: CYD.P1.GND, min_v: 0, max_v: 0}
+  GND:    {pin: CYD.P5.GND, min_v: 0, max_v: 0}
   TAP:    {pin: INA.VIN-, min_v: 3.0, max_v: 4.2}
 
 # ---------------------------------------------------------------------------------------------
@@ -547,18 +547,18 @@ cables:
     feeds: [CYD, GPS]
     wires:
       - [D1.K, BUSP.5V.1]
-  P1C:
+  P5C:
     part: PICO
     count: 1
-    kind: "1.25 mm 4-pin cable to CYD P1 (TX and RX wires left unconnected, ends covered)"
+    kind: "1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered)"
     awg: 28
     length_mm: 300
     rating_a: 1.0
     rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
     feeds: [CYD]
     wires:
-      - [BUSP.5V.2, CYD.P1.VIN]
-      - [BUSP.GND.2, CYD.P1.GND]
+      - [BUSP.5V.2, CYD.P5.VIN]
+      - [BUSP.GND.2, CYD.P5.GND]
     arrival: ["Twist the VIN and GND wires together"]
   GPSP:
     part: JFF
@@ -682,7 +682,7 @@ cables:
 diagrams:
   power:
     title: "v0.4 power: battery, charge module, switch, D1, power bus, CYD and GPS"
-    cables: [J1, WL1, WC1, WC2, J2, WSW, WD1, P1C, GPSP]
+    cables: [J1, WL1, WC1, WC2, J2, WSW, WD1, P5C, GPSP]
   signals:
     title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data, battery-level tap"
     cables: [CN1C, RTCW, BMEW, INAW, P3C, TAP1, TAP2, INAJ]

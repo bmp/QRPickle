@@ -1,16 +1,40 @@
 """Placeholder drawings of the v0.4 parts for the bring-up pictures (scripts/hw/draw_bringup.py).
 
 Each drawing looks enough like the real part to find it on the bench (shape, colour, connectors) and
-marks every pin the wiring uses. A photo of the owner's part replaces a drawing later: the photo
-goes in hardware/v0.4/bringup/photos/<ID>.jpg and its pin positions in bringup.yaml.
+marks every pin the wiring uses. A photo of the owner's part replaces a drawing: the cleaned photo
+goes in hardware/v0.4/bringup/photos/<ID>-*.jpg (metadata stripped, cropped to the part, straightened),
+a small copy in photos/art/ is embedded in the SVG (fixed bytes, so the output is reproducible), and
+the pin positions are measured on the photo and kept here.
 
 `art(mid)` returns an Art: size, SVG body (local coordinates, 0,0 top-left) and pins
 {name: (x, y, direction)}; the direction ('u', 'd', 'l', 'r') is where a wire leaves the pin.
-Positions of the CYD's sockets follow the CYD 2.8" pinout (P1 on the left edge, CN1 and P3 on the
-bottom edge, seen from the back).
+The CYD is the owner's board (USB-C + micro-USB version), seen from the back: P5 (power, printed P1
+on single-USB CYDs) on the left edge, CN1 and P3 on the bottom edge.
 """
+import base64
+import os
 from dataclasses import dataclass
 from html import escape
+
+PHOTOS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hardware",
+                                       "v0.4", "bringup", "photos"))
+
+
+def _photo(name, w, h):
+    """An embedded photo from photos/art/ (a data URI: GitHub doesn't load images linked from an SVG)."""
+    with open(os.path.join(PHOTOS, "art", name), "rb") as f:
+        data = base64.b64encode(f.read()).decode("ascii")
+    return (f'<image href="data:image/jpeg;base64,{data}" x="0" y="0" width="{w}" height="{h}" '
+            'preserveAspectRatio="none"/>')
+
+
+def _tag(x, y, text, size=7, anchor="middle", rotate=None):
+    """A label on a photo: dark text on a white box."""
+    tw, th = 0.62 * size * len(text) + 3, size + 2
+    bx = x - tw / 2 if anchor == "middle" else x - 1.5 if anchor == "start" else x - tw + 1.5
+    rot = f' transform="rotate({rotate} {x} {y})"' if rotate is not None else ""
+    return (f'<g{rot}><rect x="{bx}" y="{y - size}" width="{tw}" height="{th}" rx="1.5" fill="#fff" '
+            f'opacity="0.85"/>{_t(x, y, text, size, anchor, weight="bold")}</g>')
 
 
 @dataclass
@@ -147,33 +171,31 @@ def gps():
     return Art(240, 104, "".join(b + hb), pins)
 
 
-CYD_SOCKETS = {  # pin -> x on the bottom edge (seen from the back), or y on the left edge for P1
-    "P1.VIN": 60, "P1.TX": 76, "P1.RX": 92, "P1.GND": 108,
-    "CN1.3V3": 232, "CN1.IO27": 250, "CN1.IO22": 268, "CN1.GND": 286,
-    "P3.IO21": 330, "P3.IO22": 348, "P3.IO35": 366, "P3.GND": 384,
+# Measured on photos/CYD-back.jpg (1720 x 1000 px, the board edge to edge, 86 x 50 mm): pixels x 420/1720.
+CYD_W, CYD_H = 420, 244
+_CYD_K = CYD_W / 1720
+CYD_SOCKETS = {  # pin -> y on the left edge (P5), or x on the bottom edge (CN1, P3), in photo pixels
+    "P5.VIN": 254, "P5.TX": 278.5, "P5.RX": 305, "P5.GND": 331,
+    "CN1.3V3": 1067.5, "CN1.IO27": 1094, "CN1.IO22": 1120, "CN1.GND": 1146,
+    "P3.IO21": 1370, "P3.IO22": 1396, "P3.IO35": 1422.5, "P3.GND": 1449,
 }
 
 
 def cyd():
-    w, h = 420, 250
-    b = [_r(0, 0, w, h, "#e8b923", rx=10), _t(200, 50, "CYD, back (screen facing down)", 10, weight="bold"),
-         _r(300, 70, 100, 120, "#c0c4c8", rx=2), _t(350, 134, "ESP32", 9),
-         _r(0, 160, 16, 30, "#bfc5cc", rx=3), _t(22, 180, "USB", 8, anchor="start"),
-         _r(110, 190, 80, 60, "#555", rx=2), _t(150, 224, "microSD", 8, colour="#fff"),
-         _r(120, 0, 50, 14, "#fafafa", rx=1), _t(145, 30, "speaker", 7),
-         _r(345, 8, 14, 14, "#999", rx=2), _r(365, 8, 14, 14, "#999", rx=2), _t(362, 36, "BOOT RST", 7),
-         _r(0, 52, 14, 64, "#fafafa", rx=1), _t(24, 50, "P1", 9, anchor="start", weight="bold"),
-         _r(224, 236, 70, 14, "#fafafa", rx=1), _t(259, 196, "CN1", 9, weight="bold"),
-         _r(322, 236, 70, 14, "#fafafa", rx=1), _t(357, 196, "P3", 9, weight="bold")]
+    w, h, k = CYD_W, CYD_H, _CYD_K
+    b = [_photo("CYD-back-640.jpg", w, h), _r(0, 0, w, h, "none", "#555", rx=8),
+         _tag(210, 14, "CYD, back (screen facing down): photo", 8),
+         _tag(30, 52, "P5", 8, "start"), _tag(273, 196, "CN1", 8), _tag(347, 196, "P3", 8)]
     pins = {}
     for pin, v in CYD_SOCKETS.items():
         name = pin.split(".", 1)[1]
-        if pin.startswith("P1."):
-            pins[pin] = (0, v, "l")
-            b.append(_t(20, v + 3, name, 7, anchor="start", weight="bold"))
+        if pin.startswith("P5."):
+            pins[pin] = (0, round(v * k, 1), "l")
+            b.append(_tag(30, round(v * k, 1) + 2, name, 5.5, "start"))
         else:
-            pins[pin] = (v, h, "d")
-            b.append(_t(v + 3, h - 18, name, 7, anchor="start", weight="bold", rotate=-90))
+            x = round(v * k, 1)
+            pins[pin] = (x, h, "d")
+            b.append(_tag(x + 2, 222, name, 5.5, "start", rotate=-90))
     return Art(w, h, "".join(b), pins)
 
 

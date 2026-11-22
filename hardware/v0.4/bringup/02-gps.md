@@ -11,7 +11,7 @@ You need: the GPS and its antenna, header pins, M-F and F-F jumpers, the second 
 (for P3), a berg pin, heat-shrink, the multimeter, a magnifier, and a laptop you can take to a balcony
 or outdoors.
 
-**Power for this page:** the CYD's USB cable. It feeds the 5 V rail through the P1 cable (page 0
+**Power for this page:** the CYD's USB cable. It feeds the 5 V rail through the P5 cable (page 0
 measured it). **Unplug J1** before you start (the battery isn't needed, and it keeps the switch's lugs
 dead); the station switch stays **off**. With J1 out, `hwtest`'s `ina219` line shows FAIL, near 0 V:
 expected on this page.
@@ -52,7 +52,7 @@ GND**. **IO35 is the pin next to GND.** Only IO35 is used. Confirm the wires by 
 1. Everything unpowered: CYD USB unplugged, station switch off, J1 unplugged. Flag this cable **P3**
    with tape and plug it into the socket printed **P3**.
 2. Beep test from each bare end to the BME280's **GND** pin: the one that beeps is **GND**.
-3. Beep test from each other bare end to the spare pin in D40 (the SCL strip with the CN1 cable's IO22, from page 1):
+3. Beep test from each other bare end to the spare pin in G40 (the SCL strip with the CN1 cable's IO22, from page 1):
    the one that beeps is **IO22**. The CYD joins them inside.
 4. **IO35** is the wire next to GND in the plug, the one that isn't IO22. Mark it. The last wire is IO21.
 5. Unplug the cable. Solder a berg pin to the IO35 end, with heat-shrink. Cover the IO22, IO21 and
@@ -72,16 +72,16 @@ Schematic, signals:
 
 Wiring table, every wire: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
 
-1. Power off. Three M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**, TX → **H45**
+1. Power off. Three M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**, TX → **C45**
    (an empty strip: TX is measured there on its own, and IO35 joins it in 2.4). Push a spare berg pin
-   into F45 (the same strip) to measure on.
-2. Beep tests: TP24's spare pin to TN12's: silent (a short chirp is the CYD's capacitors). TP24's
-   to BP55's: **silent** (5 V and 3.3 V apart). GPS VCC pin (its solder joint) to TP24's spare pin: beep. F45's pin
-   to TP24's, BP55's, TN12's and BN48's spare pins: silent.
+   into E45 (the same strip) to measure on.
+2. Beep tests: TP25's spare pin to TN11's: silent (a short chirp is the CYD's capacitors). TP25's
+   to BP55's: **silent** (5 V and 3.3 V apart). GPS VCC pin (its solder joint) to TP25's spare pin: beep. E45's pin
+   to TP25's, BP55's, TN11's and BN47's spare pins: silent.
 3. Power on (USB). The GPS's power LED lights.
-4. DC volts (20 V range), black probe on the spare pin in TN12, red probe on the spare pin in TP24:
+4. DC volts (20 V range), black probe on the spare pin in TN11, red probe on the spare pin in TP25:
    **4.6 to 5.3 V** (the 5 V rail the GPS is on).
-5. Red probe on F45's pin: **2.8 to 3.6 V**, flickering slightly as the GPS sends. **Above 3.6 V:
+5. Red probe on E45's pin: **2.8 to 3.6 V**, flickering slightly as the GPS sends. **Above 3.6 V:
    stop**: IO35 must never see it. Below 2.8 V: stop and ask.
 6. Power off.
 
@@ -101,7 +101,7 @@ Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
 1. The CYD runs `hwtest`: if you put the dashboard back, flash it again with `pio run -e hwtest -t upload`.
 2. Power off. Plug the cable flagged **P3** into the socket printed **P3** and push its IO35 berg
-   pin into **J45**, the strip GPS TX is in.
+   pin into **A45**, the strip GPS TX is in.
 3. Power on, then run `pio device monitor`.
 4. Expected (your numbers differ):
 
@@ -119,7 +119,7 @@ Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
 **If it fails:**
 - `gps SKIP no valid NMEA on IO35`: TX isn't reaching IO35. With power off, check that the GPS's TX
-  jumper is in column 45 and the P3 cable's IO35 pin in J45 (2.4).
+  jumper is in column 45 and the P3 cable's IO35 pin in A45 (2.4).
 - `gps FAIL ... bad sentences`: loose contact on TX or GND.
 - `gps FAIL ... (NOT an M8 chip)`: the module isn't the NEO-M8N it was sold as. Note the version
   line and stop: it's a return.

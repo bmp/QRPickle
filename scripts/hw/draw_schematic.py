@@ -168,8 +168,8 @@ def power(design, present=None):
     s.rail_label = "top"
     xb = x + 7.5
     y_gnd = s.at["CHG.OUT-"][1] - 2.0
-    s.box("CYD", xb + 8.5, y_out, left=["P1.GND", "P1.VIN"], w=(4.0, 2.4), anchor="P1.VIN",
-          label="CYD\nP1 power input")
+    s.box("CYD", xb + 8.5, y_out, left=["P5.GND", "P5.VIN"], w=(4.0, 2.4), anchor="P5.VIN",
+          label="CYD\nP5 power input")
     s.box("GPS", xb + 8.5, y_gnd - 2.5, left=["GND", "VCC"], w=(4.0, 2.4), anchor="VCC", label="GPS\nNEO-M8N")
     s.rail({"BUSP.5V.1": xb, "BUSP.5V.2": xb + 4, "BUSP.5V.3": xb + 2.5, "BUSP.5V.4": xb + 3.2},
            y_out, xb, xb + 4, "BUSP 5V row", NET_COLOUR["BUS5V"])
@@ -180,7 +180,7 @@ def power(design, present=None):
         ("CHG.OUT+", "L1.1"): "-", ("L1.2", "SW1.COM"): "-", ("CHG.OUT-", "BUSP.GND.1"): "-|",
         ("L1.2", "C1.+"): "-", ("L1.2", "C2.1"): "-", ("C1.-", "CHG.OUT-"): "-", ("C2.2", "CHG.OUT-"): "-",
         ("SW1.NO", "D1.A"): "-", ("D1.K", "BUSP.5V.1"): "-",
-        ("BUSP.5V.2", "CYD.P1.VIN"): "-", ("BUSP.GND.2", "CYD.P1.GND"): "|-",
+        ("BUSP.5V.2", "CYD.P5.VIN"): "-", ("BUSP.GND.2", "CYD.P5.GND"): "|-",
         ("BUSP.5V.3", "GPS.VCC"): "|-", ("BUSP.GND.3", "GPS.GND"): "|-",
     }
     for a, b, cid in sorted(_yaml_wires(design, "power")):

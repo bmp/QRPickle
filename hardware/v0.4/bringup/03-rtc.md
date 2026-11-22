@@ -62,13 +62,13 @@ Schematic, signals:
 Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
 Power off: CYD USB unplugged, station switch off, J1 unplugged (this page runs on USB). No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
-**BN45**, SDA → **B46**, SCL → **B40**. 32K and SQW stay unused. Lay the module coin-cell-holder side up, so the
+**BN45**, SDA → **I46**, SCL → **I40**. 32K and SQW stay unused. Lay the module coin-cell-holder side up, so the
 holder can be probed in 3.5 without tugging its jumpers. The INA219 and the GPS can stay where
 they are.
 
-Beep tests: BP55's spare pin to BN48's: silent. D46's spare pin to D40's: silent. TP24's spare pin
+Beep tests: BP55's spare pin to BN47's: silent. G46's spare pin to G40's: silent. TP25's spare pin
 to BP55's: **silent** (5 V and 3.3 V apart). The clock's VCC pin (its solder joint) to BP55's spare
-pin: beep; to TP24's: **silent** (not on 5 V). A short chirp is the CYD's capacitors; a steady beep
+pin: beep; to TP25's: **silent** (not on 5 V). A short chirp is the CYD's capacitors; a steady beep
 is a short.
 
 ## 3.5 Check the charging path is gone
@@ -80,7 +80,7 @@ is a short.
    ```
 
    (Without the `touch`, PlatformIO reuses the old build and its old time.)
-2. DC volts, black probe on the spare pin in BN48 (page 1, 1.5b), red probe on the coin-cell
+2. DC volts, black probe on the spare pin in BN47 (page 1, 1.5b), red probe on the coin-cell
    holder's **+** contact (the metal clip that presses on top of the cell), with no cell fitted:
    **below 0.5 V** (with no cell the pin floats, so a few hundred millivolts is normal).
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
@@ -91,7 +91,7 @@ is a short.
 
 Power off. Push the CR2032 into the holder, **+ side (the flat side with the writing) facing away
 from the board**. Power on (USB). At this power-on `hwtest` finds the clock's "time was lost" flag and
-sets it to the time of the build in 3.5. DC volts from the spare pin in BN48 (black probe) to the
+sets it to the time of the build in 3.5. DC volts from the spare pin in BN47 (black probe) to the
 holder's top clip (red): **2.9 to 3.3 V**.
 
 ## 3.7 Test

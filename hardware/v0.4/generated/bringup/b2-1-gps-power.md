@@ -27,27 +27,27 @@ Schematic, signals: [b2-1-gps-power-signals.svg](b2-1-gps-power-signals.svg)
 | 4 | `CHG.OUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
 | 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus |  |
-| 7 | `CYD.P1.VIN` | hole **TP29** (5 V rail, left half) | P1C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
-| 8 | `CYD.P1.GND` | hole **TN30** (GND rail, left half) | P1C: 1.25 mm cable, berg pin on the end | GND |  |
+| 7 | `CYD.P5.VIN` | hole **TP29** (5 V rail, left half) | P5C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
+| 8 | `CYD.P5.GND` | hole **TN28** (GND rail, left half) | P5C: 1.25 mm cable, berg pin on the end | GND |  |
 | 9 | `CYD.CN1.3V3` | hole **BP52** (3.3 V rail, right half) | CN1C: the CYD's cable, its end on a berg pin | 3.3 V |  |
 | 10 | `CYD.CN1.GND` | hole **BN53** (GND rail, right half) | CN1C: the CYD's cable, its end on a berg pin | GND |  |
-| 11 | `CYD.CN1.IO27` | hole **A46** (column 46, row A) | CN1C: the CYD's cable, its end on a berg pin | SDA (I2C data) |  |
-| 12 | `CYD.CN1.IO22` | hole **A40** (column 40, row A) | CN1C: the CYD's cable, its end on a berg pin | SCL (I2C clock) |  |
+| 11 | `CYD.CN1.IO27` | hole **J46** (column 46, row J) | CN1C: the CYD's cable, its end on a berg pin | SDA (I2C data) |  |
+| 12 | `CYD.CN1.IO22` | hole **J40** (column 40, row J) | CN1C: the CYD's cable, its end on a berg pin | SCL (I2C clock) |  |
 | 13 | `BME.VIN` | hole **BP57** (3.3 V rail, right half) | BMEW: M-F jumper, female end on the module | 3.3 V |  |
 | 14 | `BME.GND` | hole **BN58** (GND rail, right half) | BMEW: M-F jumper, female end on the module | GND |  |
-| 15 | `BME.SDA` | hole **E46** (column 46, row E) | BMEW: M-F jumper, female end on the module | SDA (I2C data) |  |
-| 16 | `BME.SCL` | hole **E40** (column 40, row E) | BMEW: M-F jumper, female end on the module | SCL (I2C clock) |  |
-| 17 | `INA.VCC` | hole **BP36** (3.3 V rail, right half) | INAW: M-F jumper, female end on the module | 3.3 V |  |
+| 15 | `BME.SDA` | hole **F46** (column 46, row F) | BMEW: M-F jumper, female end on the module | SDA (I2C data) |  |
+| 16 | `BME.SCL` | hole **F40** (column 40, row F) | BMEW: M-F jumper, female end on the module | SCL (I2C clock) |  |
+| 17 | `INA.VCC` | hole **BP35** (3.3 V rail, right half) | INAW: M-F jumper, female end on the module | 3.3 V |  |
 | 18 | `INA.GND` | hole **BN37** (GND rail, right half) | INAW: M-F jumper, female end on the module | GND |  |
-| 19 | `INA.SDA` | hole **C46** (column 46, row C) | INAW: M-F jumper, female end on the module | SDA (I2C data) |  |
-| 20 | `INA.SCL` | hole **C40** (column 40, row C) | INAW: M-F jumper, female end on the module | SCL (I2C clock) |  |
+| 19 | `INA.SDA` | hole **H46** (column 46, row H) | INAW: M-F jumper, female end on the module | SDA (I2C data) |  |
+| 20 | `INA.SCL` | hole **H40** (column 40, row H) | INAW: M-F jumper, female end on the module | SCL (I2C clock) |  |
 | 21 | `CHG.B+` | `R2.1` | TAP1: soldered | battery + |  |
 | 22 | `R2.2` | `INA.VIN-` | TAP2: half an F-F jumper, soldered on | battery tap (through R2) |  |
-| 23 | hole **TN16** (GND rail, left half) | hole **BN34** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P1 unplugged | GND |  |
+| 23 | hole **TN16** (GND rail, left half) | hole **BN32** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P5 unplugged | GND |  |
 | 24 | `GPS.VCC` | hole **TP20** (5 V rail, left half) | GPSP: M-F jumper, female end on the module | 5 V bus | **new** |
 | 25 | `GPS.GND` | hole **TN19** (GND rail, left half) | GPSP: M-F jumper, female end on the module | GND | **new** |
-| 26 | `GPS.TX` | hole **H45** (column 45, row H) | bench only: TX into an empty strip, so it is measured alone; IO35 joins it in 2.4 | GPS data (GPS TX to IO35) | **new** |
+| 26 | `GPS.TX` | hole **C45** (column 45, row C) | bench only: TX into an empty strip, so it is measured alone; IO35 joins it in 2.4 | GPS data (GPS TX to IO35) | **new** |
 
-Not used at this step (nothing goes on these pins yet): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`, `INA.VIN+`, `GPS.RX`
+Not used at this step (nothing goes on these pins yet): `CYD.P5.TX`, `CYD.P5.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`, `INA.VIN+`, `GPS.RX`
 
 Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.

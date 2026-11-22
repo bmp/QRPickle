@@ -10,7 +10,7 @@ and wiring tables in this guide are drawn from [`../bringup.yaml`](../bringup.ya
 
 | Page | What you do | Ends when |
 |---|---|---|
-| [0. The CYD and the bench](00-cyd-and-bench.md) | Learn the breadboard, measure the CYD, prepare the P1 cable, run the test firmware | You have the CYD's readings and `bme280 PASS` |
+| [0. The CYD and the bench](00-cyd-and-bench.md) | Learn the breadboard, measure the CYD, prepare the P5 cable, run the test firmware | You have the CYD's readings and `bme280 PASS` |
 | [1. Power](01-power.md) | Battery, charger, switch and diode, the CYD on the battery, the INA219 battery level | The CYD runs on the battery and `ina219 PASS` |
 | [2. GPS](02-gps.md) | Check the regulator and TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
 | [3. Real-time clock](03-rtc.md) | Remove the charging resistor, check it's gone, fit the coin cell | `rtc PASS`; keeps time with the power off |
@@ -23,7 +23,7 @@ Only these. If a step seems to need something else, stop and ask.
 | Item | Used for |
 |---|---|
 | The CYD (ESP32-2432S028R), its USB cable, a computer with PlatformIO | Running the test firmware |
-| A full-size breadboard (columns 1-60, rows A-J, a + and a − rail along each side) | Joining modules without solder |
+| A full-size breadboard (830 holes: columns printed 0-60, rows A-J, a + and a − rail along each side, split in the middle) | Joining modules without solder |
 | A multimeter with DC volts, resistance, a continuity beep and a 10 A socket | Every check before power |
 | A USB meter that plugs in between a USB port and a device | The CYD's current |
 | Soldering iron and stand, solder, flux, desoldering wick, tweezers, side cutter, wire stripper, a small flat screwdriver, heat-shrink | Header pins, cable ends, the charger's trimmer |
@@ -33,7 +33,8 @@ Only these. If a step seems to need something else, stop and ask.
 
 - **Beep test:** the multimeter on its continuity setting (the one with a sound-wave or diode symbol).
   Touch the two probes to two points: a beep means they're joined.
-- **Rail:** the long rows along the board's edges, marked + (red) and − (blue).
+- **Rail:** the long rows along the board's edges, marked + (red) and − (blue). Their holes come in
+  groups of five; each rail is split in the middle (column 30), so it is two separate halves.
 - **Strip:** five holes in one column (A-E, or F-J) that are joined inside the board.
 - **Berg pin:** one pin snapped off a 2.54 mm male header strip: the black plastic strip of 40 pins
   (sold in India as a "berg strip", elsewhere as a "pin header"). Snap off as many as you need. Soldered
@@ -69,11 +70,11 @@ Only these. If a step seems to need something else, stop and ask.
   pins of a measuring pair sit **at least 5 columns apart**, never side by side on neighbouring rails.
 - **Beep tests on a module pin with a jumper on it:** touch the probe to the pin's solder joint on the
   underside of the module.
-- **Label the cables:** tape flags "P1" and "P3" on the two 1.25 mm cables, and read the socket's
+- **Label the cables:** tape flags "P5" and "P3" on the two 1.25 mm cables, and read the socket's
   printed label before every plug-in. The plugs fit each other's sockets, and 5 V in P3 destroys IO21.
 - **J1 only when the battery is needed:** unplug J1 whenever a step doesn't use the battery (pages 2
   and 3 run on USB). If the station button gets pressed while USB is in: unplug USB at once.
-- **Label the rails** with tape in step 0.1 (5V, GND, 3V3, GND, and "unused" on the two empty halves),
+- **Label the rails** with tape in step 0.1 (5V, GND, 3V3, GND; after 0.2, tape over the holes of the four unused rail halves),
   and before every power-on that uses both rails, check that the top + rail and the bottom + rail
   don't beep: 5 V on the 3.3 V rail destroys every I2C module.
 - **Use an anti-static mat** and touch it before handling the boards.
@@ -96,7 +97,7 @@ Every step has three pictures, all drawn from the design so they can't disagree 
 - **Breadboard view:** everything on the bench at that step. Parts added in the step have an orange
   dashed box marked NEW; parts and wires from earlier steps are faint. Each new cable has a tag
   saying what it is (JST-SM plug, M-F jumper, soldered, ...). Each wire ends at a labelled pin or at
-  a hole, circled and named: row + column (`C40`), or a rail + column (`TP26` = top + rail, column 26).
+  a hole, circled and named: row + column (`H40`), or a rail + column (`TP26` = top + rail, column 26).
   Dashed wires exist only on the bench.
 - **Schematics** (power and signals): the circuit with standard symbols. Parts not on the bench yet are grey.
 - **Wiring table:** every wire with both ends, what it physically is and its line.
@@ -104,6 +105,9 @@ Every step has three pictures, all drawn from the design so they can't disagree 
 Every picture has a **legend** naming each part (its ID, what it is and what it does), the wire colours
 and the line styles. The parts are drawings until your photos replace them: match pins by the
 **labels printed on your part**, not by their position in the picture.
+
+The IDs are this guide's own. The CYD prints its own part labels (D1, R2, C1 ... on its back): those
+are different parts, never the ones in this table.
 
 | ID | Part |
 |---|---|

@@ -26,24 +26,24 @@ Schematic, signals: [b1-4-ina-signals.svg](b1-4-ina-signals.svg)
 | 4 | `CHG.OUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
 | 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus |  |
-| 7 | `CYD.P1.VIN` | hole **TP29** (5 V rail, left half) | P1C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
-| 8 | `CYD.P1.GND` | hole **TN30** (GND rail, left half) | P1C: 1.25 mm cable, berg pin on the end | GND |  |
+| 7 | `CYD.P5.VIN` | hole **TP29** (5 V rail, left half) | P5C: 1.25 mm cable, berg pin on the end | 5 V bus |  |
+| 8 | `CYD.P5.GND` | hole **TN28** (GND rail, left half) | P5C: 1.25 mm cable, berg pin on the end | GND |  |
 | 9 | `CYD.CN1.3V3` | hole **BP52** (3.3 V rail, right half) | CN1C: the CYD's cable, its end on a berg pin | 3.3 V | **new** |
 | 10 | `CYD.CN1.GND` | hole **BN53** (GND rail, right half) | CN1C: the CYD's cable, its end on a berg pin | GND | **new** |
-| 11 | `CYD.CN1.IO27` | hole **A46** (column 46, row A) | CN1C: the CYD's cable, its end on a berg pin | SDA (I2C data) | **new** |
-| 12 | `CYD.CN1.IO22` | hole **A40** (column 40, row A) | CN1C: the CYD's cable, its end on a berg pin | SCL (I2C clock) | **new** |
+| 11 | `CYD.CN1.IO27` | hole **J46** (column 46, row J) | CN1C: the CYD's cable, its end on a berg pin | SDA (I2C data) | **new** |
+| 12 | `CYD.CN1.IO22` | hole **J40** (column 40, row J) | CN1C: the CYD's cable, its end on a berg pin | SCL (I2C clock) | **new** |
 | 13 | `BME.VIN` | hole **BP57** (3.3 V rail, right half) | BMEW: M-F jumper, female end on the module | 3.3 V | **new** |
 | 14 | `BME.GND` | hole **BN58** (GND rail, right half) | BMEW: M-F jumper, female end on the module | GND | **new** |
-| 15 | `BME.SDA` | hole **E46** (column 46, row E) | BMEW: M-F jumper, female end on the module | SDA (I2C data) | **new** |
-| 16 | `BME.SCL` | hole **E40** (column 40, row E) | BMEW: M-F jumper, female end on the module | SCL (I2C clock) | **new** |
-| 17 | `INA.VCC` | hole **BP36** (3.3 V rail, right half) | INAW: M-F jumper, female end on the module | 3.3 V | **new** |
+| 15 | `BME.SDA` | hole **F46** (column 46, row F) | BMEW: M-F jumper, female end on the module | SDA (I2C data) | **new** |
+| 16 | `BME.SCL` | hole **F40** (column 40, row F) | BMEW: M-F jumper, female end on the module | SCL (I2C clock) | **new** |
+| 17 | `INA.VCC` | hole **BP35** (3.3 V rail, right half) | INAW: M-F jumper, female end on the module | 3.3 V | **new** |
 | 18 | `INA.GND` | hole **BN37** (GND rail, right half) | INAW: M-F jumper, female end on the module | GND | **new** |
-| 19 | `INA.SDA` | hole **C46** (column 46, row C) | INAW: M-F jumper, female end on the module | SDA (I2C data) | **new** |
-| 20 | `INA.SCL` | hole **C40** (column 40, row C) | INAW: M-F jumper, female end on the module | SCL (I2C clock) | **new** |
+| 19 | `INA.SDA` | hole **H46** (column 46, row H) | INAW: M-F jumper, female end on the module | SDA (I2C data) | **new** |
+| 20 | `INA.SCL` | hole **H40** (column 40, row H) | INAW: M-F jumper, female end on the module | SCL (I2C clock) | **new** |
 | 21 | `CHG.B+` | `R2.1` | TAP1: soldered | battery + | **new** |
 | 22 | `R2.2` | `INA.VIN-` | TAP2: half an F-F jumper, soldered on | battery tap (through R2) | **new** |
-| 23 | hole **TN16** (GND rail, left half) | hole **BN34** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P1 unplugged | GND | **new** |
+| 23 | hole **TN16** (GND rail, left half) | hole **BN32** (GND rail, right half) | bench only: joins the two GND rails, so the bus has one ground even with P5 unplugged | GND | **new** |
 
-Not used at this step (nothing goes on these pins yet): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`, `INA.VIN+`
+Not used at this step (nothing goes on these pins yet): `CYD.P5.TX`, `CYD.P5.RX`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`, `INA.VIN+`
 
 Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.

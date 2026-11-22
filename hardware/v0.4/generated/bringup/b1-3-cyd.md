@@ -1,7 +1,7 @@
 <!-- Generated from hardware/v0.4/bringup.yaml by scripts/hw/draw_bringup.py: do not edit. -->
-# b1-3-cyd: The battery feeds the CYD through P1
+# b1-3-cyd: The battery feeds the CYD through P5
 
-![The battery feeds the CYD through P1](b1-3-cyd.svg)
+![The battery feeds the CYD through P5](b1-3-cyd.svg)
 
 Schematic, power: [b1-3-cyd-power.svg](b1-3-cyd-power.svg)
 
@@ -21,9 +21,9 @@ Schematic, power: [b1-3-cyd-power.svg](b1-3-cyd-power.svg)
 | 4 | `CHG.OUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair | GND |  |
 | 5 | `SW1.NO` | `D1.A` | WSW: soldered | charger output 5.4 V |  |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half an F-F jumper, soldered on | 5 V bus |  |
-| 7 | `CYD.P1.VIN` | hole **TP29** (5 V rail, left half) | P1C: 1.25 mm cable, berg pin on the end | 5 V bus | **new** |
-| 8 | `CYD.P1.GND` | hole **TN30** (GND rail, left half) | P1C: 1.25 mm cable, berg pin on the end | GND | **new** |
+| 7 | `CYD.P5.VIN` | hole **TP29** (5 V rail, left half) | P5C: 1.25 mm cable, berg pin on the end | 5 V bus | **new** |
+| 8 | `CYD.P5.GND` | hole **TN28** (GND rail, left half) | P5C: 1.25 mm cable, berg pin on the end | GND | **new** |
 
-Not used at this step (nothing goes on these pins yet): `CYD.P1.TX`, `CYD.P1.RX`, `CYD.CN1.3V3`, `CYD.CN1.IO27`, `CYD.CN1.IO22`, `CYD.CN1.GND`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`
+Not used at this step (nothing goes on these pins yet): `CYD.P5.TX`, `CYD.P5.RX`, `CYD.CN1.3V3`, `CYD.CN1.IO27`, `CYD.CN1.IO22`, `CYD.CN1.GND`, `CYD.P3.IO21`, `CYD.P3.IO22`, `CYD.P3.IO35`, `CYD.P3.GND`
 
 Bench variant `no_filter`: L1, C1 and C2 are planned, not ordered: J2 goes from CHG OUT+ straight to the switch.

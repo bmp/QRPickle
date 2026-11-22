@@ -86,7 +86,7 @@ def _path_values(d, v_boost):
     return {
         "v_boost": v_boost, "r_l1": d.modules["L1"]["rating"]["ohm"] + wire_ohm(d, "WL1"),
         "r_j2": wire_ohm(d, "J2"), "r_sw": sw, "r_wsw": wire_ohm(d, "WSW"),
-        "r_wd1": wire_ohm(d, "WD1"), "r_p1c": wire_ohm(d, "P1C"), "r_gpsp": wire_ohm(d, "GPSP"),
+        "r_wd1": wire_ohm(d, "WD1"), "r_p5c": wire_ohm(d, "P5C"), "r_gpsp": wire_ohm(d, "GPSP"),
         "i_cyd": d.modules["CYD"]["load_ma"]["max"] / 1000, "i_gps": d.modules["GPS"]["load_ma"]["max"] / 1000,
     }
 

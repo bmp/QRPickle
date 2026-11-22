@@ -8,7 +8,7 @@ Rsw     n1 n2        {r_sw}
 Rwsw    n2 n3        {r_wsw}
 D1      n3 n4        D1N5819
 Rwd1    n4 bus       {r_wd1}
-Rp1     bus usb      {r_p1c}
+Rp5     bus usb      {r_p5c}
 Icyd    usb 0        DC {i_cyd}
 .control
 op

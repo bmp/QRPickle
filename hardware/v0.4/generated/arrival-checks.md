@@ -4,8 +4,8 @@
 Checks on the real parts that no simulation can make. Do them in build order.
 
 - [ ] **Module CYD:** USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)
-- [ ] **Module CYD:** USB only: P1 VIN to P1 GND reads ~5 V (multimeter on the P1 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB
-- [ ] **Module CYD:** On the battery at full backlight with WiFi: VIN at P1 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)
+- [ ] **Module CYD:** USB only: P5 VIN to P5 GND reads ~5 V (multimeter on the P5 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB
+- [ ] **Module CYD:** On the battery at full backlight with WiFi: VIN at P5 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)
 - [ ] **Module BAT:** 3.6-4.2 V across the leads on arrival, pack not swollen
 - [ ] **Module BAT:** Protection board visible under the tape at the wire end (else fit a 1S protection board before use)
 - [ ] **Module BAT:** Swap the JST-PH plug for a JST-SM half (J1): cut and insulate one wire at a time, never both together
@@ -34,7 +34,7 @@ Checks on the real parts that no simulation can make. Do them in build order.
 - [ ] **Cable J2:** Plugged only after CHG OUT+ reads 5.4 V
 - [ ] **Cable J2:** Twist the + and - leads together (about one twist per cm): less RF from the boost converter
 - [ ] **Cable WD1:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
-- [ ] **Cable P1C:** Twist the VIN and GND wires together
+- [ ] **Cable P5C:** Twist the VIN and GND wires together
 - [ ] **Cable GPSP:** Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested
 - [ ] **Cable GPSP:** Twist the 5V and GND jumpers together
 - [ ] **Cable CN1C:** Wires matched to the labels printed by CN1, not by colour

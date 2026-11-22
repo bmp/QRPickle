@@ -5,11 +5,14 @@
 # <step>-signals.svg (schematics) and <step>.md (wiring table).
 #
 # Steps build on each other in the order written: each step lists only what it adds, and every
-# picture shows everything on the bench at that step (added parts highlighted). Each module has one
+# picture shows everything on the bench at that step (added parts highlighted). A step marked
+# `alone: true` is undone at its end, so later steps don't carry it. Each module has one
 # place in all pictures (`place`, drawing units).
 #
-# Holes: A1..J60 (rows A-E and F-J join in 5-hole strips per column), TP/TN = top rail + / -,
-# BP/BN = bottom rail + / -, followed by a column (TP3). Rails are split after column 30.
+# Holes, named as printed on the owner's board (photos/breadboard.jpg): A1..J60 (rows A-E, next to
+# the top rails, and F-J join in 5-hole strips per column), TP/TN = top rail + / -, BP/BN = bottom
+# rail + / -, followed by a column (TP3). Rail holes come in fives: none at multiples of 6, none
+# past 59. The rails are split at column 30 (1-29 and 31-59).
 # Pins are MODULE.PIN as in station.yaml. Modules sit beside the board and join it by jumpers
 # matched to the labels printed on the module. Every wire names the station.yaml cable it stands
 # for (`cable`) or says why it exists only on the bench (`bench`).
@@ -17,7 +20,8 @@ version: 2
 
 board:
   columns: 60
-  split_after: 30
+  rail_split_at: 30
+  rail_gap_every: 6
   rails:
     TP: "5 V"
     TN: "GND"
@@ -48,6 +52,16 @@ steps:
     title: "How the breadboard is connected"
     show_strips: true
 
+  b0-4-p5:
+    page: 00-cyd-and-bench.md
+    title: "Which P5 cable wire is VIN: measured on the breadboard"
+    alone: true   # 0.4 step 7 takes both pins out again
+    adds:
+      modules: [CYD]
+      wires:
+        - {from: CYD.P5.VIN, to: A5, cable: P5C}
+        - {from: CYD.P5.GND, to: A10, cable: P5C}
+
   b1-1-charger:
     page: 01-power.md
     title: "Battery and charger, on their own"
@@ -71,12 +85,12 @@ steps:
 
   b1-3-cyd:
     page: 01-power.md
-    title: "The battery feeds the CYD through P1"
+    title: "The battery feeds the CYD through P5"
     adds:
       modules: [CYD]
       wires:
-        - {from: CYD.P1.VIN, to: TP29, cable: P1C}
-        - {from: CYD.P1.GND, to: TN30, cable: P1C}
+        - {from: CYD.P5.VIN, to: TP29, cable: P5C}
+        - {from: CYD.P5.GND, to: TN28, cable: P5C}
 
   b1-4-ina:
     page: 01-power.md
@@ -86,19 +100,19 @@ steps:
       wires:
         - {from: CYD.CN1.3V3, to: BP52, cable: CN1C}
         - {from: CYD.CN1.GND, to: BN53, cable: CN1C}
-        - {from: CYD.CN1.IO27, to: A46, cable: CN1C}
-        - {from: CYD.CN1.IO22, to: A40, cable: CN1C}
+        - {from: CYD.CN1.IO27, to: J46, cable: CN1C}
+        - {from: CYD.CN1.IO22, to: J40, cable: CN1C}
         - {from: BME.VIN, to: BP57, cable: BMEW}
         - {from: BME.GND, to: BN58, cable: BMEW}
-        - {from: BME.SDA, to: E46, cable: BMEW}
-        - {from: BME.SCL, to: E40, cable: BMEW}
-        - {from: INA.VCC, to: BP36, cable: INAW}
+        - {from: BME.SDA, to: F46, cable: BMEW}
+        - {from: BME.SCL, to: F40, cable: BMEW}
+        - {from: INA.VCC, to: BP35, cable: INAW}
         - {from: INA.GND, to: BN37, cable: INAW}
-        - {from: INA.SDA, to: C46, cable: INAW}
-        - {from: INA.SCL, to: C40, cable: INAW}
+        - {from: INA.SDA, to: H46, cable: INAW}
+        - {from: INA.SCL, to: H40, cable: INAW}
         - {from: CHG.B+, to: R2.1, cable: TAP1}
         - {from: R2.2, to: INA.VIN-, cable: TAP2}
-        - {from: TN16, to: BN34, bench: "joins the two GND rails, so the bus has one ground even with P1 unplugged"}
+        - {from: TN16, to: BN32, bench: "joins the two GND rails, so the bus has one ground even with P5 unplugged"}
 
   b2-1-gps-power:
     page: 02-gps.md
@@ -108,14 +122,14 @@ steps:
       wires:
         - {from: GPS.VCC, to: TP20, cable: GPSP}
         - {from: GPS.GND, to: TN19, cable: GPSP}
-        - {from: GPS.TX, to: H45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
+        - {from: GPS.TX, to: C45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
 
   b2-2-gps-tx:
     page: 02-gps.md
     title: "GPS TX to the CYD's IO35"
     adds:
       wires:
-        - {from: CYD.P3.IO35, to: J45, cable: P3C}
+        - {from: CYD.P3.IO35, to: A45, cable: P3C}
 
   b3-rtc:
     page: 03-rtc.md
@@ -125,8 +139,8 @@ steps:
       wires:
         - {from: RTC.VCC, to: BP44, cable: RTCW}
         - {from: RTC.GND, to: BN45, cable: RTCW}
-        - {from: RTC.SDA, to: B46, cable: RTCW}
-        - {from: RTC.SCL, to: B40, cable: RTCW}
+        - {from: RTC.SDA, to: I46, cable: RTCW}
+        - {from: RTC.SCL, to: I40, cable: RTCW}
 
 # Close-ups without the breadboard (one picture each in the guide).
 figures:
@@ -136,7 +150,7 @@ figures:
     modules: [CYD]
     place: {CYD: [300, 60]}
     callouts:
-      - {pin: CYD.P1.VIN, length: 60, text: "P1: VIN, TX, RX, GND from the top (battery power in)"}
+      - {pin: CYD.P5.VIN, length: 60, text: "P5: VIN, TX, RX, GND from the top (battery power in)"}
       - {pin: CYD.CN1.IO22, length: 50, text: "CN1: 3.3V, IO27, IO22, GND (I2C: BME280, INA219, DS3231)"}
       - {pin: CYD.P3.IO35, length: 110, text: "P3: IO21, IO22, IO35, GND (GPS TX to IO35, next to GND)"}
   switch-assembly:

@@ -31,7 +31,6 @@
 <text x="750" y="182" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
 <text x="750" y="196" font-size="9.5" fill="#111">tag on a wire = its cable ID and what it is</text>
 <text x="750" y="208" font-size="9.5" fill="#111">coloured stub = a wire that continues elsewhere</text>
-<text x="750" y="220" font-size="9.5" fill="#111">Parts are drawings until your photos replace them: match</text>
-<text x="750" y="232" font-size="9.5" fill="#111">each pin by the label printed on your part, not by its</text>
-<text x="750" y="244" font-size="9.5" fill="#111">position.</text>
+<text x="750" y="220" font-size="9.5" fill="#111">Parts without a photo yet are drawings: match each pin by</text>
+<text x="750" y="232" font-size="9.5" fill="#111">the label printed on your part, not by its position.</text>
 </svg>
