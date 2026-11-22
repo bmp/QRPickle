@@ -175,4 +175,4 @@ retry. `bme280 FAIL ... 0x58`: the module is a BMP280, which has no humidity sen
 | Board's rails split at column 30 (yes/no) | yes (2026-11-22) |
 | CYD current table (0.3) | 0.13 to 0.238 A (2026-11-22, table in 0.3) |
 | P5 VIN to GND on USB (V) | 4.67 (2026-11-22) |
-| `hwtest` lines | |
+| `hwtest` lines | 2026-11-22: i2c_scan PASS (0x76), bme280 PASS 27.2 C 48 % 916 hPa, sd PASS 15193 MB (type 3), rtc/ina219/gps SKIP: pass=3 fail=0 |
