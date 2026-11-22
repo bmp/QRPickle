@@ -131,9 +131,12 @@ the CYD's serial pins. Only the VIN and GND ends ever go on the board.
    E10 carry the same voltage as the cable's pins: the probes touch only the spare pins, never the
    cable's. Wiring table: [b0-4-p5](../generated/bringup/b0-4-p5.md).
 
-   Owner's reading (2026-11-22): **4.67 V** with both cables, about 0.4 V below the USB meter's 5.07-5.10 V. That
-   looks like a diode between USB and VIN on the CYD (its own D1, next to USB-C): to be confirmed
-   before page 1 relies on it (tracker: USB and battery together).
+   Owner's reading (2026-11-22): **4.67 V** with both cables, about 0.4 V below the USB meter's
+   5.07-5.10 V. Measured on USB-C (black probe on E10): the CYD's own D1 (next to USB-C) reads
+   5.03 V on its end towards the micro-USB and 4.67 V on its end towards P5, the same as VIN. So D1
+   is a Schottky diode from USB-C's 5 V to the CYD's 5 V supply, and VIN joins that supply after
+   D1, through a part that doesn't beep unpowered (probably Q1). D1 blocks current from VIN back
+   into USB-C. The guide still never uses USB and the battery together (micro-USB's path not measured).
 7. Unplug USB, then take the two pins out of the board (keep berg pins in any female ends). The
    P5 cable stays flagged for page 1; the CYD's own cable goes back on CN1 with the BME280.
 
