@@ -29,7 +29,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `BAT-front.jpg`, `BAT-back.jpg` | The battery (BAT), both sides, the protection board end visible | Sent (2026-11-22) |
 | `CHG-front.jpg`, `CHG-back.jpg` | The charger (CHG), both sides: pad labels, trimmer, USB-C, any button | Sent (2026-11-22) |
 | `SW1-lugs.jpg` | The switch (SW1) from the side, its lugs visible | Sent (2026-11-22) |
-| `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | 1.3 |
+| `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | Sent (2026-11-22) |
 | `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | After 1.3 |
 | `b1-2-switch.jpg` | The bench after 1.3 | After 1.3 |
 | `b1-3-cyd.jpg` | The bench with the CYD running on the battery | After 1.4 |

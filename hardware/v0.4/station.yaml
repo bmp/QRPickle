@@ -91,12 +91,14 @@ parts:
     name: "1N5819 Schottky diode (pack of 10)"
     store: MakerBazar
     url: "https://makerbazar.in/products/1n5819-schottky-diode-1a-40v-do-41"
+    note: "Arrived 2026-11-22: bag label 'Schottky DIP Diodes Through-Hole - 1N5819 / Pack of 10', 83141854-10P"
     price_inr: 19
     ordered: 10
   RES1K:
     name: "1 kOhm 1/4 W carbon film resistor (pack of 20)"
     store: MakerBazar
     url: "https://makerbazar.in/products/carbon-film-resistor-dip-1-4-watt-resistance-through-hole-1k-to-99kohm"
+    note: "Arrived 2026-11-22: bag label '1K-Ohm / Pack of 20', 85149-20P; bands brown black red gold"
     price_inr: 15
     ordered: 20
   JMF:
