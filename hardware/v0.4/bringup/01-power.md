@@ -135,8 +135,9 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
    probe on the spare pin in TN11, red probe on the bare tip of the switch's **+** lug (that's the
    charger's VOUT+). Away from the charger's pads, a slipped probe can't short anything.
    - A negative reading: **unplug J1 at once**. J2's wires are crossed.
-   - Turn the trimmer slowly until it reads **5.40 V** (5.37 to 5.40 is fine), a few degrees at a
-     time. A small round trimmer like the owner's turns less than one turn: it may have stops (never
+   - Turn the trimmer slowly until it reads **5.40 V**, a few degrees at a time. Anything from
+     **5.37 to 5.46** is fine (simulated at 5.46 V, 2026-11-23: every power-path case passes; the
+     owner's trimmer stopped at 5.46). Don't chase it exactly: these trimmers are coarse. A small round trimmer like the owner's turns less than one turn: it may have stops (never
      force past one) or turn freely, and then the reading can jump past the gap: if it jumps,
      turn back (a multi-turn one may need many turns). Use a screwdriver whose shaft is covered (heat-shrink or tape up to the tip) and touch
      nothing but the trimmer. **Above 5.5 V, don't connect anything.**
@@ -311,7 +312,7 @@ When it passes, flash the dashboard back (`pio run -e cyd -t upload`).
 | Reading | Value |
 |---|---|
 | Battery on arrival (V) | 3.89 (2026-11-22) |
-| Charger output at the switch's + lug, set to (V); after 2 min | |
+| Charger output at the switch's + lug, set to (V); after 2 min | 5.46 (2026-11-23); |
 | 5 V rail, switch on, nothing connected (V) | 5.26 (2026-11-23) |
 | CYD input on the battery at full backlight (V), restarts in 10 min | |
 | Screen asleep 5 min: still running? | |
