@@ -541,7 +541,7 @@ cables:
   WD1:
     part: JFF
     count: 1
-    kind: "half of a F-F jumper soldered to D1's cathode"
+    kind: "half of a jumper soldered to D1's cathode (owner's: a pin end, straight into the board)"
     awg: 28
     length_mm: 100
     rating_a: 1.0

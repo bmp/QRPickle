@@ -116,13 +116,18 @@ Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
    can be measured; cap it with a short piece of heat-shrink, not shrunk, whenever you're not measuring). The ground wire: solder a berg pin to its end (heat-shrink): it goes into the
    top − rail.
 3. **D1:** the stripe end is the cathode (K). Solder the other leg (anode, A) to the switch's **−** lug.
-   Solder half of an F-F jumper (cut it in the middle) to the cathode, keeping the female end.
+   Solder half of a jumper (cut it in the middle) to the cathode: a half with a **pin** end (from an
+   M-M or M-F jumper, as the owner did) goes straight into the board; a female half needs a berg pin.
+   Keep D1's legs short and cover them with heat-shrink from the lug to the jumper: bare, they carry
+   5.4 V next to the ground wire's pin.
    Heat-shrink both joints.
-4. **Check D1 as fitted**, with the multimeter's diode setting: push a spare berg pin into the
-   jumper's female end. Red probe on the switch's **−** lug, black on that pin: about **150 to 350**
-   (millivolts). Swapped round: "1" or OL. A reading the other way round means D1 is soldered
-   backwards: fix it now. Take the spare pin out.
-5. Battery unplugged, switch off: put a berg pin in **TP26** and push D1's jumper onto it. Push the
+4. **Check D1 as fitted**, with the multimeter's diode setting (the ▶| symbol): red probe on the
+   switch's **−** lug, black on the pin at the end of D1's jumper (with a female end: push a spare
+   berg pin into it). About **100 to 350** (millivolts; some meters show 0.100 to 0.350). Swapped
+   round: "1" or OL. A reading the other way round means D1 is soldered backwards: fix it now.
+   Owner's D1, 2026-11-23: 0.143 and "1".
+5. Battery unplugged, switch off: D1's jumper into **TP26** (a pin end straight in; a female end
+   onto a berg pin pushed into TP26). Push the
    ground wire's pin into **TN22**. Push a spare berg pin into TN11 and one into TP25, to measure on
    (14 columns apart, so a slipped probe can't bridge them).
 6. Beep test: TP25's spare pin to TN11's: **silent**.

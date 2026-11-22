@@ -162,4 +162,4 @@ figures:
       - {from: SW1.-, to: D1.A, cable: WSW}
     callouts:
       - {pin: SW1.+, length: 110, text: "J2's charger wire (the one that continues the charger's VOUT+), soldered to the + lug; tip left bare to measure, capped otherwise"}
-      - {pin: D1.K, text: "half an F-F jumper, soldered on; its female end goes on a berg pin in TP26 (5 V rail)"}
+      - {pin: D1.K, text: "half a jumper, soldered on and heat-shrunk; its pin end goes into TP26 (5 V rail); a female end goes on a berg pin there"}

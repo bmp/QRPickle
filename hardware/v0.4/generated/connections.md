@@ -13,7 +13,7 @@
 | WC2 | C2 soldered beside C1, leads as short as possible | L1.2 | C2.1 | VFILT |
 | WC2 | C2 soldered beside C1, leads as short as possible | C2.2 | CHG.VOUT- | GND |
 | WSW | soldered lead inside the switch assembly | SW1.- | D1.A | VFILT |
-| WD1 | half of a F-F jumper soldered to D1's cathode | D1.K | BUSP.5V.1 | BUS5V |
+| WD1 | half of a jumper soldered to D1's cathode (owner's: a pin end, straight into the board) | D1.K | BUSP.5V.1 | BUS5V |
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.5V.2 | CYD.P5.VIN | BUS5V |
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.GND.2 | CYD.P5.GND | GND |
 | GPSP | 2 F-F jumpers, bus to GPS power | BUSP.5V.3 | GPS.VCC | BUS5V |

@@ -15,9 +15,10 @@
 <text x="136" y="408" font-size="11" text-anchor="middle">soldered to the + lug; tip left</text>
 <text x="136" y="421" font-size="11" text-anchor="middle">bare to measure, capped otherwise</text>
 <line x1="660" y1="290" x2="730" y2="290" stroke="#d62728" stroke-width="4"/>
-<text x="736" y="294" font-size="11" text-anchor="start">half an F-F jumper, soldered on;</text>
-<text x="736" y="307" font-size="11" text-anchor="start">its female end goes on a berg pin</text>
-<text x="736" y="320" font-size="11" text-anchor="start">in TP26 (5 V rail)</text>
+<text x="736" y="294" font-size="11" text-anchor="start">half a jumper, soldered on and</text>
+<text x="736" y="307" font-size="11" text-anchor="start">heat-shrunk; its pin end goes into</text>
+<text x="736" y="320" font-size="11" text-anchor="start">TP26 (5 V rail); a female end goes</text>
+<text x="736" y="333" font-size="11" text-anchor="start">on a berg pin there</text>
 <text x="750" y="50" font-size="13" fill="#111" font-weight="bold">Legend</text>
 <text x="750" y="70" font-size="10.5" fill="#111" font-weight="bold">Parts</text>
 <text x="750" y="84" font-size="10" fill="#111" font-weight="bold">SW1: Power switch</text>

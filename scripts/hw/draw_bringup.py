@@ -206,7 +206,7 @@ def wire_kind(w, design):
     hole = is_hole(w["from"]) or is_hole(w["to"])
     if "JST-SM" in kind:
         return "JST-SM plug pair"
-    if "half of a F-F" in kind:
+    if "half of a" in kind and "jumper" in kind:
         return "half an F-F jumper, soldered on"
     if part == "PICO":
         return "1.25 mm cable, berg pin on the end" if hole else "1.25 mm cable + F-F jumper"
