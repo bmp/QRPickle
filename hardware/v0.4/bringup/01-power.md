@@ -32,7 +32,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | Sent (2026-11-22) |
 | `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | Sent (2026-11-23, before taping) |
 | `b1-2-switch.jpg` | The bench after 1.3 | Skipped (owner, 2026-11-23): the drawing stays |
-| `b1-3-cyd.jpg` | The bench with the CYD running on the battery | After 1.4 |
+| `b1-3-cyd.jpg` | The bench with the CYD running on the battery | Sent (2026-11-24, interim: during 1.4, before 1.4c-e) |
 | `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | 1.5 a |
 | `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | 1.5 b |
 | `b1-4-ina.jpg` | The bench after 1.5 | After 1.5 |
@@ -173,6 +173,10 @@ Schematic, power:
 ![The battery feeds the CYD through P5: power schematic](../generated/bringup/b1-3-cyd-power.svg)
 
 Wiring table, every wire: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
+
+The owner's bench at this step (2026-11-24, the CYD running on the battery, no USB cable):
+
+![The owner's bench during 1.4: the CYD runs on the battery through P5](photos/b1-3-cyd.jpg)
 
 ### a. Connect
 
