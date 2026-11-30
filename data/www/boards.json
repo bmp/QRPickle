@@ -67,9 +67,9 @@
    "name": "ESP32-2432S032R (3.2\")",
    "size": "3.2\"",
    "recognise": "3.2\" IPS screen with resistive touch; ESP32-2432S032R printed on the back.",
-   "status": "mapped",
+   "status": "reported",
    "chip": "ST7789 (IPS)",
-   "touch_note": "calibration taken from the 2.8\" board; may be off",
+   "touch_note": "calibration taken from the 2.8\" board; reported working",
    "photo": "",
    "selectable": true
   },

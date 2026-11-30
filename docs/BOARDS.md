@@ -13,7 +13,7 @@ Status: **tested** = run by the developer for a release; **reported** = a user c
 | ESP32-2432S028R (2.8", USB-C + micro-USB, ST7789 screen) | 2.8" | Like the USB-C + micro-USB 2.8" board, but with an ST7789 screen (the screen doesn't answer the ID read, so choose it by hand). | mapped | ST7789, 320 x 240 | resistive (XPT2046) |
 | ESP32-2432S024R (2.4") | 2.4" | 2.4" screen with resistive touch; ESP32-2432S024R printed on the back. | mapped | ILI9341, 320 x 240 | resistive (XPT2046); calibration taken from the 2.8" board; may be off |
 | ESP32-2432S024C (2.4") | 2.4" | 2.4" screen with capacitive touch; ESP32-2432S024C printed on the back. | mapped | ILI9341, 320 x 240 | touch not supported yet (CST816S) |
-| ESP32-2432S032R (3.2") | 3.2" | 3.2" IPS screen with resistive touch; ESP32-2432S032R printed on the back. | mapped | ST7789 (IPS), 320 x 240 | resistive (XPT2046); calibration taken from the 2.8" board; may be off |
+| ESP32-2432S032R (3.2") | 3.2" | 3.2" IPS screen with resistive touch; ESP32-2432S032R printed on the back. | reported | ST7789 (IPS), 320 x 240 | resistive (XPT2046); calibration taken from the 2.8" board; reported working |
 | ESP32-2432S032C (3.2") | 3.2" | 3.2" IPS screen with capacitive touch; ESP32-2432S032C printed on the back. | mapped | ST7789 (IPS), 320 x 240 | capacitive (GT911) |
 | ESP32-3248S035R (3.5") | 3.5" | 3.5" screen (480 x 320) with resistive touch; ESP32-3248S035R printed on the back. | mapped | ST7796, 480 x 320 | resistive (XPT2046); calibration taken from the 2.8" board; may be off |
 | ESP32-3248S035C (3.5") | 3.5" | 3.5" screen (480 x 320) with capacitive touch; ESP32-3248S035C printed on the back. | mapped | ST7796, 480 x 320 | capacitive (GT911) |
@@ -78,14 +78,15 @@ Not listed? It may still work: install, then report it.
 
 ## ESP32-2432S032R (3.2")
 
-- **Id:** `2432S032R` · **Status:** mapped
-- **Screen:** ST7789 (IPS), start-up `st7789`, 320 x 240; SPI SCLK 14, MOSI 13, MISO 12, CS 15, DC 2; screen ID RDDID 0x858552 (datasheet (ST7789V RDDID))
+- **Id:** `2432S032R` · **Status:** reported (issue #30, v0.3.2: picture, colours, touch, backlight and LED work; sensor not tried)
+- **Screen:** ST7789 (IPS), start-up `st7789`, 320 x 240; SPI SCLK 14, MOSI 13, MISO 12, CS 15, DC 2; screen ID RDDID 0x858552 (datasheet (ST7789V RDDID); the reported board answered 00 00 00, so it is chosen by hand)
 - **Backlight:** GPIO27
-- **Touch:** XPT2046 (resistive, shares the screen's SPI bus) (calibration taken from the 2.8" board; may be off), CS 33, IRQ 36
+- **Touch:** XPT2046 (resistive, shares the screen's SPI bus) (calibration taken from the 2.8" board; reported working), CS 33, IRQ 36
 - **Module connector (BME280):** not mapped yet
 - **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S032R.json
+- **Reports:** #30
 
 ## ESP32-2432S032C (3.2")
 

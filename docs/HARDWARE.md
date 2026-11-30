@@ -24,7 +24,7 @@ Electronics shops that sell ESP32 boards carry these parts. Go by the number on 
 | ESP32-2432S028R (2.8", USB-C + micro-USB, ST7789 screen) | 320 x 240 | resistive | untested |
 | ESP32-2432S024R (2.4") | 320 x 240 | resistive | untested |
 | ESP32-2432S024C (2.4") | 320 x 240 | not supported yet | untested |
-| ESP32-2432S032R (3.2") | 320 x 240 | resistive | untested |
+| ESP32-2432S032R (3.2") | 320 x 240 | resistive | reported working |
 | ESP32-2432S032C (3.2") | 320 x 240 | capacitive | untested |
 | ESP32-3248S035R (3.5") | 480 x 320 | resistive | untested |
 | ESP32-3248S035C (3.5") | 480 x 320 | capacitive | untested |
