@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { reportUrl, qrUrl, autoFromBoard, BASE, MAX_URL } = require("../../data/www/board_report.js");
+const { reportUrl, qrUrl, autoFromBoard, missingAnswers, answersHtml, WORKS, BASE, MAX_URL } = require("../../data/www/board_report.js");
 
 // What /api/board returns on the owner's board (plus fields a report must never copy).
 const board = {
@@ -21,7 +21,9 @@ assert.equal(qrUrl({ ...auto, decision: "anyway", touch: "0.1.-1" }),
              "&board=2432S028R-2USB&ids=8181B3-FFFFFF-000000&decision=anyway&touch=0.1.-1");
 
 // ---- builds the form link: fixed order, issue form field ids ---------------------------------------
-const url = reportUrl(auto, { back: "ESP32-2432S028", works: { picture: true, touch: true, sensor: false }, notes: "ok" });
+const answered = { picture: "works", colours: "broken", orientation: "works", touch: "works", backlight: "works",
+                   led: "untried", sensor: "untried" };
+const url = reportUrl(auto, { back: "ESP32-2432S028", works: answered, touch_type: "resistive", notes: "ok" });
 assert.ok(url.startsWith(BASE + "&"), url);
 const q = new URL(url).searchParams;
 assert.equal(q.get("template"), "board_report.yml");
@@ -29,7 +31,29 @@ assert.equal(q.get("board"), "2432S028R-2USB");
 assert.equal(q.get("ids"), "8181B3-FFFFFF-000000");
 assert.equal(q.get("decision"), "detected");
 assert.equal(q.get("back"), "ESP32-2432S028");
-assert.equal(q.get("works"), "picture, touch");
+assert.equal(q.get("works"), null, "no combined list any more");
+assert.equal(q.get("touch_type"), "resistive");
+assert.equal(q.get("works_picture"), "works");
+assert.equal(q.get("works_colours"), "doesn't work");
+assert.equal(q.get("works_led"), "not tried");
+assert.equal(q.get("works_sensor"), "not tried");
+// an item without an answer stays empty, so GitHub's required field asks for it
+const partial = new URL(reportUrl(auto, { works: { picture: "works", touch: "yes" } })).searchParams;
+assert.equal(partial.get("works_picture"), "works");
+assert.equal(partial.get("works_touch"), "", "unknown answers are dropped");
+assert.equal(partial.get("works_sensor"), "");
+assert.equal(partial.get("touch_type"), "");
+
+// ---- every item needs its own answer ---------------------------------------------------------------
+assert.deepEqual(missingAnswers({ works: answered, touch_type: "unsure" }), []);
+assert.deepEqual(missingAnswers({}), ["Touch type", ...WORKS.map(([, l]) => l)]);
+assert.deepEqual(missingAnswers({ works: { ...answered, touch: "", led: "maybe" }, touch_type: "resistive" }), ["Touch", "LED"]);
+assert.deepEqual(missingAnswers({ works: answered, touch_type: "x" }), ["Touch type"]);
+// the boxes start with nothing chosen: one select per item plus touch type, each with an empty first choice
+const html = answersHtml();
+assert.equal((html.match(/<select /g) || []).length, WORKS.length + 1);
+assert.equal((html.match(/<select [^>]*><option value="">/g) || []).length, WORKS.length + 1);
+assert.ok(!html.includes("selected") && !html.includes("checked"), "nothing pre-chosen");
 assert.equal(q.get("notes"), "ok");
 assert.equal(q.get("labels"), "board-report");
 

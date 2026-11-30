@@ -40,7 +40,9 @@ Nothing you type there leaves your computer except over the USB cable. If the pa
 doesn't answer, close other programs using the port and try again, or use the hotspot below.
 
 **Check the board (v0.3.2 or newer).** At the first start the CYD shows the board it detected and asks
-whether the number printed on the back matches.
+whether the number printed on the back matches. The letter at the end (R or C) may be missing: an R
+board's screen reacts to a fingernail or the back of a pen (resistive touch), a C board's screen needs a
+fingertip (capacitive touch).
 
 - Tap **Correct**, or **Choose another** and pick your board (the CYD restarts).
 - Screen dark or white? On the Set up over USB page, use the **Board** card below the setup form:
@@ -50,7 +52,9 @@ whether the number printed on the back matches.
 
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
 board** in the web console (System Info → Board), the Board card on the Set up over USB page, or the QR code
-on the CYD. GitHub opens with the details filled in; add a photo of the back and submit.
+on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
+tried), then open the report: GitHub opens with the details filled in; add a photo of the back and submit.
+From the QR code, type the answers on GitHub.
 
 **Or with the setup hotspot:**
 

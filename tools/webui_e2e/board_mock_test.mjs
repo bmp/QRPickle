@@ -152,15 +152,31 @@ try {
     check(await visible("board-report"), "report card opens");
     check((await text("board-report-auto")).includes("v0.3.2"), "automatic part shows the firmware");
     await shot("3-board-report");
+    const choose = (sel, v) => `(s => { s.value = "${v}"; s.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector('${sel}'))`;
+    check(await js(`document.querySelectorAll("#board-report select").length`) === 8, "touch type + seven items, one choice each");
+    check(await js(`[...document.querySelectorAll("#board-report select")].every(s => s.value === "")`), "nothing chosen at the start");
+    check(await js(`document.getElementById("board-report-open").disabled`), "report button locked until every item is answered");
     await js(`document.getElementById("board-back").value = "ESP32-3248S035R & co #1"; ` +
-             `document.querySelector('[data-work="picture"]').checked = true; document.querySelector('[data-work="touch"]').checked = true; ` +
-             `document.getElementById("board-notes").value = "colours look 100% wrong\\nsecond line 😀"; openBoardReport()`);
+             `${choose('[data-touchtype]', "resistive")}; ` +
+             `document.getElementById("board-notes").value = "colours look 100% wrong\\nsecond line 😀"`);
+    await js(`["picture","colours","orientation","backlight","led","sensor"].forEach((k, i) => { const s = document.querySelector('[data-work="' + k + '"]'); ` +
+             `s.value = ["works","broken","works","works","untried","untried"][i]; s.dispatchEvent(new Event("change", { bubbles: true })); })`);
+    check(await js(`document.getElementById("board-report-open").disabled`) &&
+          (await text("board-report-missing")) === "Still to answer: Touch", "one item left: still locked, and named");
+    await js(`openBoardReport()`);
+    check(((await js(`window.__opened`)) || []).length === 0, "openBoardReport refuses while an item is unanswered");
+    await js(`${choose('[data-work="touch"]', "works")}`);
+    check(!await js(`document.getElementById("board-report-open").disabled`) && (await text("board-report-missing")) === "",
+          "all answered: button unlocked");
+    await shot("3b-board-report-answered");
+    await js(`openBoardReport()`);
     const link = (await js(`window.__opened`))[0] || "";
     const q = new URL(link).searchParams;
     check(link.startsWith("https://github.com/bmp/QRPickle/issues/new?template=board_report.yml&"), "opens GitHub's board report form");
     check(q.get("board") === "3248S035R" && q.get("decision") === "anyway", "board and decision in the link");
     check(q.get("back") === "ESP32-3248S035R & co #1", "number on the back round-trips");
-    check(q.get("works") === "picture, touch", "what works");
+    check(q.get("touch_type") === "resistive" && q.get("works_picture") === "works" && q.get("works_colours") === "doesn't work" &&
+          q.get("works_touch") === "works" && q.get("works_sensor") === "not tried", "each answer in its own field");
     check(q.get("notes") === "colours look 100% wrong\nsecond line 😀", "notes round-trip");
     check(Object.values(SECRETS).every(s => !link.includes(s) && !link.includes(encodeURIComponent(s))), "no secrets in the link");
 

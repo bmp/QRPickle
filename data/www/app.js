@@ -448,15 +448,28 @@ function toggleBoardReport(show) {
                   ["Screen ID answers", a.ids],
                   ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
     document.getElementById("board-report-auto").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+    const box = document.getElementById("board-works");
+    if (!box.querySelector("select")) {
+        box.insertAdjacentHTML("beforeend", answersHtml());
+        box.addEventListener("change", updateBoardReportButton);
+    }
+    updateBoardReportButton();
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+// The report opens only when every item has its own answer.
+function updateBoardReportButton() {
+    const missing = missingAnswers(readAnswers(document.getElementById("board-report")));
+    document.getElementById("board-report-open").disabled = missing.length > 0;
+    document.getElementById("board-report-missing").textContent = missing.length ? `Still to answer: ${missing.join(", ")}` : "";
+}
+
 function openBoardReport() {
-    const works = {};
-    document.querySelectorAll("#board-report [data-work]").forEach(c => { works[c.dataset.work] = c.checked; });
+    const answers = readAnswers(document.getElementById("board-report"));
+    if (missingAnswers(answers).length) return updateBoardReportButton();
     const url = reportUrl(autoFromBoard(boardInfo), {
         back: document.getElementById("board-back").value.trim(),
-        works,
+        ...answers,
         notes: document.getElementById("board-notes").value,
     });
     window.open(url, "_blank", "noopener");

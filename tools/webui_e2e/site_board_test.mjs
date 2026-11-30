@@ -72,6 +72,16 @@ try {
     check(await js(`!!document.getElementById("board-send") && !!document.getElementById("board-check")`),
           "the board card has its own check and send buttons");
     check(await js(`document.getElementById("board-report").classList.contains("hidden")`), "report hidden until the board was read");
+    check(await js(`document.querySelectorAll("#board-report select").length`) === 8 &&
+          await js(`[...document.querySelectorAll("#board-report select")].every(s => s.value === "")`),
+          "report: touch type + seven items, nothing chosen");
+    check(await js(`document.getElementById("board-report-open").disabled`), "report button locked until every item is answered");
+    await js(`document.querySelectorAll("#board-report select").forEach(s => { s.value = s.options[1].value; ` +
+             `s.dispatchEvent(new Event("change", { bubbles: true })); })`);
+    check(!await js(`document.getElementById("board-report-open").disabled`), "all answered: button unlocked");
+    await js(`document.getElementById("board-report").classList.remove("hidden"); document.getElementById("board-report").scrollIntoView()`);
+    await shot("6b-setup-report");
+    await js(`document.getElementById("board-report").classList.add("hidden")`);
     await js(`document.getElementById("board-photo-link").click()`);
     check(!await js(`document.getElementById("board-photo").classList.contains("hidden")`), "where to look: photo shows");
     await shot("6-setup-board");
