@@ -109,7 +109,8 @@ The website and GitHub's report form update when this merges to `main`; the CYD'
 - [ ] **CYD label for reported boards:** "(reported)" instead of "(untested)" (`src/ui/board_notice.cpp`); keep the notice.
 - [ ] **Fixes the reports turn up** (e.g. touch calibration on boards that took the 2.8" values).
 - [ ] **Touch probes when the screen ID can't be read** (owner 2026-11-30): #30's screen answered 00 00 00, so no board matched, the probes never ran (`-1.-1.-1`) and the report can't tell R from C. Probe then too, so the report shows the touch chip; first check the probes are safe on every listed board when the board is unknown (pin-conflict table) and add host tests (`test_boards`).
-- [ ] **Report answers must be exact, not free text** (owner 2026-11-30): GitHub's form fields are text, so a reporter can type anything, and the pre-filled board facts can be edited. Test whether a link can pre-fill dropdowns (the docs only mention text fields); if not, add a check on new board-report issues that flags answers outside the allowed values and facts that don't match the board's format.
+- [x] **Report answers must be exact, not free text** (owner 2026-11-30): links can't pre-fill dropdowns (tested on a live GitHub form: the dropdown stayed empty, the text field filled), so the answers stay text and `scripts/check_board_report.py` (workflow `board-report.yml`, 17 tests) labels `needs-info` and comments on any answer outside the allowed values or a filled-in fact in the wrong format.
+- [ ] **After the merge:** open the real form from the web console, Set up over USB and the QR code links in the signed-in test browser (never submit) and check each field fills in; then delete the browser profile `/tmp/claude-1000/gh-test-profile`.
 - [ ] **Release:** CHANGELOG section, `FW_VERSION`, screenshots of the changed report form (`docs/RELEASING.md` step 1b).
 
 ## v0.3.2 (owner 2026-11-24): board list, detection, reports
