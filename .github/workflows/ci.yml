@@ -56,6 +56,7 @@ jobs:
           python3 -m unittest scripts/test_source_tables.py
           python3 -m unittest scripts/test_data_flow.py
           python3 -I scripts/test_check_boards.py
+          python3 -I scripts/test_check_board_report.py
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
 
