@@ -70,7 +70,7 @@ body:
     id: works_sensor
     attributes:
       label: "Sensor"
-      description: "works, doesn't work or not tried"
+      description: "works, doesn't work, not tried or not fitted (no BME280 on the board)"
     validations:
       required: true
   - type: textarea

@@ -120,6 +120,14 @@ class CheckBoardReport(unittest.TestCase):
             self.assertIn("**Touch**", problems[0])
             self.assertIn("works, doesn't work, not tried", problems[0])
 
+    def test_not_fitted_only_for_the_sensor(self):
+        self.assertEqual(c.check(body(dict(GOOD, Sensor="Not fitted"))), (True, []))
+        _, problems = c.check(body(dict(GOOD, Touch="not fitted")))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("**Touch**", problems[0])
+        _, problems = c.check(body(dict(GOOD, Sensor="none")))
+        self.assertIn("not fitted", problems[0], "the sensor's list of answers names not fitted")
+
     def test_touch_type_must_be_exact(self):
         for bad in ["R", "resistive?", "touch", "capacitve"]:
             _, problems = c.check(body(dict(GOOD, **{c.TOUCH_TYPE: bad})))
@@ -178,8 +186,9 @@ class CheckBoardReport(unittest.TestCase):
     def test_link_from_the_pages_passes_unchanged(self):
         user = {"back": "ESP32-2432S032", "touch_type": "resistive", "notes": "fine",
                 "works": {"picture": "works", "colours": "works", "orientation": "broken", "touch": "works",
-                          "backlight": "works", "led": "untried", "sensor": "untried"}}
+                          "backlight": "works", "led": "untried", "sensor": "absent"}}
         b = body_from_link(link_from_page(user))
+        self.assertIn("### Sensor\n\nnot fitted", b)
         self.assertIn("### Right way up\n\ndoesn't work", b)
         self.assertIn("### Touch probes (filled in)\n\n-1.-1.-1", b)
         self.assertEqual(c.check(b), (True, []))

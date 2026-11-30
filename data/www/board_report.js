@@ -10,6 +10,9 @@ const MAX_URL = 8000;  // GitHub refuses longer links
 const WORKS = [["picture", "Picture"], ["colours", "Colours"], ["orientation", "Right way up"], ["touch", "Touch"],
                ["backlight", "Backlight"], ["led", "LED"], ["sensor", "Sensor"]];
 const ANSWERS = [["works", "works"], ["broken", "doesn't work"], ["untried", "not tried"]];
+// Many boards come without the BME280: "not fitted" tells that apart from "there but not tried".
+const SENSOR_ANSWERS = [...ANSWERS, ["absent", "not fitted"]];
+const answersFor = k => (k === "sensor" ? SENSOR_ANSWERS : ANSWERS);
 // R = resistive (reacts to a fingernail), C = capacitive (needs a fingertip); the letter is often not printed.
 const TOUCH_TYPES = [["resistive", "resistive (reacts to a fingernail)"], ["capacitive", "capacitive (needs a fingertip)"],
                      ["unsure", "don't know"]];
@@ -40,7 +43,7 @@ function qrUrl(a) {
 function reportUrl(a, user) {
     user = user || {};
     const works = user.works || {};
-    const text = k => (ANSWERS.find(([v]) => v === works[k]) || ["", ""])[1];
+    const text = k => (answersFor(k).find(([v]) => v === works[k]) || ["", ""])[1];
     const head = `${qrUrl(a)}&labels=board-report&back=${enc(String(user.back || ""))}` +
                  `&touch_type=${enc(TOUCH_TEXT[user.touch_type] || "")}` +
                  WORKS.map(([k]) => `&works_${k}=${enc(text(k))}`).join("") + "&notes=";
@@ -65,7 +68,7 @@ function answersHtml() {
         `<option value="">choose...</option>${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}` +
         `</select></label>`;
     return sel("data-touchtype", "touch_type", "Touch type", TOUCH_TYPES) +
-           WORKS.map(([k, label]) => sel("data-work", k, label, ANSWERS)).join("");
+           WORKS.map(([k, label]) => sel("data-work", k, label, answersFor(k))).join("");
 }
 
 // What the user chose in the answer boxes under root.
@@ -81,11 +84,11 @@ function missingAnswers(user) {
     user = user || {};
     const works = user.works || {};
     const out = TOUCH_TEXT[user.touch_type] ? [] : ["Touch type"];
-    for (const [k, label] of WORKS) if (!ANSWERS.some(([v]) => v === works[k])) out.push(label);
+    for (const [k, label] of WORKS) if (!answersFor(k).some(([v]) => v === works[k])) out.push(label);
     return out;
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { BASE, MAX_URL, WORKS, ANSWERS, TOUCH_TYPES, autoFromBoard, qrUrl, reportUrl, answersHtml,
+    module.exports = { BASE, MAX_URL, WORKS, ANSWERS, SENSOR_ANSWERS, TOUCH_TYPES, autoFromBoard, qrUrl, reportUrl, answersHtml,
                        missingAnswers };
 }

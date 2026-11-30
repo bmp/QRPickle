@@ -53,7 +53,7 @@ fingertip (capacitive touch).
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
 board** in the web console (System Info → Board), the Board card on the Set up over USB page, or the QR code
 on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
-tried), then open the report: GitHub opens with the details filled in; add a photo of the back and submit.
+tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in; add a photo of the back and submit.
 From the QR code, type the answers on GitHub.
 
 **Or with the setup hotspot:**

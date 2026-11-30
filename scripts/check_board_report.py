@@ -34,6 +34,7 @@ DECISION = "How the board was chosen (filled in)"
 PROBES = "Touch probes (filled in)"
 
 ANSWERS = ["works", "doesn't work", "not tried"]
+SENSOR_ANSWERS = ANSWERS + ["not fitted"]  # many boards come without the BME280
 TOUCH_TYPES = ["resistive", "capacitive", "don't know"]
 DECISIONS = ["detected", "chosen", "anyway", "mismatch", "upgrade", "ambiguous", "unknown"]  # hw::rules::decision_code
 
@@ -96,10 +97,11 @@ def check(body, ids=None):
 
     for label in WORKS:
         v = answer(label)
+        allowed = SENSOR_ANSWERS if label == "Sensor" else ANSWERS
         if v is None:
-            problems.append(f"**{label}**: missing. Answer one of: {', '.join(ANSWERS)}.")
-        elif not one_of(v, ANSWERS):
-            problems.append(f"**{label}**: {quote(v)} isn't one of: {', '.join(ANSWERS)}.")
+            problems.append(f"**{label}**: missing. Answer one of: {', '.join(allowed)}.")
+        elif not one_of(v, allowed):
+            problems.append(f"**{label}**: {quote(v)} isn't one of: {', '.join(allowed)}.")
 
     # Filled in by the board: a different format means it was edited or the report didn't come from a board.
     filled = [

@@ -54,6 +54,13 @@ const html = answersHtml();
 assert.equal((html.match(/<select /g) || []).length, WORKS.length + 1);
 assert.equal((html.match(/<select [^>]*><option value="">/g) || []).length, WORKS.length + 1);
 assert.ok(!html.includes("selected") && !html.includes("checked"), "nothing pre-chosen");
+// "not fitted" (no BME280) is offered for the sensor only
+assert.equal((html.match(/value="absent"/g) || []).length, 1, "one not-fitted choice");
+assert.ok(/data-work="sensor">[^]*?value="absent">not fitted</.test(html), "it belongs to the sensor");
+assert.equal(new URL(reportUrl(auto, { works: { sensor: "absent" } })).searchParams.get("works_sensor"), "not fitted");
+assert.equal(new URL(reportUrl(auto, { works: { touch: "absent" } })).searchParams.get("works_touch"), "", "not for other items");
+assert.deepEqual(missingAnswers({ works: { ...answered, sensor: "absent" }, touch_type: "resistive" }), []);
+assert.deepEqual(missingAnswers({ works: { ...answered, led: "absent" }, touch_type: "resistive" }), ["LED"]);
 assert.equal(q.get("notes"), "ok");
 assert.equal(q.get("labels"), "board-report");
 
