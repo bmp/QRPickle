@@ -108,6 +108,8 @@ The website and GitHub's report form update when this merges to `main`; the CYD'
 - [ ] **More reports:** move each confirmed board to "reported" (`boards/boards.toml`, `gen_boards.py`).
 - [ ] **CYD label for reported boards:** "(reported)" instead of "(untested)" (`src/ui/board_notice.cpp`); keep the notice.
 - [ ] **Fixes the reports turn up** (e.g. touch calibration on boards that took the 2.8" values).
+- [ ] **Touch probes when the screen ID can't be read** (owner 2026-11-30): #30's screen answered 00 00 00, so no board matched, the probes never ran (`-1.-1.-1`) and the report can't tell R from C. Probe then too, so the report shows the touch chip; first check the probes are safe on every listed board when the board is unknown (pin-conflict table) and add host tests (`test_boards`).
+- [ ] **Report answers must be exact, not free text** (owner 2026-11-30): GitHub's form fields are text, so a reporter can type anything, and the pre-filled board facts can be edited. Test whether a link can pre-fill dropdowns (the docs only mention text fields); if not, add a check on new board-report issues that flags answers outside the allowed values and facts that don't match the board's format.
 - [ ] **Release:** CHANGELOG section, `FW_VERSION`, screenshots of the changed report form (`docs/RELEASING.md` step 1b).
 
 ## v0.3.2 (owner 2026-11-24): board list, detection, reports
