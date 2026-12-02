@@ -142,8 +142,8 @@ namespace config {
 
         strncpy(cfg.dx_url_primary, "dxspider.co.uk", sizeof(cfg.dx_url_primary) - 1);
         cfg.dx_port_primary = 7300;
-        strncpy(cfg.dx_url_secondary, "dxc.w6bgr.com", sizeof(cfg.dx_url_secondary) - 1);
-        cfg.dx_port_secondary = 7373;
+        strncpy(cfg.dx_url_secondary, DX_FALLBACK_HOST, sizeof(cfg.dx_url_secondary) - 1);
+        cfg.dx_port_secondary = DX_FALLBACK_PORT;
 
         cfg.aprs_enabled = false;
         cfg.aprs_passcode[0] = '\0';
@@ -196,6 +196,11 @@ namespace config {
         cfg.tz_offset_hh = clamp_tz_hh((int)cfg.tz_offset_hh);
         cfg.board[sizeof(cfg.board) - 1] = '\0';
         if (!is_valid_board_setting(cfg.board)) strncpy(cfg.board, "auto", sizeof(cfg.board));
+        // The old default fallback DX server is gone (2026-12-02): use the new one from now on.
+        if (replace_dead_dx_servers(cfg)) {
+            Serial.printf("[Config] DX server dxc.w6bgr.com no longer exists: now %s:%u\n", DX_FALLBACK_HOST, DX_FALLBACK_PORT);
+            save();
+        }
     }
 
     bool is_upgrade() { return upgrade; }

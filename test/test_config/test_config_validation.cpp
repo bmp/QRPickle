@@ -493,6 +493,38 @@ void test_touch_cal_terminated_by_sanitize() {
     TEST_ASSERT_EQUAL(sizeof(c.touch_cal) - 1, strlen(c.touch_cal));
 }
 
+// The old default fallback DX server (dxc.w6bgr.com) no longer exists (2026-12-02): devices that still
+// hold it get the new default; a server the user typed stays as it is.
+void test_dead_dx_fallback_replaced() {
+    Config c = base();
+    strcpy(c.dx_url_primary, "dxspider.co.uk");
+    c.dx_port_primary = 7300;
+    strcpy(c.dx_url_secondary, "dxc.w6bgr.com");
+    c.dx_port_secondary = 7373;
+    TEST_ASSERT_TRUE(replace_dead_dx_servers(c));
+    TEST_ASSERT_EQUAL_STRING("gb7djk.dxcluster.net", c.dx_url_secondary);
+    TEST_ASSERT_EQUAL(7300, c.dx_port_secondary);
+    TEST_ASSERT_EQUAL_STRING("dxspider.co.uk", c.dx_url_primary);
+    TEST_ASSERT_FALSE(replace_dead_dx_servers(c));  // nothing left to change
+
+    strcpy(c.dx_url_primary, "DXC.W6BGR.COM");  // typed as primary, any case
+    TEST_ASSERT_TRUE(replace_dead_dx_servers(c));
+    TEST_ASSERT_EQUAL_STRING("gb7djk.dxcluster.net", c.dx_url_primary);
+
+    Config old = base(), prev = base();  // an old profile or backup, applied through sanitize()
+    strcpy(old.dx_url_secondary, "dxc.w6bgr.com");
+    old.dx_port_secondary = 7373;
+    sanitize(old, prev);
+    TEST_ASSERT_EQUAL_STRING("gb7djk.dxcluster.net", old.dx_url_secondary);
+    TEST_ASSERT_EQUAL(7300, old.dx_port_secondary);
+
+    strcpy(c.dx_url_secondary, "dxc.ve7cc.net");  // the user's own choice
+    c.dx_port_secondary = 23;
+    TEST_ASSERT_FALSE(replace_dead_dx_servers(c));
+    TEST_ASSERT_EQUAL_STRING("dxc.ve7cc.net", c.dx_url_secondary);
+    TEST_ASSERT_EQUAL(23, c.dx_port_secondary);
+}
+
 void test_board_changed() {
     Config a = base(), b = base();
     strcpy(a.board, "auto");
@@ -542,6 +574,7 @@ int main(int, char**) {
     RUN_TEST(test_board_setting_unknown_becomes_auto);
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
+    RUN_TEST(test_dead_dx_fallback_replaced);
     RUN_TEST(test_touch_cal_terminated_by_sanitize);
     RUN_TEST(test_board_changed);
     RUN_TEST(test_setup_board_key_not_in_profile);

@@ -14,7 +14,7 @@ data = "the screens below"
 [[screen]]
 name = "DX Cluster"
 shows = "Live DX spots, filtered by band and mode"
-data = "DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `dxc.w6bgr.com:7373`; both configurable)"
+data = "DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable)"
 home_name = "DX Cluster"
 home = "live spots from DX cluster servers, filtered by band and mode."
 

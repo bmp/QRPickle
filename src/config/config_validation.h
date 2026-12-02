@@ -17,6 +17,16 @@ namespace config {
     // Format checker for Maidenhead grid identifiers (Enforces AA00aa case layout)
     bool normalize_grid(char* s, size_t len);
 
+    // Default fallback DX cluster (owner 2026-12-02): GB7DJK, DXSpider, which sends the grid fields the
+    // distance sort needs. Used by the defaults and to replace the server that no longer exists.
+    constexpr const char* DX_FALLBACK_HOST = "gb7djk.dxcluster.net";
+    constexpr uint16_t DX_FALLBACK_PORT = 7300;
+
+    // dxc.w6bgr.com (the old default fallback) no longer resolves: a DX server field still holding it gets
+    // DX_FALLBACK_HOST/PORT. True if anything changed.
+    struct Config;
+    bool replace_dead_dx_servers(Config& c);
+
     // The board setting: "auto", a board id from boards_gen.h, or "<id>!".
     bool is_valid_board_setting(const char* s);
     // Sets c.board when value is a valid board setting; false (c unchanged) otherwise.

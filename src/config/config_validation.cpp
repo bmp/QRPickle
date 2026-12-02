@@ -3,6 +3,7 @@
 #include "../hw/boards_gen.h"
 #include <ctype.h>
 #include <string.h>
+#include <strings.h>
 
 namespace config {
 
@@ -130,6 +131,24 @@ namespace config {
         return false;
     }
 
+    bool replace_dead_dx_servers(Config& c) {
+        static const char* const DEAD = "dxc.w6bgr.com";
+        bool changed = false;
+        if (strcasecmp(c.dx_url_primary, DEAD) == 0) {
+            strncpy(c.dx_url_primary, DX_FALLBACK_HOST, sizeof(c.dx_url_primary) - 1);
+            c.dx_url_primary[sizeof(c.dx_url_primary) - 1] = '\0';
+            c.dx_port_primary = DX_FALLBACK_PORT;
+            changed = true;
+        }
+        if (strcasecmp(c.dx_url_secondary, DEAD) == 0) {
+            strncpy(c.dx_url_secondary, DX_FALLBACK_HOST, sizeof(c.dx_url_secondary) - 1);
+            c.dx_url_secondary[sizeof(c.dx_url_secondary) - 1] = '\0';
+            c.dx_port_secondary = DX_FALLBACK_PORT;
+            changed = true;
+        }
+        return changed;
+    }
+
     bool apply_board_setting(Config& c, const char* value) {
         if (!is_valid_board_setting(value)) return false;
         strncpy(c.board, value, sizeof(c.board) - 1);
@@ -156,6 +175,7 @@ namespace config {
         terminate(c.admin_password);
         terminate(c.board);
         terminate(c.touch_cal);
+        replace_dead_dx_servers(c);  // also from old profiles and backups
         if (!is_valid_board_setting(c.board)) strcpy(c.board, "auto");
 
         if (!normalize_callsign(c.callsign, sizeof(c.callsign))) memcpy(c.callsign, prev.callsign, sizeof(c.callsign));

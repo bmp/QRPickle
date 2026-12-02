@@ -80,7 +80,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | Screen | What it shows | Data from |
 | :--- | :--- | :--- |
 | **Dashboard** | Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups | the screens below |
-| **DX Cluster** | Live DX spots, filtered by band and mode | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `dxc.w6bgr.com:7373`; both configurable) |
+| **DX Cluster** | Live DX spots, filtered by band and mode | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
 | **xOTA** | POTA and SOTA activators on air, filtered by band, mode and QRP; says how old the POTA list is | [POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet) |
 | **HamAlert** | Spots matching your own triggers | [HamAlert](https://hamalert.org) (your account, telnet) |
 | **APRS** | Stations heard (list and radar), messages, your position beacon | [APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode) |
