@@ -18,6 +18,8 @@ namespace services {
         char mode[8];
         char spotter[12];
         char comment[32];
+        int16_t dist_km;  // to the DX station, -1 = unknown (dx_location.h)
+        bool dist_approx;  // from a CQ zone, not a grid
     };
 
     class DxManager {
@@ -30,6 +32,8 @@ namespace services {
         static const DxSpot* get_spots() { return spots; } 
         static size_t get_spot_count() { return spot_count; }
         static void clear_spots();
+        // No spot since login carried a location (after 10): the server can't give distances.
+        static bool no_locations();
         // Frees the list when nothing uses it (list_release.h); main loop only. True if freed.
         static bool release_spots(bool shown, bool cycle_keeps);
 

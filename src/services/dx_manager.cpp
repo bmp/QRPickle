@@ -7,6 +7,9 @@
 #include "../hw/led_rgb.h"
 #include "net_connect.h"
 #include "dx_manager.h"
+#include "dx_location.h"
+#include "sun_calc.h"
+#include "../core/geo.h"
 #include "../config/config.h"
 #include <WiFi.h>
 #include <cstring>
@@ -32,6 +35,18 @@ namespace services {
     // in this short-lived task instead of the UI thread (review 3.3/3.12). It touches `client`
     // only until it hands over by setting status = CONNECTING; after that only update() does.
     static std::atomic<bool> dial_alive{false};
+
+    // Locations (dx_location.h): which cluster program this is, whether its location command went out,
+    // and how many spots since login carried a location (none after 10 spots: "No locations").
+    static dxloc::Cluster cluster = dxloc::Cluster::Unknown;
+    static bool location_cmd_sent = false;
+    static uint16_t spots_since_login = 0, located_since_login = 0;
+
+    static void note_cluster(const char* text) {
+        if (cluster == dxloc::Cluster::Unknown) cluster = dxloc::detect(text);
+    }
+
+    bool DxManager::no_locations() { return spots_since_login >= 10 && located_since_login == 0; }
     static std::atomic<bool> stop_requested{false};
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h); main loop only
 
@@ -48,6 +63,9 @@ namespace services {
 
         line_idx = 0;
         using_secondary = false;
+        cluster = dxloc::Cluster::Unknown;
+        location_cmd_sent = false;
+        spots_since_login = located_since_login = 0;
         buffer_dirty = true;
         stop_requested = false;
         status = DX_STATUS_DIALING;
@@ -165,6 +183,8 @@ namespace services {
                 }
             }
 
+            if (status == DX_STATUS_AUTHORIZING && (c == '\n' || c == '>')) note_cluster(line_buffer);
+
             if (status == DX_STATUS_AUTHORIZING) {
                 if (c == '>' || strcasestr(line_buffer, "welcome") || strcasestr(line_buffer, "cluster")) {
                     status = DX_STATUS_CONNECTED;
@@ -189,6 +209,15 @@ namespace services {
             }
         }
 
+        // Ask for locations once per connection, as soon as the program is known (stored on the cluster under
+        // the callsign; dx_location.h). Unknown programs get no command and show no distances.
+        if (status == DX_STATUS_CONNECTED && !location_cmd_sent && cluster != dxloc::Cluster::Unknown) {
+            location_cmd_sent = true;
+            client.print(dxloc::login_command(cluster));
+            client.print("\r\n");
+            Serial.printf("[DX Engine] Cluster type %d: asked for locations\n", (int)cluster);
+        }
+
         if (status == DX_STATUS_CONNECTED && link_silent(last_rx, millis(), LINK_SILENT_DX_MS)) {
             Serial.printf("[DX Engine] Link silent %u min; dropping it\n", (unsigned)(LINK_SILENT_DX_MS / 60000));
             client.stop();  // handled as a lost connection below
@@ -203,6 +232,8 @@ namespace services {
         fresh::ok(fresh::DX);
         if (strncmp(line, "DX de ", 6) == 0) {
             parse_dx_line(line);
+        } else {
+            note_cluster(line);
         }
     }
 
@@ -228,6 +259,19 @@ namespace services {
         for (int i = strlen(spot.comment) - 1; i >= 0 && spot.comment[i] == ' '; i--) spot.comment[i] = '\0';
 
         deduce_mode(spot.freq, spot.comment, spot.mode, sizeof(spot.mode));
+
+        spot.dist_km = -1;
+        float lat, lon;
+        bool approx = false;
+        if (dxloc::parse(line, cluster, lat, lon, approx)) {
+            const auto& c = config::get();
+            float my_lat, my_lon;
+            sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
+            spot.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, lat, lon));
+            spot.dist_approx = approx;
+            if (located_since_login < UINT16_MAX) located_since_login++;
+        }
+        if (spots_since_login < UINT16_MAX) spots_since_login++;
 
         for (int i = 49; i > 0; i--) {
             spots[i] = spots[i - 1];

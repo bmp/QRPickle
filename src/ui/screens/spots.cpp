@@ -4,6 +4,8 @@
 #include "../theme.h"
 #include "../corner.h"
 #include "../fonts.h"
+#include "../sort_order.h"
+#include "../../config/config.h"
 #include "../../services/dx_manager.h"
 #include "../../services/dx_status_text.h"
 #include <Arduino.h>
@@ -16,6 +18,8 @@ namespace ui {
     static lv_obj_t* scr = nullptr;
     static lv_obj_t* btn_freq = nullptr;
     static lv_obj_t* btn_mode = nullptr;
+    static lv_obj_t* btn_sort = nullptr;
+    static SortOrder sort_order = SortOrder::Newest;  // kept while the CYD runs, like the filters
     static lv_obj_t* list_container = nullptr;
     static lv_obj_t* lbl_comment = nullptr;
     static lv_obj_t* status_dot = nullptr;
@@ -84,6 +88,13 @@ namespace ui {
         services::DxManager::update(); 
     }
 
+    static void sort_cb(lv_event_t*) {
+        filters_changed = true;
+        sort_order = sort_order == SortOrder::Newest ? SortOrder::Farthest : SortOrder::Newest;
+        lv_label_set_text(lv_obj_get_child(btn_sort, 0), sort_label(sort_order));
+        services::DxManager::update();
+    }
+
     static void update_spots_ui() {
         if (!scr) return;
 
@@ -125,20 +136,29 @@ namespace ui {
             filters_changed = false;
             const services::DxSpot* raw_spots = services::DxManager::get_spots();
             const size_t total_raw = raw_spots ? services::DxManager::get_spot_count() : 0;
-            size_t match_count = 0;
             memset(displayed_spots, 0, sizeof(displayed_spots));
+
+            // Every match (newest first), then FAR orders them by distance; 20 rows are shown.
+            const services::DxSpot* matches[50];
+            size_t found = 0;
+            for (size_t i = 0; i < total_raw && found < 50; i++) {
+                if (match_band(raw_spots[i].freq, active_band_idx) && match_mode(raw_spots[i].mode, active_mode_idx)) {
+                    matches[found++] = &raw_spots[i];
+                }
+            }
+            const bool far = sort_order == SortOrder::Farthest;
+            if (far) order_farthest_first(matches, found, [](const services::DxSpot* s) { return s->dist_km; });
+            const size_t match_count = found < 20 ? found : 20;
+            const uint8_t dist_unit = config::get().unit_dist;
 
             // Suspend rendering frames during mass layout updates for smoother performance
             lv_obj_set_hidden(list_container, true);
-            for (size_t i = 0; i < total_raw && match_count < 20; i++) {
-                if (match_band(raw_spots[i].freq, active_band_idx) && match_mode(raw_spots[i].mode, active_mode_idx)) {
-                    displayed_spots[match_count] = &raw_spots[i];
-                    char line[80];
-                    services::dx_row_text(raw_spots[i], line, sizeof(line));
-                    lv_label_set_text(row_pool[match_count].lbl, line);
-                    lv_obj_set_hidden(row_pool[match_count].base_row, false);
-                    match_count++;
-                }
+            for (size_t i = 0; i < match_count; i++) {
+                displayed_spots[i] = matches[i];
+                char line[80];
+                services::dx_row_text(*matches[i], far, dist_unit, line, sizeof(line));
+                lv_label_set_text(row_pool[i].lbl, line);
+                lv_obj_set_hidden(row_pool[i].base_row, false);
             }
             for (size_t i = match_count; i < 20; i++) {
                 if (row_pool[i].base_row) lv_obj_set_hidden(row_pool[i].base_row, true);
@@ -150,7 +170,9 @@ namespace ui {
 
         const size_t total = services::DxManager::get_spots() ? services::DxManager::get_spot_count() : 0;
         if (lbl_comment && (redraw || current_status != last_status || total != last_total || shown != last_shown)) {
-            lv_label_set_text(lbl_comment, services::dx_status_line(current_status, total, shown));
+            lv_label_set_text(lbl_comment, services::dx_status_line(current_status, total, shown,
+                                                                    sort_order == SortOrder::Farthest,
+                                                                    services::DxManager::no_locations()));
             last_status = current_status;
             last_total = total;
             last_shown = shown;
@@ -221,17 +243,28 @@ namespace ui {
         lv_obj_set_style_text_color(lbl_bm, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_bm);
 
-        lv_obj_t* l_spot = lv_label_create(header_bar);
-        lv_label_set_text(l_spot, "SPOTTER");
-        lv_obj_set_style_text_font(l_spot, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(l_spot, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(l_spot, LV_ALIGN_LEFT_MID, 186, 0);
+        // SORT: NEW shows the spotter in this column, SORT: FAR the distance (owner 2026-12-03).
+        btn_sort = lv_button_create(header_bar);
+        lv_obj_set_size(btn_sort, 58, 20);  // over the spotter column (x 186)
+        lv_obj_align(btn_sort, LV_ALIGN_LEFT_MID, 186, 0);
+        lv_obj_set_style_bg_color(btn_sort, theme_color(COLOR_BG_APP), 0);
+        lv_obj_set_style_border_color(btn_sort, theme_color(COLOR_BORDER), 0);
+        lv_obj_set_style_border_width(btn_sort, 1, 0);
+        lv_obj_set_style_radius(btn_sort, 3, 0);
+        lv_obj_set_style_pad_all(btn_sort, 0, 0);
+        lv_obj_add_event_cb(btn_sort, sort_cb, LV_EVENT_CLICKED, nullptr);
+
+        lv_obj_t* lbl_bs = lv_label_create(btn_sort);
+        lv_label_set_text(lbl_bs, sort_label(sort_order));
+        lv_obj_set_style_text_font(lbl_bs, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_bs, theme_color(COLOR_TEXT_MAIN), 0);
+        lv_obj_center(lbl_bs);
 
         lv_obj_t* l_cmt = lv_label_create(header_bar);
         lv_label_set_text(l_cmt, "CMT");
         lv_obj_set_style_text_font(l_cmt, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(l_cmt, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(l_cmt, LV_ALIGN_LEFT_MID, 240, 0);
+        lv_obj_align(l_cmt, LV_ALIGN_LEFT_MID, 248, 0);
 
         lv_obj_t* footer = lv_obj_create(scr);
         lv_obj_set_size(footer, SCREEN_W, 24);
@@ -290,7 +323,7 @@ namespace ui {
             // While the cycle shows DX, stay connected (no new login every round); the cycle feeds it.
             if (!cycle::keeps_dx_connected()) services::DxManager::stop();
 
-            scr = list_container = lbl_comment = btn_freq = btn_mode = nullptr;
+            scr = list_container = lbl_comment = btn_freq = btn_mode = btn_sort = nullptr;
             for(int i = 0; i < 20; i++) row_pool[i].base_row = nullptr;
         }, LV_EVENT_DELETE, NULL);
 

@@ -9,6 +9,7 @@
 #include "space_tests.h"
 #include "logo_tests.h"
 #include "dx_tests.h"
+#include "dx_location_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -153,6 +154,11 @@ int main(int, char**) {
     RUN_TEST(test_space_retry_backs_off);
     RUN_TEST(test_dx_status_line_follows_the_connection);
     RUN_TEST(test_dx_row_text_has_fixed_columns);
+    RUN_TEST(test_dx_cluster_detected_from_greeting);
+    RUN_TEST(test_dx_location_from_the_field_before_the_time);
+    RUN_TEST(test_farthest_first_keeps_unknown_last);
+    RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
+    RUN_TEST(test_dx_status_line_for_the_distance_sort);
     RUN_TEST(test_mem_frag_pct);
     RUN_TEST(test_mem_web_can_serve);
     RUN_TEST(test_xota_row_text_columns);
