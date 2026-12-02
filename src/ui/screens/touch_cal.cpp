@@ -117,7 +117,7 @@ namespace ui {
                 lv_obj_set_style_text_color(st.result, theme_color(COLOR_STATUS_WARN), 0);
             }
             lv_label_set_text(st.hint, "Tap the centre of the cross with a stylus\nor fingernail");
-            lv_label_set_text(st.note, "No touch for 30 s: cancelled, nothing changes");
+            lv_label_set_text_fmt(st.note, "No touch for %u s: cancelled, nothing changes", (unsigned)(kCrossTimeoutMs / 1000));
             show_cross();
         }
 
@@ -128,7 +128,7 @@ namespace ui {
             lv_obj_set_hidden(st.circle, false);
             lv_label_set_text(st.title, "Tap the circle to check");
             lv_label_set_text(st.hint, "");
-            lv_label_set_text(st.note, "Not saved after 20 s without a touch");
+            lv_label_set_text_fmt(st.note, "Not saved after %u s without a touch", (unsigned)(kCheckTimeoutMs / 1000));
             touch_set_trial(&st.cal);  // the circle tap and the buttons use the new values
             st.step = CHECK;
             st.last_touch = millis();
