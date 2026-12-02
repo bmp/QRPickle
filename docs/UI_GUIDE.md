@@ -344,6 +344,17 @@ so take it once, not per theme.
 
 ## Checklists
 
+**Mockup of a new or changed screen** (before any code; owner 2026-12-03)
+1. Draw it at 320 x 240 on the current screen (from its screenshot), then check it against this guide:
+   glyphs (ASCII, Latin-1 letters, `LV_SYMBOL_` icons in the icons font only), the corner (nothing in
+   x 256-319 of the bottom 22 px; footers end at x 250), about 50 characters per JetBrains 10 line,
+   status-bar items are icons, header buttons in the page's own style, values through `core/units.h`
+   (units in headers where space is short), tabs at least as wide as their longest label, privacy in
+   screenshots.
+2. Show it to the owner with the checks listed; build only after the owner's approval.
+3. When it is built: screenshots of the new or changed screens, the README gallery and the screen tour
+   (`docs/RELEASING.md` step 1b) in the same change.
+
 **New page**
 1. `src/ui/screens/x.{h,cpp}` with `draw_x_page(parent)`; state in one static struct; timers deleted
    on `LV_EVENT_DELETE`.
