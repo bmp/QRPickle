@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../../src/core/units.h"
 #include "../../src/core/geo.h"
+#include "../../src/core/zones.h"
 
 using namespace units;
 
@@ -163,8 +164,39 @@ void test_distance_and_bearing() {
     TEST_ASSERT_EQUAL(0, geo::bearing_deg(0.0f, 0.0f, 10.0f, 0.0f));
 }
 
+// core/zones.h: CQ zone centres for "~" distances.
+void test_cq_zone_centres() {
+    float lat = 0, lon = 0;
+    TEST_ASSERT_FALSE(zones::cq_centre(0, lat, lon));
+    TEST_ASSERT_FALSE(zones::cq_centre(41, lat, lon));
+    for (int z = 1; z <= 40; z++) {
+        TEST_ASSERT_TRUE(zones::cq_centre(z, lat, lon));
+        TEST_ASSERT_TRUE(lat >= -90.0f && lat <= 90.0f);
+        TEST_ASSERT_TRUE(lon >= -180.0f && lon <= 180.0f);
+    }
+    // Spot checks: a station well inside each zone lies within 2,500 km of its centre.
+    const struct {
+        int zone;
+        float lat, lon;
+    } inside[] = {
+        {22, 12.97f, 77.59f},  // Bengaluru
+        {14, 51.51f, -0.13f},  // London
+        {3, 37.77f, -122.42f},  // San Francisco
+        {5, 40.71f, -74.01f},  // New York
+        {25, 35.68f, 139.69f},  // Tokyo
+        {30, -33.87f, 151.21f},  // Sydney
+        {38, -26.20f, 28.05f},  // Johannesburg
+        {11, -15.79f, -47.88f},  // Brasilia
+    };
+    for (const auto& c : inside) {
+        TEST_ASSERT_TRUE(zones::cq_centre(c.zone, lat, lon));
+        TEST_ASSERT_TRUE_MESSAGE(geo::distance_km(lat, lon, c.lat, c.lon) < 2500.0f, "city far from its zone centre");
+    }
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_cq_zone_centres);
     RUN_TEST(test_compass16_sectors);
     RUN_TEST(test_distance_and_bearing);
     RUN_TEST(test_temperature);
