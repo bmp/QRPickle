@@ -75,6 +75,6 @@ Each data source records its last success and failures in a row (`services/fresh
 - `FAILING`: three or more failures in a row and nothing fresh;
 - `NONE`: nothing yet.
 
-Band conditions, Satellites, Weather (OpenWeather tab) and xOTA (POTA tab) show the age of their
+Band conditions, Satellites, Weather (ONLINE tab) and xOTA (POTA tab) show the age of their
 data on screen and turn it to the warning colour when stale. The test scripts (`tools/cycle_run.sh`)
 print the table at the end of a run and fail when a source is `FAILING`.

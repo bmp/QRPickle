@@ -30,8 +30,10 @@ This project is inspired by [cburns42/HamClockCYD](https://github.com/cburns42/H
 | <img src="docs/pics/screens/aprs-traffic.png" alt="APRS Traffic" width="250"> | <img src="docs/pics/screens/aprs-radar.png" alt="APRS Radar" width="250"> | <img src="docs/pics/screens/aprs-messages.png" alt="APRS Messages" width="250"> |
 | **APRS Quick Messages** | **APRS Beacon** | **HamAlert** |
 | <img src="docs/pics/screens/aprs-compose.png" alt="APRS Quick Messages" width="250"> | <img src="docs/pics/screens/aprs-beacon.png" alt="APRS Beacon" width="250"> | <img src="docs/pics/screens/hamalert.png" alt="HamAlert" width="250"> |
-| **Local Sensor** | **OpenWeather** | **Forecast** |
-| <img src="docs/pics/screens/weather-local.png" alt="Local Sensor" width="250"> | <img src="docs/pics/screens/openweather.png" alt="OpenWeather" width="250"> | <img src="docs/pics/screens/forecast.png" alt="Forecast" width="250"> |
+| **Local Sensor** | **Online Weather** | **Forecast** |
+| <img src="docs/pics/screens/weather-local.png" alt="Local Sensor" width="250"> | <img src="docs/pics/screens/weather-online.png" alt="Online weather" width="250"> | <img src="docs/pics/screens/forecast.png" alt="Forecast" width="250"> |
+| **Nearby Weather (APRS)** | | |
+| <img src="docs/pics/screens/weather-nearby.png" alt="Nearby weather: the sensor, online and APRS weather stations side by side" width="250"> | | |
 | **Network** | **WiFi Scan** | **Cloud Updates** |
 | <img src="docs/pics/screens/network.png" alt="Network" width="250"> | <img src="docs/pics/screens/wifi-scan.png" alt="WiFi Scan" width="250"> | <img src="docs/pics/screens/cloud-ota.png" alt="Cloud Updates" width="250"> |
 | **On-Device Settings** | **On-Screen Keyboard** |   |
@@ -86,7 +88,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | **APRS** | Stations heard (list and radar), nearest or farthest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink) | [APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode) |
 | **Band Conditions** | 11 bands (160 m to 6 m) rated for day and night at your location, greyline, next sunrise/sunset, solar indicators explained ([how bands are rated](docs/BAND_RATING.md)) | [HAMQSL.com](https://www.hamqsl.com/solar.html) solar data, courtesy of N0NBH (every 3 hours, hourly in storms), or your own source |
 | **Satellites** | The next passes over your station of popular amateur satellites (FM, linear, SSTV, voice beacons, optionally APRS) with times, directions and frequencies; ISS SSTV events and ARISS school contacts | A feed built every 6 hours from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), [CelesTrak](https://celestrak.org) orbits and [ARISS](https://www.ariss.org) ([about the feed](https://quixotic.bharathpalavalli.com/QRPickle/space/)); passes computed on the device, your location is never sent |
-| **Weather** | Indoor temperature, humidity and pressure; current conditions (with their age) and a 24-hour forecast | BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [OpenWeather](https://openweathermap.org) (your free API key) |
+| **Weather** | Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather | BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [OpenWeather](https://openweathermap.org) (your free API key) |
 | **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org` |
 
 **On the device**

@@ -1,4 +1,9 @@
 #include "weather.h"
+#include "../privacy.h"
+#include "../corner.h"
+#include "../../services/aprs_manager.h"
+#include "../../services/fresh_registry.h"
+#include "../../services/wx_nearby_text.h"
 #include "../../core/geo.h"
 #include "../fresh_text.h"
 #include "../layout.h"
@@ -22,6 +27,10 @@ namespace ui {
     static lv_obj_t* scr = nullptr;
     static lv_obj_t* tabview = nullptr;
     static lv_timer_t* wx_timer = nullptr;
+    // NEARBY tab (owner 2026-12-03): the table's header (2 lines), its rows and the footer note.
+    static lv_obj_t* lbl_nb_head = nullptr;
+    static lv_obj_t* lbl_nb_rows = nullptr;
+    static lv_obj_t* lbl_nb_note = nullptr;
 
     void weather_update_data();
 
@@ -265,6 +274,94 @@ namespace ui {
         }
     }
 
+    // "now", "4m", "2h": compact ages for the NEARBY table.
+    static void short_age(uint32_t age_s, char* out, size_t len) {
+        if (age_s == UINT32_MAX) snprintf(out, len, "--");
+        else if (age_s < 60) snprintf(out, len, "now");
+        else if (age_s < 3600) snprintf(out, len, "%um", (unsigned)(age_s / 60));
+        else snprintf(out, len, "%uh", (unsigned)(age_s / 3600));
+    }
+
+    static void build_tab_nearby(lv_obj_t* tab) {
+        lv_obj_set_style_pad_all(tab, 4, 0);
+        lv_obj_set_scrollable(tab, false);
+        lbl_nb_head = lv_label_create(tab);
+        lv_obj_set_style_text_font(lbl_nb_head, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_nb_head, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_align(lbl_nb_head, LV_ALIGN_TOP_LEFT, 2, 2);
+        lv_label_set_text(lbl_nb_head, "");
+        lbl_nb_rows = lv_label_create(tab);
+        lv_obj_set_style_text_font(lbl_nb_rows, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_nb_rows, theme_color(COLOR_TEXT_MAIN), 0);
+        lv_obj_set_style_text_line_space(lbl_nb_rows, 4, 0);
+        lv_obj_align(lbl_nb_rows, LV_ALIGN_TOP_LEFT, 2, 32);
+        lv_label_set_text(lbl_nb_rows, "");
+        lbl_nb_note = lv_label_create(tab);  // footer: ends before the corner (corner.h)
+        lv_obj_set_style_text_font(lbl_nb_note, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_nb_note, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_set_width(lbl_nb_note, CONTENT_RIGHT - 8);
+        lv_label_set_long_mode(lbl_nb_note, LV_LABEL_LONG_DOT);
+        lv_obj_align(lbl_nb_note, LV_ALIGN_BOTTOM_LEFT, 2, -2);
+        lv_label_set_text(lbl_nb_note, "Pressure at sea level");
+    }
+
+    // The table: the sensor, the online weather, then the nearest APRS weather stations.
+    static void update_nearby() {
+        if (!lbl_nb_rows) return;
+        const config::Config& c = config::get();
+        char l1[64], l2[64];
+        services::wx_nearby_header(c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, l1, sizeof(l1), l2, sizeof(l2));
+        char head[132];
+        snprintf(head, sizeof(head), "%s\n%s", l1, l2);
+        lv_label_set_text(lbl_nb_head, head);
+
+        char rows[420] = "", row[64], age[8];
+        size_t n = 0;
+        auto add = [&](const char* line) { n += (size_t)snprintf(rows + n, n < sizeof(rows) ? sizeof(rows) - n : 0, "%s%s", n ? "\n" : "", line); };
+
+        services::aprs::Weather s{};
+        if (sensor_get_pressure() > 200.0f) {  // the BME280 answers (as on the splash)
+            s.has_temp = s.has_hum = true;
+            s.temp_c = sensor_get_temp();
+            s.humidity = (int)lroundf(sensor_get_humidity());
+            // Sea-level pressure needs the station's altitude: shown once the owner picks its source.
+        }
+        services::wx_nearby_row("Sensor", s, "now", -1, c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
+        add(row);
+
+        const auto& cur = services::weather_manager::get_current();
+        services::aprs::Weather o{};
+        if (cur.valid) {
+            o.has_temp = o.has_hum = o.has_press = o.has_wind = true;
+            o.temp_c = cur.temp;
+            o.humidity = cur.humidity;
+            o.press_hpa = cur.pressure;  // OpenWeather's pressure is at sea level
+            o.wind_ms = cur.wind_speed;
+            o.wind_dir = cur.wind_deg;
+        }
+        short_age(cur.valid ? services::fresh::age_s(services::fresh::WEATHER) : UINT32_MAX, age, sizeof(age));
+        services::wx_nearby_row("Online", o, age, -1, c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
+        add(row);
+
+        if (!c.aprs_enabled) {
+            add("Switch APRS on to compare nearby stations");
+        } else {
+            services::AprsWeatherReport wx[4];
+            const size_t k = services::AprsManager::weather_reports(wx, 4);
+            if (k == 0) add("No APRS weather station heard yet");
+            for (size_t i = 0; i < k; i++) {
+                char from[12];
+                if (privacy::HIDE_POSITIONS) snprintf(from, sizeof(from), "APRS %u", (unsigned)(i + 1));  // screenshots
+                short_age((millis() - wx[i].heard_millis) / 1000, age, sizeof(age));
+                services::wx_nearby_row(privacy::HIDE_POSITIONS ? from : wx[i].callsign, wx[i].wx, age,
+                                        privacy::HIDE_POSITIONS ? -1 : (int)lroundf(wx[i].distance_km), c.unit_temp,
+                                        c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
+                add(row);
+            }
+        }
+        lv_label_set_text(lbl_nb_rows, rows);
+    }
+
     void draw_weather_page(lv_obj_t* parent) {
         scr = lv_obj_create(parent);
         lv_obj_set_size(scr, lv_pct(100), lv_pct(100));
@@ -292,17 +389,20 @@ namespace ui {
         lv_obj_set_style_border_side(tab_btns, LV_BORDER_SIDE_BOTTOM, (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
 
         lv_obj_t* t1 = lv_tabview_add_tab(tabview, "LOCAL");
-        lv_obj_t* t2 = lv_tabview_add_tab(tabview, "OPENWEATHER");
+        lv_obj_t* t2 = lv_tabview_add_tab(tabview, "ONLINE");  // was OPENWEATHER: four tabs of 80 px (v0.3.3)
         lv_obj_t* t3 = lv_tabview_add_tab(tabview, "FORECAST");
-        
+        lv_obj_t* t4 = lv_tabview_add_tab(tabview, "NEARBY");
+
         // Force the page containers to also be seamless
         lv_obj_set_style_bg_color(t1, theme_color(COLOR_BG_APP), 0);
         lv_obj_set_style_bg_color(t2, theme_color(COLOR_BG_APP), 0);
         lv_obj_set_style_bg_color(t3, theme_color(COLOR_BG_APP), 0);
+        lv_obj_set_style_bg_color(t4, theme_color(COLOR_BG_APP), 0);
 
         build_tab_sensors(t1);
         build_tab_current(t2);
         build_tab_forecast(t3);
+        build_tab_nearby(t4);
 
         lv_obj_add_event_cb(scr, [](lv_event_t* e) {
             if (wx_timer) { lv_timer_delete(wx_timer); wx_timer = nullptr; }
@@ -314,6 +414,7 @@ namespace ui {
             img_cur_icon = lbl_cur_temp = lbl_cur_tunit = lbl_cur_desc = lbl_cur_loc = nullptr;
             lbl_cur_sr = lbl_cur_ss = lbl_cur_wind = lbl_cur_cloud = lbl_cur_vis = lbl_cur_pres = nullptr;
             for(int i=0; i<8; i++) dyn_rows[i].base_row = nullptr;
+            lbl_nb_head = lbl_nb_rows = lbl_nb_note = nullptr;
             pres_inhg_applied = fc_12h_applied = -1;  // the next page starts from the create-time layout
         }, LV_EVENT_DELETE, NULL);
 
@@ -324,6 +425,13 @@ namespace ui {
     void weather_update_data() {
         if (!scr) return;
         char buf[64];
+
+        // NEARBY: every 2 s while it is the open tab.
+        static uint32_t nearby_at = 0;
+        if (tabview && lv_tabview_get_tab_active(tabview) == 3 && millis() - nearby_at > 2000) {
+            nearby_at = millis();
+            update_nearby();
+        }
 
         // 1. Tab 1: Local Calculations. Readings are metric; units:: converts for display (#25).
         const config::Config& cfg = config::get();

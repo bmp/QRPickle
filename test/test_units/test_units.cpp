@@ -194,8 +194,21 @@ void test_cq_zone_centres() {
     }
 }
 
+// The bare conversions (tables with the unit in a header); fmt_* use the same factors.
+void test_bare_conversions() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 77.0f, units::temp_in(1 /* F */, 25.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 25.0f, units::temp_in(0 /* C */, 25.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 29.92f, units::pres_in(1 /* inHg */, 1013.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1013.25f, units::pres_in(0 /* hPa */, 1013.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 36.0f, units::wind_in(1 /* km/h */, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 22.37f, units::wind_in(2 /* mph */, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 19.44f, units::wind_in(3 /* kn */, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, units::wind_in(0 /* m/s */, 10.0f));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_bare_conversions);
     RUN_TEST(test_cq_zone_centres);
     RUN_TEST(test_compass16_sectors);
     RUN_TEST(test_distance_and_bearing);

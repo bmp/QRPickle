@@ -1,4 +1,6 @@
 #include "aprs_parse.h"
+#include <ctype.h>
+#include <string.h>
 #include <cctype>
 #include <initializer_list>
 #include <cstdlib>
@@ -50,6 +52,65 @@ namespace aprs {
         if (!isalnum((unsigned char)*rest)) return false;        // "-" needs an SSID
         while (isalnum((unsigned char)*rest)) rest++;
         return *rest == '\0' || *rest == ' ';
+    }
+
+    // A fixed-width field of `n` digits (an optional leading "-"); false for dots, spaces or anything else.
+    static bool wx_number(const char* p, int n, int& out) {
+        int v = 0, sign = 1, i = 0;
+        if (p[0] == '-') {
+            sign = -1;
+            i = 1;
+        }
+        if (i >= n) return false;
+        for (; i < n; i++) {
+            if (!isdigit((unsigned char)p[i])) return false;
+            v = v * 10 + (p[i] - '0');
+        }
+        out = v * sign;
+        return true;
+    }
+
+    bool parse_weather(const char* c, Weather& w) {
+        memset(&w, 0, sizeof(w));
+        if (!c || strlen(c) < 7 || c[3] != '/') return false;  // "DDD/SSS" comes first
+        int v;
+        if (wx_number(c, 3, w.wind_dir) && wx_number(c + 4, 3, v)) {
+            w.has_wind = true;
+            w.wind_ms = v * 0.44704f;  // mph
+        }
+        // Then single-letter fields; stop at the first unknown letter (a free comment follows).
+        const char* p = c + 7;
+        while (*p) {
+            const char key = *p;
+            int width;
+            switch (key) {
+                case 'g':
+                case 't':
+                case 'r':
+                case 'p':
+                case 'P':
+                case 's':
+                case 'L':
+                case 'l':
+                case '#': width = 3; break;
+                case 'h': width = 2; break;
+                case 'b': width = 5; break;
+                default:  width = 0; break;
+            }
+            if (!width || strlen(p + 1) < (size_t)width) break;
+            if (key == 't' && wx_number(p + 1, width, v)) {
+                w.has_temp = true;
+                w.temp_c = (v - 32) * 5.0f / 9.0f;
+            } else if (key == 'h' && wx_number(p + 1, width, v)) {
+                w.has_hum = true;
+                w.humidity = v == 0 ? 100 : v;
+            } else if (key == 'b' && wx_number(p + 1, width, v)) {
+                w.has_press = true;
+                w.press_hpa = v / 10.0f;
+            }
+            p += 1 + width;
+        }
+        return w.has_wind || w.has_temp || w.has_hum || w.has_press;
     }
 
 }  // namespace aprs

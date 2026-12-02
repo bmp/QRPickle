@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "aprs_parse.h"
 
 namespace services {
 
@@ -15,6 +16,14 @@ namespace services {
         float lat;
         float lon;
         uint32_t watch_blink_millis;  // last LED blink for this watched station (once per 10 min), 0 = none
+    };
+
+    // An APRS weather station's latest report (Weather NEARBY tab).
+    struct AprsWeatherReport {
+        char callsign[16];
+        float distance_km;
+        uint32_t heard_millis;
+        aprs::Weather wx;
     };
 
     struct AprsMessage {
@@ -60,6 +69,8 @@ namespace services {
         static void trigger_manual_beacon();
 
         // Sorting and Filtering Methods
+        // The nearest APRS weather stations heard (at most `max`, nearest first); copies under the lock.
+        static size_t weather_reports(AprsWeatherReport* out, size_t max);
         // The newest watched station heard (watch list, config aprs_watch): false if none since boot.
         static bool last_watched(char* call, size_t len, uint32_t& heard_millis, float& dist_km, int& bearing_deg);
 

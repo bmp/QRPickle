@@ -21,8 +21,12 @@ namespace units {
     // "14:05" / "2:05 PM", with seconds "14:05:33" / "2:05:33 PM"; h < 0 gives "--:--".
     size_t fmt_clock(char* buf, size_t len, bool h12, int h, int m, int s, bool with_seconds);
 
-    // A distance in the chosen unit (km or miles), for labels with their own format.
+    // A value in the chosen unit, for labels with their own format (tables with the unit in a header).
+    // The one place for the conversion factors; the fmt_* functions use them.
     float dist_in(uint8_t unit, float km);
+    float temp_in(uint8_t unit, float celsius);
+    float pres_in(uint8_t unit, float hpa);
+    float wind_in(uint8_t unit, float mps);
 
     const char* temp_unit(uint8_t unit);  // "°C" / "°F"
     const char* pres_unit(uint8_t unit);  // "hPa" / "inHg"

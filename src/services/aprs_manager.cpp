@@ -147,6 +147,46 @@ namespace services {
     static float watched_dist = 0;
     static int watched_brg = 0;
 
+    // The nearest weather stations' latest reports (Weather NEARBY); written under the lock.
+    static constexpr size_t WX_MAX = 6;
+    static AprsWeatherReport wx_reports[WX_MAX];
+    static size_t wx_count = 0;
+
+    static void keep_weather(const char* call, float dist, const aprs::Weather& w) {
+        AprsManager::Lock lock;
+        size_t slot = WX_MAX;
+        for (size_t i = 0; i < wx_count; i++) {
+            if (strcmp(wx_reports[i].callsign, call) == 0) slot = i;  // the same station again
+        }
+        if (slot == WX_MAX && wx_count < WX_MAX) slot = wx_count++;
+        if (slot == WX_MAX) {  // full: replace the farthest if this one is nearer
+            size_t far = 0;
+            for (size_t i = 1; i < wx_count; i++) {
+                if (wx_reports[i].distance_km > wx_reports[far].distance_km) far = i;
+            }
+            if (dist >= wx_reports[far].distance_km) return;
+            slot = far;
+        }
+        strlcpy(wx_reports[slot].callsign, call, sizeof(wx_reports[slot].callsign));
+        wx_reports[slot].distance_km = dist;
+        wx_reports[slot].heard_millis = millis();
+        wx_reports[slot].wx = w;
+    }
+
+    size_t AprsManager::weather_reports(AprsWeatherReport* out, size_t max) {
+        Lock lock;
+        size_t n = 0;
+        for (size_t i = 0; i < wx_count && n < max; i++) {
+            size_t j = n++;  // insertion, nearest first
+            while (j > 0 && out[j - 1].distance_km > wx_reports[i].distance_km) {
+                out[j] = out[j - 1];
+                j--;
+            }
+            out[j] = wx_reports[i];
+        }
+        return n;
+    }
+
     bool AprsManager::last_watched(char* call, size_t len, uint32_t& heard_millis, float& dist_km, int& bearing_deg) {
         Lock lock;
         if (!watched_call[0]) return false;
@@ -274,6 +314,13 @@ namespace services {
         char table_char[2] = {table, '\0'};
         char symbol_char[2] = {symbol, '\0'};
         update_or_add_station(call, lat, lon, table_char, symbol_char, info + 20);
+        // A weather station: its report follows the "_" symbol (Weather NEARBY tab).
+        aprs::Weather w;
+        if (symbol == '_' && aprs::parse_weather(info + 20, w)) {
+            float my_lat, my_lon;
+            station_position(my_lat, my_lon);
+            keep_weather(call, geo::distance_km(my_lat, my_lon, lat, lon), w);
+        }
     }
 
     void AprsManager::parse_incoming_message(const char* call, const char* info) {

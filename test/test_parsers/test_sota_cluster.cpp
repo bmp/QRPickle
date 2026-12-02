@@ -3,6 +3,7 @@
 #include "version_tests.h"
 #include "aprs_tests.h"
 #include "aprs_watch_tests.h"
+#include "wx_nearby_tests.h"
 #include "solar_tests.h"
 #include "sun_tests.h"
 #include "band_tests.h"
@@ -147,6 +148,8 @@ int main(int, char**) {
     RUN_TEST(test_band_model_parts);
     RUN_TEST(test_band_groups_show_best_band);
     RUN_TEST(test_hamalert_split_spot);
+    RUN_TEST(test_aprs_weather_report);
+    RUN_TEST(test_wx_nearby_header_and_rows);
     RUN_TEST(test_aprs_watch_matching);
     RUN_TEST(test_aprs_watch_buddy_filter);
     RUN_TEST(test_aprs_list_order);

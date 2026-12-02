@@ -31,8 +31,9 @@ THEMES = ["classic", "field_red", "slate_dark", "light", "terminal_green", "eink
 # Screens beyond the pages: (page, taps, settle seconds). Taps are screen coordinates (320 x 240,
 # status bar included) sent to /api/debug/tap. "splash" is special (see capture_splash).
 SHOTS = {
-    "weather_openweather": (1, [(160, 35)], 3),
-    "weather_forecast": (1, [(267, 35)], 3),
+    "weather_openweather": (1, [(120, 35)], 3),  # the ONLINE tab (four tabs of 80 px since v0.3.3)
+    "weather_forecast": (1, [(200, 35)], 3),
+    "weather_nearby": (1, [(280, 35)], 3),
     "xota_sota": (5, [(240, 35)], 8),
     "aprs_messages": (6, [(160, 35)], 3),
     "aprs_beacon": (6, [(267, 35)], 3),
