@@ -97,7 +97,7 @@ Network screen always shows the current one, so you can't lock yourself out.
 
 | Service | In the web console | Notes |
 | :--- | :--- | :--- |
-| Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes |
+| Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or within 3 hours: tap it to silence the LED |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
 | APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
 | DX cluster | Advanced → DX Cluster Endpoints | works with the defaults (`dxspider.co.uk`, fallback `gb7djk.dxcluster.net`); the list fills as spots arrive |

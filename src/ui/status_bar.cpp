@@ -21,6 +21,20 @@ namespace ui {
     static lv_obj_t* lbl_update = nullptr;
     static lv_obj_t* btn_cycle = nullptr;
     static lv_obj_t* lbl_cycle = nullptr;
+    static lv_obj_t* btn_storm = nullptr;
+    static lv_obj_t* lbl_storm = nullptr;
+
+    // The icons from the right, after the clock: settings, WiFi, storm, sleep, cycling, update; hidden ones
+    // take no place (v0.3.3: fixed offsets left gaps, and the storm icon had to sit next to WiFi).
+    static void layout_icons() {
+        lv_obj_t* order[] = {btn_settings, btn_wifi, btn_storm, btn_sleep, btn_cycle, lbl_update};
+        int x = -35;
+        for (lv_obj_t* o : order) {
+            if (!o || lv_obj_is_hidden(o)) continue;
+            lv_obj_align(o, LV_ALIGN_RIGHT_MID, x, 0);
+            x -= 24;
+        }
+    }
     static int cycle_state = 0;
     static StatusBarCallbacks callbacks;
 
@@ -148,8 +162,18 @@ namespace ui {
         lbl_update = lv_label_create(bg_panel);
         lv_label_set_text(lbl_update, LV_SYMBOL_UPLOAD); // Visual up-arrow indicator
         lv_obj_set_style_text_color(lbl_update, theme_color(COLOR_ACCENT_PRIMARY), 0);
-        lv_obj_align(lbl_update, LV_ALIGN_RIGHT_MID, -131, 0);
         lv_obj_set_hidden(lbl_update, true);  // Hidden by default
+
+        // Thunderstorm: hidden until the weather says so (services/storm_alert.h).
+        btn_storm = lv_btn_create(bg_panel);
+        lv_obj_set_size(btn_storm, 24, 24);
+        lv_obj_set_style_radius(btn_storm, 0, 0);
+        lv_obj_add_event_cb(btn_storm, [](lv_event_t*) { if (callbacks.on_storm) callbacks.on_storm(); }, LV_EVENT_CLICKED, NULL);
+        lbl_storm = lv_label_create(btn_storm);
+        lv_label_set_text(lbl_storm, LV_SYMBOL_CHARGE);
+        lv_obj_center(lbl_storm);
+        lv_obj_set_hidden(btn_storm, true);
+        layout_icons();
 
         status_bar_refresh_theme();
         return bg_panel;
@@ -171,9 +195,18 @@ namespace ui {
     }
 
     void status_bar_set_update_available(bool available) {
-        if (lbl_update) {
-            if (available) lv_obj_set_hidden(lbl_update, false);
-            else lv_obj_set_hidden(lbl_update, true);
+        if (lbl_update && lv_obj_is_hidden(lbl_update) == available) {
+            lv_obj_set_hidden(lbl_update, !available);
+            layout_icons();
+        }
+    }
+
+    void status_bar_set_storm(bool shown, bool silenced) {
+        if (!btn_storm) return;
+        lv_obj_set_style_text_color(lbl_storm, theme_color(silenced ? COLOR_TEXT_MUTED : COLOR_STATUS_WARN), 0);
+        if (lv_obj_is_hidden(btn_storm) == shown) {
+            lv_obj_set_hidden(btn_storm, !shown);
+            layout_icons();
         }
     }
 
@@ -192,6 +225,7 @@ namespace ui {
         if (btn_wifi) lv_obj_set_style_bg_color(btn_wifi, bg_col, 0);
         if (btn_sleep) lv_obj_set_style_bg_color(btn_sleep, bg_col, 0);
         if (btn_cycle) lv_obj_set_style_bg_color(btn_cycle, bg_col, 0);
+        if (btn_storm) lv_obj_set_style_bg_color(btn_storm, bg_col, 0);
         status_bar_set_cycle(cycle_state);
 
         if (lbl_title) lv_obj_set_style_text_color(lbl_title, text_col, 0);
@@ -209,7 +243,10 @@ namespace ui {
     void status_bar_set_cycle(int state) {
         cycle_state = state;
         if (!btn_cycle) return;
-        lv_obj_set_hidden(btn_cycle, state == 0);
+        if (lv_obj_is_hidden(btn_cycle) != (state == 0)) {
+            lv_obj_set_hidden(btn_cycle, state == 0);
+            layout_icons();
+        }
         // Running: accent colour; paused (touch or tap): muted.
         lv_obj_set_style_text_color(lbl_cycle, theme_color(state == 1 ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED), 0);
     }

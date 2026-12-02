@@ -78,7 +78,8 @@ ui_navigate_local(PAGE_X)
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
 - Full-screen pages that hide home (APRS Radar, APRS Messages, Touch calibration) are exempt.
 - Status-bar icons all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
-  one size; differences are the glyphs' own widths.
+  one size; differences are the glyphs' own widths. From the right after the clock: settings, WiFi,
+  thunderstorm, sleep, cycling, update; hidden ones take no place (`layout_icons()` in `status_bar.cpp`).
 - Check: enlarged crops of the corner from a capture of every page and tab (`device_screens.py`).
 
 ## Pages

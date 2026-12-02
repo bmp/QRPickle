@@ -55,7 +55,7 @@ home = "the next passes of popular amateur satellites over your station, ISS SST
 
 [[screen]]
 name = "Weather"
-shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather"
+shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours"
 data = "BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [OpenWeather](https://openweathermap.org) (your free API key)"
 home_name = "Weather and clock"
 home = "local and UTC time, an optional sensor, OpenWeather conditions and forecast, nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock."

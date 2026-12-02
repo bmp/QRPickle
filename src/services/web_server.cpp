@@ -22,6 +22,7 @@
 #include <atomic>
 #include "../hw/touch.h"
 #include "../ui/screens/touch_cal.h"
+#include "storm_alert.h"
 #include "../core/metadata.h"
 #include "../hw/sensor.h"
 #include "../ui/status_bar.h"
@@ -56,6 +57,9 @@ static char pending_profile[25];
 static std::atomic<bool> pending_profile_flag{false};
 static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate -> main loop
 static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
+#ifdef QRP_SCREEN_TOOLS
+static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
+#endif
 
 // Digest auth on every route, user "admin" (review 1.2).
 static bool authorized(AsyncWebServerRequest* r) {
@@ -532,6 +536,14 @@ void web_server_init() {
         request->send(200, "application/json", "{\"status\":\"rebooting into the splash\"}");
         flag_debug_splash = true;  // restart from the main loop after the response went out
     });
+    // Thunderstorm alert state for screenshots: state=none|now|soon.
+    server.on("/api/debug/storm", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const String st = request->hasParam("state") ? request->getParam("state")->value() : "none";
+        storm_force = st == "now" ? 1 : st == "soon" ? 2
+                                                     : 0;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     // Touch calibration screen (step=cross|check) and Settings scrolled to the Touch row.
     server.on("/api/debug/touch_cal", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -804,6 +816,10 @@ void web_server_init() {
 void web_server_stop() { server.end(); }
 
 void web_server_update() {
+#ifdef QRP_SCREEN_TOOLS
+    const int force = storm_force.exchange(-1);
+    if (force >= 0) services::storm_alert::debug_force(force);
+#endif
     if (pending_touch_reset.exchange(false)) {
         config::mutable_get().touch_cal[0] = '\0';
         config::save();

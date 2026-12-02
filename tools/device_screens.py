@@ -51,13 +51,17 @@ SHOTS = {
     "touch_cal_cross": (None, [], 2),
     "touch_cal_check": (None, [], 2),
     "settings_touch": (None, [], 2),
+    "weather_storm": (None, [], 3),  # a forced thunderstorm alert on the ONLINE tab (v0.3.3)
 }
 # Shots opened by debug calls after the theme is set (dashboard first, so Settings starts fresh).
 CALLS = {
     "touch_cal_cross": ["/api/debug/touch_cal?step=cross"],
     "touch_cal_check": ["/api/debug/touch_cal?step=check"],
     "settings_touch": ["/api/debug/screen?page=3", "/api/debug/settings_touch"],
+    "weather_storm": ["/api/debug/storm?state=soon", "/api/debug/screen?page=1", "/api/debug/tap?x=120&y=35"],
 }
+# Calls after a CALLS shot, so later shots start clean.
+CALLS_AFTER = {"weather_storm": ["/api/debug/storm?state=none"]}
 CLOSE_MENU = (310, 14)  # the menu's X
 # Pages whose tab (or state) the shots change: reset afterwards so later captures start clean.
 RESETS = [(1, (53, 35)), (5, (80, 35)), (6, (53, 35)), (9, (53, 36)), (12, (53, 36))]
@@ -242,6 +246,8 @@ def main():
                             dev.call(url, "POST")
                             time.sleep(settle)
                         px = capture(dev)
+                        for url in CALLS_AFTER.get(s, []):
+                            dev.call(url, "POST")
                         dev.call("/api/debug/screen?page=0", "POST")  # leave calibration / Settings
                         time.sleep(1)
                     else:

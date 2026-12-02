@@ -22,6 +22,7 @@
 #include "services/cloud_ota.h"
 #include "services/net_lock.h"
 #include "services/aprs_manager.h"
+#include "services/storm_alert.h"
 #include "ui/ui.h"
 #include "ui/fonts.h"
 #ifdef QRP_SCREEN_TOOLS
@@ -123,6 +124,7 @@ void loop() {
     web_server_update();  // web_server_update() applies in this same pass
     crashlog::mark(crashlog::SLOT_LOOP, 5); services::display_manager::update();
     crashlog::mark(crashlog::SLOT_LOOP, 6); services::weather_manager::update();
+    services::storm_alert::update();  // thunderstorm: status-bar icon, LED (owner 2026-12-03)
     crashlog::mark(crashlog::SLOT_LOOP, 8);
     services::net_lock_watch();  // a download that never returns: warn, then restart (lock_watch.h)
     services::PropagationManager::update();

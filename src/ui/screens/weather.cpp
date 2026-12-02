@@ -4,6 +4,7 @@
 #include "../../services/aprs_manager.h"
 #include "../../services/fresh_registry.h"
 #include "../../services/wx_nearby_text.h"
+#include "../../services/storm_alert.h"
 #include "../../core/geo.h"
 #include "../fresh_text.h"
 #include "../layout.h"
@@ -31,6 +32,7 @@ namespace ui {
     static lv_obj_t* lbl_nb_head = nullptr;
     static lv_obj_t* lbl_nb_rows = nullptr;
     static lv_obj_t* lbl_nb_note = nullptr;
+    static int open_tab = -1;  // weather_open_tab()
 
     void weather_update_data();
 
@@ -185,6 +187,10 @@ namespace ui {
         lbl_cur_desc = lv_label_create(text_stack);
         lv_obj_set_style_text_font(lbl_cur_desc, &font_atkinson_14, 0);
         lv_obj_set_style_text_color(lbl_cur_desc, theme_color(COLOR_ACCENT_PRIMARY), 0);
+        // Within its 180 px: long descriptions ("thunderstorm with heavy rain") used to run into the temperature.
+        lv_obj_set_width(lbl_cur_desc, 180);
+        lv_obj_set_style_text_align(lbl_cur_desc, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_label_set_long_mode(lbl_cur_desc, LV_LABEL_LONG_DOT);
         lv_label_set_text(lbl_cur_desc, "Connecting...");
 
         lbl_cur_loc = lv_label_create(text_stack);
@@ -362,6 +368,8 @@ namespace ui {
         lv_label_set_text(lbl_nb_rows, rows);
     }
 
+    void weather_open_tab(int tab) { open_tab = tab; }
+
     void draw_weather_page(lv_obj_t* parent) {
         scr = lv_obj_create(parent);
         lv_obj_set_size(scr, lv_pct(100), lv_pct(100));
@@ -403,6 +411,10 @@ namespace ui {
         build_tab_current(t2);
         build_tab_forecast(t3);
         build_tab_nearby(t4);
+        if (open_tab >= 0) {  // e.g. the thunderstorm icon opens ONLINE
+            lv_tabview_set_active(tabview, (uint32_t)open_tab, LV_ANIM_OFF);
+            open_tab = -1;
+        }
 
         lv_obj_add_event_cb(scr, [](lv_event_t* e) {
             if (wx_timer) { lv_timer_delete(wx_timer); wx_timer = nullptr; }
@@ -482,7 +494,24 @@ namespace ui {
                     lv_obj_align_to(lbl_cur_tunit, lbl_cur_temp, LV_ALIGN_OUT_RIGHT_TOP, 2, 2);
                 }
             }
-            if (lbl_cur_desc) lv_label_set_text(lbl_cur_desc, cur.description);
+            if (lbl_cur_desc) {
+                // A thunderstorm alert replaces the description (owner 2026-12-03; the page has no free footer).
+                const auto storm = services::storm_alert::state();
+                if (storm == services::storm::State::None) {
+                    lv_label_set_text(lbl_cur_desc, cur.description);
+                    lv_obj_set_style_text_color(lbl_cur_desc, theme_color(COLOR_ACCENT_PRIMARY), 0);
+                } else {
+                    char st[40] = "THUNDERSTORM now";
+                    if (storm == services::storm::State::Soon) {
+                        char hhmm[12];
+                        format_local_time(services::storm_alert::expected_utc(), hhmm, sizeof(hhmm));
+                        if (char* sp = strchr(hhmm, ' ')) *sp = '\0';  // no AM/PM (within 3 h; as the status bar)
+                        snprintf(st, sizeof(st), "THUNDERSTORM by %s", hhmm);
+                    }
+                    lv_label_set_text(lbl_cur_desc, st);
+                    lv_obj_set_style_text_color(lbl_cur_desc, theme_color(COLOR_STATUS_WARN), 0);
+                }
+            }
             if (lbl_cur_loc) {
                 char age[32], line[sizeof(cur.location) + sizeof(age) + 4];
                 const bool stale = fresh_text(age, sizeof(age), services::fresh::WEATHER);

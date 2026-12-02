@@ -27,6 +27,7 @@
 #include "../services/aprs_manager.h"
 #include "../services/prop_manager.h"
 #include "../services/cloud_ota.h"
+#include "../services/storm_alert.h"
 #include "../hw/led_rgb.h" // RGB LED controller inclusion
 #include "fonts.h"
 #include "../config/config.h"
@@ -67,6 +68,8 @@ namespace ui {
         status_bar_set_clock(clock);
 
         status_bar_set_wifi(WiFi.isConnected());
+        status_bar_set_storm(services::storm_alert::state() != services::storm::State::None,
+                             services::storm_alert::silenced());
     }
 
     static void sidebar_selection_cb(DestScreen dest) {
@@ -141,6 +144,11 @@ namespace ui {
         sb_cb.on_menu = []() { sidebar_toggle(); };
         sb_cb.on_settings = []() { open_settings_screen(); };
         sb_cb.on_network = []() { ui_navigate_local(PAGE_NETWORK); };
+        sb_cb.on_storm = []() {  // silence the LED, show the weather (ONLINE says when)
+            services::storm_alert::silence();
+            weather_open_tab(1);
+            ui_navigate_local(PAGE_WEATHER);
+        };
 
         status_bar_obj = status_bar_create(main_screen, sb_cb);
         lv_obj_set_hidden(status_bar_obj, true);
