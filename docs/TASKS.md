@@ -107,7 +107,7 @@ Plan: docs/private/plans/2026-11-07-v0.3.0-core3-port.md (branch `release/v0.3.0
 4. [x] (`5a99b84`, checked on the CYD) DX: server type from the greeting (DXSpider / CC "CCC >" / AR "arc6>"), its location command at login, location field parsing, NEW/FAR with `SORT:` button, "no locations" status; shared sort module for all lists.
 5. [x] (`c2e8c31`, checked on the CYD) POTA NEW/FAR (`latitude`/`longitude` from the spot), short `NEW/FAR` button.
 6. [x] (`600ab78`; fields to confirm on the first real alert: /api/status links.hamalert_json) HamAlert `set/json`: parse, header bar with `SORT:`, distance from `cq`/country (confirm fields on a real spot).
-7. APRS watch list: setting (config_json), buddy filter, pinned rows with `*`, status line, LED green triple blink (LEDColours.md).
+7. [x] (`ae30668`, checked on the CYD; also fixed: 9-character calls cut, RADIOS filter, row tap with a filter, the list lock) APRS watch list: setting (config_json), buddy filter, pinned rows with `*`, status line, LED green triple blink (LEDColours.md).
 8. Weather NEARBY tab (OPENWEATHER renamed ONLINE): APRS weather reports, sea-level pressure, privacy in screenshots.
 9. Thunderstorm: `LV_SYMBOL_CHARGE` in the icons font (build_fonts.sh), status-bar icon (tap: silence + open Weather), Weather footer, LED amber blink every 5 s.
 10. Band Conditions VHF tab: HAMQSL `calculatedvhfconditions`, coverage for the station's location or a note.
