@@ -7,6 +7,9 @@
 #include "net_connect.h"
 #include "../core/crashlog.h"
 #include "aprs_manager.h"
+#include "aprs_watch.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include "sun_calc.h"
 #include "../core/geo.h"
 #include "../config/config.h"
@@ -131,23 +134,27 @@ namespace services {
         }
     }
 
-    void AprsManager::sort_stations(bool ascending) {
-        if (station_count < 2 || !stations) return;
-        
-        for (size_t i = 0; i < station_count - 1; i++) {
-            for (size_t j = 0; j < station_count - i - 1; j++) {
-                bool swap_needed = ascending ?  
-                    (stations[j].distance_km > stations[j+1].distance_km) :  
-                    (stations[j].distance_km < stations[j+1].distance_km);
-                
-                if (swap_needed) {
-                    AprsStation temp = stations[j];
-                    stations[j] = stations[j+1];
-                    stations[j+1] = temp;
-                }
-            }
-        }
-        dirty = true;
+    static SemaphoreHandle_t stations_mutex() {
+        static SemaphoreHandle_t m = xSemaphoreCreateMutex();
+        return m;
+    }
+    AprsManager::Lock::Lock() { xSemaphoreTake(stations_mutex(), portMAX_DELAY); }
+    AprsManager::Lock::~Lock() { xSemaphoreGive(stations_mutex()); }
+
+    // The newest watched station heard (status line of the APRS page); written under the lock.
+    static char watched_call[16] = "";
+    static uint32_t watched_millis = 0;
+    static float watched_dist = 0;
+    static int watched_brg = 0;
+
+    bool AprsManager::last_watched(char* call, size_t len, uint32_t& heard_millis, float& dist_km, int& bearing_deg) {
+        Lock lock;
+        if (!watched_call[0]) return false;
+        strlcpy(call, watched_call, len);
+        heard_millis = watched_millis;
+        dist_km = watched_dist;
+        bearing_deg = watched_brg;
+        return true;
     }
 
     // The station's position: lat/lon from Settings, or the centre of the grid square when only the grid
@@ -193,6 +200,7 @@ namespace services {
         const float dist = geo::distance_km(my_lat, my_lon, lat, lon);
         const int brg = geo::bearing_deg(my_lat, my_lon, lat, lon);
 
+        Lock lock;
         int target_idx = -1;
         for (size_t i = 0; i < station_count; i++) {
             if (strcmp(stations[i].callsign, call) == 0) {
@@ -216,6 +224,7 @@ namespace services {
         }
 
         if (target_idx != -1) {
+            if (strcmp(stations[target_idx].callsign, call) != 0) stations[target_idx].watch_blink_millis = 0;
             strncpy(stations[target_idx].callsign, call, sizeof(stations[0].callsign)-1);
             stations[target_idx].lat = lat;
             stations[target_idx].lon = lon;
@@ -241,6 +250,20 @@ namespace services {
             }
             dirty = true;
             hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
+
+            // Watch list: remember the newest one heard; green triple blink at most every 10 min per station
+            // (a car beaconing every minute would blink every minute otherwise).
+            if (aprs_watch::matches(config::get().aprs_watch, call)) {
+                AprsStation& s = stations[target_idx];
+                strlcpy(watched_call, call, sizeof(watched_call));
+                watched_millis = s.last_seen_millis;
+                watched_dist = dist;
+                watched_brg = brg;
+                if (!s.watch_blink_millis || s.last_seen_millis - s.watch_blink_millis >= 10UL * 60 * 1000) {
+                    s.watch_blink_millis = s.last_seen_millis | 1;
+                    hw::led_rgb::trigger_watch_blink();
+                }
+            }
         }
     }
 
@@ -347,15 +370,20 @@ namespace services {
                     const bool conn = connect_host(client, "rotate.aprs.net", 14580, 3000, crashlog::SLOT_APRS);
                     if (!conn) fresh::fail(fresh::APRS);
                     if (conn) {
-                        char login[128];
+                        // Static, not on this task's stack: with the watch list's buddy filter the login runs
+                        // to about 200 characters (only this task uses them).
+                        static char login[256];
+                        static char buddies[128];  // watched stations beyond the 50 km range (watch list)
                         char src_call[20];
                         if (cfg.aprs_ssid == 0) snprintf(src_call, sizeof(src_call), "%s", cfg.callsign);
                         else snprintf(src_call, sizeof(src_call), "%s-%d", cfg.callsign, cfg.aprs_ssid);
 
                         float my_lat, my_lon;
                         station_position(my_lat, my_lon);
-                        snprintf(login, sizeof(login), "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s\r\n",
-                                 src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, my_lat, my_lon, cfg.callsign);
+                        aprs_watch::buddy_filter(cfg.aprs_watch, buddies, sizeof(buddies));
+                        snprintf(login, sizeof(login), "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s%s\r\n",
+                                 src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, my_lat, my_lon, cfg.callsign,
+                                 buddies);
 
                         crashlog::mark(crashlog::SLOT_APRS, 3);
                         client.print(login);

@@ -2,6 +2,7 @@
 #include "config.h"
 #include "../hw/boards_gen.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 #include <strings.h>
 
@@ -131,6 +132,45 @@ namespace config {
         return false;
     }
 
+    void normalize_watch_list(char* s, size_t len) {
+        if (!s || !len) return;
+        char out[110] = "";
+        size_t n = 0, count = 0;
+        const char* p = s;
+        while (*p && count < 10) {
+            while (*p == ',' || *p == ';' || isspace((unsigned char)*p)) p++;
+            const char* start = p;
+            while (*p && *p != ',' && *p != ';' && !isspace((unsigned char)*p)) p++;
+            const size_t m = (size_t)(p - start);
+            if (m == 0 || m > 9) continue;
+            char tok[10];
+            for (size_t i = 0; i < m; i++) tok[i] = (char)toupper((unsigned char)start[i]);
+            tok[m] = '\0';
+            const char* dash = strchr(tok, '-');
+            const size_t base = dash ? (size_t)(dash - tok) : m;
+            bool ok = base >= 1 && (!dash || (m - base - 1 >= 1 && m - base - 1 <= 2));
+            for (size_t i = 0; ok && i < m; i++) {
+                const char c = tok[i];
+                ok = isalnum((unsigned char)c) || (c == '/' && i < base) || (c == '-' && i == base);
+            }
+            if (!ok) continue;
+            bool dup = false;
+            for (const char* q = out; *q && !dup;) {  // already on the list?
+                const char* e = strchr(q, ',');
+                const size_t k = e ? (size_t)(e - q) : strlen(q);
+                dup = k == m && strncmp(q, tok, m) == 0;
+                q = e ? e + 1 : q + k;
+            }
+            if (dup) continue;
+            const int w = snprintf(out + n, sizeof(out) - n, "%s%s", n ? "," : "", tok);
+            if (w < 0 || n + (size_t)w >= sizeof(out)) break;
+            n += (size_t)w;
+            count++;
+        }
+        strncpy(s, out, len - 1);
+        s[len - 1] = '\0';
+    }
+
     bool replace_dead_dx_servers(Config& c) {
         static const char* const DEAD = "dxc.w6bgr.com";
         bool changed = false;
@@ -169,6 +209,8 @@ namespace config {
         terminate(c.cycle_order);
         terminate(c.aprs_passcode);
         terminate(c.aprs_comment);
+        terminate(c.aprs_watch);
+        normalize_watch_list(c.aprs_watch, sizeof(c.aprs_watch));
         terminate(c.aprs_icon);
         for (auto& m : c.aprs_macros) terminate(m);
         terminate(c.hamalert_password);

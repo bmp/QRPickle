@@ -28,7 +28,7 @@ CONFIG = {
     "theme_id": 0, "timeout": 5, "fc_slots": 15,
     "dx_url_p": "dxspider.co.uk", "dx_port_p": 7300, "dx_url_s": "gb7djk.dxcluster.net", "dx_port_s": 7300,
     "aprs_en": True, "aprs_pass": "", "aprs_pass_set": True, "aprs_ssid": 7,
-    "aprs_cmt": "QRPickle on the CYD", "aprs_icn": "/[",
+    "aprs_cmt": "QRPickle on the CYD", "aprs_icn": "/[", "aprs_watch": "VU2ABC-9,VU3XYZ",
     "aprs_macros": ["QRT. Packing up gear.", "CQ POTA, spotting active now.", "All OK, monitoring frequency.",
                     "Changing bands shortly.", "Testing APRS-IS link."],
     "hamalert_pass": "", "hamalert_pass_set": True, "hamalert_pass_tail": "xy",

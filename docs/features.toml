@@ -34,7 +34,7 @@ home = "spots matching your own triggers."
 
 [[screen]]
 name = "APRS"
-shows = "Stations heard (list and radar), messages, your position beacon"
+shows = "Stations heard (list and radar), nearest or farthest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink)"
 data = "[APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode)"
 home_name = "APRS"
 home = "stations heard (list and radar), messages and your position beacon, over APRS-IS."

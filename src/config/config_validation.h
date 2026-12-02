@@ -27,6 +27,11 @@ namespace config {
     struct Config;
     bool replace_dead_dx_servers(Config& c);
 
+    // APRS watch list: callsigns (letters, digits, "/", an optional -SSID of 1-2 letters/digits, at most
+    // 9 characters) separated by commas, spaces or semicolons; upper case, no duplicates, at most 10,
+    // joined by commas. Anything else is dropped.
+    void normalize_watch_list(char* s, size_t len);
+
     // The board setting: "auto", a board id from boards_gen.h, or "<id>!".
     bool is_valid_board_setting(const char* s);
     // Sets c.board when value is a valid board setting; false (c unchanged) otherwise.

@@ -2,6 +2,7 @@
 #include "../../src/services/sota_cluster_parse.h"
 #include "version_tests.h"
 #include "aprs_tests.h"
+#include "aprs_watch_tests.h"
 #include "solar_tests.h"
 #include "sun_tests.h"
 #include "band_tests.h"
@@ -146,6 +147,9 @@ int main(int, char**) {
     RUN_TEST(test_band_model_parts);
     RUN_TEST(test_band_groups_show_best_band);
     RUN_TEST(test_hamalert_split_spot);
+    RUN_TEST(test_aprs_watch_matching);
+    RUN_TEST(test_aprs_watch_buddy_filter);
+    RUN_TEST(test_aprs_list_order);
     RUN_TEST(test_json_field_reads_strings_numbers_and_null);
     RUN_TEST(test_json_field_escapes_and_limits);
     RUN_TEST(test_hamalert_json_sota_spot);
@@ -171,6 +175,7 @@ int main(int, char**) {
     RUN_TEST(test_xota_row_text_columns);
     RUN_TEST(test_xota_dist_text);
     RUN_TEST(test_aprs_row_text_columns);
+    RUN_TEST(test_aprs_row_text_longest_values);
     RUN_TEST(test_aprs_row_text_miles);
     RUN_TEST(test_utf8_trim_partial_end);
     RUN_TEST(test_utf8_copy_cuts_whole_letters);

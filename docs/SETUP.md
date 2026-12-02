@@ -99,7 +99,7 @@ Network screen always shows the current one, so you can't lock yourself out.
 | :--- | :--- | :--- |
 | Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
-| APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages | on the device, APRS can also be switched on and off in Settings |
+| APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard |
 | DX cluster | Advanced → DX Cluster Endpoints | works with the defaults (`dxspider.co.uk`, fallback `gb7djk.dxcluster.net`); the list fills as spots arrive |
 | Band conditions | Advanced → Solar Data; Dashboard Band Tile Shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
 | Satellites | Advanced → Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |

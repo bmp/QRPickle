@@ -525,6 +525,24 @@ void test_dead_dx_fallback_replaced() {
     TEST_ASSERT_EQUAL(23, c.dx_port_secondary);
 }
 
+// APRS watch list (owner 2026-12-03): callsigns only, upper case, at most 10, joined by commas.
+void test_watch_list_normalized() {
+    char s[110];
+    strcpy(s, " vu2abc-9; VU3XYZ  vu2abc-9 ,bad call!, TOOLONGCALL1, W1AW-99, -9 ");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("VU2ABC-9,VU3XYZ,BAD,W1AW-99", s);  // "call!" and the too-long, the lone -9 dropped
+    strcpy(s, "a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("A1,A2,A3,A4,A5,A6,A7,A8,A9,A10", s);  // at most 10
+    strcpy(s, "");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("", s);
+    Config c = base(), prev = base();
+    strcpy(c.aprs_watch, "w1aw, k1abc-7");
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("W1AW,K1ABC-7", c.aprs_watch);
+}
+
 void test_board_changed() {
     Config a = base(), b = base();
     strcpy(a.board, "auto");
@@ -575,6 +593,7 @@ int main(int, char**) {
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
     RUN_TEST(test_dead_dx_fallback_replaced);
+    RUN_TEST(test_watch_list_normalized);
     RUN_TEST(test_touch_cal_terminated_by_sanitize);
     RUN_TEST(test_board_changed);
     RUN_TEST(test_setup_board_key_not_in_profile);

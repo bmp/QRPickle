@@ -27,8 +27,9 @@ namespace ui {
 
     static void radar_dot_click_cb(lv_event_t* e) {
         int idx = (intptr_t)lv_event_get_user_data(e);
+        services::AprsManager::Lock lock;  // the APRS task writes the list
         const auto* st = services::AprsManager::get_stations();
-        if (idx < services::AprsManager::get_station_count()) {
+        if (st && idx < (int)services::AprsManager::get_station_count()) {
             lv_label_set_text(lbl_r_call, st[idx].callsign);
             lv_label_set_text(lbl_r_type, st[idx].type);
 
@@ -51,9 +52,10 @@ namespace ui {
     static void update_radar_ui(lv_timer_t* t) {
         if (!scr || !radar_scope_panel) return;
 
+        services::AprsManager::Lock lock;  // the APRS task writes the list
         const auto* st = services::AprsManager::get_stations();
-        size_t c = services::AprsManager::get_station_count();
-        
+        const size_t c = st ? services::AprsManager::get_station_count() : 0;
+
         float max_visible_dist = 10.0f; 
         for (size_t i = 0; i < c; i++) {
             if (st[i].distance_km > 0.1f && st[i].distance_km <= 100.0f) {

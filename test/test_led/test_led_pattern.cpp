@@ -105,6 +105,34 @@ void test_setup_hotspot_keeps_amber_after_boot() {
     TEST_ASSERT_EQUAL(STATE_BOOT_READY, boot_done_state(STATE_BOOT_READY, false));
 }
 
+
+// v0.3.3: APRS watch list (owner 2026-12-03): three 100 ms green blinks, 200 ms apart, once.
+void test_watch_blink_is_three_green_blinks() {
+    const uint32_t on[] = {0, 50, 99, 200, 299, 400, 499}, off[] = {100, 150, 199, 300, 399, 500};
+    for (uint32_t age : on)
+        assert_rgb(0, 120, 0, pattern_color(STATE_OFF, 1000 + age, -1, -1, PassAlert::NONE, (int32_t)age), "watch: green");
+    for (uint32_t age : off)
+        assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 1000 + age, -1, -1, PassAlert::NONE, (int32_t)age), "watch: dark between");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 2000, -1, -1, PassAlert::NONE, (int32_t)WATCH_MS + 1), "watch: over");
+}
+
+// v0.3.3: thunderstorm (owner 2026-12-03): a 150 ms amber blink every 5 s while the alert lasts.
+void test_storm_is_an_amber_blink_every_5s() {
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::NONE, -1, true), "storm: amber");
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 5149, -1, -1, PassAlert::NONE, -1, true), "storm: next period");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 150, -1, -1, PassAlert::NONE, -1, true), "storm: dark");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 4999, -1, -1, PassAlert::NONE, -1, true), "storm: dark until 5 s");
+}
+
+void test_priorities_with_watch_and_storm() {
+    // strobe > pulse > watch > storm > pass > state
+    assert_rgb(120, 120, 120, pattern_color(STATE_OFF, 0, 0, 0, PassAlert::SOON, 0, true), "strobe first");
+    assert_rgb(0, 40, 60, pattern_color(STATE_OFF, 1, -1, 1, PassAlert::SOON, 0, true), "pulse over watch");
+    assert_rgb(0, 120, 0, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::SOON, 0, true), "watch over storm");
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::SOON, -1, true), "storm over the pass alert");
+    assert_rgb(90, 0, 160, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::SOON, -1, false), "pass when no storm");
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_boot_sequence_colours);
@@ -117,5 +145,8 @@ int main(int, char**) {
     RUN_TEST(test_pass_alert_soon_is_a_purple_double_blink_every_10s);
     RUN_TEST(test_pass_alert_now_breathes_purple);
     RUN_TEST(test_setup_hotspot_keeps_amber_after_boot);
+    RUN_TEST(test_watch_blink_is_three_green_blinks);
+    RUN_TEST(test_storm_is_an_amber_blink_every_5s);
+    RUN_TEST(test_priorities_with_watch_and_storm);
     return UNITY_END();
 }

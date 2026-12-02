@@ -231,6 +231,11 @@
                     <label>Custom Beacon Comment Payload</label>
                     <input type="text" id="cfg-aprs-cmt" maxlength="31" placeholder="ESP32 Dashboard">
                 </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label for="cfg-aprs-watch">Watch list</label>
+                    <input type="text" id="cfg-aprs-watch" maxlength="109" placeholder="e.g. VU2ABC-9, VU3XYZ">
+                    <p class="hint">Up to 10 callsigns you follow. They are listed first on the APRS screen and the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID.</p>
+                </div>
 
                 <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">APRS Messaging Quick-Macros</label>
                 <div class="form-group" style="grid-column: span 2;"><label>Macro 1:</label><input type="text" id="cfg-mac0" maxlength="63"></div>

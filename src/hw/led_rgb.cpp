@@ -28,10 +28,14 @@ namespace hw {
 
         // How long to hold a colour before re-evaluating (unchanged from the original loop).
         static volatile PassAlert pass_alert = PassAlert::NONE;
+        static volatile bool watch_active = false, storm_alert = false;
+        static volatile unsigned long watch_start = 0;
 
-        static uint32_t hold_ms(LEDState state, bool strobe, bool pulse, PassAlert pass) {
+        static uint32_t hold_ms(LEDState state, bool strobe, bool pulse, PassAlert pass, bool watch, bool storm) {
             if (strobe) return 20;
             if (pulse) return 5;
+            if (watch) return 20;
+            if (storm) return 50;
             if (pass != PassAlert::NONE) return 40;  // smooth breathing, crisp 120 ms blinks
             switch (state) {
                 case STATE_BOOT_HW:
@@ -53,16 +57,23 @@ namespace hw {
                 int32_t pulse_age = traffic_pulse_active ? (int32_t)(now - traffic_pulse_start) : -1;
                 if (pulse_age > (int32_t)PULSE_MS) { traffic_pulse_active = false; pulse_age = -1; }
 
+                int32_t watch_age = watch_active ? (int32_t)(now - watch_start) : -1;
+                if (watch_age > (int32_t)WATCH_MS) {
+                    watch_active = false;
+                    watch_age = -1;
+                }
+                const bool storm = storm_alert;
+
                 const LEDState state = current_state;
                 const PassAlert pass = pass_alert;
-                const Rgb c = pattern_color(state, now, strobe_age, pulse_age, pass);
+                const Rgb c = pattern_color(state, now, strobe_age, pulse_age, pass, watch_age, storm);
                 // Only touch the PWM channels when the colour changes (review 5.3): in standby the
                 // task used to rewrite all three every 100 ms forever.
                 if (c.r != shown.r || c.g != shown.g || c.b != shown.b) {
                     write_raw_rgb(c.r, c.g, c.b);
                     shown = c;
                 }
-                vTaskDelay(pdMS_TO_TICKS(hold_ms(state, strobe_age >= 0, pulse_age >= 0, pass)));
+                vTaskDelay(pdMS_TO_TICKS(hold_ms(state, strobe_age >= 0, pulse_age >= 0, pass, watch_age >= 0, storm)));
 
                 // "Ready" green is shown for one hold (1 s), then the LED goes dark.
                 if (strobe_age < 0 && pulse_age < 0 && state == STATE_BOOT_READY && current_state == STATE_BOOT_READY) {
@@ -95,5 +106,12 @@ namespace hw {
         }
 
         void set_pass_alert(PassAlert alert) { pass_alert = alert; }
+
+        void trigger_watch_blink() {
+            watch_start = millis();
+            watch_active = true;
+        }
+
+        void set_storm_alert(bool on) { storm_alert = on; }
     }
 }

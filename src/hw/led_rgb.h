@@ -19,5 +19,8 @@ namespace hw {
 
         // Satellite pass alert overlay (services/space_manager; docs/LEDColours.md).
         void set_pass_alert(PassAlert alert);
+        // A watched APRS station was heard (three green blinks); the thunderstorm alert on or off.
+        void trigger_watch_blink();
+        void set_storm_alert(bool on);
     }
 }

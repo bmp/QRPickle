@@ -54,6 +54,7 @@ namespace config {
             FIELD("aprs_ssid",    I8,       aprs_ssid),
             FIELD("aprs_cmt",     STR,      aprs_comment),
             FIELD("aprs_icn",     STR,      aprs_icon),
+            FIELD("aprs_watch",   STR,      aprs_watch),
             FIELD("aprs_macros",  MACROS,   aprs_macros),
             SECRET("hamalert_pass",     hamalert_password),
         };

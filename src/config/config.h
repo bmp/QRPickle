@@ -82,6 +82,7 @@ namespace config {
         char aprs_comment[48];
         char aprs_icon[4];
         char aprs_macros[5][64];
+        char aprs_watch[110];  // watch list "CALL[-SSID],..." (up to 10; config::normalize_watch_list)
 
         char hamalert_password[33];
 

@@ -14,6 +14,7 @@ namespace services {
         uint32_t last_seen_millis;
         float lat;
         float lon;
+        uint32_t watch_blink_millis;  // last LED blink for this watched station (once per 10 min), 0 = none
     };
 
     struct AprsMessage {
@@ -27,7 +28,16 @@ namespace services {
         static void stop();
         // True once the background task has fully exited (stop() only requests the exit).
         static bool is_stopped();
-        
+
+        // The station list is written by the APRS task and read on the main loop: hold a Lock while
+        // reading it (v0.3.3; before, the screen could show half-updated rows and its sort could lose
+        // entries).
+        struct Lock {
+            Lock();
+            ~Lock();
+            Lock(const Lock&) = delete;
+            Lock& operator=(const Lock&) = delete;
+        };
         static const AprsStation* get_stations();
         static size_t get_station_count();
         static bool is_connected();
@@ -48,9 +58,10 @@ namespace services {
         static uint32_t get_last_tx_time() { return last_tx_time; }
         static void get_current_payload(char* buf, size_t max_len);
         static void trigger_manual_beacon();
-        
+
         // Sorting and Filtering Methods
-        static void sort_stations(bool ascending);
+        // The newest watched station heard (watch list, config aprs_watch): false if none since boot.
+        static bool last_watched(char* call, size_t len, uint32_t& heard_millis, float& dist_km, int& bearing_deg);
 
     private:
         static AprsStation* stations;

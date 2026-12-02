@@ -160,6 +160,7 @@ function fillForm(data) {
     setElementValue("cfg-aprs-ssid", data.aprs_ssid ?? 0);
     setElementValue("cfg-aprs-icon", data.aprs_icn || "/[");
     setElementValue("cfg-aprs-cmt", data.aprs_cmt || "");
+    setElementValue("cfg-aprs-watch", data.aprs_watch || "");
 
     const mask = data.fc_slots ?? 15;
     for (let i = 0; i < 8; i++) setElementValue(`fc-bit${i}`, (mask & (1 << i)) !== 0, true);
@@ -263,6 +264,7 @@ function collectForm() {
         aprs_ssid: parseInt(getElementValue("cfg-aprs-ssid")),
         aprs_icn: getElementValue("cfg-aprs-icon"),
         aprs_cmt: getElementValue("cfg-aprs-cmt"),
+        aprs_watch: getElementValue("cfg-aprs-watch"),
         aprs_macros: macros,
         hamalert_pass: getElementValue("cfg-hamalert-pass"),
         clock_12h: getElementValue("cfg-clock") === "1"

@@ -9,6 +9,9 @@
 #include "../ui.h"
 #include "../status_bar.h"
 #include "../../services/aprs_manager.h"
+#include "../../services/aprs_watch.h"
+#include "../../core/geo.h"
+#include "../../core/units.h"
 #include "../../config/config.h"
 #include <cstdio>
 #include <cstring>
@@ -46,16 +49,62 @@ namespace ui {
     struct AprsRow {
         lv_obj_t* base;
         lv_obj_t* l_line;
+        uint8_t station;  // index into AprsManager::get_stations() (the list is ordered, maybe filtered)
     };
     static AprsRow* rows = nullptr;
 
     static void row_click(lv_event_t* e) {
-        int idx = (intptr_t)lv_event_get_user_data(e);
+        const int row = (intptr_t)lv_event_get_user_data(e);
+        if (!rows || row < 0 || row >= 15 || !lbl_comment) return;
+        services::AprsManager::Lock lock;  // the APRS task writes the list
         const auto* st = services::AprsManager::get_stations();
-        if(idx < services::AprsManager::get_station_count() && lbl_comment) {
+        const size_t idx = rows[row].station;
+        if (st && idx < services::AprsManager::get_station_count()) {
             char b[96];
             snprintf(b, sizeof(b), "CMT: %s", st[idx].comment[0] ? st[idx].comment : "(No comment info)");
             lv_label_set_text(lbl_comment, b);
+        }
+    }
+
+    // The type filter of the header (TYPE: ALL, PORTABLE, RUNNER, RADIOS, FIXED). RADIOS matches the stored
+    // "Radios/APRS" (it compared with "Radios" before v0.3.3 and so never matched).
+    static bool keep_type(const services::AprsStation& s) {
+        switch (active_type_idx) {
+            case 1:  return strcmp(s.type, "Portable") == 0;
+            case 2:  return strcmp(s.type, "Runner") == 0;
+            case 3:  return strncmp(s.type, "Radios", 6) == 0;
+            case 4:  return strcmp(s.type, "Fixed Base") == 0;
+            default: return true;
+        }
+    }
+
+    // The TRAFFIC footer when nothing is tapped: the newest watched station heard in the last hour, else the
+    // connection state (watch list, owner 2026-12-03). Distances are hidden in screenshot builds.
+    static void traffic_footer(int shown) {
+        if (!lbl_comment) return;
+        if (!services::AprsManager::is_connected()) {
+            lv_label_set_text(lbl_comment, "OFFLINE: Establishing APRS-IS TCP/IP socket...");
+            return;
+        }
+        char call[16];
+        uint32_t heard = 0;
+        float dist = 0;
+        int brg = 0;
+        if (services::AprsManager::last_watched(call, sizeof(call), heard, dist, brg) && millis() - heard < 3600000UL) {
+            const unsigned mins = (unsigned)((millis() - heard) / 60000);
+            char b[64];
+            if (privacy::HIDE_POSITIONS) {
+                snprintf(b, sizeof(b), "%s heard %um ago", call, mins);
+            } else {
+                const uint8_t unit = config::get().unit_dist;
+                snprintf(b, sizeof(b), "%s heard %um ago, %ld %s %s", call, mins, lroundf(units::dist_in(unit, dist)),
+                         units::dist_unit(unit), geo::compass16(brg));
+            }
+            lv_label_set_text(lbl_comment, b);
+        } else if (shown == 0) {
+            lv_label_set_text(lbl_comment, "WAITING: No stations tracked. Awaiting beacons.");
+        } else {
+            lv_label_set_text(lbl_comment, "COMMENT: Tap a station row for details.");
         }
     }
 
@@ -68,8 +117,7 @@ namespace ui {
     static void toggle_dist_sort_cb(lv_event_t* e) {
         sort_ascending = !sort_ascending;
         lv_label_set_text(lv_obj_get_child(btn_hdr_dist, 0), sort_label(sort_ascending ? SortOrder::Nearest : SortOrder::Farthest));
-        services::AprsManager::sort_stations(sort_ascending);
-        force_ui_refresh = true; 
+        force_ui_refresh = true;  // the page orders its rows; the shared list isn't sorted any more
     }
 
     static void force_tx_click_cb(lv_event_t* e) {
@@ -82,41 +130,49 @@ namespace ui {
         // Redraw also when the distance unit changes (web console).
         static uint8_t drawn_units = 0xFF;
         const uint8_t units_key = config::display_units_key(config::get());
-        if (services::AprsManager::is_dirty() || force_ui_refresh || units_key != drawn_units) {
+        // Every 30 s too, so the footer's "heard 2m ago" stays right.
+        static uint32_t last_draw = 0;
+        if (services::AprsManager::is_dirty() || force_ui_refresh || units_key != drawn_units ||
+            millis() - last_draw > 30000) {
             drawn_units = units_key;
             force_ui_refresh = false;
-            const auto* st = services::AprsManager::get_stations();
-            size_t c = services::AprsManager::get_station_count();
+            last_draw = millis();
 
             if (list_container && !lv_obj_is_hidden(list_container)) {
                 lv_obj_set_hidden(list_container, true);
                 int vis = 0;
-                for(size_t i = 0; i < c && vis < 15; i++) {
-                    if (active_type_idx == 1 && strcmp(st[i].type, "Portable") != 0) continue;
-                    if (active_type_idx == 2 && strcmp(st[i].type, "Runner") != 0) continue;
-                    if (active_type_idx == 3 && strcmp(st[i].type, "Radios") != 0) continue;
-                    if (active_type_idx == 4 && strcmp(st[i].type, "Fixed Base") != 0) continue;
-
-                    char line[64];
-                    services::aprs_row_text(st[i].callsign, st[i].type, st[i].distance_km, st[i].bearing_deg,
-                                            privacy::HIDE_POSITIONS, config::get().unit_dist, line, sizeof(line));
-                    lv_label_set_text(rows[vis].l_line, line);
-
-                    lv_obj_set_hidden(rows[vis].base, false);
-                    vis++;
+                {
+                    services::AprsManager::Lock lock;  // the APRS task writes the list
+                    const auto* st = services::AprsManager::get_stations();
+                    const size_t c = st ? services::AprsManager::get_station_count() : 0;
+                    const char* watch = config::get().aprs_watch;
+                    // Watched stations first (newest first), then nearest or farthest (services/aprs_watch.h).
+                    uint8_t order[15];
+                    const size_t n = services::aprs_watch::order(
+                        st, c, !sort_ascending,
+                        [watch](const services::AprsStation& s) { return services::aprs_watch::matches(watch, s.callsign); },
+                        keep_type, order, 15);
+                    for (size_t k = 0; k < n; k++) {
+                        const services::AprsStation& s = st[order[k]];
+                        const bool watched = services::aprs_watch::matches(watch, s.callsign);
+                        // First character: "*" for a watched station, else a space (the label starts 6 px left
+                        // of the old place, so the columns stay under the header).
+                        char line[64];
+                        line[0] = watched ? '*' : ' ';
+                        services::aprs_row_text(s.callsign, s.type, s.distance_km, s.bearing_deg, privacy::HIDE_POSITIONS,
+                                                config::get().unit_dist, line + 1, sizeof(line) - 1);
+                        lv_label_set_text(rows[vis].l_line, line);
+                        lv_obj_set_style_text_color(rows[vis].l_line,
+                                                    theme_color(watched ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MAIN), 0);
+                        rows[vis].station = order[k];
+                        lv_obj_set_hidden(rows[vis].base, false);
+                        vis++;
+                    }
                 }
                 for (int i = vis; i < 15; i++) lv_obj_set_hidden(rows[i].base, true);
                 lv_obj_set_hidden(list_container, false);
 
-                if (lbl_comment && lv_tabview_get_tab_active(tabview) == 0) {
-                    if (!services::AprsManager::is_connected()) {
-                        lv_label_set_text(lbl_comment, "OFFLINE: Establishing APRS-IS TCP/IP socket...");
-                    } else if (vis == 0) {
-                        lv_label_set_text(lbl_comment, "WAITING: No stations tracked. Awaiting beacons.");
-                    } else {
-                        lv_label_set_text(lbl_comment, "COMMENT: Tap a station row for details.");
-                    }
-                }
+                if (lv_tabview_get_tab_active(tabview) == 0) traffic_footer(vis);
             }
             services::AprsManager::clear_dirty();
         }
@@ -296,7 +352,7 @@ namespace ui {
 
         btn_hdr_type = lv_button_create(head);
         lv_obj_set_size(btn_hdr_type, 78, 18);
-        lv_obj_align(btn_hdr_type, LV_ALIGN_LEFT_MID, 58, 0);
+        lv_obj_align(btn_hdr_type, LV_ALIGN_LEFT_MID, 64, 0);  // over the type column (x 66, after the 9-character call)
         lv_obj_set_style_bg_color(btn_hdr_type, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_hdr_type, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_hdr_type, 1, 0); lv_obj_set_style_radius(btn_hdr_type, 3, 0); lv_obj_set_style_pad_all(btn_hdr_type, 0, 0);
         lv_obj_add_event_cb(btn_hdr_type, toggle_type_filter_cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_ht = lv_label_create(btn_hdr_type); lv_label_set_text(lbl_ht, FILTER_TYPES[active_type_idx]); lv_obj_set_style_text_font(lbl_ht, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_ht, theme_color(COLOR_TEXT_MAIN), 0); lv_obj_center(lbl_ht);
@@ -344,7 +400,7 @@ namespace ui {
             rows[i].l_line = lv_label_create(r);
             lv_obj_set_style_text_font(rows[i].l_line, &font_jetbrains_10, 0);
             lv_obj_set_style_text_color(rows[i].l_line, theme_color(COLOR_TEXT_MAIN), 0);
-            lv_obj_align(rows[i].l_line, LV_ALIGN_LEFT_MID, 6, 0);
+            lv_obj_align(rows[i].l_line, LV_ALIGN_LEFT_MID, 0, 0);  // first character: watch marker
         }
         lv_obj_set_hidden(list_container, false);
 
@@ -419,8 +475,7 @@ namespace ui {
 
         force_ui_refresh = true;
         force_msg_refresh = true;
-        services::AprsManager::sort_stations(sort_ascending);
-        
+
         ui_timer = lv_timer_create(update_hub_ui, 300, NULL);
     }
 }

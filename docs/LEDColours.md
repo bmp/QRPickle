@@ -18,6 +18,7 @@ During a cold boot or hardware reset, the LED acts as a progressive loading indi
 ## 3. Live Data Traffic
 * **Crisp Dim Cyan Pulse (30ms):** Data Ingress. New data arrived and was parsed: an APRS station position, a DX cluster spot, a SOTA cluster spot, a POTA spot list, propagation (solar) data, or a weather update. Faint to prevent blinding the operator in tactical/low-light environments, and skipped while the display is asleep.
 * **White & Magenta Strobe (3 Seconds):** High-Priority Alert. A HamAlert filter was triggered, or a direct peer-to-peer APRS message was received.
+* **Green Triple Blink (once):** a station on your APRS watch list was heard (web console, APRS). At most once every 10 minutes per station, so a station beaconing every minute doesn't keep the LED busy.
 
 ## 4. Hardware Faults
 * **Purple Double Blink (every 10 s):** Satellite pass alert. An ISS pass with an ARISS SSTV event or a school contact starts within the alert lead time (default 30 minutes; web console, Satellites; off on the device Settings screen with "Pass alerts").

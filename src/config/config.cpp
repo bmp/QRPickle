@@ -60,6 +60,7 @@ namespace config {
         FIELD("aprs_pass",  STR,  aprs_passcode),
         FIELD("aprs_cmt",   STR,  aprs_comment),
         FIELD("aprs_icn",   STR,  aprs_icon),
+        FIELD("aprs_watch", STR,  aprs_watch),
         FIELD_STR_AT("mac0", aprs_macros, 0),
         FIELD_STR_AT("mac1", aprs_macros, 1),
         FIELD_STR_AT("mac2", aprs_macros, 2),

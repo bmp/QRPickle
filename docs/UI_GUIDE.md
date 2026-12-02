@@ -109,6 +109,9 @@ delete. A stale pointer to a deleted label is the classic crash.
   an LVGL timer (1-5 s). The band screen compares `PropagationManager::get_view().version` with the
   version it last drew, so several screens can follow the same data without clearing each other's
   "dirty" flag (older managers use `is_dirty()/clear_dirty()`).
+- A list that a background task writes and a page reads needs a lock around both (e.g.
+  `services::AprsManager::Lock` for the APRS stations); a page orders its rows in its own index array
+  instead of sorting the shared list.
 - Redraw only what changed: update label texts and colours; don't rebuild the page on every tick.
 - Show temperatures, pressures, wind speeds, distances and local times through `core/units.h`
   (`fmt_temp`, `fmt_pres`, `fmt_wind`, `fmt_dist`, `fmt_clock`, `utc_to_local`) with the user's
