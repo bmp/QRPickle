@@ -101,10 +101,10 @@ Plan: docs/private/plans/2026-11-07-v0.3.0-core3-port.md (branch `release/v0.3.0
 
 ## v0.3.3 (owner 2026-11-30, widened 2026-12-02): board reports, touch calibration, spots and alerts
 **RESUME HERE (2026-12-03, branch `release/v0.3.3`, local; the owner is away, CYD over WiFi only at 192.168.0.4).** Owner permissions 2026-12-03: flash the CYD over WiFi as needed (end on a normal build), the DX login commands and HamAlert `set/json`, regenerate the icon fonts, reviewer subagents for adversarial reviews; own approximate CQ/ITU zone-centre table; nothing pushed. Mockups approved 2026-12-03 (corrected against UI_GUIDE). Order, each with tests first, docs, screenshots + tour GIF, one commit:
-1. [done when committed] `core/geo.h` (one compass table, distance, bearing; fixes the 341-348 deg out-of-table read and the /22 rounding in Weather and APRS), APRS uses `sun::station_location` (distances, filter, beacon: grid-only users got the factory position), APRS sort `SORT: NEAR/FAR` via `ui/sort_order.h`.
-2. Calibration screen texts built from its timeout constants.
-3. `core/zones.h`: approximate CQ (40) and ITU (75) zone centres, host tests.
-4. DX: server type from the greeting (DXSpider / CC "CCC >" / AR "arc6>"), its location command at login, location field parsing, NEW/FAR with `SORT:` button, "no locations" status; shared sort module for all lists.
+1. [x] `core/geo.h` (one compass table, distance, bearing; fixes the 341-348 deg out-of-table read and the /22 rounding in Weather and APRS), APRS uses `sun::station_location` (distances, filter, beacon: grid-only users got the factory position), APRS sort `SORT: NEAR/FAR` via `ui/sort_order.h`.
+2. [x] Calibration screen texts built from its timeout constants.
+3. [x] `core/zones.h`: approximate CQ zone centres (40), host tests (no ITU table: DXSpider spots without a grid show `--`).
+4. [x] (`5a99b84`, checked on the CYD) DX: server type from the greeting (DXSpider / CC "CCC >" / AR "arc6>"), its location command at login, location field parsing, NEW/FAR with `SORT:` button, "no locations" status; shared sort module for all lists.
 5. POTA NEW/FAR (`latitude`/`longitude` from the spot), short `NEW/FAR` button.
 6. HamAlert `set/json`: parse, header bar with `SORT:`, distance from `cq`/country (confirm fields on a real spot).
 7. APRS watch list: setting (config_json), buddy filter, pinned rows with `*`, status line, LED green triple blink (LEDColours.md).
