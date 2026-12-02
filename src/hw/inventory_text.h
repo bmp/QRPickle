@@ -1,0 +1,66 @@
+#pragma once
+// What the CYD found at boot (hw/inventory.h), as the splash's labelled cells (owner 2026-12-03). One source
+// for the splash, the web console, board reports and the screens that adapt. Host-safe (test/test_boards).
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+namespace hw {
+    namespace inventory {
+
+        enum class Touch : uint8_t { None,
+                                     Xpt2046,
+                                     Gt911 };
+
+        struct Info {
+            const char* board_id;
+            bool board_detected;  // chosen from the screen's answer (else by the setting)
+            uint32_t screen_id;  // RDDID, 24 bits; 0 or 0xFFFFFF = no answer
+            Touch touch;
+            bool touch_calibrated;
+            uint8_t bme280_addr;  // 0 = not found
+            int8_t ldr_gpio;  // -1 = none on this board
+            uint32_t fs_used_kb, fs_total_kb;  // total 0 = not mounted
+            uint32_t heap_free_kb;
+            bool station_set, wifi_set, weather_key_set;
+        };
+
+        struct Cell {
+            const char* key;
+            char value[24];
+            bool missing;  // shown in amber
+        };
+
+        // The splash rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT], [FILES, HEAP], [STATION, WIFI, WEATHER].
+        constexpr size_t CELLS = 10;
+        inline size_t cells(const Info& i, Cell out[CELLS]) {
+            size_t n = 0;
+            auto add = [&](const char* key, bool missing, const char* fmt, auto... args) {
+                out[n].key = key;
+                snprintf(out[n].value, sizeof(out[n].value), fmt, args...);
+                out[n].missing = missing;
+                n++;
+            };
+            add("BOARD", false, "%s", i.board_id ? i.board_id : "?");
+            add("TOUCH", i.touch == Touch::None, "%s",
+                i.touch == Touch::Xpt2046 ? (i.touch_calibrated ? "XPT2046 cal" : "XPT2046")
+                : i.touch == Touch::Gt911 ? "GT911"
+                                          : "none");
+            const bool answered = i.screen_id != 0 && i.screen_id != 0xFFFFFF;
+            if (answered) add("SCREEN", false, i.board_detected ? "%06lX (auto)" : "%06lX", (unsigned long)i.screen_id);
+            else add("SCREEN", false, "%s", "no answer");  // some boards don't answer (#30): not a fault
+            if (i.bme280_addr) add("SENSOR", false, "BME280 %02X", i.bme280_addr);
+            else add("SENSOR", true, "%s", "not found");
+            if (i.ldr_gpio >= 0) add("LIGHT", false, "sensor GPIO%d", i.ldr_gpio);
+            else add("LIGHT", true, "%s", "none");
+            if (i.fs_total_kb) add("FILES", false, "%lu/%lu KB", (unsigned long)i.fs_used_kb, (unsigned long)i.fs_total_kb);
+            else add("FILES", true, "%s", "not mounted");
+            add("HEAP", false, "%lu KB", (unsigned long)i.heap_free_kb);
+            add("STATION", !i.station_set, "%s", i.station_set ? "set" : "not set");
+            add("WIFI", !i.wifi_set, "%s", i.wifi_set ? "set" : "not set");
+            add("WEATHER", false, "%s", i.weather_key_set ? "key set" : "no key");  // optional service
+            return n;
+        }
+
+    }  // namespace inventory
+}  // namespace hw

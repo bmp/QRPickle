@@ -105,3 +105,8 @@ body:
     attributes:
       label: Touch calibration (filled in)
       description: x_min . x_max . y_min . y_max . axes exchanged (0/1) after calibrating on the CYD; board = the board list's values; none = no resistive touch. Empty from the QR code.
+  - type: input
+    id: sensor_found
+    attributes:
+      label: Sensor found (filled in)
+      description: bme280-76 or bme280-77 = a BME280 answered at that I2C address; none = no sensor answered. Empty from the QR code.

@@ -227,11 +227,13 @@ namespace services {
 
     void AprsManager::get_current_payload(char* buf, size_t max_len) {
         auto& cfg = config::get();
-        float t = sensor_get_temp();
-        float h = sensor_get_humidity();
-        float p = sensor_get_pressure();
-        
-        snprintf(buf, max_len, "%s | T:%.1fC H:%.0f%% P:%.0fhPa", cfg.aprs_comment, t, h, p);
+        // Without a sensor the comment alone (it sent "T:0.0C H:0% P:0hPa" before v0.3.3).
+        if (!sensor_is_online()) {
+            snprintf(buf, max_len, "%s", cfg.aprs_comment);
+            return;
+        }
+        snprintf(buf, max_len, "%s | T:%.1fC H:%.0f%% P:%.0fhPa", cfg.aprs_comment, sensor_get_temp(), sensor_get_humidity(),
+                 sensor_get_pressure());
     }
 
     void AprsManager::update_or_add_station(const char* call, float lat, float lon, const char* table_char, const char* symbol_char, const char* cmt) {

@@ -382,6 +382,10 @@ function renderBoard() {
     document.getElementById("board-status").innerText = boardStatusText(b.status);
     document.getElementById("board-decision").innerText = BOARD_DECISIONS[b.decision_code] || b.decision || "--";
     document.getElementById("board-ids").innerText = b.readable ? [b.rddid, b.rdid4, b.rdid4_indexed].join(" / ") : "No answer";
+    // What the CYD found at boot (hw/inventory): "bme280-76" -> "BME280 at 0x76".
+    const sensor = String(b.sensor || "");
+    document.getElementById("board-sensor").innerText =
+        sensor.startsWith("bme280-") ? `BME280 at 0x${sensor.slice(7)}` : sensor === "none" ? "not found" : "--";
 
     const sel = document.getElementById("board-select");
     sel.innerHTML = '<option value="auto">Auto-detect (recommended)</option>' +
@@ -492,6 +496,7 @@ function toggleBoardReport(show) {
                   ["Screen ID answers", a.ids],
                   ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
     if (a.cal) rows.push(["Touch calibration", a.cal === "board" ? "board values" : a.cal === "none" ? "not needed" : a.cal]);
+    if (a.sensor) rows.push(["Sensor found", a.sensor === "none" ? "none" : a.sensor.replace("bme280-", "BME280 at 0x")]);
     document.getElementById("board-report-auto").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
     const box = document.getElementById("board-works");
     if (!box.querySelector("select")) {

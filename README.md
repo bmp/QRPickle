@@ -98,7 +98,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 * **Status LED:** setup and network states, a faint pulse when data arrives, a strobe for HamAlert or APRS messages, and a purple signal before ISS SSTV and school-contact passes ([LED Colours](docs/LEDColours.md)).
 * **Themes:** 7 themes in LVGL 9, including Tactical Field Red, Terminal Green and two E-Ink styles.
 * **Display:** sleep timeout, manual or automatic brightness (light sensor).
-* **Boards:** detects which CYD it runs on, or you choose it; resistive touch screens can be calibrated on the device. Untested boards ask once for a short report ([board list](docs/BOARDS.md)).
+* **Boards:** detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device. Untested boards ask once for a short report ([board list](docs/BOARDS.md)).
 * **Units and clock:** metric by default, or your own choice of °F, inHg, mph, km/h or knots and miles, and a 12- or 24-hour local clock (web console); UTC always stays 24-hour. Accented names (É, ñ, ü) in park, city and event names show as they should.
 * **Privacy:** passwords and network details are masked on screen and in the serial log.
 * **Splash logos:** your own logos left and right of the title on the start screen (uploaded in the web console, scaled into 60 x 60; kept across updates and in backups; "Preview on the device" shows the start screen for 10 seconds without a restart).

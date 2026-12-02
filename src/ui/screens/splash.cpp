@@ -2,6 +2,7 @@
 #include "../layout.h"
 #include "../theme.h"
 #include "../../hw/sensor.h"
+#include "../../hw/inventory.h"
 #include "../../services/wifi_manager.h"
 #include "../../config/config.h"
 #include "../../core/metadata.h" 
@@ -107,11 +108,10 @@ namespace ui {
         lv_label_set_text(lbl_meta, meta_buf);
         lv_obj_align(lbl_meta, LV_ALIGN_TOP_MID, 0, 58);
 
-        // 6. Hardware Diagnostic Trace Window Box
+        // 6. What this CYD has (hw/inventory.h; owner 2026-12-03): real checks in two columns, missing parts
+        // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT], [FILES, HEAP], then STATION/WIFI/WEATHER.
         lv_obj_t* diag_box = lv_obj_create(page);
-        // Expanded height to 125px to accommodate the text data comfortably
-        lv_obj_set_size(diag_box, 260, 125);
-        // Shifted slightly downward to center the larger container beautifully
+        lv_obj_set_size(diag_box, 300, 125);  // 47 characters of JetBrains 10 inside
         lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, 26);
         lv_obj_set_style_bg_color(diag_box, theme_color(COLOR_BG_BAR), 0);
         lv_obj_set_style_border_color(diag_box, theme_color(COLOR_BORDER), 0);
@@ -120,34 +120,27 @@ namespace ui {
         lv_obj_set_style_pad_all(diag_box, 8, 0);
         lv_obj_set_scrollable(diag_box, false);
 
-        lv_obj_t* lbl_diag = lv_label_create(diag_box);
-        lv_obj_set_style_text_font(lbl_diag, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_diag, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_set_style_text_line_space(lbl_diag, 4, 0);
-
-        // Query configuration parameter states
-        const auto& c = config::get();
-        bool bme_status = (sensor_get_pressure() > 200.0f);
-        bool station_set = (strlen(c.callsign) > 0 && strlen(c.grid) > 0);
-        bool wifi_set = (strlen(c.wifi_ssid) > 0);
-        bool owm_set = (strlen(c.openweather_api_key) > 0);
-
-        char diag_buf[384];
-        snprintf(diag_buf, sizeof(diag_buf),
-                 "SYS CORE:         ONLINE\n"
-                 "NVS FLASH:        SECURE READY\n"
-                 "I2C MASTER:       ACTIVE OK\n"
-                 "BME280 SENSOR:    %s\n"
-                 "STATION INFO:     %s\n"
-                 "WIFI CREDENTIALS: %s\n"
-                 "OPENWEATHER API:  %s",
-                 bme_status ? "DETECTED OK" : "MISSING/ERR",
-                 station_set ? "SET" : "NOT SET",
-                 wifi_set ? "SET" : "NOT SET",
-                 owm_set ? "SET" : "NOT SET");
-                 
-        lv_label_set_text(lbl_diag, diag_buf);
-        lv_obj_align(lbl_diag, LV_ALIGN_TOP_LEFT, 0, 0);
+        hw::inventory::Cell cell[hw::inventory::CELLS];
+        const size_t n_cells = hw::inventory::cells(hw::inventory::snapshot(), cell);
+        // {cell, row, x of the key, x of the value}; 6 px per character
+        static const struct {
+            uint8_t row;
+            uint8_t key_x, value_x;
+        } place[hw::inventory::CELLS] = {
+            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 90, 120}, {4, 168, 216}};
+        for (size_t i = 0; i < n_cells; i++) {
+            const int y = place[i].row * 21;
+            lv_obj_t* k = lv_label_create(diag_box);
+            lv_obj_set_style_text_font(k, &font_jetbrains_10, 0);
+            lv_obj_set_style_text_color(k, theme_color(COLOR_TEXT_MUTED), 0);
+            lv_label_set_text(k, cell[i].key);
+            lv_obj_set_pos(k, place[i].key_x, y);
+            lv_obj_t* v = lv_label_create(diag_box);
+            lv_obj_set_style_text_font(v, &font_jetbrains_10, 0);
+            lv_obj_set_style_text_color(v, theme_color(cell[i].missing ? COLOR_STATUS_WARN : COLOR_TEXT_MAIN), 0);
+            lv_label_set_text(v, cell[i].value);
+            lv_obj_set_pos(v, place[i].value_x, y);
+        }
 
         // 7. Network Handshaking Dynamic Output Status Line
         lv_obj_t* status = lv_label_create(page);

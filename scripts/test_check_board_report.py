@@ -181,6 +181,14 @@ class CheckBoardReport(unittest.TestCase):
             self.assertEqual(len(problems), 1, bad)
             self.assertIn("don't change", problems[0])
 
+    def test_sensor_found_fact(self):
+        for ok in ["bme280-76", "bme280-77", "none", ""]:
+            self.assertEqual(c.check(body(dict(GOOD, **{c.SENSOR_FOUND: ok}))), (True, []), ok)
+        for bad in ["bme280", "BME280 76", "yes"]:
+            _, problems = c.check(body(dict(GOOD, **{c.SENSOR_FOUND: bad})))
+            self.assertEqual(len(problems), 1, bad)
+            self.assertIn("don't change", problems[0])
+
     def test_link_carries_the_calibration(self):
         b = body_from_link(link_from_page({"works": {}}, touch_cal={"resistive": True, "code": "3800.300.200.3790.1"}))
         self.assertIn(f"### {c.CAL}\n\n3800.300.200.3790.1", b)

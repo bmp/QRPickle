@@ -11,6 +11,7 @@
 #include "../../services/aprs_manager.h"
 #include "../../hw/display.h"
 #include "../../hw/touch.h"
+#include "../../hw/board.h"
 #include "touch_cal.h"
 #include "../../services/display_manager.h" 
 #include "../../services/profile_manager.h"
@@ -542,6 +543,10 @@ namespace ui {
         lv_obj_align(cb_auto_bright, LV_ALIGN_RIGHT_MID, 0, 0);
         if (pending_auto_brightness) lv_obj_add_state(cb_auto_bright, LV_STATE_CHECKED);
         lv_obj_add_event_cb(cb_auto_bright, auto_bright_changed, LV_EVENT_VALUE_CHANGED, NULL);
+        if (hw::board::active().ldr_gpio < 0) {  // hw/inventory: this board has no light sensor
+            lv_checkbox_set_text(cb_auto_bright, " no light sensor");
+            lv_obj_add_state(cb_auto_bright, LV_STATE_DISABLED);
+        }
 
         slider_bright = lv_slider_create(form);
         lv_slider_set_range(slider_bright, 10, 255);

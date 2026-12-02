@@ -98,6 +98,7 @@ namespace ui {
     static lv_obj_t* lbl_loc_pres = nullptr; static lv_obj_t* lbl_unit_pres = nullptr;
     static lv_obj_t* lbl_loc_dew  = nullptr; static lv_obj_t* lbl_unit_dew  = nullptr;
     static lv_obj_t* lbl_loc_alt = nullptr;
+    static lv_obj_t* lbl_no_sensor = nullptr;  // LOCAL without a BME280 (hw/inventory; owner 2026-12-03)
     // The layout each unit setting was last applied with (-1: not yet), so labels move only
     // when the setting changes, not on every 250 ms refresh.
     static int8_t pres_inhg_applied = -1;
@@ -128,6 +129,16 @@ namespace ui {
         lv_obj_set_style_border_color(alt_bar, theme_color(COLOR_BORDER), 0);
         lv_obj_set_style_border_width(alt_bar, 1, 0);
         lv_obj_set_scrollable(alt_bar, false);
+
+        lbl_no_sensor = lv_label_create(parent);  // shown instead of the tiles when no sensor answered
+        lv_obj_set_width(lbl_no_sensor, CONTENT_RIGHT - 12);
+        lv_label_set_long_mode(lbl_no_sensor, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_font(lbl_no_sensor, &font_atkinson_14, 0);
+        lv_obj_set_style_text_color(lbl_no_sensor, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_set_style_text_align(lbl_no_sensor, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text(lbl_no_sensor, "No sensor fitted (BME280 on CN1, see Hardware)");
+        lv_obj_align(lbl_no_sensor, LV_ALIGN_CENTER, 0, -10);
+        lv_obj_set_hidden(lbl_no_sensor, true);
 
         lbl_loc_alt = lv_label_create(alt_bar);
         lv_label_set_text(lbl_loc_alt, "EST. ALTITUDE: -- m / -- ft"); 
@@ -325,15 +336,15 @@ namespace ui {
         size_t n = 0;
         auto add = [&](const char* line) { n += (size_t)snprintf(rows + n, n < sizeof(rows) ? sizeof(rows) - n : 0, "%s%s", n ? "\n" : "", line); };
 
-        services::aprs::Weather s{};
-        if (sensor_get_pressure() > 200.0f) {  // the BME280 answers (as on the splash)
+        if (sensor_is_online()) {  // no row without a sensor (hw/inventory)
+            services::aprs::Weather s{};
             s.has_temp = s.has_hum = true;
             s.temp_c = sensor_get_temp();
             s.humidity = (int)lroundf(sensor_get_humidity());
             // Sea-level pressure needs the station's altitude: shown once the owner picks its source.
+            services::wx_nearby_row("Sensor", s, "now", -1, c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
+            add(row);
         }
-        services::wx_nearby_row("Sensor", s, "now", -1, c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
-        add(row);
 
         const auto& cur = services::weather_manager::get_current();
         services::aprs::Weather o{};
@@ -422,7 +433,7 @@ namespace ui {
             lbl_loc_temp = lbl_unit_temp = nullptr;
             lbl_loc_hum = lbl_unit_hum = nullptr;
             lbl_loc_pres = lbl_unit_pres = nullptr;
-            lbl_loc_dew = lbl_unit_dew = lbl_loc_alt = nullptr;
+            lbl_loc_dew = lbl_unit_dew = lbl_loc_alt = lbl_no_sensor = nullptr;
             img_cur_icon = lbl_cur_temp = lbl_cur_tunit = lbl_cur_desc = lbl_cur_loc = nullptr;
             lbl_cur_sr = lbl_cur_ss = lbl_cur_wind = lbl_cur_cloud = lbl_cur_vis = lbl_cur_pres = nullptr;
             for(int i=0; i<8; i++) dyn_rows[i].base_row = nullptr;
@@ -450,6 +461,12 @@ namespace ui {
         float t = sensor_get_temp(); float h = sensor_get_humidity(); float p = sensor_get_pressure();
 
         const bool online = sensor_is_online();  // review 5.1: show "--" instead of a fake 0
+        if (lbl_no_sensor && lv_obj_is_hidden(lbl_no_sensor) == !online) {  // the tiles or the message
+            lv_obj_set_hidden(lbl_no_sensor, online);
+            for (lv_obj_t* l : {lbl_loc_temp, lbl_loc_hum, lbl_loc_pres, lbl_loc_dew, lbl_loc_alt}) {
+                if (l) lv_obj_set_hidden(lv_obj_get_parent(l), !online);
+            }
+        }
         if (lbl_loc_temp) {
             units::fmt_temp(buf, sizeof(buf), cfg.unit_temp, online ? t : NAN, 1);
             lv_label_set_text(lbl_loc_temp, buf);

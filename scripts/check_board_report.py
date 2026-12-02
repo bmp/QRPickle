@@ -33,6 +33,7 @@ IDS = "Screen ID answers (filled in)"
 DECISION = "How the board was chosen (filled in)"
 PROBES = "Touch probes (filled in)"
 CAL = "Touch calibration (filled in)"  # v0.3.3; empty from the QR code and older firmware
+SENSOR_FOUND = "Sensor found (filled in)"  # v0.3.3 (hw/inventory); empty from the QR code and older firmware
 
 ANSWERS = ["works", "doesn't work", "not tried"]
 SENSOR_ANSWERS = ANSWERS + ["not fitted"]  # many boards come without the BME280
@@ -123,6 +124,10 @@ def check(body, ids=None):
     cal = answer(CAL)
     if cal is not None and not re.fullmatch(r"board|none|-?\d{1,5}(?:\.-?\d{1,5}){3}\.[01]", cal):
         problems.append(f"**{CAL}**: {quote(cal)} should be board, none or five numbers like 3800.300.200.3790.1. "
+                        f"Please don't change the filled-in values.")
+    found = answer(SENSOR_FOUND)
+    if found is not None and not re.fullmatch(r"none|bme280-7[67]", found):
+        problems.append(f"**{SENSOR_FOUND}**: {quote(found)} should be none, bme280-76 or bme280-77. "
                         f"Please don't change the filled-in values.")
     return True, problems
 

@@ -39,7 +39,7 @@ saved and the admin password; the CYD restarts and joins your WiFi. Its address 
 Nothing you type there leaves your computer except over the USB cable. If the page says the board
 doesn't answer, close other programs using the port and try again, or use the hotspot below.
 
-**Check the board (v0.3.2 or newer).** At the first start the CYD shows the board it detected and asks
+**Check the board (v0.3.2 or newer).** The start screen lists what the CYD found: board, screen answer, touch, sensor, light sensor, files and memory; anything missing is in amber. At the first start the CYD shows the board it detected and asks
 whether the number printed on the back matches. The letter at the end (R or C) may be missing: an R
 board's screen reacts to a fingernail or the back of a pen (resistive touch), a C board's screen needs a
 fingertip (capacitive touch).

@@ -18,7 +18,7 @@ const TOUCH_TYPES = [["resistive", "resistive (reacts to a fingernail)"], ["capa
                      ["unsure", "don't know"]];
 const TOUCH_TEXT = { resistive: "resistive", capacitive: "capacitive", unsure: "don't know" };
 
-// The automatic part, from /api/board (or Set up over USB's BOARD reply). Copies only these six.
+// The automatic part, from /api/board (or Set up over USB's BOARD reply). Copies only these seven.
 // cal: touch calibration in use ("board" = the board list's values, "none" = no resistive touch, "" = firmware
 // before v0.3.3); in the full link only, the QR link must stay short.
 function autoFromBoard(b) {
@@ -27,6 +27,7 @@ function autoFromBoard(b) {
     const tc = b.touch_cal;
     return {
         cal: !tc ? "" : tc.resistive ? String(tc.code || "") : "none",
+        sensor: String(b.sensor || ""),  // what hw/inventory found ("bme280-76", "none"); "" before v0.3.3
         fw: String(b.fw || ""),
         board: String(b.id || ""),
         ids: [b.rddid, b.rdid4, b.rdid4_indexed].map(x => String(x || "------")).join("-"),
@@ -48,7 +49,8 @@ function reportUrl(a, user) {
     user = user || {};
     const works = user.works || {};
     const text = k => (answersFor(k).find(([v]) => v === works[k]) || ["", ""])[1];
-    const head = `${qrUrl(a)}${a.cal ? `&cal=${enc(a.cal)}` : ""}&labels=board-report&back=${enc(String(user.back || ""))}` +
+    const head = `${qrUrl(a)}${a.cal ? `&cal=${enc(a.cal)}` : ""}${a.sensor ? `&sensor_found=${enc(a.sensor)}` : ""}` +
+                 `&labels=board-report&back=${enc(String(user.back || ""))}` +
                  `&touch_type=${enc(TOUCH_TEXT[user.touch_type] || "")}` +
                  WORKS.map(([k]) => `&works_${k}=${enc(text(k))}`).join("") + "&notes=";
     let notes = String(user.notes || "");

@@ -50,7 +50,7 @@ BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432
          "setting_unknown": False, "warn_mismatch": False, "readable": True, "rddid": "8181B3", "rdid4": "FFFFFF",
          "rdid4_indexed": "FFFFFF", "probes": {"i2c": -1, "xpt_own": -1, "xpt_shared": -1},
          "candidates": ["2432S028R-2USB"], "backlight_on": True, "touch_on": True, "sensors_on": True,
-         "touch_note": "", "fw": FW_VERSION,
+         "touch_note": "", "fw": FW_VERSION, "sensor": "bme280-76",
          # v0.3.3: a calibrated resistive screen (the Touch calibration card)
          "touch_cal": {"resistive": True, "calibrated": True, "code": "3815.287.214.3792.0",
                        "x_min": 3815, "x_max": 287, "y_min": 214, "y_max": 3792, "swap": False}}
