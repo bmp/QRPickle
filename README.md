@@ -81,7 +81,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | :--- | :--- | :--- |
 | **Dashboard** | Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups | the screens below |
 | **DX Cluster** | Live DX spots, filtered by band and mode, newest or farthest first (distance from the cluster's grid or zone for each spot) | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
-| **xOTA** | POTA and SOTA activators on air, filtered by band, mode and QRP; says how old the POTA list is | [POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet) |
+| **xOTA** | POTA and SOTA activators on air, filtered by band, mode and QRP; POTA newest or farthest first (from each park's position); says how old the POTA list is | [POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet) |
 | **HamAlert** | Spots matching your own triggers | [HamAlert](https://hamalert.org) (your account, telnet) |
 | **APRS** | Stations heard (list and radar), messages, your position beacon | [APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode) |
 | **Band Conditions** | 11 bands (160 m to 6 m) rated for day and night at your location, greyline, next sunrise/sunset, solar indicators explained ([how bands are rated](docs/BAND_RATING.md)) | [HAMQSL.com](https://www.hamqsl.com/solar.html) solar data, courtesy of N0NBH (every 3 hours, hourly in storms), or your own source |

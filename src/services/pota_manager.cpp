@@ -6,6 +6,10 @@
 #include "../core/mem_stats.h"
 #include "../hw/led_rgb.h"
 #include "pota_manager.h"
+#include "../config/config.h"
+#include "sun_calc.h"
+#include <math.h>
+#include "../core/geo.h"
 #include "../core/metadata.h" 
 #include <Arduino.h>
 #include <WiFiClientSecure.h>
@@ -165,8 +169,13 @@ namespace services {
 
             if (stream.find('[')) {
                 spot_count = 0;
-                char chunk[512]; 
+                char chunk[512];
 
+                float my_lat, my_lon;  // the station (Settings lat/lon, else the grid centre)
+                {
+                    const auto& c = config::get();
+                    sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
+                }
                 while (spot_count < 30) {
                     if (!read_next_json_object(stream, chunk, sizeof(chunk))) break;
 
@@ -192,6 +201,15 @@ namespace services {
                     }
                     
                     s.is_qrp = (strcasestr(s.comment, "QRP") != nullptr);
+
+                    // The park's position comes with every spot: an exact distance for SORT FAR.
+                    s.dist_km = -1;
+                    char lat_buf[16] = {0}, lon_buf[16] = {0};
+                    extract_json_value(chunk, "latitude", lat_buf, sizeof(lat_buf));
+                    extract_json_value(chunk, "longitude", lon_buf, sizeof(lon_buf));
+                    if (lat_buf[0] && lon_buf[0]) {
+                        s.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, (float)atof(lat_buf), (float)atof(lon_buf)));
+                    }
                     spots[spot_count++] = s;
                 }
                 dirty = true;

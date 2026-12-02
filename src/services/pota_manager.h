@@ -14,6 +14,7 @@ namespace services {
         char activator[16];
         char comment[64];
         bool is_qrp;
+        int16_t dist_km;  // from the station to the park (POTA's latitude/longitude), -1 = unknown
     };
 
     class PotaManager {

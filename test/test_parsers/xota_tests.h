@@ -15,3 +15,20 @@ inline void test_xota_row_text_columns() {
     services::xota_row_text("06:02", "US-11782", 14.074f, "FT8", "KC5JEC", small, sizeof(small));
     TEST_ASSERT_EQUAL_UINT32(9, strlen(small));  // never overflows
 }
+
+// SORT FAR on the POTA tab: the time column shows the distance (owner 2026-12-03), unit in the footer.
+inline void test_xota_dist_text() {
+    char out[8];
+    services::xota_dist_text(14210, 0, out, sizeof(out));  // km
+    TEST_ASSERT_EQUAL_STRING("14210", out);
+    services::xota_dist_text(14210, 1, out, sizeof(out));  // miles
+    TEST_ASSERT_EQUAL_STRING("8830", out);
+    services::xota_dist_text(-1, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING("--", out);
+    services::xota_dist_text(0, 0, out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING("0", out);
+    char line[48];
+    services::xota_dist_text(14210, 0, out, sizeof(out));
+    services::xota_row_text(out, "US-13278", 28.074f, "FT8", "W7JDB", line, sizeof(line));
+    TEST_ASSERT_EQUAL_STRING("14210 US-13278    28.074 FT8  W7JDB", line);  // fits the 5-character column
+}
