@@ -1,4 +1,5 @@
 #include "space_parse.h"
+#include "../core/geo.h"
 #include "../core/utf8_trim.h"
 #include <string.h>
 
@@ -97,11 +98,7 @@ namespace services {
             return best;
         }
 
-        const char* compass(uint16_t az) {
-            static const char* const DIRS[16] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-                                                 "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-            return DIRS[((az % 360) * 16 + 180) / 360 % 16];
-        }
+        const char* compass(uint16_t az) { return geo::compass16(az); }
 
     }  // namespace space
 }  // namespace services

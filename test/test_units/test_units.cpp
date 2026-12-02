@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 #include "../../src/core/units.h"
+#include "../../src/core/geo.h"
 
 using namespace units;
 
@@ -136,8 +137,36 @@ void test_utc_to_local() {
     TEST_ASSERT_FALSE(utc_to_local(0, 11, &t));  // no time yet
 }
 
+
+// core/geo.h: one compass table and one distance formula for every screen.
+void test_compass16_sectors() {
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(0));
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(11));
+    TEST_ASSERT_EQUAL_STRING("NNE", geo::compass16(12));
+    TEST_ASSERT_EQUAL_STRING("E", geo::compass16(100));  // the old (deg + 11) / 22 gave ESE
+    TEST_ASSERT_EQUAL_STRING("NNW", geo::compass16(341));  // 341-348 read past the old tables
+    TEST_ASSERT_EQUAL_STRING("NNW", geo::compass16(348));
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(349));
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(360));
+    TEST_ASSERT_EQUAL_STRING("W", geo::compass16(-90));
+    for (int d = -720; d <= 720; d++) TEST_ASSERT_NOT_NULL(geo::compass16(d));
+}
+
+void test_distance_and_bearing() {
+    // Bengaluru to London: 8,035 km, bearing 320.3 (NW); reference values from a double-precision haversine
+    TEST_ASSERT_FLOAT_WITHIN(10.0f, 8035.0f, geo::distance_km(12.97f, 77.59f, 51.51f, -0.13f));
+    TEST_ASSERT_INT_WITHIN(1, 320, geo::bearing_deg(12.97f, 77.59f, 51.51f, -0.13f));
+    TEST_ASSERT_EQUAL_STRING("NW", geo::compass16(geo::bearing_deg(12.97f, 77.59f, 51.51f, -0.13f)));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, geo::distance_km(10.0f, 20.0f, 10.0f, 20.0f));
+    TEST_ASSERT_FLOAT_WITHIN(5.0f, 20015.0f, geo::distance_km(0.0f, 0.0f, 0.0f, 180.0f));  // half the equator
+    TEST_ASSERT_EQUAL(90, geo::bearing_deg(0.0f, 0.0f, 0.0f, 10.0f));
+    TEST_ASSERT_EQUAL(0, geo::bearing_deg(0.0f, 0.0f, 10.0f, 0.0f));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_compass16_sectors);
+    RUN_TEST(test_distance_and_bearing);
     RUN_TEST(test_temperature);
     RUN_TEST(test_pressure);
     RUN_TEST(test_wind);

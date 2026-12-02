@@ -1,4 +1,5 @@
 #include "weather.h"
+#include "../../core/geo.h"
 #include "../fresh_text.h"
 #include "../layout.h"
 #include "../status_bar.h"
@@ -22,12 +23,7 @@ namespace ui {
     static lv_obj_t* tabview = nullptr;
     static lv_timer_t* wx_timer = nullptr;
 
-    void weather_update_data(); 
-
-    static const char* deg_to_cardinal(uint16_t deg) {
-        const char* directions[] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-        return directions[((deg + 11) % 360) / 22];
-    }
+    void weather_update_data();
 
     // Local time of a UTC time in the chosen clock ("06:14" / "6:14 AM").
     static void format_local_time(uint32_t utc_ts, char* buf, size_t sz) {
@@ -392,7 +388,7 @@ namespace ui {
 
             if (lbl_cur_wind) {
                 const size_t n = units::fmt_wind(buf, sizeof(buf), cfg.unit_wind, cur.wind_speed, 1);
-                snprintf(buf + n, sizeof(buf) - n, " %s", deg_to_cardinal(cur.wind_deg));
+                snprintf(buf + n, sizeof(buf) - n, " %s", geo::compass16(cur.wind_deg));
                 lv_label_set_text(lbl_cur_wind, buf);
             }
             if (lbl_cur_cloud) { snprintf(buf, sizeof(buf), "%d%%", cur.clouds); lv_label_set_text(lbl_cur_cloud, buf); }

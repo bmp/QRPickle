@@ -71,9 +71,7 @@ namespace services {
         static void parse_uncompressed_position(const char* call, const char* info);
         static void parse_incoming_message(const char* call, const char* info);
         static void update_or_add_station(const char* call, float lat, float lon, const char* table_char, const char* symbol_char, const char* cmt);
-        
-        static void calc_distance_bearing(float lat1, float lon1, float lat2, float lon2, float& out_dist, int& out_bearing);
-        static void get_cardinal(int bearing, char* out_str);
+
         static void convert_decimal_to_aprs(float lat, float lon, char* out_str, char& table, char& symbol);
     };
 

@@ -1,4 +1,5 @@
 #include "../../services/aprs_row_text.h"
+#include "../sort_order.h"
 #include "aprs_hub.h"
 #include "../layout.h"
 #include "../theme.h"
@@ -66,7 +67,7 @@ namespace ui {
 
     static void toggle_dist_sort_cb(lv_event_t* e) {
         sort_ascending = !sort_ascending;
-        lv_label_set_text(lv_obj_get_child(btn_hdr_dist, 0), sort_ascending ? "DIST [ASC]" : "DIST [DSC]");
+        lv_label_set_text(lv_obj_get_child(btn_hdr_dist, 0), sort_label(sort_ascending ? SortOrder::Nearest : SortOrder::Farthest));
         services::AprsManager::sort_stations(sort_ascending);
         force_ui_refresh = true; 
     }
@@ -305,7 +306,11 @@ namespace ui {
         lv_obj_align(btn_hdr_dist, LV_ALIGN_LEFT_MID, 142, 0);
         lv_obj_set_style_bg_color(btn_hdr_dist, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_hdr_dist, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_hdr_dist, 1, 0); lv_obj_set_style_radius(btn_hdr_dist, 3, 0); lv_obj_set_style_pad_all(btn_hdr_dist, 0, 0);
         lv_obj_add_event_cb(btn_hdr_dist, toggle_dist_sort_cb, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* lbl_hd = lv_label_create(btn_hdr_dist); lv_label_set_text(lbl_hd, "DIST [ASC]"); lv_obj_set_style_text_font(lbl_hd, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_hd, theme_color(COLOR_TEXT_MAIN), 0); lv_obj_center(lbl_hd);
+        lv_obj_t* lbl_hd = lv_label_create(btn_hdr_dist);
+        lv_label_set_text(lbl_hd, sort_label(sort_ascending ? SortOrder::Nearest : SortOrder::Farthest));
+        lv_obj_set_style_text_font(lbl_hd, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_hd, theme_color(COLOR_TEXT_MAIN), 0);
+        lv_obj_center(lbl_hd);
 
         lv_obj_t* hl4 = lv_label_create(head);
         lv_label_set_text(hl4, "BRG / AZM");

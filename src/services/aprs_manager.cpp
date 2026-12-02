@@ -7,6 +7,8 @@
 #include "net_connect.h"
 #include "../core/crashlog.h"
 #include "aprs_manager.h"
+#include "sun_calc.h"
+#include "../core/geo.h"
 #include "../config/config.h"
 #include <atomic>
 #include "../core/metadata.h" // Pulls dynamic version
@@ -148,26 +150,13 @@ namespace services {
         dirty = true;
     }
 
-    void AprsManager::calc_distance_bearing(float lat1, float lon1, float lat2, float lon2, float& out_dist, int& out_bearing) {
-        float R = 6371.0f;  
-        float dLat = (lat2 - lat1) * PI / 180.0f;
-        float dLon = (lon2 - lon1) * PI / 180.0f;
-        float rLat1 = lat1 * PI / 180.0f;
-        float rLat2 = lat2 * PI / 180.0f;
-
-        float a = sin(dLat/2) * sin(dLat/2) + cos(rLat1) * cos(rLat2) * sin(dLon/2) * sin(dLon/2);
-        float c = 2 * atan2(sqrt(a), sqrt(1-a));
-        out_dist = R * c;
-
-        float y = sin(dLon) * cos(rLat2);
-        float x = cos(rLat1) * sin(rLat2) - sin(rLat1) * cos(rLat2) * cos(dLon);
-        float brg = atan2(y, x) * 180.0f / PI;
-        out_bearing = ((int)brg + 360) % 360;
-    }
-
-    void AprsManager::get_cardinal(int bearing, char* out_str) {
-        const char* dirs[] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-        strcpy(out_str, dirs[((bearing + 11) % 360) / 22]);
+    // The station's position: lat/lon from Settings, or the centre of the grid square when only the grid
+    // was entered (sun_calc.h), as for satellites and band conditions. Used for distances, the APRS-IS
+    // range filter and the beacon (before v0.3.3 APRS used the raw lat/lon, i.e. the factory default
+    // position when only a grid had been entered).
+    static void station_position(float& lat, float& lon) {
+        const auto& c = config::get();
+        sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
     }
 
     void AprsManager::convert_decimal_to_aprs(float lat, float lon, char* out_str, char& table, char& symbol) {
@@ -199,9 +188,10 @@ namespace services {
     }
 
     void AprsManager::update_or_add_station(const char* call, float lat, float lon, const char* table_char, const char* symbol_char, const char* cmt) {
-        auto& cfg = config::get();
-        float dist; int brg;
-        calc_distance_bearing(cfg.lat, cfg.lon, lat, lon, dist, brg);
+        float my_lat, my_lon;
+        station_position(my_lat, my_lon);
+        const float dist = geo::distance_km(my_lat, my_lon, lat, lon);
+        const int brg = geo::bearing_deg(my_lat, my_lon, lat, lon);
 
         int target_idx = -1;
         for (size_t i = 0; i < station_count; i++) {
@@ -362,9 +352,10 @@ namespace services {
                         if (cfg.aprs_ssid == 0) snprintf(src_call, sizeof(src_call), "%s", cfg.callsign);
                         else snprintf(src_call, sizeof(src_call), "%s-%d", cfg.callsign, cfg.aprs_ssid);
 
-                        // DYNAMIC VERSION INSERTION
+                        float my_lat, my_lon;
+                        station_position(my_lat, my_lon);
                         snprintf(login, sizeof(login), "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s\r\n",
-                                 src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, cfg.lat, cfg.lon, cfg.callsign);
+                                 src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, my_lat, my_lon, cfg.callsign);
 
                         crashlog::mark(crashlog::SLOT_APRS, 3);
                         client.print(login);
@@ -382,7 +373,9 @@ namespace services {
                     char coord_str[24];
                     char table_c;
                     char symbol_c;
-                    convert_decimal_to_aprs(cfg.lat, cfg.lon, coord_str, table_c, symbol_c);
+                    float my_lat, my_lon;
+                    station_position(my_lat, my_lon);
+                    convert_decimal_to_aprs(my_lat, my_lon, coord_str, table_c, symbol_c);
 
                     char dynamic_cmt[70];
                     get_current_payload(dynamic_cmt, sizeof(dynamic_cmt));

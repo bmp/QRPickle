@@ -100,6 +100,21 @@ Plan: docs/private/plans/2026-11-07-v0.3.0-core3-port.md (branch `release/v0.3.0
 - [ ] **Setup over USB, owner check (needs the port picker):** from the Set up over USB page in Chrome: change units on an installed board, then a WiFi change (restart and join); on Linux after `stty -F /dev/ttyUSB0 115200`.
 
 ## v0.3.3 (owner 2026-11-30, widened 2026-12-02): board reports, touch calibration, spots and alerts
+**RESUME HERE (2026-12-03, branch `release/v0.3.3`, local; the owner is away, CYD over WiFi only at 192.168.0.4).** Owner permissions 2026-12-03: flash the CYD over WiFi as needed (end on a normal build), the DX login commands and HamAlert `set/json`, regenerate the icon fonts, reviewer subagents for adversarial reviews; own approximate CQ/ITU zone-centre table; nothing pushed. Mockups approved 2026-12-03 (corrected against UI_GUIDE). Order, each with tests first, docs, screenshots + tour GIF, one commit:
+1. [done when committed] `core/geo.h` (one compass table, distance, bearing; fixes the 341-348 deg out-of-table read and the /22 rounding in Weather and APRS), APRS uses `sun::station_location` (distances, filter, beacon: grid-only users got the factory position), APRS sort `SORT: NEAR/FAR` via `ui/sort_order.h`.
+2. Calibration screen texts built from its timeout constants.
+3. `core/zones.h`: approximate CQ (40) and ITU (75) zone centres, host tests.
+4. DX: server type from the greeting (DXSpider / CC "CCC >" / AR "arc6>"), its location command at login, location field parsing, NEW/FAR with `SORT:` button, "no locations" status; shared sort module for all lists.
+5. POTA NEW/FAR (`latitude`/`longitude` from the spot), short `NEW/FAR` button.
+6. HamAlert `set/json`: parse, header bar with `SORT:`, distance from `cq`/country (confirm fields on a real spot).
+7. APRS watch list: setting (config_json), buddy filter, pinned rows with `*`, status line, LED green triple blink (LEDColours.md).
+8. Weather NEARBY tab (OPENWEATHER renamed ONLINE): APRS weather reports, sea-level pressure, privacy in screenshots.
+9. Thunderstorm: `LV_SYMBOL_CHARGE` in the icons font (build_fonts.sh), status-bar icon (tap: silence + open Weather), Weather footer, LED amber blink every 5 s.
+10. Band Conditions VHF tab: HAMQSL `calculatedvhfconditions`, coverage for the station's location or a note.
+11. Doppler in the satellite pass details.
+12. mDNS `qrpickle.local`; factory reset by holding BOOT.
+13. Adversarial review (reviewer subagents + /code-review) of everything since `0e9cef5`; fix; final WiFi device run; RELEASING step 1b checklist.
+
 The website and GitHub's report form update when this merges to `main`; the CYD's board table and web console files need the release. Owner 2026-12-02: the release no longer waits for #30 or more reports (open report items carry over); the "spots and alerts" features below join it (ideas from other CYD dashboards: HenrysCat, Matt-Housley, HB9IIU, SP3KON). None of them adds a download.
 - [x] **Board ESP32-2432S032R reported working (#30):** picture, colours, touch, backlight and LED; its screen answers 00 00 00, so it is chosen by hand.
 - [x] **Report form: one required answer per item (2026-11-30):** touch type, then picture, colours, right way up, touch, backlight, LED and sensor (works, doesn't work, not tried), in GitHub's form, the web console and Set up over USB; the report button stays off until all are answered (`board_mock_test.mjs` 33/33, `site_board_test.mjs` 14/14).
