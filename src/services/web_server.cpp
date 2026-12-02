@@ -245,6 +245,8 @@ void web_server_init() {
         JsonObject links = doc["links"].to<JsonObject>();  // background connections (diagnostics)
         links["aprs"] = services::AprsManager::is_connected();
         links["hamalert"] = services::HamAlertManager::is_connected();
+        links["hamalert_json"] = services::HamAlertManager::json_spots();  // JSON spots read since boot
+        links["hamalert_json_rejected"] = services::HamAlertManager::json_rejected();  // not understood
         links["dx"] = (int)services::DxManager::get_status();  // 0 off .. 4 connected  // esp_reset_reason_t: 1 power-on, 3 software, 4 panic
         {
             JsonObject board = doc["board"].to<JsonObject>();  // for reports and tests (no secrets)

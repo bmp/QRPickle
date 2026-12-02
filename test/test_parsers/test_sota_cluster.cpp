@@ -6,6 +6,8 @@
 #include "sun_tests.h"
 #include "band_tests.h"
 #include "hamalert_tests.h"
+#include "hamalert_json_tests.h"
+#include "json_field_tests.h"
 #include "space_tests.h"
 #include "logo_tests.h"
 #include "dx_tests.h"
@@ -144,6 +146,11 @@ int main(int, char**) {
     RUN_TEST(test_band_model_parts);
     RUN_TEST(test_band_groups_show_best_band);
     RUN_TEST(test_hamalert_split_spot);
+    RUN_TEST(test_json_field_reads_strings_numbers_and_null);
+    RUN_TEST(test_json_field_escapes_and_limits);
+    RUN_TEST(test_hamalert_json_sota_spot);
+    RUN_TEST(test_hamalert_json_dx_and_pota);
+    RUN_TEST(test_hamalert_json_rejects_junk);
     RUN_TEST(test_version_parse_edge_cases);
     RUN_TEST(test_space_parse_sat);
     RUN_TEST(test_space_parse_event);

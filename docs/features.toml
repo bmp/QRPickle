@@ -27,7 +27,7 @@ home = "activators on air, filtered by band, mode and QRP, with the age of the l
 
 [[screen]]
 name = "HamAlert"
-shows = "Spots matching your own triggers"
+shows = "Spots matching your own triggers, newest or farthest first (distance estimated from the CQ zone)"
 data = "[HamAlert](https://hamalert.org) (your account, telnet)"
 home_name = "HamAlert"
 home = "spots matching your own triggers."

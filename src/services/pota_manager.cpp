@@ -6,6 +6,7 @@
 #include "../core/mem_stats.h"
 #include "../hw/led_rgb.h"
 #include "pota_manager.h"
+#include "../core/json_field.h"
 #include "../config/config.h"
 #include "sun_calc.h"
 #include <math.h>
@@ -39,27 +40,13 @@ namespace services {
         strncpy(out_mode, "OTHER", max_len);
     }
 
+    // One field of a spot object (core/json_field.h, shared with HamAlert); comments are cut to the field
+    // on a whole UTF-8 letter. A missing or null field gives "" (the old reader copied "null").
     static void extract_json_value(const char* json, const char* key, char* out, size_t max_len) {
-        out[0] = '\0';
-        char search[64];
-        snprintf(search, sizeof(search), "\"%s\"", key);
-        const char* ptr = strstr(json, search);
-        if (!ptr) return;
-        
-        ptr += strlen(search);
-        while (*ptr && (*ptr == ' ' || *ptr == ':' || *ptr == '"')) ptr++;
-        
-        size_t idx = 0;
-        while (*ptr && *ptr != '"' && *ptr != ',' && *ptr != '}' && idx < max_len - 1) {
-            out[idx++] = *ptr++;
-        }
-        out[idx] = '\0';
-        utf8_trim_partial(out);  // park comments are cut to the field
-        out[idx] = '\0';
-
-        while (idx > 0 && (out[idx - 1] == ' ' || out[idx - 1] == '\r' || out[idx - 1] == '\n')) {
-            out[--idx] = '\0';
-        }
+        json_field::get(json, key, out, max_len);
+        utf8_trim_partial(out);
+        size_t idx = strlen(out);
+        while (idx > 0 && (out[idx - 1] == ' ' || out[idx - 1] == '\r' || out[idx - 1] == '\n')) out[--idx] = '\0';
     }
 
     static bool read_next_json_object(Stream& stream, char* buffer, size_t max_len) {
