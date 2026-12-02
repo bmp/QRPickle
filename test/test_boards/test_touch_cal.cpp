@@ -128,6 +128,18 @@ static void test_tcal_apply_hits_the_targets() {
     }
 }
 
+static void test_tcal_raw_for_inverts_apply() {
+    using namespace tcal_test;
+    const TouchCal cals[] = {{300, 3800, 200, 3800, false}, {250, 3900, 3850, 180, true}};
+    for (const TouchCal& c : cals) {
+        const Point r = raw_for(c, 160, 120, 320, 240);
+        int px, py;
+        apply(c, r.x, r.y, 320, 240, &px, &py);
+        assert_near(160, px, 1);
+        assert_near(120, py, 1);
+    }
+}
+
 static void test_tcal_text_round_trip() {
     using namespace tcal_test;
     const TouchCal c{3800, 300, 200, 3790, true};
@@ -174,6 +186,7 @@ void run_touch_cal_tests() {
     RUN_TEST(test_tcal_solve_refuses_taps_on_one_spot);
     RUN_TEST(test_tcal_solve_refuses_one_wild_tap);
     RUN_TEST(test_tcal_apply_hits_the_targets);
+    RUN_TEST(test_tcal_raw_for_inverts_apply);
     RUN_TEST(test_tcal_text_round_trip);
     RUN_TEST(test_tcal_parse_refuses_other_board_and_junk);
     RUN_TEST(test_tcal_report_code);

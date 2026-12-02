@@ -45,6 +45,17 @@ SHOTS = {
     "network_scan": (2, [(245, 200)], 10),
     "settings_keyboard": (3, [(130, 72)], 3),
     "splash": (None, [], 0),
+    # Touch calibration (v0.3.3): opened by its own debug calls (CALLS), not by taps; the screenshot build
+    # opens the check step with sample taps, as real taps on the crosses can't be simulated.
+    "touch_cal_cross": (None, [], 2),
+    "touch_cal_check": (None, [], 2),
+    "settings_touch": (None, [], 2),
+}
+# Shots opened by debug calls after the theme is set (dashboard first, so Settings starts fresh).
+CALLS = {
+    "touch_cal_cross": ["/api/debug/touch_cal?step=cross"],
+    "touch_cal_check": ["/api/debug/touch_cal?step=check"],
+    "settings_touch": ["/api/debug/screen?page=3", "/api/debug/settings_touch"],
 }
 CLOSE_MENU = (310, 14)  # the menu's X
 # Pages whose tab (or state) the shots change: reset afterwards so later captures start clean.
@@ -223,6 +234,15 @@ def main():
                 try:
                     if s == "splash":
                         px = capture_splash(dev, t)
+                    elif s in CALLS:
+                        dev.call(f"/api/debug/screen?page=0&theme={t}", "POST")
+                        time.sleep(a.settle)
+                        for url in CALLS[s]:
+                            dev.call(url, "POST")
+                            time.sleep(settle)
+                        px = capture(dev)
+                        dev.call("/api/debug/screen?page=0", "POST")  # leave calibration / Settings
+                        time.sleep(1)
                     else:
                         dev.call(f"/api/debug/screen?page={page}&theme={t}", "POST")
                         time.sleep(a.settle)

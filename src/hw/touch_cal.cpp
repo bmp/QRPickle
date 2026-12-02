@@ -81,6 +81,12 @@ namespace hw {
             *py = sy ? (int)(((long)ry - cal.y_min) * h / sy) : 0;
         }
 
+        Point raw_for(const TouchCal& cal, int px, int py, int w, int h) {
+            const int rx = cal.x_min + (int)((long)(cal.x_max - cal.x_min) * px / w);
+            const int ry = cal.y_min + (int)((long)(cal.y_max - cal.y_min) * py / h);
+            return cal.swap ? Point{(int16_t)ry, (int16_t)rx} : Point{(int16_t)rx, (int16_t)ry};
+        }
+
         size_t format(const char* board_id, const TouchCal& cal, char* buf, size_t len) {
             const int n = snprintf(buf, len, "%s %d %d %d %d %d", board_id, cal.x_min, cal.x_max, cal.y_min,
                                    cal.y_max, cal.swap ? 1 : 0);

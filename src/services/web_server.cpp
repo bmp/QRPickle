@@ -530,6 +530,18 @@ void web_server_init() {
         request->send(200, "application/json", "{\"status\":\"rebooting into the splash\"}");
         flag_debug_splash = true;  // restart from the main loop after the response went out
     });
+    // Touch calibration screen (step=cross|check) and Settings scrolled to the Touch row.
+    server.on("/api/debug/touch_cal", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const bool check = request->hasParam("step") && request->getParam("step")->value() == "check";
+        screen_tools::request_touch_cal(check);
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    server.on("/api/debug/settings_touch", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        screen_tools::request_settings_touch();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     server.on("/api/debug/band", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : -1;

@@ -13,7 +13,7 @@ OUT = os.path.join(ROOT, "docs", "pics", "qrpickle-tour.gif")
 # The tour, in order (file names without .png); each shows for 2 seconds.
 ORDER = ["dashboard", "menu", "band-conditions", "band-solar", "satellites", "satellites-pass",
          "dx-cluster", "pota", "sota", "aprs-radar", "aprs-traffic", "hamalert", "weather-local",
-         "openweather", "forecast", "cloud-ota", "settings"]
+         "openweather", "forecast", "cloud-ota", "settings", "touch-cal-check"]
 
 
 def main():

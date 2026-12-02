@@ -38,6 +38,8 @@ namespace hw {
 
         // Raw reading -> panel pixels (not clamped; the caller clamps to the panel).
         void apply(const TouchCal& cal, int rx, int ry, int w, int h, int* px, int* py);
+        // The other way: the raw reading a press at panel pixel px, py gives (screenshot build, tests).
+        Point raw_for(const TouchCal& cal, int px, int py, int w, int h);
 
         // NVS text "<board id> <x_min> <x_max> <y_min> <y_max> <0|1>"; returns chars written, 0 if it
         // doesn't fit. parse() fails for another board's id or anything malformed.

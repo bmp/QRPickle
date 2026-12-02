@@ -10,4 +10,8 @@ namespace ui {
     void touch_cal_open(LocalPage back, bool first_start = false, void (*done)() = nullptr);
     // Builds the page; ui_navigate_local(PAGE_TOUCH_CAL) calls it.
     void draw_touch_cal_page(lv_obj_t* parent);
+#ifdef QRP_SCREEN_TOOLS
+    // Screenshot build: open at the crosses, or at the check step with sample taps (no timeouts).
+    void touch_cal_debug(bool check_step);
+#endif
 }  // namespace ui

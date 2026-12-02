@@ -52,6 +52,7 @@ namespace ui {
             bool first_start = false;
             void (*done)() = nullptr;
             bool leaving = false;
+            bool hold = false;  // screenshot build: no timeouts while the tool captures
         };
         State st;
 
@@ -111,7 +112,10 @@ namespace ui {
             lv_obj_set_hidden(st.circle, true);
             lv_obj_set_hidden(st.buttons, true);
             lv_obj_set_hidden(st.result, why == nullptr);
-            if (why) lv_label_set_text(st.result, why);
+            if (why) {
+                lv_label_set_text(st.result, why);
+                lv_obj_set_style_text_color(st.result, theme_color(COLOR_STATUS_WARN), 0);
+            }
             lv_label_set_text(st.hint, "Tap the centre of the cross with a stylus\nor fingernail");
             lv_label_set_text(st.note, "No touch for 30 s: cancelled, nothing changes");
             show_cross();
@@ -162,6 +166,7 @@ namespace ui {
                 char buf[48];
                 snprintf(buf, sizeof(buf), off <= kGoodPx ? "Off by %d px - good" : "Off by %d px - try Redo", off);
                 lv_label_set_text(st.result, buf);
+                lv_obj_set_style_text_color(st.result, theme_color(off <= kGoodPx ? COLOR_STATUS_OK : COLOR_STATUS_WARN), 0);
                 lv_obj_set_hidden(st.result, false);
                 lv_obj_set_hidden(st.buttons, false);
                 st.step = CHOOSE;
@@ -171,7 +176,7 @@ namespace ui {
         }
 
         void tick(lv_timer_t*) {
-            if (st.leaving) return;
+            if (st.leaving || st.hold) return;
             const uint32_t now = millis();
             if (st.step == CHOOSE) {
                 // LVGL sees the presses now: its own inactivity clock.
@@ -286,10 +291,10 @@ namespace ui {
         st.result = make_label(st.scr, &font_atkinson_14, theme_color(COLOR_STATUS_WARN));
         lv_obj_set_width(st.result, SCREEN_W - 60);
         lv_label_set_long_mode(st.result, LV_LABEL_LONG_WRAP);
-        lv_obj_align(st.result, LV_ALIGN_CENTER, 0, 30);
+        lv_obj_align(st.result, LV_ALIGN_CENTER, 0, 26);
         lv_obj_set_hidden(st.result, true);
         st.note = make_label(st.scr, &font_atkinson_10, theme_color(COLOR_TEXT_MUTED));
-        lv_obj_align(st.note, LV_ALIGN_BOTTOM_MID, 0, -34);
+        lv_obj_align(st.note, LV_ALIGN_BOTTOM_MID, 0, -6);
 
         st.cross_h = make_bar(st.scr, 21, 1);
         st.cross_v = make_bar(st.scr, 1, 21);
@@ -306,7 +311,7 @@ namespace ui {
         st.buttons = lv_obj_create(st.scr);
         lv_obj_remove_style_all(st.buttons);
         lv_obj_set_size(st.buttons, SCREEN_W - 40, 34);
-        lv_obj_align(st.buttons, LV_ALIGN_BOTTOM_MID, 0, -54);
+        lv_obj_align(st.buttons, LV_ALIGN_BOTTOM_MID, 0, -24);
         lv_obj_set_flex_flow(st.buttons, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(st.buttons, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         make_button(st.buttons, "Save", true, on_save);
@@ -325,10 +330,28 @@ namespace ui {
                 touch_set_capture(false);
                 st.scr = st.cross_h = st.cross_v = st.circle = st.title = st.hint = st.note = st.result = st.buttons =
                     nullptr;
+                st.hold = false;
             },
             LV_EVENT_DELETE, nullptr);
 
         restart(nullptr);
         st.timer = lv_timer_create(tick, 20, nullptr);
     }
+
+#ifdef QRP_SCREEN_TOOLS
+    void touch_cal_debug(bool check_step) {
+        touch_cal_open(PAGE_DASHBOARD);
+        st.hold = true;
+        if (!check_step) return;
+        // Taps exactly on the crosses under the values in use, then a check tap 3 px right of the circle.
+        const hw::BoardDef& b = hw::board::active();
+        const hw::tcal::TouchCal c = touch_active_cal();
+        for (int i = 0; i < 4; i++) {
+            const hw::tcal::Point r = hw::tcal::raw_for(c, st.target[i].x, st.target[i].y, b.width, b.height);
+            on_tap(r.x, r.y);
+        }
+        const hw::tcal::Point r = hw::tcal::raw_for(c, b.ui_x + SCREEN_W / 2 + 3, b.ui_y + SCREEN_H / 2, b.width, b.height);
+        on_tap(r.x, r.y);
+    }
+#endif
 }  // namespace ui

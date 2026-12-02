@@ -369,6 +369,14 @@ namespace ui {
     static void exit_clicked(lv_event_t*) { if (callbacks.on_exit) callbacks.on_exit(); }
     static void reboot_clicked(lv_event_t*) { if (callbacks.on_reboot) callbacks.on_reboot(); }
 
+    static lv_obj_t* touch_row = nullptr;  // the Touch row (screenshot build scrolls to it)
+
+#ifdef QRP_SCREEN_TOOLS
+    void settings_debug_show_touch() {
+        if (scr && touch_row) lv_obj_scroll_to_view(touch_row, LV_ANIM_OFF);
+    }
+#endif
+
     static lv_obj_t* make_label(lv_obj_t* parent, const char* text) {
         lv_obj_t* l = lv_label_create(parent);
         lv_label_set_text(l, text);
@@ -545,6 +553,7 @@ namespace ui {
         // Touch calibration (resistive boards); opens its own full screen and comes back here.
         {
             lv_obj_t* row = lv_obj_create(form);
+            touch_row = row;
             lv_obj_set_size(row, 250, 44);
             lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
             lv_obj_set_style_border_width(row, 0, 0);
@@ -663,6 +672,7 @@ namespace ui {
 
             scr = nullptr;
             form = nullptr;
+            touch_row = nullptr;
             btn_minus = nullptr;
             btn_plus = nullptr;
             btn_timeout_minus = nullptr;

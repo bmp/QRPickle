@@ -14,4 +14,9 @@ namespace ui {
     // Safe teardown routine to clean settings allocations from memory
     void settings_destroy();
 
+#ifdef QRP_SCREEN_TOOLS
+    // Screenshot build: scroll the open Settings form to the Touch row.
+    void settings_debug_show_touch();
+#endif
+
 }  // namespace ui
