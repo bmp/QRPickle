@@ -154,6 +154,7 @@ int main(int, char**) {
     RUN_TEST(test_aprs_weather_report);
     RUN_TEST(test_wx_nearby_header_and_rows);
     RUN_TEST(test_storm_now_soon_none);
+    RUN_TEST(test_space_doppler);
     RUN_TEST(test_aprs_watch_matching);
     RUN_TEST(test_aprs_watch_buddy_filter);
     RUN_TEST(test_aprs_list_order);

@@ -129,5 +129,16 @@ namespace services {
         // "NW" for an azimuth in degrees (16-point compass).
         const char* compass(uint16_t az);
 
+        // Doppler on a downlink (owner 2026-12-03): range rate in km/s (negative while the satellite comes
+        // closer) to the shift in Hz (positive = tune higher).
+        int32_t doppler_hz(uint32_t f_hz, float range_rate_km_s);
+        // "Doppler +9.2 kHz at rise, -9.2 kHz at set\nTune 437.494 (17:13), 437.485 (17:18),\n     437.476 (17:22)" (its own
+        // line break: LVGL would wrap inside a number, at the ".")
+        // from the range rates at rise, highest point and set and their local times.
+        void doppler_text(uint32_t f_hz, const float rr[3], const char* t_aos, const char* t_tca, const char* t_los,
+                          char* out, size_t len);
+        // During the pass: "Now 437.491 MHz (+6.1 kHz)".
+        void doppler_now_text(uint32_t f_hz, float range_rate_km_s, char* out, size_t len);
+
     }  // namespace space
 }  // namespace services

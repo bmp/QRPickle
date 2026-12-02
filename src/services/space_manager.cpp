@@ -488,6 +488,30 @@ namespace services {
         return start_fetch();
     }
 
+    bool SpaceManager::range_rates(const space::Sat& sat, const uint32_t* t, size_t n, float* out) {
+        const auto& c = config::get();
+        float lat, lon;
+        sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+        Sgp4* sgp = new Sgp4();
+        if (!sgp) return false;
+        char name[16], l1[70], l2[70];
+        strlcpy(name, sat.name, sizeof(name));
+        strlcpy(l1, sat.tle1, sizeof(l1));
+        strlcpy(l2, sat.tle2, sizeof(l2));
+        bool ok = sgp->init(name, l1, l2);
+        if (ok) {
+            sgp->site(lat, lon, 0);
+            for (size_t i = 0; i < n; i++) {  // the change in distance over 4 s
+                sgp->findsat((unsigned long)(t[i] - 2));
+                const double d1 = sgp->satDist;
+                sgp->findsat((unsigned long)(t[i] + 2));
+                out[i] = (float)((sgp->satDist - d1) / 4.0);
+            }
+        }
+        delete sgp;
+        return ok;
+    }
+
     bool SpaceManager::load_sat(uint8_t sat_index, Sat& out) {
         if (sat_index >= MAX_SATS || fetching) return false;
         char* buf = static_cast<char*>(malloc(OBJ_BUF));

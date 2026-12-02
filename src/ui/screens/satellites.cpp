@@ -216,6 +216,25 @@ namespace ui {
                     }
                 }
                 if (!sat.tx_count) n += snprintf(buf + n, 900 - n, "\nNo frequencies listed.");
+                // Doppler on the first downlink (owner 2026-12-03): what to tune at rise, overhead and set, and
+                // during the pass now (the page rebuilds this every 10 s then).
+                for (int i = 0; i < sat.tx_count && n < 700; i++) {
+                    if (!sat.tx[i].down_hz) continue;
+                    const uint32_t when[4] = {p.aos, p.tca, p.los, (uint32_t)time(nullptr)};
+                    const bool now_in = when[3] >= p.aos && when[3] < p.los;
+                    float rr[4];
+                    if (SpaceManager::range_rates(sat, when, now_in ? 4 : 3, rr)) {
+                        char t_aos[12], line[128];
+                        band_local_hhmm(t_aos, sizeof(t_aos), p.aos);
+                        space::doppler_text(sat.tx[i].down_hz, rr, t_aos, tca, los, line, sizeof(line));
+                        n += snprintf(buf + n, 900 - n, "\n%s", line);
+                        if (now_in) {
+                            space::doppler_now_text(sat.tx[i].down_hz, rr[3], line, sizeof(line));
+                            n += snprintf(buf + n, 900 - n, "\n%s", line);
+                        }
+                    }
+                    break;
+                }
             } else {
                 n += snprintf(buf + n, 900 - n, "\nFrequencies: the feed is being updated.");
             }
@@ -362,6 +381,21 @@ namespace ui {
             draw_footer();
         }
 
+        // During the pass shown in detail, its "Now" Doppler line moves: rebuild every 10 s, keeping the scroll.
+        void refresh_detail_doppler() {
+            static uint32_t built = 0;
+            if (active_tab != TAB_PASSES || s.detail < 0 || millis() - built < 10000) return;
+            if (!SpaceManager::lock(0)) return;
+            const space::Pass p = SpaceManager::passes()[s.detail];
+            SpaceManager::unlock();
+            const uint32_t now = (uint32_t)time(nullptr);
+            if (now < p.aos || now >= p.los) return;
+            built = millis();
+            const int32_t y = lv_obj_get_scroll_y(s.body);
+            show_detail(s.detail);
+            lv_obj_scroll_to_y(s.body, y, LV_ANIM_OFF);
+        }
+
         void show_tab(Tab t) {
             active_tab = t;
             s.detail = -1;
@@ -432,7 +466,12 @@ namespace ui {
         });
 
         show_tab(active_tab);
-        s.timer = lv_timer_create([](lv_timer_t*) { refresh(false); }, 2000, nullptr);
+        s.timer = lv_timer_create(
+            [](lv_timer_t*) {
+                refresh(false);
+                refresh_detail_doppler();
+            },
+            2000, nullptr);
         lv_obj_add_event_cb(
             s.root,
             [](lv_event_t*) {

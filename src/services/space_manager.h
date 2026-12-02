@@ -41,6 +41,10 @@ namespace services {
         // The full record (frequencies, TLE) of satellite i from the cached feed. Reads LittleFS
         // (~13 KB scanned): call on a user action, not every frame. Don't hold lock() while calling.
         static bool load_sat(uint8_t sat_index, space::Sat& out);
+
+        // Range rate (km/s, negative while coming closer) of `sat` from the station at each UTC time in t,
+        // for Doppler (owner 2026-12-03). SGP4 on the caller's task, a few ms; false if the orbit doesn't load.
+        static bool range_rates(const space::Sat& sat, const uint32_t* t, size_t n, float* out);
     };
 
 }  // namespace services
