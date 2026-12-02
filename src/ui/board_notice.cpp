@@ -1,4 +1,7 @@
 #include "board_notice.h"
+#include "ui.h"
+#include "screens/touch_cal.h"
+#include "../hw/touch.h"
 #include "theme.h"
 #include "fonts.h"
 #include "../hw/board.h"
@@ -105,9 +108,31 @@ namespace ui {
                 return done;
             }
 
+            // First start of an untested resistive board: offer touch calibration once (v0.3.3 mockup E),
+            // before the untested-board notice. Remembered on its own: the notice comes once per version.
+            bool offer_calibration() {
+                if (!touch_resistive() || touch_calibrated()) return false;
+                Preferences p;
+                p.begin(NS, false);
+                const bool offered = p.getBool("cal_offered", false);
+                if (!offered) p.putBool("cal_offered", true);
+                p.end();
+                return !offered;
+            }
+
+            void show_untested_box();
+
             // ---- mockup 3: untested board ----
             void show_untested() {
                 if (!untested() || noted()) return;
+                if (offer_calibration()) {
+                    touch_cal_open(ui_active_page(), true, [] { show_untested_box(); });
+                    return;
+                }
+                show_untested_box();
+            }
+
+            void show_untested_box() {
                 mark_noted();
                 char text[200];
                 const bool touch = hw::board::selection().touch_on;

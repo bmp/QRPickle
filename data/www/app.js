@@ -406,6 +406,48 @@ function renderBoard() {
     const note = document.getElementById("board-note");
     note.innerHTML = html;
     note.classList.toggle("hidden", !html);
+    renderTouchCal(b.touch_cal);
+}
+
+// Touch calibration (resistive boards only): the values in use and the two actions.
+function renderTouchCal(tc) {
+    const card = document.getElementById("board-touch");
+    card.classList.toggle("hidden", !(tc && tc.resistive));
+    if (!tc || !tc.resistive) return;
+    const swap = tc.swap ? ", axes exchanged" : "";
+    document.getElementById("board-touch-val").innerText =
+        `x ${tc.x_min}…${tc.x_max}   y ${tc.y_min}…${tc.y_max}${swap}   (${tc.calibrated ? "calibrated" : "board values"})`;
+    document.getElementById("board-touch-reset-btn").disabled = !tc.calibrated;
+}
+
+async function touchPost(path, okText) {
+    const msg = document.getElementById("board-touch-msg");
+    try {
+        const res = await fetch(path, { method: "POST" });
+        msg.innerText = res.ok ? okText : res.status === 409 ? "This board's touch doesn't need calibrating."
+                                                           : `The CYD refused (HTTP ${res.status}).`;
+    } catch (e) {
+        msg.innerText = "The CYD didn't answer.";
+    }
+}
+
+async function touchCalibrate() {
+    const before = JSON.stringify(boardInfo && boardInfo.touch_cal);
+    await touchPost("/api/touch/calibrate", "The calibration screen is open on the CYD.");
+    // Show the new values once they are saved there (the screen gives up after 30 s without a touch).
+    for (let i = 0; i < 24; i++) {
+        await new Promise(r => setTimeout(r, 5000));
+        await fetchBoard();
+        if (JSON.stringify(boardInfo && boardInfo.touch_cal) !== before) {
+            document.getElementById("board-touch-msg").innerText = "Saved on the CYD.";
+            return;
+        }
+    }
+}
+
+async function touchReset() {
+    await touchPost("/api/touch/reset", "Back to the board's values.");
+    setTimeout(fetchBoard, 500);
 }
 
 async function postBoard(value) {
@@ -447,6 +489,7 @@ function toggleBoardReport(show) {
     const rows = [["Firmware", a.fw], ["Board QRPickle used", boardInfo.name || a.board], ["How it was found", BOARD_DECISIONS[a.decision] || a.decision],
                   ["Screen ID answers", a.ids],
                   ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
+    if (a.cal) rows.push(["Touch calibration", a.cal === "board" ? "board values" : a.cal === "none" ? "not needed" : a.cal]);
     document.getElementById("board-report-auto").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
     const box = document.getElementById("board-works");
     if (!box.querySelector("select")) {

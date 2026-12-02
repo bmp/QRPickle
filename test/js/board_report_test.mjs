@@ -90,6 +90,15 @@ for (const link of [reportUrl(autoFromBoard(status.board), { back: "", works: {}
 }
 // autoFromBoard copies only the board facts it knows, never other keys
 assert.deepEqual(Object.keys(autoFromBoard({ ...board, ssid: "x", password: "y" })).sort(),
-                 ["board", "decision", "fw", "ids", "touch"]);
+                 ["board", "cal", "decision", "fw", "ids", "touch"]);
+
+// ---- touch calibration (v0.3.3): in the full link, never in the QR link (it must stay <= 170 chars) ----
+const calibrated = autoFromBoard({ ...board, touch_cal: { resistive: true, calibrated: true, code: "3800.300.200.3790.1" } });
+assert.equal(calibrated.cal, "3800.300.200.3790.1");
+assert.equal(new URL(reportUrl(calibrated, { works: {} })).searchParams.get("cal"), "3800.300.200.3790.1");
+assert.ok(!qrUrl(calibrated).includes("cal="));
+assert.equal(autoFromBoard({ ...board, touch_cal: { resistive: false } }).cal, "none");  // capacitive or no touch
+assert.equal(autoFromBoard(board).cal, "");  // firmware before v0.3.3
+assert.equal(new URL(reportUrl(autoFromBoard(board), { works: {} })).searchParams.has("cal"), false);
 
 console.log("board_report_test: all passed");

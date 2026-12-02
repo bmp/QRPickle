@@ -68,6 +68,7 @@ namespace config {
         FIELD("ham_pass",   STR,  hamalert_password),
         FIELD("admin_pw",   STR,  admin_password),
         FIELD("board",      STR,  board),
+        FIELD("tcal",       STR,  touch_cal),
     };
     #undef FIELD
     #undef FIELD_STR_AT
@@ -170,8 +171,9 @@ namespace config {
         // Settings from before v0.3.2 have no board key: the board selection keeps v0.3.1's screen.
         upgrade = has_settings && !p.isKey("board");
         for (const Field& f : FIELDS) {
-            // The admin password and the board can be set before any other setting (USB setup).
-            bool standalone = strcmp(f.key, "admin_pw") == 0 || strcmp(f.key, "board") == 0;
+            // The admin password, the board and its touch calibration can be set before any other
+            // setting (USB setup; calibration on the first start of an untested board).
+            bool standalone = strcmp(f.key, "admin_pw") == 0 || strcmp(f.key, "board") == 0 || strcmp(f.key, "tcal") == 0;
             if ((has_settings || standalone) && p.isKey(f.key)) read_field(p, f);
         }
         // Upgrade from v0.2.3 (no marker yet): lat/lon other than the factory values were entered.

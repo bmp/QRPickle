@@ -100,3 +100,8 @@ body:
     attributes:
       label: Touch probes (filled in)
       description: I2C address that answered . XPT2046 on its own bus . XPT2046 on the screen bus (-1 = not tried).
+  - type: input
+    id: cal
+    attributes:
+      label: Touch calibration (filled in)
+      description: x_min . x_max . y_min . y_max . axes exchanged (0/1) after calibrating on the CYD; board = the board list's values; none = no resistive touch. Empty from the QR code.

@@ -10,6 +10,8 @@
 #include "../../config/config_validation.h"
 #include "../../services/aprs_manager.h"
 #include "../../hw/display.h"
+#include "../../hw/touch.h"
+#include "touch_cal.h"
 #include "../../services/display_manager.h" 
 #include "../../services/profile_manager.h"
 #include <Arduino.h>
@@ -539,6 +541,34 @@ namespace ui {
         lv_obj_set_width(slider_bright, 250);
         if (pending_auto_brightness) lv_obj_add_state(slider_bright, LV_STATE_DISABLED);
         lv_obj_add_event_cb(slider_bright, bright_changed, LV_EVENT_VALUE_CHANGED, NULL);
+
+        // Touch calibration (resistive boards); opens its own full screen and comes back here.
+        {
+            lv_obj_t* row = lv_obj_create(form);
+            lv_obj_set_size(row, 250, 44);
+            lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(row, 0, 0);
+            lv_obj_set_style_pad_all(row, 0, 0);
+            make_label(row, "Touch");
+            lv_obj_t* state = lv_label_create(row);
+            lv_obj_set_style_text_font(state, &font_atkinson_14, 0);
+            lv_obj_set_style_text_color(state, theme_color(COLOR_TEXT_MUTED), 0);
+            if (touch_resistive()) {
+                lv_obj_t* btn = lv_button_create(row);
+                lv_obj_set_size(btn, 100, 26);
+                lv_obj_align(btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+                lv_obj_add_event_cb(btn, [](lv_event_t*) { ui::touch_cal_open(ui::PAGE_SETTINGS); }, LV_EVENT_CLICKED, NULL);
+                lv_obj_t* bl = lv_label_create(btn);
+                lv_label_set_text(bl, "Calibrate");
+                lv_obj_set_style_text_font(bl, &font_atkinson_14, 0);
+                lv_obj_center(bl);
+                lv_label_set_text(state, touch_calibrated() ? "calibrated" : "board values");
+                lv_obj_align(state, LV_ALIGN_BOTTOM_LEFT, 112, -4);
+            } else {
+                lv_label_set_text(state, touch_available() ? "not needed (capacitive)" : "no touch chip");
+                lv_obj_align(state, LV_ALIGN_BOTTOM_LEFT, 0, -4);
+            }
+        }
 
         // Services: switched in the field without the web console.
         lv_obj_t* svc_row = lv_obj_create(form);

@@ -1,4 +1,5 @@
 #include "board.h"
+#include "touch.h"
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -212,6 +213,22 @@ namespace hw {
             out["touch_on"] = sel.touch_on;
             out["sensors_on"] = sel.sensors_on;
             out["touch_note"] = b.touch_note;
+            // Touch calibration (resistive boards): what raw readings are mapped with, for the web
+            // console and board reports ("board" = the board list's values).
+            JsonObject tc = out["touch_cal"].to<JsonObject>();
+            tc["resistive"] = touch_resistive();
+            tc["calibrated"] = touch_calibrated();
+            if (touch_resistive()) {
+                const tcal::TouchCal cal = touch_active_cal();
+                char code[40];
+                tcal::report_code(touch_calibrated() ? &cal : nullptr, code, sizeof(code));
+                tc["code"] = code;
+                tc["x_min"] = cal.x_min;
+                tc["x_max"] = cal.x_max;
+                tc["y_min"] = cal.y_min;
+                tc["y_max"] = cal.y_max;
+                tc["swap"] = cal.swap;
+            }
             out["fw"] = meta::FW_VERSION;
         }
 

@@ -81,12 +81,14 @@ def form_fields():
     return out
 
 
-def link_from_page(user):
+def link_from_page(user, touch_cal=None):
     """The link data/www/board_report.js builds (web console and Set up over USB), or the QR link."""
     js = ("const r = require(process.argv[1]); const a = r.autoFromBoard(JSON.parse(process.argv[2])); "
           "const u = JSON.parse(process.argv[3]); console.log(u ? r.reportUrl(a, u) : r.qrUrl(a));")
     board = {"id": "2432S032R", "fw": "v0.3.3", "rddid": "000000", "rdid4": "000000", "rdid4_indexed": "000000",
              "decision_code": "chosen", "probes": {}}
+    if touch_cal is not None:
+        board["touch_cal"] = touch_cal
     out = subprocess.run(["node", "-e", js, os.path.join(ROOT, "data", "www", "board_report.js"), json.dumps(board),
                           json.dumps(user)], capture_output=True, text=True, check=True)
     return out.stdout.strip()
@@ -168,6 +170,22 @@ class CheckBoardReport(unittest.TestCase):
             self.assertEqual(c.check(body(f)), (True, []), ids)
         for bid in c.board_ids():
             self.assertEqual(c.check(body(dict(GOOD, **{c.BOARD: bid}))), (True, []), bid)
+
+    def test_touch_calibration_fact(self):
+        # v0.3.3: web console and USB reports carry it; QR links and older firmware leave it empty.
+        for ok in ["board", "none", "3800.300.200.3790.1", "-12.4000.250.3900.0", ""]:
+            self.assertEqual(c.check(body(dict(GOOD, **{c.CAL: ok}))), (True, []), ok)
+        self.assertEqual(c.check(body(GOOD)), (True, []), "a report without the field")
+        for bad in ["3800,300,200,3790", "x", "1.2.3.4.2", "1.2.3.4"]:
+            _, problems = c.check(body(dict(GOOD, **{c.CAL: bad})))
+            self.assertEqual(len(problems), 1, bad)
+            self.assertIn("don't change", problems[0])
+
+    def test_link_carries_the_calibration(self):
+        b = body_from_link(link_from_page({"works": {}}, touch_cal={"resistive": True, "code": "3800.300.200.3790.1"}))
+        self.assertIn(f"### {c.CAL}\n\n3800.300.200.3790.1", b)
+        self.assertNotIn("cal=", link_from_page(None, touch_cal={"resistive": True, "code": "board"}),
+                         "the QR link stays short")
 
     def test_empty_filled_in_fields_point_to_the_board(self):
         _, problems = c.check(body(dict(GOOD, **{c.FW: "", c.BOARD: ""})))

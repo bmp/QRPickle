@@ -22,6 +22,7 @@
 #include "screens/hamalert_view.h"
 #include "screens/cloud_ota.h"
 #include "screens/satellites.h"
+#include "screens/touch_cal.h"
 #include "../services/hamalert_manager.h"
 #include "../services/aprs_manager.h"
 #include "../services/prop_manager.h"
@@ -216,7 +217,7 @@ namespace ui {
 
         lv_obj_clean(view_container);
 
-        if (page == PAGE_APRS_RADAR || page == PAGE_APRS_MSG) {
+        if (page == PAGE_APRS_RADAR || page == PAGE_APRS_MSG || page == PAGE_TOUCH_CAL) {
             if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, true);
             if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
 
@@ -225,6 +226,7 @@ namespace ui {
             
             if (page == PAGE_APRS_RADAR) draw_aprs_radar_page(view_container);
             if (page == PAGE_APRS_MSG) draw_aprs_msg_page(view_container);
+            if (page == PAGE_TOUCH_CAL) draw_touch_cal_page(view_container);
             return;
         }
 

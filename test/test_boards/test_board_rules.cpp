@@ -8,6 +8,8 @@
 using namespace hw;
 using namespace hw::rules;
 
+void run_touch_cal_tests();  // test_touch_cal.cpp
+
 void setUp() {}
 void tearDown() {}
 
@@ -302,5 +304,6 @@ int main(int, char**) {
     RUN_TEST(test_real_list_upgrade_keeps_owner_board);
     RUN_TEST(test_real_list_ili9341_ambiguous_until_probed);
     RUN_TEST(test_qr_url_exact_and_short);
+    run_touch_cal_tests();
     return UNITY_END();
 }

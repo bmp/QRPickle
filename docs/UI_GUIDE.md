@@ -37,7 +37,7 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
   every page except the dashboard. Leave the bottom-right ~40 x 24 px empty; put page buttons left of
   it (the xOTA and band-conditions refresh buttons sit 40 px or more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
-- **Full-screen pages** (APRS radar, APRS messages) hide the status bar and the home button and get
+- **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and the home button and get
   320 x 240; they must offer their own way back.
 
 ## The shell and navigation
@@ -76,7 +76,7 @@ ui_navigate_local(PAGE_X)
   x 262). The same place on every page: Band Conditions, Satellites, xOTA, Cloud OTA.
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
-- Full-screen pages that hide home (APRS Radar, APRS Messages) are exempt.
+- Full-screen pages that hide home (APRS Radar, APRS Messages, Touch calibration) are exempt.
 - Status-bar icons all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
   one size; differences are the glyphs' own widths.
 - Check: enlarged crops of the corner from a capture of every page and tab (`device_screens.py`).
@@ -169,8 +169,28 @@ Shown once after the splash, when needed (`src/ui/board_notice.cpp`):
 | **Board check** | the chosen board doesn't match the screen | Use it anyway · Use detected |
 | **Untested board** | once per firmware version on an untested board | Show report code · Later |
 | **Report code** | from the untested-board notice or the Network screen | tap to close |
+| **Touch calibration** | first start of an untested resistive board, once (before the untested-board notice) | four crosses, then Save · Redo · Cancel |
 
 Boards without touch get the text only. Untested boards also show a "tap to report" line on the Network screen.
+
+## Touch calibration
+
+Resistive (XPT2046) boards only; a capacitive chip reports pixels itself. `src/ui/screens/touch_cal.cpp`
+(page `PAGE_TOUCH_CAL`, full screen), maths in `src/hw/touch_cal.cpp` (host-tested in `test/test_boards`).
+
+- Opened from Settings (Touch → Calibrate), the web console (`POST /api/touch/calibrate`) or, once, the
+  first start of an untested resistive board. It returns to the page it came from.
+- Four crosses, 20 px inside the UI's corners (on a bigger panel, inside the centred 320 x 240 area). Each
+  tap is the median of the readings while pressed. While the crosses show, LVGL sees no presses
+  (`touch_set_capture`), so a tap never presses anything behind them.
+- `solve()` finds the four raw limits and whether the raw axes are exchanged; taps too close together or
+  out of line start again from the first cross.
+- Check step: the new values are tried (`touch_set_trial`) for the circle tap and the buttons; the screen
+  shows how far off the tap was (8 px or less: good). **Save** writes the setting `touch_cal` (NVS only,
+  per board: not in profiles, backups or `/api/config`); **Redo** starts again; **Cancel** keeps the old
+  values.
+- Timeouts: 30 s without a touch on a cross, 20 s in the check step: nothing is saved.
+- Screen cycling never leaves this page; the screen doesn't sleep while it is being tapped.
 
 ## Dashboard and tiles
 

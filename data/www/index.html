@@ -378,6 +378,16 @@
                     <span id="board-msg" class="hint" role="status"></span>
                 </p>
             </div>
+            <div id="board-touch" class="sys-card board-setting hidden" style="max-width: 100%; box-sizing: border-box;">
+                <label>Touch calibration</label>
+                <div id="board-touch-val" class="val">--</div>
+                <p class="hint">If taps land in the wrong place, calibrate on the CYD: it shows four crosses to tap with a stylus or fingernail, then asks you to check before saving.</p>
+                <p class="board-actions">
+                    <button class="btn" id="board-touch-cal-btn" onclick="touchCalibrate()">Calibrate on the CYD</button>
+                    <button class="btn" id="board-touch-reset-btn" onclick="touchReset()">Reset to board values</button>
+                    <span id="board-touch-msg" class="hint" role="status"></span>
+                </p>
+            </div>
             <div id="board-report" class="sys-card board-report hidden" style="max-width: 100%; box-sizing: border-box;">
                 <label>Report this board</label>
                 <p class="hint">Opens GitHub's "Board report" form with these details filled in. You sign in, attach a photo of the back of the board and submit. Nothing is sent from here.</p>

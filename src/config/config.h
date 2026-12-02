@@ -92,6 +92,11 @@ namespace config {
         // (the user kept their choice although the screen reported a different chip). Hardware, not a
         // preference: kept out of config_json, so never in /api/config, profiles or backups.
         char board[24];
+
+        // Touch calibration of this CYD (hw/touch_cal.h text "<board id> x_min x_max y_min y_max swap");
+        // empty = the board list's values. Used only while the named board is active. Hardware, like
+        // `board`: kept out of config_json.
+        char touch_cal[48];
     };
 
     // The display settings in one byte. Screens that redraw only when their data changes keep

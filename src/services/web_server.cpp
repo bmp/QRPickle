@@ -20,6 +20,8 @@
 #endif
 #include "json_copy.h"
 #include <atomic>
+#include "../hw/touch.h"
+#include "../ui/screens/touch_cal.h"
 #include "../core/metadata.h"
 #include "../hw/sensor.h"
 #include "../ui/status_bar.h"
@@ -52,6 +54,8 @@ static unsigned long reboot_timer_mark = 0;
 static std::atomic<config::Config*> pending_config{nullptr};
 static char pending_profile[25];
 static std::atomic<bool> pending_profile_flag{false};
+static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate -> main loop
+static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
 
 // Digest auth on every route, user "admin" (review 1.2).
 static bool authorized(AsyncWebServerRequest* r) {
@@ -570,6 +574,23 @@ void web_server_init() {
         reboot_timer_mark = millis();
     });
 
+    // Touch calibration (resistive boards): start the calibration screen on the CYD (for when touch is too
+    // far off to reach Settings), or go back to the board list's values. Both run on the main loop.
+    server.on("/api/touch/calibrate", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (!touch_resistive()) {
+            request->send(409, "application/json", "{\"status\":\"not_resistive\"}");
+            return;
+        }
+        pending_touch_cal = true;
+        request->send(200, "application/json", "{\"status\":\"started\"}");
+    });
+    server.on("/api/touch/reset", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        pending_touch_reset = true;
+        request->send(200, "application/json", "{\"status\":\"reset\"}");
+    });
+
     server.on("/api/system/reboot", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         request->send(200, "application/json", "{\"status\":\"rebooting\"}");
@@ -769,6 +790,16 @@ void web_server_init() {
 void web_server_stop() { server.end(); }
 
 void web_server_update() {
+    if (pending_touch_reset.exchange(false)) {
+        config::mutable_get().touch_cal[0] = '\0';
+        config::save();
+        touch_reload_cal();
+        Serial.println("[Touch] back to the board's values");
+    }
+    if (pending_touch_cal.exchange(false) && touch_resistive() && ui::ui_active_page() != ui::PAGE_TOUCH_CAL) {
+        if (services::display_manager::is_sleeping()) services::display_manager::wake();
+        ui::touch_cal_open(ui::ui_active_page());
+    }
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;

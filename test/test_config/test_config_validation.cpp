@@ -471,6 +471,28 @@ void test_board_setting_not_in_json() {
     TEST_ASSERT_EQUAL_STRING("3248S035R!", c.board);  // a profile can't change it
 }
 
+// Touch calibration belongs to this CYD's screen, like the board: never in profiles, backups or /api/config.
+void test_touch_cal_not_in_json() {
+    Config c = base();
+    strcpy(c.touch_cal, "2432S028R-2USB 3800 300 200 3790 1");
+    JsonDocument a, b;
+    to_json(c, a.to<JsonObject>(), Secrets::Include);
+    to_json(c, b.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_TRUE(a["touch_cal"].isNull());
+    TEST_ASSERT_TRUE(b["touch_cal"].isNull());
+    JsonDocument in;
+    in["touch_cal"] = "2432S028R-2USB 1 2 3 4 0";
+    from_json(c, in.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("2432S028R-2USB 3800 300 200 3790 1", c.touch_cal);
+}
+
+void test_touch_cal_terminated_by_sanitize() {
+    Config c = base(), prev = base();
+    memset(c.touch_cal, 'x', sizeof(c.touch_cal));
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL(sizeof(c.touch_cal) - 1, strlen(c.touch_cal));
+}
+
 void test_board_changed() {
     Config a = base(), b = base();
     strcpy(a.board, "auto");
@@ -519,6 +541,8 @@ int main(int, char**) {
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
     RUN_TEST(test_board_setting_not_in_json);
+    RUN_TEST(test_touch_cal_not_in_json);
+    RUN_TEST(test_touch_cal_terminated_by_sanitize);
     RUN_TEST(test_board_changed);
     RUN_TEST(test_setup_board_key_not_in_profile);
     return UNITY_END();

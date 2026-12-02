@@ -155,6 +155,7 @@ namespace config {
         terminate(c.hamalert_password);
         terminate(c.admin_password);
         terminate(c.board);
+        terminate(c.touch_cal);
         if (!is_valid_board_setting(c.board)) strcpy(c.board, "auto");
 
         if (!normalize_callsign(c.callsign, sizeof(c.callsign))) memcpy(c.callsign, prev.callsign, sizeof(c.callsign));

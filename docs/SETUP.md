@@ -50,10 +50,17 @@ fingertip (capacitive touch).
   **Send the board choice**.
 - You can change it later in the web console: **System Info → Board**.
 
+**Calibrate the touch screen (R boards, v0.3.3 or newer).** If taps land in the wrong place, open
+**Settings → Touch → Calibrate** on the CYD, or **System Info → Board → Calibrate on the CYD** in the web
+console when touch is too far off to reach Settings. Tap the centre of each of the four crosses with a
+stylus or fingernail, then the circle: the CYD shows how far off the tap was. **Save** keeps the new
+values; **Cancel**, or 20 seconds without a touch, keeps the old ones. An untested R board offers this
+once at its first start. **Reset to board values** in the web console undoes it.
+
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
 board** in the web console (System Info → Board), the Board card on the Set up over USB page, or the QR code
 on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
-tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in; add a photo of the back and submit.
+tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (from the web console and Set up over USB also the touch calibration); add a photo of the back and submit.
 From the QR code, type the answers on GitHub.
 
 **Or with the setup hotspot:**
@@ -104,8 +111,8 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 ## 6. On the device
 
 - **Menu** (top-left): every screen. The **home** button (bottom-right) returns to the dashboard.
-- **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), theme, screen sleep,
-  and APRS, screen cycling and satellite pass alerts on or off.
+- **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), touch calibration (R
+  boards), theme, screen sleep, and APRS, screen cycling and satellite pass alerts on or off.
 - **Screen cycling** (web console, Basic Settings): chosen screens in turn, in the order of the list
   (move them with the arrows); a touch pauses it.
 - The clock shows `--:--` until the CYD has set its time from the internet; UTC is always right.
@@ -134,6 +141,7 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 | No `QRPickle-Setup` network | wait 30 seconds after a restart; the LED should be amber. It only appears when the saved WiFi can't be reached |
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
+| Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
 | No weather | check the key; new OpenWeather keys can take a couple of hours to work |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |
