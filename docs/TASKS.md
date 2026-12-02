@@ -113,7 +113,10 @@ Plan: docs/private/plans/2026-11-07-v0.3.0-core3-port.md (branch `release/v0.3.0
 10. Band Conditions VHF tab: HAMQSL `calculatedvhfconditions`, coverage for the station's location or a note.
 11. Doppler in the satellite pass details.
 12. mDNS `qrpickle.local`; factory reset by holding BOOT.
+12b. **Splash diagnostics and hardware inventory** (owner 2026-12-03: "fix the splash diagnosis properly"): `hw/inventory` detects at boot (board, screen ID, touch + calibration, BME280 address, light sensor, LittleFS use, heap; SD in v0.3.5, GPS/RTC/battery in v0.4) and is the one source for the splash, System Info, board reports and the screens that adapt (no sensor, no light sensor, no touch).
+12c. **Menu in 3 columns; "Propagation" renamed "Bands".**
 13. Adversarial review (reviewer subagents + /code-review) of everything since `0e9cef5`; fix; final WiFi device run; RELEASING step 1b checklist.
+14. Then v0.3.4 and v0.3.5 in their order below. **All their screens were approved 2026-12-03**; the approved mockups for v0.3.3-v0.3.5 are in `docs/private/specs/2026-12-03-v033-v035-screens.md` (build as drawn). Decided: DXSpider falls back to ITU zones only (not CQ), so only a CQ table (CC Cluster, HamAlert); DXSpider spots without a grid show `--`.
 
 The website and GitHub's report form update when this merges to `main`; the CYD's board table and web console files need the release. Owner 2026-12-02: the release no longer waits for #30 or more reports (open report items carry over); the "spots and alerts" features below join it (ideas from other CYD dashboards: HenrysCat, Matt-Housley, HB9IIU, SP3KON). None of them adds a download.
 - [x] **Board ESP32-2432S032R reported working (#30):** picture, colours, touch, backlight and LED; its screen answers 00 00 00, so it is chosen by hand.
