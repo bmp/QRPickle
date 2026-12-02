@@ -27,6 +27,24 @@ namespace services {
             return true;
         }
 
+        // <phenomenon name="NAME" location="LOC">text</phenomenon>; "" when missing.
+        static void phenomenon(const char* from, const char* name, const char* loc, char* out, size_t out_len) {
+            out[0] = '\0';
+            char key[96];
+            snprintf(key, sizeof(key), "<phenomenon name=\"%s\" location=\"%s\">", name, loc);
+            const char* p = strstr(from, key);
+            if (!p) return;
+            p += strlen(key);
+            const char* end = strstr(p, "</phenomenon>");
+            if (!end) return;
+            while (p < end && isspace((unsigned char)*p)) p++;
+            while (end > p && isspace((unsigned char)end[-1])) end--;
+            size_t n = (size_t)(end - p);
+            if (n >= out_len) n = out_len - 1;
+            memcpy(out, p, n);
+            out[n] = '\0';
+        }
+
         // Whole-number field; NONE when missing or not a number ("No Report").
         static int16_t tag_int(const char* from, const char* tag) {
             char buf[16];
@@ -68,6 +86,11 @@ namespace services {
             tag_text(d, "geomagfield", out.geomag, sizeof(out.geomag));
             tag_text(d, "signalnoise", out.noise, sizeof(out.noise));
             tag_text(d, "muf", out.muf, sizeof(out.muf));
+            phenomenon(d, "vhf-aurora", "northern_hemi", out.vhf.aurora_north, sizeof(out.vhf.aurora_north));
+            phenomenon(d, "E-Skip", "europe", out.vhf.es_eu_2m, sizeof(out.vhf.es_eu_2m));
+            phenomenon(d, "E-Skip", "europe_4m", out.vhf.es_eu_4m, sizeof(out.vhf.es_eu_4m));
+            phenomenon(d, "E-Skip", "europe_6m", out.vhf.es_eu_6m, sizeof(out.vhf.es_eu_6m));
+            phenomenon(d, "E-Skip", "north_america", out.vhf.es_na_2m, sizeof(out.vhf.es_na_2m));
             if (strcmp(out.muf, "NoRpt") == 0) out.muf[0] = '\0';
 
             out.valid = out.sfi > 0 && out.k_index != NONE;
@@ -151,6 +174,15 @@ namespace services {
             if (since(now_utc, s.last_attempt_utc) < 60) return false;
             return since(now_utc, s.last_ok_utc) >= MIN_INTERVAL_S;
         }
+
+        // Rough boxes for HAMQSL's regions: Europe (35-72 N, 25 W-45 E), North America (15-72 N, 170-50 W).
+        VhfArea vhf_area(float lat, float lon) {
+            if (lat >= 35.0f && lat <= 72.0f && lon >= -25.0f && lon <= 45.0f) return VhfArea::Europe;
+            if (lat >= 15.0f && lat <= 72.0f && lon >= -170.0f && lon <= -50.0f) return VhfArea::NorthAmerica;
+            return VhfArea::None;
+        }
+
+        bool vhf_aurora_latitude(float lat) { return lat >= 45.0f; }
 
     }  // namespace solar
 }  // namespace services

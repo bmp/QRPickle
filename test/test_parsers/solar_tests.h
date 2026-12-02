@@ -125,3 +125,40 @@ inline void test_solar_manual_refresh_limit() {
     TEST_ASSERT_EQUAL_UINT32(t + 3600, manual_unlock_utc({t, t, false}, t + 10));
     TEST_ASSERT_EQUAL_UINT32(t + 60, manual_unlock_utc({0, t, false}, t + 10));
 }
+
+// VHF conditions (owner 2026-12-03): HAMQSL's <calculatedvhfconditions>, lines as sent on 2026-12-02.
+inline void test_solar_vhf_conditions() {
+    using namespace services::solar;
+    SolarData d;
+    const char* xml =
+        "<solardata><solarflux>108</solarflux><kindex>2</kindex><calculatedvhfconditions>"
+        "<phenomenon name=\"vhf-aurora\" location=\"northern_hemi\">Band Closed</phenomenon>"
+        "<phenomenon name=\"E-Skip\" location=\"europe\">Band Closed</phenomenon>"
+        "<phenomenon name=\"E-Skip\" location=\"north_america\">Band Closed</phenomenon>"
+        "<phenomenon name=\"E-Skip\" location=\"europe_6m\">50MHz ES</phenomenon>"
+        "<phenomenon name=\"E-Skip\" location=\"europe_4m\">Band Closed</phenomenon>"
+        "</calculatedvhfconditions></solardata>";
+    TEST_ASSERT_TRUE(parse_xml(xml, d));
+    TEST_ASSERT_EQUAL_STRING("Band Closed", d.vhf.aurora_north);
+    TEST_ASSERT_EQUAL_STRING("Band Closed", d.vhf.es_eu_2m);
+    TEST_ASSERT_EQUAL_STRING("50MHz ES", d.vhf.es_eu_6m);
+    TEST_ASSERT_EQUAL_STRING("Band Closed", d.vhf.es_eu_4m);
+    TEST_ASSERT_EQUAL_STRING("Band Closed", d.vhf.es_na_2m);
+    // no VHF block: empty, not stale
+    TEST_ASSERT_TRUE(parse_xml("<solardata><solarflux>108</solarflux><kindex>2</kindex></solardata>", d));
+    TEST_ASSERT_EQUAL_STRING("", d.vhf.es_eu_6m);
+    TEST_ASSERT_EQUAL_STRING("", d.vhf.aurora_north);
+}
+
+// Which of HAMQSL's VHF regions the station is in.
+inline void test_solar_vhf_area() {
+    using namespace services::solar;
+    TEST_ASSERT_TRUE(vhf_area(12.97f, 77.59f) == VhfArea::None);  // Bengaluru
+    TEST_ASSERT_TRUE(vhf_area(51.51f, -0.13f) == VhfArea::Europe);  // London
+    TEST_ASSERT_TRUE(vhf_area(40.71f, -74.01f) == VhfArea::NorthAmerica);  // New York
+    TEST_ASSERT_TRUE(vhf_area(61.2f, -149.9f) == VhfArea::NorthAmerica);  // Anchorage
+    TEST_ASSERT_TRUE(vhf_area(-33.87f, 151.21f) == VhfArea::None);  // Sydney
+    TEST_ASSERT_TRUE(vhf_area(30.0f, 31.2f) == VhfArea::None);  // Cairo (south of Europe's box)
+    TEST_ASSERT_TRUE(vhf_aurora_latitude(51.5f));
+    TEST_ASSERT_FALSE(vhf_aurora_latitude(12.97f));
+}

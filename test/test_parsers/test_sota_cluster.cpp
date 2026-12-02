@@ -135,6 +135,8 @@ int main(int, char**) {
     RUN_TEST(test_solar_parses_hamqsl_sample);
     RUN_TEST(test_solar_rejects_garbage_and_missing_fields);
     RUN_TEST(test_solar_parse_updated);
+    RUN_TEST(test_solar_vhf_conditions);
+    RUN_TEST(test_solar_vhf_area);
     RUN_TEST(test_solar_fetch_schedule);
     RUN_TEST(test_solar_manual_refresh_limit);
     RUN_TEST(test_grid_to_latlon);

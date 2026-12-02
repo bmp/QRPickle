@@ -41,7 +41,7 @@ home = "stations heard (list and radar), messages and your position beacon, over
 
 [[screen]]
 name = "Band Conditions"
-shows = "11 bands (160 m to 6 m) rated for day and night at your location, greyline, next sunrise/sunset, solar indicators explained ([how bands are rated](docs/BAND_RATING.md))"
+shows = "11 bands (160 m to 6 m) rated for day and night at your location, greyline, next sunrise/sunset, solar indicators explained, VHF conditions (aurora, E-skip; Europe and North America, with whether they cover your location) ([how bands are rated](docs/BAND_RATING.md))"
 data = "[HAMQSL.com](https://www.hamqsl.com/solar.html) solar data, courtesy of N0NBH (every 3 hours, hourly in storms), or your own source"
 home_name = "Band conditions"
 home = "11 bands rated for day and night at your location, greyline and sunrise/sunset, from HAMQSL.com solar data."

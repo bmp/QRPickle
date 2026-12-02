@@ -37,8 +37,9 @@ SHOTS = {
     "xota_sota": (5, [(240, 35)], 8),
     "aprs_messages": (6, [(160, 35)], 3),
     "aprs_beacon": (6, [(267, 35)], 3),
-    "band_solar": (9, [(160, 36)], 3),
-    "band_guide": (9, [(267, 36)], 3),
+    "band_solar": (9, [(120, 36)], 3),  # four tabs of 80 px since v0.3.3
+    "band_vhf": (9, [(200, 36)], 3),
+    "band_guide": (9, [(280, 36)], 3),
     "satellites_pass": (12, [(100, 70)], 3),  # the first pass row
     "satellites_events": (12, [(160, 36)], 3),
     "satellites_guide": (12, [(267, 36)], 3),
