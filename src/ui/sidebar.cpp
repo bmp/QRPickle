@@ -18,7 +18,7 @@ namespace ui {
         {"DX Cluster", DEST_SPOTS},
         {"xOTA", DEST_XOTA},
         {"APRS", DEST_APRS},  // Now routes to unified module
-        {"Propagation", DEST_PROP},
+        {"Bands", DEST_PROP},  // the screen is "Band Conditions" (was "Propagation" before v0.3.3)
         {"HamAlert", DEST_HAMALERT},
         {"Cloud OTA", DEST_CLOUD_OTA},
         {"Satellites", DEST_SATELLITES}};
@@ -87,8 +87,8 @@ namespace ui {
         lv_obj_align(grid, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(grid, 0, 0);
-        
-        int cols = 2;
+
+        int cols = 3;  // 96 px buttons: room for the screens v0.3.4/v0.3.5 add (owner 2026-12-03)
         int rows = (ITEM_COUNT + cols - 1) / cols; 
         int grid_pad = 8;
         int grid_gap = rows > 5 ? 6 : 8;
