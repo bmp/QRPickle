@@ -20,13 +20,15 @@ namespace services {
 
     class PskManager {
     public:
-        static constexpr size_t MAX_ROWS = 30;  // the newest
+        static constexpr size_t MAX_ROWS = 20;  // the newest (the screen shows 20)
         // Starts a fetch when one is due (enabled, a callsign, 5 min since the last, no refusal pending).
         // false when another download holds the network (call again).
         static bool fetch_if_due();
         // A copy of the list (newest first) under the lock; the task replaces it.
         static size_t copy_rows(PskRow* out, size_t max);
-        static uint16_t report_count() { return reports; }  // in the window, all of them
+        static uint16_t report_count() { return reports; }  // in the window, all of them (up to MAX_LINES)
+        static bool count_capped() { return capped; }  // more lines than were read: show "N+"
+        static bool has_result() { return result; }  // a reply since the list was (re)made
         static uint16_t country_count() { return countries; }
         static bool is_fetching() { return fetching; }
         static bool is_dirty() { return dirty; }
@@ -41,6 +43,7 @@ namespace services {
         static PskRow* rows;
         static size_t row_count;
         static uint16_t reports, countries;
+        static volatile bool capped, result;
         static volatile bool fetching;
         static volatile bool dirty;
         static volatile bool failed;

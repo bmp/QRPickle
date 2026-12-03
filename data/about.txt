@@ -9,6 +9,7 @@ Core Features:
 - xOTA Spotting: Heap-protected HTTP fetching for live POTA & SOTA spots, plus reverse spotting via AP2SOTA and POTAGW.
 - DX Cluster & HamAlert: Stream-buffered asynchronous TCP Telnet sockets for background spot listening and trigger alerts.
 - Solar & Propagation: solar data from HAMQSL.com (N0NBH) every 3 hours (hourly in storms); 11 bands from 160 m to 6 m rated for day and night at your location, with greyline, sunrise and sunset.
+- PSK: who hears your signal, from PSKReporter (pskreporter.info, Philip Gladstone, N1DQ); only your callsign is sent.
 - Weather Telemetry: Live local environment data (BME280 sensor) with current weather and a 24-hour forecast from Open-Meteo (no key; weather data by Open-Meteo.com, CC BY 4.0) or OpenWeather (your API key).
 - Dynamic Staged Profiles: Quick hot-swapping of configurations (Callsign, Grid, Lat/Lon, Wi-Fi, Themes) via LittleFS for Home, Mobile, or Field ops.
 - Tactical Themes: Driven by LVGL 9, featuring high-contrast modes including Tactical Field Red, Slate Dark, Terminal Green, and E-Ink simulations.

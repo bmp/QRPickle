@@ -12,6 +12,7 @@
 #include "../core/metadata.h"
 #include "../core/top_n.h"
 #include "../hw/led_rgb.h"
+#include "wifi_manager.h"
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <math.h>
@@ -22,6 +23,7 @@ namespace services {
     PskRow* PskManager::rows = nullptr;
     size_t PskManager::row_count = 0;
     uint16_t PskManager::reports = 0, PskManager::countries = 0;
+    volatile bool PskManager::capped = false, PskManager::result = false;
     volatile bool PskManager::fetching = false;
     volatile bool PskManager::dirty = false;
     volatile bool PskManager::failed = false;
@@ -31,10 +33,13 @@ namespace services {
     static portMUX_TYPE rows_mux = portMUX_INITIALIZER_UNLOCKED;  // the task writes, the screen copies
     static constexpr uint32_t MIN_INTERVAL_MS = 5 * 60 * 1000;  // PSKReporter: no more often than this
     static constexpr uint32_t REFUSED_WAIT_MS = 30 * 60 * 1000;  // after HTTP 429 (its limit is per IP)
+    static constexpr uint32_t READ_DEADLINE_MS = 20000;  // the whole reply; NetLock is held meanwhile
+    static constexpr int MAX_LINES = 1000;  // a busy station has hundreds an hour
+    static constexpr size_t MAX_COUNTRIES = 48;
 
     bool PskManager::fetch_if_due() {
         const auto& c = config::get();
-        if (!c.psk_enabled || !c.callsign[0] || fetching) return true;
+        if (!c.psk_enabled || !c.callsign[0] || fetching || !wifi_manager_is_connected()) return true;
         const uint32_t now = millis();
         if (refused_until_ms && (int32_t)(now - refused_until_ms) < 0) return true;
         refused_until_ms = 0;
@@ -61,6 +66,7 @@ namespace services {
         mem_stats::job_end();
         mem_stats::note_stack(mem_stats::STK_PSK);
         fetching = false;
+        dirty = true;  // after fetching ends: the screen redraws with the result (not "Asking..." for 30 s)
         vTaskDelete(nullptr);
     }
 
@@ -87,7 +93,10 @@ namespace services {
                  enc, (unsigned)window * 60u);
 
         NetLock lock;
-        if (!lock.held() || !tls_heap_ready("PSKReporter")) return;
+        if (!lock.held() || !tls_heap_ready("PSKReporter")) {
+            last_fetch_ms = 0;  // PSKReporter wasn't asked: the next tick may try again (not 5 min later)
+            return;
+        }
         SafeTlsClient tls;  // thread-safe DNS (safe_client.h)
         tls.setInsecure();
         HTTPClient http;
@@ -103,23 +112,38 @@ namespace services {
             if (!refused_until_ms) refused_until_ms = 1;
             Serial.println("[PSK] PSKReporter: too many requests (429); next try in 30 min");
         } else if (code == HTTP_CODE_OK) {
-            // One report per line, newest kept; all of them counted (reports, countries).
-            PskRow found[MAX_ROWS];
-            size_t n = 0;
+            // One report per line, newest kept; all of them counted (reports, countries). The buffers live in one
+            // heap block (the task's stack holds the TLS session's calls: 1 KB was left with them on it).
+            struct Work {
+                PskRow found[MAX_ROWS];
+                char seen[MAX_COUNTRIES][6];
+                char line[768];
+            };
+            Work* w = static_cast<Work*>(malloc(sizeof(Work)));
+            if (!w) {
+                Serial.println("[PSK] No memory for the reply");
+                http.end();
+                tls.stop();
+                return;
+            }
+            size_t n = 0, n_seen = 0;
             uint16_t total = 0;
-            char seen[48][6];
-            size_t n_seen = 0;
-            char line[768];
+            bool cut = false;
             Stream& s = http.getStream();
             s.setTimeout(3000);
-            for (int lines = 0; lines < 400; lines++) {
-                const size_t len = s.readBytesUntil('\n', line, sizeof(line) - 1);
+            const uint32_t t0 = millis();
+            for (int lines = 0;; lines++) {
+                if (lines >= MAX_LINES || millis() - t0 > READ_DEADLINE_MS) {
+                    cut = http.connected() || s.available();  // more was coming
+                    break;
+                }
+                const size_t len = s.readBytesUntil('\n', w->line, sizeof(w->line) - 1);
                 if (!len && !s.available() && !http.connected()) break;
-                line[len] = '\0';
+                w->line[len] = '\0';
                 psk::Report r;
-                if (!psk::parse_line(line, r)) continue;
+                if (!psk::parse_line(w->line, r)) continue;
                 if (total < UINT16_MAX) total++;
-                n_seen = psk::count_country(seen, n_seen, 48, r.dxcc);
+                n_seen = psk::count_country(w->seen, n_seen, MAX_COUNTRIES, r.dxcc);
                 PskRow row{};
                 strlcpy(row.call, r.call, sizeof(row.call));
                 strlcpy(row.band, psk::band(r.freq_hz), sizeof(row.band));
@@ -131,20 +155,23 @@ namespace services {
                 float lat, lon;
                 if (r.grid[0] && sun::grid_to_latlon(r.grid, lat, lon))
                     row.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, lat, lon));
-                n = top_n::insert(found, n, MAX_ROWS, row, [](const PskRow& a, const PskRow& b) { return a.t > b.t; });
+                n = top_n::insert(w->found, n, MAX_ROWS, row, [](const PskRow& a, const PskRow& b) { return a.t > b.t; });
             }
             portENTER_CRITICAL(&rows_mux);
             if (rows) {
-                memcpy(rows, found, n * sizeof(PskRow));
+                memcpy(rows, w->found, n * sizeof(PskRow));
                 row_count = n;
             }
             reports = total;
             countries = (uint16_t)n_seen;
+            capped = cut;
+            result = true;
             portEXIT_CRITICAL(&rows_mux);
+            free(w);
             failed = false;
             dirty = true;
-            if (total) hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
-            Serial.printf("[PSK] %u reports, %u countries\n", (unsigned)total, (unsigned)n_seen);
+            if (reports) hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
+            Serial.printf("[PSK] %u%s reports, %u countries\n", (unsigned)reports, capped ? "+" : "", (unsigned)countries);
         } else {
             Serial.printf("[PSK] Failed. HTTP code %d\n", code);
         }
@@ -174,6 +201,9 @@ namespace services {
         PskRow* p = rows;
         rows = nullptr;
         row_count = 0;
+        reports = countries = 0;  // with the list: a quick return shows "next update in N min", not old counts
+        capped = false;
+        result = false;
         portEXIT_CRITICAL(&rows_mux);
         free(p);
         dirty = true;  // the 5-minute spacing stays: a quick return waits (next_fetch_s), PSKReporter blocks otherwise

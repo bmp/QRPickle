@@ -65,9 +65,9 @@ namespace config {
         char wifi_more_password[WIFI_MORE][64];
         char openweather_api_key[40];
         uint8_t wx_source;  // WX_*
-        bool tz_auto;
+        bool tz_auto;  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
         bool psk_enabled;  // PSKReporter "who hears me" (only while its screen shows; only the callsign is sent)
-        uint8_t psk_window;  // minutes: 15, 30 or 60  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
+        uint8_t psk_window;  // minutes: 15, 30 or 60
         float lat;
         float lon;
         bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square

@@ -11,6 +11,7 @@
 #include "../../core/units.h"
 #include <Arduino.h>
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -48,8 +49,14 @@ namespace ui {
 
     static void draw_rows() {
         const auto& cfg = config::get();
-        services::PskRow rows[services::PskManager::MAX_ROWS];
-        size_t n = services::PskManager::copy_rows(rows, services::PskManager::MAX_ROWS);
+        // The copy on the heap: this runs on the loop task, whose stack had 1.3 KB left (mem.stack_free.loop).
+        constexpr size_t MAX = services::PskManager::MAX_ROWS;
+        services::PskRow* rows = static_cast<services::PskRow*>(malloc(MAX * sizeof(services::PskRow)));
+        if (!rows) {  // no memory now: the next tick tries again
+            redraw = true;
+            return;
+        }
+        size_t n = services::PskManager::copy_rows(rows, MAX);
         unsigned reports = services::PskManager::report_count(), countries = services::PskManager::country_count();
         if (privacy::SCREENSHOT_BUILD && n == 0) {  // screenshots: made-up stations when nobody heard the board
             const services::PskRow demo[] = {
@@ -70,8 +77,8 @@ namespace ui {
         }
 
         char buf[96];
-        snprintf(buf, sizeof(buf), "HEARD YOU (%u min): %u reports, %u countries", (unsigned)cfg.psk_window, reports,
-                 countries);
+        snprintf(buf, sizeof(buf), "HEARD YOU (%u min): %u%s reports, %u countries", (unsigned)cfg.psk_window, reports,
+                 services::PskManager::count_capped() ? "+" : "", countries);
         lv_label_set_text(lbl_summary, buf);
 
         // Why the list is empty, if it is.
@@ -85,10 +92,11 @@ namespace ui {
             else if (services::PskManager::refused()) {
                 snprintf(empty_buf, sizeof(empty_buf), "PSKReporter is busy (too many requests); next try in %u min", (unsigned)wait_min);
                 empty = empty_buf;
-            } else if (services::PskManager::last_failed() && services::fresh::age_s(services::fresh::PSK) == UINT32_MAX) {
+            } else if (!services::PskManager::has_result() && services::PskManager::last_failed() &&
+                       services::fresh::age_s(services::fresh::PSK) == UINT32_MAX) {
                 snprintf(empty_buf, sizeof(empty_buf), "Couldn't reach PSKReporter; next try in %u min", (unsigned)wait_min);
                 empty = empty_buf;
-            } else if (services::fresh::age_s(services::fresh::PSK) == UINT32_MAX) {
+            } else if (!services::PskManager::has_result()) {  // nothing yet, or the list was freed: when
                 snprintf(empty_buf, sizeof(empty_buf), "Next update from PSKReporter in %u min", (unsigned)wait_min);
                 empty = empty_buf;
             } else {
@@ -100,7 +108,7 @@ namespace ui {
         lv_obj_set_hidden(lbl_empty, empty == nullptr);
         if (empty) lv_label_set_text(lbl_empty, empty);
 
-        const services::PskRow* order[services::PskManager::MAX_ROWS];
+        const services::PskRow* order[MAX];
         for (size_t i = 0; i < n; i++) order[i] = &rows[i];  // newest first
         if (sort_order == SortOrder::Closest)
             order_closest_first(order, n, [](const services::PskRow* r) { return r->dist_km; });
@@ -130,6 +138,7 @@ namespace ui {
         snprintf(buf, sizeof(buf), "pskreporter.info, %s", a);
         lv_label_set_text(lbl_footer, buf);
         lv_obj_set_style_text_color(lbl_footer, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
+        free(rows);
     }
 
     static void tick(lv_timer_t*) {

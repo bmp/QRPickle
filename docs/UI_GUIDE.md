@@ -275,6 +275,21 @@ refresh).
   short timeout (never block the main loop on it).
 - LVGL pool on any tab or the pass view: 33-38 % (measured 2026-10-12).
 
+## PSK screen
+
+`src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15), laid out like the DX list: a summary
+line ("HEARD YOU (60 min): 23 reports, 14 countries"; "N+" when the reply was longer than the firmware
+reads), a 24 px column header with the SORT button over the distance column (NEW / CLOSE), up to 20 rows
+of one `font_jetbrains_10` label each (CALL, BAND, MODE, SNR, distance, AGE) and a footer with the source
+and its age ("pskreporter.info, updated ..."), ending before the corner.
+
+- When the list is empty the screen says why: off in Settings, no callsign, asking, refused (HTTP 429, with
+  the wait), unreachable, waiting for the next update (PSKReporter's 5 minutes), or nobody heard you.
+- Data: `services::PskManager` (`copy_rows()` under its lock, `is_dirty()`); the list is freed when no
+  screen shows it, the 5-minute spacing stays.
+- The screenshot build fills an empty list with made-up stations and hides distances.
+- LVGL pool: about 30 KB at its peak, like the DX list (32 KB; measured 2026-12-04).
+
 ## Splash logos
 
 - The splash shows a custom logo (`/logos/left.bin`, `/logos/right.bin`, uploaded in the web console)

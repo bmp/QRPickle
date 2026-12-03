@@ -193,7 +193,8 @@ namespace config {
                     Net* nets = static_cast<Net*>(calloc(WIFI_MORE + 1, sizeof(Net)));
                     if (!nets) break;  // no memory: the list stays as it was
                     // The saved password for this name: the entry's own slot when it holds the same name (the same
-                    // name twice, two routers, keeps both), else the first slot with it.
+                    // name twice, two routers, keeps both while in place; moved past another name, a duplicate
+                    // takes the first one's password: retype it), else the first slot with it.
                     auto saved_pw = [&c](const char* ssid, size_t pos) -> const char* {
                         const char* own = pos ? c.wifi_more_ssid[pos - 1] : c.wifi_ssid;
                         if (pos <= WIFI_MORE && strcmp(own, ssid) == 0) return pos ? c.wifi_more_password[pos - 1] : c.wifi_password;

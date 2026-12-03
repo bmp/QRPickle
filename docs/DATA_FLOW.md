@@ -36,7 +36,7 @@ the log warns, after 180 s the board restarts and `/api/status` names the task (
 | hamalert | hamalert.org, telnet | always connected | 30 s; silence 4 h; TCP keepalive | `hamalert_task`, 4 KB | RAM (10 alerts) | HamAlert |
 | aprs | APRS-IS, TCP | always connected when switched on; range 50 km plus the watch list | 5 s; silence 3 min; TCP keepalive | `aprs_task`, 4.5 KB | RAM (30 stations, 10 messages) | APRS screens |
 | ota_check | GitHub Pages, HTTPS (certificate checked) | 2 min after boot, then every 10 min until one succeeds; a manual check at once | 30 s if the network is busy | `gh_ota_check`, 9 KB | RAM (version, notes) | Cloud OTA |
-| psk | retrieve.pskreporter.info, HTTPS (only the callsign sent) | while the PSK screen is open or cycled, at most every 5 min (PSKReporter asks for no more) | next visit; 30 min after a refusal (HTTP 429) | `psk_fetch`, 7 KB | RAM list (30), freed when no screen shows it | PSK |
+| psk | retrieve.pskreporter.info, HTTPS (only the callsign sent) | while the PSK screen is open or cycled, at most every 5 min (PSKReporter asks for no more) | next visit; 30 min after a refusal (HTTP 429) | `psk_fetch`, 6 KB | RAM list (30), freed when no screen shows it | PSK |
 | passes | none (SGP4 from the feed) | every 30 min, and when the feed or the location changes | next tick if the network is busy | `space_passes`, 6 KB | RAM | Satellites, Dashboard |
 | ota_install | GitHub Pages, HTTPS (certificate checked) | on request (Cloud OTA screen or web console) | none (the trial boot rolls back a bad image) | `ota_flash_worker`, 12 KB | the other app slot | Cloud OTA |
 <!-- END generated: sources -->

@@ -1,5 +1,5 @@
 #pragma once
-// The spot lists' sort orders and their header-button labels, in one place (DX, POTA, HamAlert, APRS).
+// The spot lists' sort orders and their header-button labels, in one place (DX, POTA, HamAlert, APRS, PSK).
 // Host-safe.
 #include <stddef.h>
 #include <stdint.h>

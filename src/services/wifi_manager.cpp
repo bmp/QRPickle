@@ -26,6 +26,9 @@ static unsigned long fallback_since_mark = 0;
 static std::atomic<uint32_t> last_disconnect_ms{0};
 static std::atomic<uint8_t> last_disconnect_reason{0};
 static std::atomic<bool> disconnected_since_begin{false};
+// A 4-way handshake timeout (reason 15) since the last begin: the router refused the password; the next saved
+// network gets its turn at once instead of a second try (v0.3.5).
+static std::atomic<bool> handshake_failed{false};
 
 // Saved networks (v0.3.5): network 1 is wifi_ssid, networks 2-5 wifi_more_ssid, in the owner's order.
 static constexpr size_t NETWORKS = 1 + config::WIFI_MORE;
@@ -43,6 +46,7 @@ static bool first_begin = true;  // the boot timeout counts from the first real 
 
 static void sta_begin_net(int i) {
     disconnected_since_begin = false;
+    handshake_failed = false;
     current_net = i;
     if (first_begin && current_state == WIFI_STATE_CONNECTING) connection_timeout_mark = millis();
     first_begin = false;
@@ -85,9 +89,14 @@ static void sta_pick_after_scan() {
     const char* list[NETWORKS];
     for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
     // Every network the scan saw (a busy place lists 30+), read in place.
-    // After a failed attempt the next saved network in range gets its turn (one in range but refusing, e.g. a
-    // changed password, would otherwise block the others for good).
-    int pick = services::wifi_pick::pick_after(list, NETWORKS, [](size_t v) { return WiFi.SSID((uint8_t)v); }, n > 0 ? (size_t)n : 0, retrying ? current_net : -1);
+    // In the owner's order; a network that failed gets a second try (many boots miss the first connect, some
+    // routers answer AUTH_FAIL right after a reset), unless it refused the password (handshake timeout); then
+    // the next saved one in range gets its turn (one in range but refusing would otherwise block the others).
+    static int tries_here = 0;
+    int after = -1;
+    if (retrying) after = (++tries_here >= 2 || handshake_failed) ? current_net : current_net - 1;  // -1: the same again
+    int pick = services::wifi_pick::pick_after(list, NETWORKS, [](size_t v) { return WiFi.SSID((uint8_t)v); }, n > 0 ? (size_t)n : 0, after);
+    if (pick != current_net) tries_here = 0;
     retrying = true;  // until a connection succeeds
     WiFi.scanDelete();
     if (pick < 0) pick = services::wifi_pick::next_in_turn(current_net, list, NETWORKS);
@@ -126,6 +135,7 @@ void wifi_manager_init() {
             last = r;
             if (r == WIFI_REASON_ASSOC_LEAVE) return;
             last_disconnect_reason = r;
+            if (r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT) handshake_failed = true;
             last_disconnect_ms = millis();
             disconnected_since_begin = true;
         },
@@ -241,7 +251,10 @@ void wifi_manager_update() {
             last_drop_mark = millis();
         }
 
-        if (current_state == WIFI_STATE_CONNECTING && (millis() - connection_timeout_mark > 20000)) {
+        // With several networks saved a second one gets its turn first (each attempt scans, about 20 s for a
+        // refused one): 40 s instead of 20 s before the setup hotspot.
+        const uint32_t boot_timeout_ms = saved_count() > 1 ? 40000 : 20000;
+        if (current_state == WIFI_STATE_CONNECTING && (millis() - connection_timeout_mark > boot_timeout_ms)) {
             Serial.println("[Wi-Fi] Boot connection timeout. Starting fallback setup AP; will keep retrying saved network...");
             start_fallback_ap();
         }
