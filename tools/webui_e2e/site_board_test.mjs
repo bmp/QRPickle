@@ -72,8 +72,10 @@ try {
     await sleep(1500);
     check(await js(`!document.getElementById("board") && !!document.querySelector('a[href="../check/"]')`),
           "the setup page links to Check your board");
-    check(await js(`[...document.querySelectorAll("nav a")].some(a => a.textContent === "Check your board")`),
-          "Check your board is in the menu");
+    check(await js(`[...document.querySelectorAll("nav a")].some(a => a.textContent === "Check board")`),
+          "Check board is in the menu");
+    check(await js(`[...document.querySelectorAll("nav a")].map(a => a.textContent).join("|")`) ===
+          "Home|Install|Set up|Check board|Manual|Source|Getting On The Air|Contact", "the short menu (owner 2026-12-04)");
 
     // ---- Check your board ----------------------------------------------------------------------------
     await send("Page.navigate", { url: `${SITE}/check/` });

@@ -21,7 +21,9 @@ class Site(unittest.TestCase):
             text = open(path, encoding="utf-8").read()
             for src in re.findall(r'<script src="\.\./([^"]+)"', text):
                 self.assertIn(src, site.SITE_FILES + site.WWW_FILES, f"{frag} loads {src}, which the site doesn't copy")
-        self.assertIn(("setup.html", "setup", "Set up over USB"), site.PAGES)
+        self.assertIn(("setup.html", "setup", "Set up"), site.PAGES)
+        self.assertIn(("check.html", "check", "Check board"), site.PAGES)  # v0.3.4
+        self.assertIn(("space.html", "space", None), site.PAGES)  # built, not in the menu (linked from the manual)
 
     def test_partition_offsets_match_the_fixed_layout(self):
         p = site.partition_offsets()
