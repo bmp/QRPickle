@@ -7,6 +7,7 @@
 // so one reader takes them by words: kHz, call, date, time, the comment, <spotter>. DXSpider sends the newest
 // first, AR and CC the oldest first: the list orders them by time (dx_manager). Host-safe (test/test_parsers).
 #include <ctype.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../core/spot_time.h"
@@ -20,7 +21,8 @@ namespace services {
         struct ShowDxRow {
             float freq_khz;
             char call[12];
-            int utc_min;  // the spot's time, minutes since midnight UTC
+            int utc_min;  // the spot's time, minutes since midnight UTC (the list order)
+            uint32_t utc;  // the spot's date and time, UTC seconds (recent())
             char comment[32];
             char spotter[12];
         };
@@ -40,25 +42,51 @@ namespace services {
                 while (*p == ' ') p++;
                 return p;
             }
-            // "3-Dec-2026" or "03-Dec-2026"
-            inline bool is_date(const char* w) {
+            // Days since 1970-01-01 of a calendar date (H. Hinnant's days_from_civil).
+            inline int32_t days_from_civil(int y, int m, int d) {
+                y -= m <= 2;
+                const int era = (y >= 0 ? y : y - 399) / 400;
+                const int yoe = y - era * 400;
+                const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+                const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+                return era * 146097 + doe - 719468;
+            }
+            // "3-Dec-2026" or "03-Dec-2026" as days since 1970-01-01; -1 when it isn't a date.
+            inline int32_t date_days(const char* w) {
                 size_t d = 0;
                 while (isdigit((unsigned char)w[d])) d++;
-                if (d < 1 || d > 2 || w[d] != '-') return false;
+                if (d < 1 || d > 2 || w[d] != '-') return -1;
+                const int day = atoi(w);
                 const char* m = w + d + 1;
-                if (!isalpha((unsigned char)m[0]) || !isalpha((unsigned char)m[1]) || !isalpha((unsigned char)m[2]) ||
-                    m[3] != '-')
-                    return false;
+                static const char MONTHS[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+                int month = 0;
+                for (int i = 0; i < 12; i++)
+                    if (strncmp(m, MONTHS + 3 * i, 3) == 0) month = i + 1;
+                if (!month || m[3] != '-') return -1;
                 for (int i = 4; i < 8; i++)
-                    if (!isdigit((unsigned char)m[i])) return false;
-                return m[8] == '\0';
+                    if (!isdigit((unsigned char)m[i])) return -1;
+                if (m[8] != '\0') return -1;
+                const int year = atoi(m + 4);
+                static const uint8_t DAYS[] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+                if (year < 2000 || day < 1 || day > DAYS[month - 1]) return -1;
+                return days_from_civil(year, month, day);
             }
         }  // namespace detail
 
+        // Whether a replayed spot is recent enough to list: at most spot_time::REPLAY_MAX_AGE_MIN old by its date
+        // and time, or up to SKEW_MIN ahead (a clock off a little). Without a clock (now_utc 0) nothing is.
+        inline bool recent(uint32_t spot_utc, uint32_t now_utc) {
+            if (now_utc < 1700000000u) return false;
+            const int64_t age = (int64_t)now_utc - (int64_t)spot_utc;
+            return age >= -(int64_t)spot_time::SKEW_MIN * 60 && age <= (int64_t)spot_time::REPLAY_MAX_AGE_MIN * 60;
+        }
+
         // List order, newest first: whether a spot at a_min goes before one at b_min (minutes since midnight
-        // UTC; -1 = unknown) at now_min. Without a clock or a time nothing moves (the reply's own order is kept).
+        // UTC) at now_min. An unknown time (-1, a live spot before the clock was set) counts as the oldest;
+        // without a clock nothing moves (the reply's own order is kept).
         inline bool newer(int a_min, int b_min, int now_min) {
-            if (now_min < 0 || a_min < 0 || b_min < 0) return false;
+            if (now_min < 0 || a_min < 0) return false;
+            if (b_min < 0) return true;
             return spot_time::age_min(a_min, now_min) < spot_time::age_min(b_min, now_min);
         }
 
@@ -75,10 +103,12 @@ namespace services {
             p = detail::word(detail::skip_spaces(p), r.call, sizeof(r.call));
             if (!r.call[0]) return false;
             p = detail::word(detail::skip_spaces(p), w, sizeof(w));
-            if (!detail::is_date(w)) return false;
+            const int32_t days = detail::date_days(w);
+            if (days < 0) return false;
             p = detail::word(detail::skip_spaces(p), w, sizeof(w));
             r.utc_min = spot_time::parse_hhmm(w);
             if (r.utc_min < 0 || strlen(w) != 5 || w[4] != 'Z') return false;
+            r.utc = (uint32_t)days * 86400u + (uint32_t)r.utc_min * 60u;
 
             // The spotter: the last word, in <>.
             const char* lt = strrchr(p, '<');

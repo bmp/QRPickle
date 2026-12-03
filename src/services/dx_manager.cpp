@@ -227,7 +227,8 @@ namespace services {
             client.print("\r\n");
             Serial.printf("[DX Engine] Cluster type %d: asked for locations\n", (int)cluster);
         }
-        if (status == DX_STATUS_CONNECTED && !show_sent &&
+        // Only with the clock set: without it no replayed spot can be told recent (dxshow::recent).
+        if (status == DX_STATUS_CONNECTED && !show_sent && spot_time::utc_now_min() >= 0 &&
             (location_cmd_sent || millis() - connected_at > SHOW_UNKNOWN_DELAY_MS)) {
             show_sent = true;
             client.print(dxshow::COMMAND);
@@ -257,17 +258,20 @@ namespace services {
     }
 
     // A row of the sh/dx reply: placed by its time (the programs send newest or oldest first), left out when
-    // older than spot_time::REPLAY_MAX_AGE_MIN or already in the list (a reconnect replays what we have).
+    // older than spot_time::REPLAY_MAX_AGE_MIN by date and time, or already in the list (a reconnect replays what we
+    // have).
     void DxManager::add_replayed(const char* line) {
         dxshow::ShowDxRow r;
         if (!spots || !dxshow::parse(line, r)) return;
+        if (!dxshow::recent(r.utc, (uint32_t)time(nullptr))) return;  // by date and time: not yesterday's
         const int now = spot_time::utc_now_min();
-        if (now >= 0 && spot_time::age_min(r.utc_min, now) > spot_time::REPLAY_MAX_AGE_MIN) return;
         for (size_t i = 0; i < spot_count; i++) {
-            // The same call and frequency within 2 minutes (a live spot's time is when it arrived).
+            // The same call and frequency within DUP_MIN (a live spot's time is when it arrived here, the
+            // replayed one's the cluster's: their clocks may differ a little).
+            constexpr int DUP_MIN = 5;
             const int d = spots[i].utc_min < 0 ? 0 : abs(r.utc_min - spots[i].utc_min);
             if (strcmp(spots[i].dx_call, r.call) == 0 && fabsf(spots[i].freq - r.freq_khz) < 1.0f &&
-                (d <= 2 || d >= 1440 - 2))
+                (d <= DUP_MIN || d >= 1440 - DUP_MIN))
                 return;
         }
         DxSpot s{};

@@ -200,6 +200,7 @@ int main(int, char**) {
     RUN_TEST(test_show_dx_long_fields_are_cut);
     RUN_TEST(test_spot_time_age);
     RUN_TEST(test_show_dx_order);
+    RUN_TEST(test_show_dx_date_and_recent);
     RUN_TEST(test_closest_first_keeps_unknown_last);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);

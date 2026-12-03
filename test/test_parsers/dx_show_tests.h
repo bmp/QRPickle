@@ -14,6 +14,7 @@ static void test_show_dx_dxspider() {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 21074.0f, r.freq_khz);
     TEST_ASSERT_EQUAL_STRING("NZ7P", r.call);
     TEST_ASSERT_EQUAL_INT(16 * 60 + 22, r.utc_min);
+    TEST_ASSERT_EQUAL_UINT32(1796314920u, r.utc);  // 2026-12-03 16:22 UTC
     TEST_ASSERT_EQUAL_STRING("FT8 0 IM97JX<>CN85", r.comment);
     TEST_ASSERT_EQUAL_STRING("EB5GC", r.spotter);
     TEST_ASSERT_TRUE(services::dxshow::parse("  14095.6 EA6ALL       3-Dec-2026 1622Z WSPR sign -23              <UR2680YL>", r));
@@ -70,6 +71,25 @@ static void test_show_dx_long_fields_are_cut() {
     TEST_ASSERT_TRUE(strlen(r.comment) < sizeof(r.comment));
 }
 
+// The date counts (review 2026-12-03): a quiet cluster replays yesterday's spots, which are not 29 minutes old.
+static void test_show_dx_date_and_recent() {
+    ShowDxRow r;
+    TEST_ASSERT_TRUE(services::dxshow::parse(" 18101.0  LY2KM       02-Dec-2026 1601Z                               <N0YO>", r));
+    TEST_ASSERT_EQUAL_UINT32(1796227260u, r.utc);
+    const uint32_t now = 1796314920u + 8 * 60;  // 2026-12-03 16:30
+    TEST_ASSERT_FALSE(services::dxshow::recent(r.utc, now));  // yesterday's
+    TEST_ASSERT_TRUE(services::dxshow::recent(1796314920u, now));  // 8 minutes old
+    TEST_ASSERT_TRUE(services::dxshow::recent(now - 120 * 60, now));  // the limit
+    TEST_ASSERT_FALSE(services::dxshow::recent(now - 121 * 60, now));
+    TEST_ASSERT_TRUE(services::dxshow::recent(now + 10 * 60, now));  // cluster clock 10 min ahead
+    TEST_ASSERT_FALSE(services::dxshow::recent(now + 16 * 60, now));
+    TEST_ASSERT_FALSE(services::dxshow::recent(1796314920u, 0));  // no clock: nothing is recent
+    TEST_ASSERT_TRUE(services::dxshow::parse("  14074.0 K1ABC        29-Feb-2024 0005Z FT8                           <W1AW>", r));
+    TEST_ASSERT_EQUAL_UINT32(1709165100u, r.utc);  // leap day
+    TEST_ASSERT_FALSE(services::dxshow::parse("  14074.0 K1ABC        3-Dex-2026 0005Z FT8                           <W1AW>", r));
+    TEST_ASSERT_FALSE(services::dxshow::parse("  14074.0 K1ABC        32-Dec-2026 0005Z FT8                          <W1AW>", r));
+}
+
 // Replayed rows land in time order whatever order the program sends them in (DXSpider newest first, AR and
 // CC oldest first), across midnight too, the same way the list inserts them (top_n + dxshow::newer).
 static void test_show_dx_order() {
@@ -87,6 +107,8 @@ static void test_show_dx_order() {
         TEST_ASSERT_EQUAL_INT(1430, list[3]);
     }
     TEST_ASSERT_FALSE(services::dxshow::newer(3, 0, -1));  // no clock: arrival order
+    TEST_ASSERT_TRUE(services::dxshow::newer(3, -1, now));  // a time beats an unknown one (oldest)
+    TEST_ASSERT_FALSE(services::dxshow::newer(-1, 3, now));
 }
 
 // Ages for the list order and the "recent" filter: minutes since a spot, midnight wraps, up to 15 minutes
