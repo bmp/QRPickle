@@ -165,18 +165,20 @@ Owner 2026-12-03: the next small release, before anything else (v0.3.3 is out; t
 
 ## v0.3.5 (owner 2026-12-02; was v0.3.4): new data sources, memory and v0.3.3 leftovers
 Each one adds a download, so each is added and measured on its own (heap, `tls_heap_ready()`, NetLock, `sources.h` + DATA_FLOW), then the stress and soak checks.
+Owner 2026-12-03 (branch `release/v0.3.5`): size and heap work first, then the features in this order, each measured; once the image passes about 94 % of the OTA slot the rest moves to v0.3.6. Terms checked 2026-12-03: Open-Meteo allows free non-profit use with the credit "Weather data by Open-Meteo.com" next to the data; PSKReporter asks for at most one query per 5 minutes (no contact e-mail sent); WA7BNM forbids automated access without written permission, so Contests moves to v0.3.6.
 - [ ] **Station altitude setting** (12a, moved from v0.3.3): web console Station section; the sensor's sea-level pressure on NEARBY, LOCAL's altitude.
-- [ ] **Heap** (13d-2): POTA's lowest point (about 9 KB free, 5 KB block), measured with tools/mem_stress.py; C++ exceptions; release log levels (small in `cyd`, today's in `cyd-debug`).
+- [ ] **Heap** (13d-2): POTA's lowest point (about 9 KB free, 5 KB block), measured with tools/mem_stress.py. Done 2026-12-03: C++ exceptions off (`CONFIG_COMPILER_CXX_EXCEPTIONS=n`; nothing catches one): image 1,648,128 -> 1,605,648 B (89.8 % -> 87.5 % of the slot), runs on the CYD. Release log levels were already errors-only in the framework (`CONFIG_LOG_MAXIMUM_LEVEL=1`, shared by `cyd-debug`, whose `CORE_DEBUG_LEVEL=4` only raises the Arduino logs).
+- [ ] **Web console files older than the firmware** (owner 2026-12-03, approved: the owner's CYD ran v0.3.4 with pre-v0.3.3 web files, so the cycling list showed 7 old entries): the filesystem build records the firmware version it was built from; the firmware compares it with `FW_VERSION`; web console: a warning banner on every tab and "Web files" on System Info; CYD: the warning on the Cloud OTA screen.
 - [ ] **DX list filled on connect** (13h): `sh/dx` per cluster type, its own parser and tests.
 - [ ] **Station elevation from Open-Meteo**: fills the altitude setting when it is empty.
 - [ ] **mDNS `qrpickle.local`** (owner 2026-12-03: a later release): measured +36.6 KB flash, +2.6 KB static DRAM and a task in v0.3.3; only with room to spare after the size work.
 - [ ] **Open-Meteo weather** (no API key), the default; OpenWeather stays as an option. Check its terms (free use is non-commercial, CC BY 4.0 credit).
 - [ ] **Timezone from the station location** (Open-Meteo returns it).
-- [ ] **Contest calendar** (WA7BNM); check the feed and its terms.
 - [ ] **PSKReporter "who hears me"** as a list (callsign, band, distance, SNR, age); at most one request per 5 minutes, stream-parsed.
 - [ ] **Several saved WiFi networks** (home, phone hotspot, club): join whichever is in range; web console, Set up over USB and the setup hotspot.
 
 ## v0.3.6 (owner 2026-12-03; was v0.3.5): SD card and world map
+- [ ] **Contest calendar** (moved from v0.3.5, owner 2026-12-03): WA7BNM's terms forbid automated access without written permission (a JSON/XML feed is offered to contest-software authors after a signed agreement). Owner sends the request (draft in docs/private/notes/wa7bnm-request.md); build only after a written yes.
 Before the v0.4 hardware: the owner's CYD already has an SD card. SD support (mount, detect, the board report's SD item) comes with it.
 - [ ] **SD card screenshots (owner 2026-12-02; moved to v0.3.5 2026-12-03; the owner's CYD has a card fitted):** the screen redrawn in strips into a BMP on the card (little RAM); measure the SD/FAT library's flash and heap first; pick the trigger (web console button or a long press).
 - [ ] **World map (owner 2026-12-02; moved to v0.3.5 2026-12-03):** one map for the greyline, the ISS ground track and PSKReporter dots; the image is too big for LittleFS next to the web console, so possibly on the SD card. Decide when SD support exists.
