@@ -112,15 +112,18 @@ Network screen always shows the current one, so you can't lock yourself out.
 | Service | In the web console | Notes |
 | :--- | :--- | :--- |
 | Weather | Advanced → Weather Source: Open-Meteo (no key, the default) or OpenWeather with your API token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or soon: tap it to silence the LED |
+| PSKReporter | Advanced → PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
 | APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
 | DX cluster | Advanced → DX Cluster Endpoints | works with the default servers (README, Features: DX Cluster); the list fills as spots arrive |
 | Band conditions | Advanced → Solar Data; Dashboard Band Tile Shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
 | Satellites | Advanced → Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |
 
-Secrets you save (WiFi password, keys, passcodes) are never shown again in the console: a saved one
-shows "saved, ends in ••xy" (its last 2 characters, for 6 or more), so you can tell which one is
-stored. Leave a field empty to keep the saved value; "Clear saved value" removes it on the next save.
+Secrets you save (WiFi passwords, keys, passcodes) are never shown again in the console. A saved key or
+passcode shows "saved, ends in ••xy" (its last 2 characters, for 6 or more), so you can tell which one is
+stored; a saved WiFi password shows "saved". Leave a field empty to keep the saved value. "Clear saved
+value" removes a key or passcode on the next save; for a WiFi network without a password, remove it and
+add it again.
 
 ## 6. On the device
 

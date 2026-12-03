@@ -30,8 +30,8 @@ namespace services {
                 const uint32_t dt = blocks[i].dt;
                 if (!dt || !is_thunderstorm(blocks[i].icon)) continue;
                 if (dt + WINDOW_S <= now_utc) continue;  // that block is over
-                if (dt > now_utc + WINDOW_S) continue;  // later than 3 hours
                 const uint32_t start = blocks[i].storm_dt ? blocks[i].storm_dt : dt;
+                if (start > now_utc + WINDOW_S) continue;  // later than 3 hours
                 at_utc = start > now_utc ? start : now_utc;
                 return at_utc == now_utc ? State::Now : State::Soon;
             }

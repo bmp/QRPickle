@@ -23,8 +23,9 @@ if os.path.isdir(src):
     # The files' version stamp (the web console and the CYD compare it with the firmware's: core/web_files_rule.h).
     with open(os.path.join(env.subst("$PROJECT_DIR"), "src", "core", "metadata.h"), encoding="utf-8") as f:
         fw_version = re.search(r'FW_VERSION\s*=\s*"([^"]+)"', f.read()).group(1)
-    with open(os.path.join(dst, "www", "version.txt"), "w", encoding="utf-8") as f:
-        f.write(fw_version + "\n")
+    if os.path.isdir(os.path.join(dst, "www")):
+        with open(os.path.join(dst, "www", "version.txt"), "w", encoding="utf-8") as f:
+            f.write(fw_version + "\n")
     about = os.path.join(dst, "about.txt")
     if os.path.isfile(about):
         with open(os.path.join(env.subst("$PROJECT_DIR"), "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:

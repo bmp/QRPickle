@@ -14,7 +14,8 @@ namespace ui {
         DEST_APRS,
         DEST_HAMALERT,
         DEST_CLOUD_OTA,
-        DEST_SATELLITES
+        DEST_SATELLITES,
+        DEST_PSK
     };
 
     struct SidebarCallbacks {

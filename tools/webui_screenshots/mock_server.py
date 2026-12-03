@@ -26,8 +26,8 @@ META = {"fw_name": "QRPickle", "fw_version": FW_VERSION, "author_call": "VU3GLJ"
 CONFIG = {
     **META,
     "callsign": "VU3GLJ", "grid": "MK82tw", "ssid": "Shack-WiFi",
-    "wifi_list": [{"ssid": "Shack-WiFi", "password": "", "password_set": True, "from": 0},
-                  {"ssid": "Phone-Hotspot", "password": "", "password_set": True, "from": 1}],
+    "wifi_list": [{"ssid": "Shack-WiFi", "password": "", "password_set": True},
+                  {"ssid": "Phone-Hotspot", "password": "", "password_set": True}],
     # Demo tails ("xy"): the screenshots never show a real secret's ending.
     "password": "", "password_set": True, "password_tail": "xy", "apikey": "", "apikey_set": True, "apikey_tail": "xy",
     "lat": 12.92, "lon": 77.60, "offset": 5.5, "brightness": 180, "auto_bright": False,
@@ -38,7 +38,8 @@ CONFIG = {
     "aprs_macros": ["QRT. Packing up gear.", "CQ POTA, spotting active now.", "All OK, monitoring frequency.",
                     "Changing bands shortly.", "Testing APRS-IS link."],
     "hamalert_pass": "", "hamalert_pass_set": True, "hamalert_pass_tail": "xy",
-    "latlon_set": True, "alt_m": 920, "alt_set": True, "wx_src": 0, "tz_auto": True, "band_groups": 31, "solar_url": "",
+    "latlon_set": True, "alt_m": 920, "alt_set": True, "wx_src": 0, "tz_auto": True, "psk_en": True, "psk_win": 60,
+    "band_groups": 31, "solar_url": "",
     "cycle_en": True, "cycle_screens": 0x4B, "cycle_s": 15, "cycle_order": "2,0,1,3,4,5,6",
     "space_url": "", "sat_categories": 15, "sat_min_el": 10, "pass_alert_en": True, "pass_alert_min": 30,
 }

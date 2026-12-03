@@ -12,7 +12,7 @@ namespace mem_stats {
     static uint32_t last_ms = 0;
     static uint32_t stack_min[STK_COUNT] = {};
     static void* watched[STK_COUNT] = {};
-    static const char* const STACK_NAMES[] = {"aprs", "hamalert", "ota_check", "solar", "pota", "async_tcp", "loop", "space_fetch", "space_passes", "tcpip", "timer"};
+    static const char* const STACK_NAMES[] = {"aprs", "hamalert", "ota_check", "solar", "pota", "psk", "async_tcp", "loop", "space_fetch", "space_passes", "tcpip", "timer"};
     static_assert(sizeof(STACK_NAMES) / sizeof(STACK_NAMES[0]) == STK_COUNT, "one name per StackSlot");
 
     static void record(StackSlot slot, uint32_t free_bytes) {

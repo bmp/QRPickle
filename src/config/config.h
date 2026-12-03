@@ -6,6 +6,7 @@ namespace config {
 
     constexpr float DEFAULT_LAT = 12.97f, DEFAULT_LON = 77.59f;  // factory lat/lon (Bengaluru)
     constexpr uint8_t BAND_GROUPS_ALL = 0x1F;
+    constexpr uint8_t PSK_WINDOW_DEFAULT = 60;  // PSKReporter: reports of the last 15, 30 or 60 minutes
     constexpr size_t WIFI_MORE = 4;  // saved WiFi networks besides network 1 (5 in all)
     constexpr int16_t ALTITUDE_MIN_M = -500, ALTITUDE_MAX_M = 9000;  // station altitude setting
     // Screen cycling: bit i = the entry with id i in core/cycle_list.h (the one list of what can cycle).
@@ -64,7 +65,9 @@ namespace config {
         char wifi_more_password[WIFI_MORE][64];
         char openweather_api_key[40];
         uint8_t wx_source;  // WX_*
-        bool tz_auto;  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
+        bool tz_auto;
+        bool psk_enabled;  // PSKReporter "who hears me" (only while its screen shows; only the callsign is sent)
+        uint8_t psk_window;  // minutes: 15, 30 or 60  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
         float lat;
         float lon;
         bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square
@@ -74,7 +77,7 @@ namespace config {
         bool cycle_enabled;  // show the chosen screens one after another (off by default)
         uint16_t cycle_screens;  // bit i = cycle_list entry id i
         uint16_t cycle_seconds;  // per screen, CYCLE_SECONDS_MIN..MAX
-        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (15 ids) is 35 characters
+        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (16 ids) is 38 characters
 
         // Satellites and ARISS events (services/space_manager.h).
         char space_url[96];  // own feed in the same format; "" = the project's space-feed branch

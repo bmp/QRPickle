@@ -184,6 +184,17 @@ try {
         await open();
     }
 
+    // ---- 1f. WiFi networks (v0.3.5): the list editor holds the device's networks, passwords never sent back --
+    const wl = (await apiJson("/api/config")).wifi_list || [];
+    check(JSON.stringify(await js(`wifiListValue().map(r => r.ssid)`)) === JSON.stringify(wl.map(n => n.ssid))
+          && wl.every(n => n.password === "" && n.password_set === true),
+          "wifi: the list editor shows the device's networks; passwords stay on the device");
+    const upBefore = (await apiJson("/api/status")).uptime;
+    await js(`saveActiveConfig()`);
+    await dialog(/saved successfully/);
+    await sleep(4000);
+    check((await apiJson("/api/status")).uptime >= upBefore, "wifi: saving an unchanged list doesn't restart the CYD");
+
     // ---- 1e. Web console files against the firmware (v0.3.5) ------------------------------------------
     const st = await apiJson("/api/status");
     check(st.web_files === st.fw_version && await js(`document.getElementById("web-files-banner").classList.contains("hidden")`),

@@ -49,6 +49,8 @@ namespace config {
         FIELD("ow_key",     STR,  openweather_api_key),
         FIELD("wx_src",     U8,   wx_source),
         FIELD("tz_auto",    BOOL, tz_auto),
+        FIELD("psk_en",     BOOL, psk_enabled),
+        FIELD("psk_win",    U8,   psk_window),
         FIELD("lat",        F32,  lat),
         FIELD("lon",        F32,  lon),
         FIELD("ll_set",     BOOL, latlon_set),
@@ -148,6 +150,8 @@ namespace config {
         cfg.openweather_api_key[0] = '\0';
         cfg.wx_source = WX_OPEN_METEO;
         cfg.tz_auto = true;
+        cfg.psk_enabled = true;
+        cfg.psk_window = PSK_WINDOW_DEFAULT;
         cfg.lat = DEFAULT_LAT;
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;

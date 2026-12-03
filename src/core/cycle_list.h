@@ -18,7 +18,8 @@ namespace cycle_list {
                                   AprsRadar,
                                   HamAlert,
                                   Aprs,
-                                  Satellites };
+                                  Satellites,
+                                  Psk };
 
     struct Entry {
         uint8_t id;
@@ -44,6 +45,7 @@ namespace cycle_list {
         {13, Target::Aprs, -1, "APRS stations"},
         {6, Target::AprsRadar, -1, "APRS Radar"},
         {14, Target::Satellites, -1, "Satellites"},
+        {15, Target::Psk, -1, "PSK"},  // v0.3.5; the last free id (16-bit setting)
     };
     constexpr size_t COUNT = sizeof(ENTRIES) / sizeof(ENTRIES[0]);
     static_assert(COUNT <= 16, "the setting is a 16-bit mask");

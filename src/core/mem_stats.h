@@ -25,6 +25,7 @@ namespace mem_stats {
         STK_OTA_CHECK,
         STK_SOLAR,
         STK_POTA,
+        STK_PSK,
         STK_ASYNC_TCP,  // the web server's network task (AsyncTCP)
         STK_LOOP,  // Arduino's loopTask (LVGL, UI)
         STK_SPACE,  // space feed download

@@ -1,6 +1,7 @@
 #include "config_json.h"
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,6 +25,8 @@ namespace config {
             SECRET("apikey",            openweather_api_key),
             FIELD("wx_src",       U8,       wx_source),
             FIELD("tz_auto",      BOOL,     tz_auto),
+            FIELD("psk_en",       BOOL,     psk_enabled),
+            FIELD("psk_win",      U8,       psk_window),
             FIELD("lat",          F32,      lat),
             FIELD("lon",          F32,      lon),
             FIELD("latlon_set",   BOOL,     latlon_set),
@@ -123,7 +126,6 @@ namespace config {
                         o["ssid"] = (const char*)ssid;
                         o["password"] = secrets == Secrets::Include ? (const char*)pw : "";
                         if (secrets != Secrets::Include) o["password_set"] = pw[0] != '\0';
-                        o["from"] = (int)n;
                     }
                     break;
                 }
@@ -137,7 +139,12 @@ namespace config {
     }
 
     void from_json(Config& c, JsonObjectConst in) {
+        // With the whole WiFi list, network 1's own keys (sent too, for older firmware) are left to the list: a
+        // reorder would otherwise pair the new first name with the old first password.
+        const bool wifi_list = in["wifi_list"].is<JsonArrayConst>();
         for (const Field& f : FIELDS) {
+            if (wifi_list && f.offset == offsetof(Config, wifi_ssid)) continue;
+            if (wifi_list && f.offset == offsetof(Config, wifi_password)) continue;
             JsonVariantConst v = in[f.key];
             void* dst = reinterpret_cast<uint8_t*>(&c) + f.offset;
             switch (f.kind) {
@@ -174,29 +181,44 @@ namespace config {
                     }
                     break;
                 case Kind::WIFI_LIST: {
-                    // The whole list in its new order; an entry's empty password keeps the one saved in the slot it
-                    // came from ("from", 0 = network 1), so reordering doesn't need the passwords again.
+                    // The whole list in its new order. An entry's empty password keeps the password saved for the
+                    // same SSID (reordering needs no passwords); a network not saved here stays without one. Not by
+                    // slot: a backup's or profile's slots are another device's (review 2026-12-03). On the heap:
+                    // the web server's task stack is small.
                     if (!v.is<JsonArrayConst>()) break;
-                    char ssid[WIFI_MORE + 1][sizeof(c.wifi_ssid)] = {}, pw[WIFI_MORE + 1][sizeof(c.wifi_password)] = {};
+                    struct Net {
+                        char ssid[sizeof(c.wifi_ssid)];
+                        char pw[sizeof(c.wifi_password)];
+                    };
+                    Net* nets = static_cast<Net*>(calloc(WIFI_MORE + 1, sizeof(Net)));
+                    if (!nets) break;  // no memory: the list stays as it was
+                    // The saved password for this name: the entry's own slot when it holds the same name (the same
+                    // name twice, two routers, keeps both), else the first slot with it.
+                    auto saved_pw = [&c](const char* ssid, size_t pos) -> const char* {
+                        const char* own = pos ? c.wifi_more_ssid[pos - 1] : c.wifi_ssid;
+                        if (pos <= WIFI_MORE && strcmp(own, ssid) == 0) return pos ? c.wifi_more_password[pos - 1] : c.wifi_password;
+                        if (strcmp(c.wifi_ssid, ssid) == 0) return c.wifi_password;
+                        for (size_t k = 0; k < WIFI_MORE; k++)
+                            if (strcmp(c.wifi_more_ssid[k], ssid) == 0) return c.wifi_more_password[k];
+                        return "";
+                    };
                     size_t n = 0;
                     for (JsonObjectConst o : v.as<JsonArrayConst>()) {
                         if (n > WIFI_MORE) break;
                         const char* s = o["ssid"] | "";
                         if (!s[0]) continue;
-                        copy_into(ssid[n], sizeof(ssid[n]), s);
+                        copy_into(nets[n].ssid, sizeof(nets[n].ssid), s);
                         const char* p = o["password"] | "";
-                        const int from = o["from"] | -1;
-                        if (p[0]) copy_into(pw[n], sizeof(pw[n]), p);
-                        else if (from == 0) copy_into(pw[n], sizeof(pw[n]), c.wifi_password);
-                        else if (from > 0 && from <= (int)WIFI_MORE) copy_into(pw[n], sizeof(pw[n]), c.wifi_more_password[from - 1]);
+                        copy_into(nets[n].pw, sizeof(nets[n].pw), p[0] ? p : saved_pw(nets[n].ssid, n));
                         n++;
                     }
-                    copy_into(c.wifi_ssid, sizeof(c.wifi_ssid), ssid[0]);
-                    copy_into(c.wifi_password, sizeof(c.wifi_password), pw[0]);
+                    copy_into(c.wifi_ssid, sizeof(c.wifi_ssid), nets[0].ssid);
+                    copy_into(c.wifi_password, sizeof(c.wifi_password), nets[0].pw);
                     for (size_t k = 0; k < WIFI_MORE; k++) {
-                        copy_into(c.wifi_more_ssid[k], sizeof(c.wifi_more_ssid[k]), ssid[k + 1]);
-                        copy_into(c.wifi_more_password[k], sizeof(c.wifi_more_password[k]), pw[k + 1]);
+                        copy_into(c.wifi_more_ssid[k], sizeof(c.wifi_more_ssid[k]), nets[k + 1].ssid);
+                        copy_into(c.wifi_more_password[k], sizeof(c.wifi_more_password[k]), nets[k + 1].pw);
                     }
+                    free(nets);
                     break;
                 }
                 case Kind::MACROS: {

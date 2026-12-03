@@ -54,6 +54,13 @@ home_name = "Satellites"
 home = "the next passes of popular amateur satellites over your station, ISS SSTV events and school contacts, with an LED reminder."
 
 [[screen]]
+name = "PSK"
+shows = "Who heard your signal in the last 15, 30 or 60 minutes: their call, band, mode, signal report, distance and how long ago, newest or closest first, with the number of reports and countries"
+data = "[PSKReporter](https://pskreporter.info) (Philip Gladstone, N1DQ): only your callsign is sent, at most every 5 minutes while the screen shows"
+home_name = "PSK"
+home = "who hears your signal right now, from PSKReporter: band, mode, signal report and distance."
+
+[[screen]]
 name = "Weather"
 shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours"
 data = "BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0) or [OpenWeather](https://openweathermap.org) (your free API key); nearby stations from APRS-IS (needs APRS on)"
@@ -117,7 +124,7 @@ title = "Web console and updates"
 
 [[group.item]]
 name = "Web console"
-text = "every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved secrets show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
+text = "every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
 home_name = "Easy to run"
 home = "set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi."
 

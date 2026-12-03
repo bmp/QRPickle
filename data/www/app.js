@@ -28,13 +28,13 @@ function renderCycle(order, mask) {
 }
 
 // WiFi networks (v0.3.5): up to 5 in the order the CYD tries them. Passwords are write-only: an empty one keeps
-// the password saved for that network ("from" = the slot it came from, so reordering doesn't need them again).
+// the password the CYD has saved for the same network name.
 const WIFI_MAX = 5;
 let wifiRows = [];
 
 function renderWifiList(list) {
-    wifiRows = list.map(n => ({ ssid: n.ssid || "", password: "", set: !!n.password_set, from: n.from ?? -1 }));
-    if (!wifiRows.length) wifiRows.push({ ssid: "", password: "", set: false, from: -1 });
+    wifiRows = list.map(n => ({ ssid: n.ssid || "", password: "", set: !!n.password_set }));
+    if (!wifiRows.length) wifiRows.push({ ssid: "", password: "", set: false });
     drawWifiRows();
 }
 
@@ -77,13 +77,18 @@ function moveWifiRow(i, dir) {
 
 function addWifiRow() {
     if (wifiRows.length >= WIFI_MAX) return;
-    wifiRows.push({ ssid: "", password: "", set: false, from: -1 });
+    wifiRows.push({ ssid: "", password: "", set: false });
     drawWifiRows();
 }
 
+function wifiFirstValue() {
+    const first = wifiRows.find(r => r.ssid.trim());
+    return first ? { ssid: first.ssid, password: first.password } : {};
+}
+
 function wifiListValue() {
-    return wifiRows.filter(r => r.ssid.trim())
-        .map(r => ({ ssid: r.ssid.trim(), password: r.password, from: r.from }));
+    // Names as typed (an SSID may start or end with a space); empty rows are left out.
+    return wifiRows.filter(r => r.ssid.trim()).map(r => ({ ssid: r.ssid, password: r.password }));
 }
 
 // Weather source (v0.3.5): the OpenWeather key only matters with OpenWeather.
@@ -268,7 +273,7 @@ function fillForm(data) {
     setElementValue("cfg-callsign", data.callsign || "");
     setElementValue("cfg-grid", data.grid || "");
     // Several WiFi networks (v0.3.5): the list in order; older firmware sends network 1 only.
-    renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set, from: 0 }] : []));
+    renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set }] : []));
     setElementValue("cfg-lat", data.lat ?? 12.97);
     setElementValue("cfg-lon", data.lon ?? 77.59);
     setElementValue("cfg-offset", data.offset ?? 5.5);
@@ -289,6 +294,8 @@ function fillForm(data) {
     setElementValue("cfg-admin-pw2", "");
 
     setElementValue("cfg-aprs-en", data.aprs_en ? "1" : "0");
+    setElementValue("cfg-psk-en", data.psk_en === false ? "0" : "1");
+    setElementValue("cfg-psk-win", String(data.psk_win ?? 60));
     setElementValue("cfg-aprs-ssid", data.aprs_ssid ?? 0);
     setElementValue("cfg-aprs-icon", data.aprs_icn || "/[");
     setElementValue("cfg-aprs-cmt", data.aprs_cmt || "");
@@ -371,6 +378,7 @@ function collectForm() {
         callsign: getElementValue("cfg-callsign"),
         grid: getElementValue("cfg-grid"),
         wifi_list: wifiListValue(),
+        ...wifiFirstValue(),  // older firmware knows only network 1 (new web files first); wifi_list wins on v0.3.5
         apikey: getElementValue("cfg-apikey"),
         lat: parseFloat(getElementValue("cfg-lat")),
         lon: parseFloat(getElementValue("cfg-lon")),
@@ -400,6 +408,8 @@ function collectForm() {
         pass_alert_min: parseInt(getElementValue("pass-alert-min")) || 30,
         space_url: getElementValue("space_url").trim(),
         aprs_en: getElementValue("cfg-aprs-en") === "1",
+        psk_en: getElementValue("cfg-psk-en") === "1",
+        psk_win: parseInt(getElementValue("cfg-psk-win")) || 60,
         aprs_pass: getElementValue("cfg-aprs-pass"),
         aprs_ssid: parseInt(getElementValue("cfg-aprs-ssid")),
         aprs_icn: getElementValue("cfg-aprs-icon"),

@@ -20,6 +20,19 @@ namespace services {
             return -1;
         }
 
+        // The first saved network in range after `after` (wrapping; -1 = from the start, as pick()): after a
+        // failed attempt on one, the next in range gets its turn. -1 when none was seen.
+        template <typename Seen>
+        int pick_after(const char* const saved[], size_t n_saved, Seen seen, size_t n_seen, int after) {
+            for (size_t k = 1; k <= n_saved; k++) {
+                const size_t s = (size_t)(((after < 0 ? -1 : after) + (int)k) % (int)n_saved);
+                if (!saved[s] || !saved[s][0]) continue;
+                for (size_t v = 0; v < n_seen; v++)
+                    if (seen(v) == saved[s]) return (int)s;
+            }
+            return -1;
+        }
+
         // An array of SSIDs as seen(v) (host tests; std::string-like compare through a small wrapper).
         struct SeenArray {
             const char* const* list;

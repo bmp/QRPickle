@@ -40,6 +40,13 @@ inline void test_wifi_pick_saved_network() {
     TEST_ASSERT_EQUAL_INT(2, next_in_turn(0, saved, 5));
     TEST_ASSERT_EQUAL_INT(3, next_in_turn(2, saved, 5));
     TEST_ASSERT_EQUAL_INT(0, next_in_turn(3, saved, 5));  // wraps, skipping the empty slots
+    // After a failed attempt the next one in range, not the same again (review 2026-12-03: network 1 in range
+    // but with a changed password blocked network 2 for good).
+    const char* seen_home_club[] = {"Club", "Home"};
+    TEST_ASSERT_EQUAL_INT(3, pick_after(saved, 5, SeenArray{seen_home_club}, 2, 0));
+    TEST_ASSERT_EQUAL_INT(0, pick_after(saved, 5, SeenArray{seen_home_club}, 2, 3));  // wraps
+    TEST_ASSERT_EQUAL_INT(0, pick_after(saved, 5, SeenArray{seen_home}, 1, 0));  // the only one: again
+    TEST_ASSERT_EQUAL_INT(0, pick_after(saved, 5, SeenArray{seen_home_club}, 2, -1));  // first attempt: in order
     const char* none[] = {"", "", ""};
     TEST_ASSERT_EQUAL_INT(-1, next_in_turn(-1, none, 3));
 }

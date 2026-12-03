@@ -1,3 +1,4 @@
+#include "../services/psk_manager.h"
 #include "screen_cycle.h"
 #include "screens/splash.h"
 #include "sidebar.h"
@@ -43,6 +44,7 @@ namespace ui {
                 case Target::HamAlert:   ui_navigate_local(PAGE_HAMALERT); break;
                 case Target::Aprs:       ui_navigate_local(PAGE_APRS); break;
                 case Target::Satellites: ui_navigate_local(PAGE_SATELLITES); break;
+                case Target::Psk:        ui_navigate_local(PAGE_PSK); break;
             }
         }
 
@@ -102,6 +104,7 @@ namespace ui {
             if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
             if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
             if (services::DxManager::release_spots(spots, keeps_dx_connected())) Serial.println("[Mem] DX list freed");
+            if (services::PskManager::release_rows(page == PAGE_PSK, cycles(cycle_list::Target::Psk))) Serial.println("[Mem] PSK list freed");
         }
 
         void init() {

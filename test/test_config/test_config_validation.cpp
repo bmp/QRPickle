@@ -197,7 +197,7 @@ void test_location_marker_and_band_groups() {
 void test_screen_cycling_settings() {
     Config prev = base(), c = base();
     prev.cycle_screens = 0x15;
-    c.cycle_screens = 0x8000;  // no entry has id 15 -> previous choice
+    c.cycle_screens = 0;  // nothing chosen -> the previous choice (all 16 ids exist since v0.3.5's PSK)
     c.cycle_seconds = 3;  // below the minimum
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_HEX16(0x15, c.cycle_screens);
@@ -258,14 +258,14 @@ void test_satellite_settings() {
 void test_cycle_order() {
     uint8_t o[cycle_list::COUNT];
     TEST_ASSERT_TRUE(parse_cycle_order("0,1,2,3,4,5,6", o));
-    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(old_order, o, cycle_list::COUNT);
     TEST_ASSERT_TRUE(parse_cycle_order("", o));  // the table's order
     for (size_t i = 0; i < cycle_list::COUNT; i++) TEST_ASSERT_EQUAL_UINT8(cycle_list::ENTRIES[i].id, o[i]);
     TEST_ASSERT_TRUE(parse_cycle_order("14,6,12", o));
-    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13};
+    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13, 15};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(moved, o, cycle_list::COUNT);
-    const char* bad[] = {"0,0,1", "15,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
+    const char* bad[] = {"0,0,1", "16,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
     for (const char* b : bad) TEST_ASSERT_FALSE_MESSAGE(parse_cycle_order(b, o), b);
     TEST_ASSERT_FALSE(parse_cycle_order(nullptr, o));
 
@@ -275,16 +275,16 @@ void test_cycle_order() {
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("2,0,1,3,4,5,6", c.cycle_order);  // invalid: keep the previous
     strcpy(prev.cycle_order, "also bad");
-    strcpy(c.cycle_order, "15");
+    strcpy(c.cycle_order, "16");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING(CYCLE_ORDER_DEFAULT, c.cycle_order);  // both invalid: the default
 
     Config src = base(), dst = base();
-    strcpy(src.cycle_order, "14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
+    strcpy(src.cycle_order, "15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Mask);
     from_json(dst, doc.as<JsonObjectConst>());
-    TEST_ASSERT_EQUAL_STRING("14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
+    TEST_ASSERT_EQUAL_STRING("15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
     // every entry can be chosen: the mask keeps all table bits
     c = base();
     c.cycle_screens = 0xFFFF;
@@ -688,10 +688,85 @@ void test_wifi_list_json() {
     from_json(c, old.as<JsonObjectConst>());
     TEST_ASSERT_EQUAL_STRING("Home2", c.wifi_ssid);
     TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_more_ssid[0]);
+    // A backup or profile from another device (its "from" slots mean nothing here): passwords by SSID, an
+    // unknown network stays open-or-empty (review 2026-12-03: Phone got Home's password).
+    Config other = base();
+    strcpy(other.wifi_ssid, "Home");
+    strcpy(other.wifi_password, "homepass1");
+    JsonDocument rb;
+    JsonArray rl = rb["wifi_list"].to<JsonArray>();
+    JsonObject r1 = rl.add<JsonObject>();
+    r1["ssid"] = "Phone";
+    r1["password"] = "";
+    r1["from"] = 0;
+    JsonObject r2 = rl.add<JsonObject>();
+    r2["ssid"] = "Home";
+    r2["password"] = "";
+    r2["from"] = 1;
+    from_json(other, rb.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Phone", other.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("", other.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("Home", other.wifi_more_ssid[0]);
+    TEST_ASSERT_EQUAL_STRING("homepass1", other.wifi_more_password[0]);
+    // The web console also sends network 1 as ssid/password (for older firmware); with wifi_list they are
+    // ignored, or a reorder would pair the new first name with the old first password.
+    Config both = base();
+    strcpy(both.wifi_ssid, "Home");
+    strcpy(both.wifi_password, "homepass1");
+    strcpy(both.wifi_more_ssid[0], "Phone");
+    strcpy(both.wifi_more_password[0], "phonepass");
+    JsonDocument bd;
+    bd["ssid"] = "Phone";
+    bd["password"] = "";
+    JsonArray bl = bd["wifi_list"].to<JsonArray>();
+    JsonObject b1 = bl.add<JsonObject>();
+    b1["ssid"] = "Phone";
+    b1["password"] = "";
+    JsonObject b2 = bl.add<JsonObject>();
+    b2["ssid"] = "Home";
+    b2["password"] = "";
+    from_json(both, bd.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Phone", both.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("phonepass", both.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("homepass1", both.wifi_more_password[0]);
+    // The same name twice (two routers): each keeps its own password while it stays in place.
+    Config dup = base();
+    strcpy(dup.wifi_ssid, "Home");
+    strcpy(dup.wifi_password, "oldrouter1");
+    strcpy(dup.wifi_more_ssid[0], "Home");
+    strcpy(dup.wifi_more_password[0], "newrouter1");
+    JsonDocument dd;
+    JsonArray dl = dd["wifi_list"].to<JsonArray>();
+    JsonObject d1 = dl.add<JsonObject>();
+    d1["ssid"] = "Home";
+    d1["password"] = "";
+    JsonObject d2 = dl.add<JsonObject>();
+    d2["ssid"] = "Home";
+    d2["password"] = "";
+    from_json(dup, dd.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("oldrouter1", dup.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("newrouter1", dup.wifi_more_password[0]);
     // A backup never holds the passwords.
     clear_secrets(c);
     TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[0]);
     TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_more_ssid[0]);
+}
+
+// Gaps close (network 1 cleared on the CYD or over USB while others are saved): the CYD would otherwise open its
+// setup hotspot with networks saved (review 2026-12-03).
+void test_wifi_list_has_no_gaps() {
+    Config prev = base(), c = base();
+    c.wifi_ssid[0] = '\0';
+    c.wifi_password[0] = '\0';
+    strcpy(c.wifi_more_ssid[1], "Club");
+    strcpy(c.wifi_more_password[1], "clubpass");
+    memset(c.wifi_more_ssid[3], 'x', sizeof(c.wifi_more_ssid[3]));  // unterminated
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("Club", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("clubpass", c.wifi_password);
+    TEST_ASSERT_EQUAL_size_t(sizeof(c.wifi_more_ssid[3]) - 1, strlen(c.wifi_more_ssid[0]));  // moved up, cut
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_ssid[1]);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[1]);
 }
 
 void test_wifi_changed_covers_every_network() {
@@ -702,6 +777,23 @@ void test_wifi_changed_covers_every_network() {
     b = base();
     strcpy(b.wifi_more_password[0], "x");
     TEST_ASSERT_TRUE(wifi_changed(a, b));
+}
+
+// PSKReporter (v0.3.5): the window is 15, 30 or 60 minutes.
+void test_psk_settings() {
+    Config prev = base(), c = base();
+    prev.psk_window = 30;
+    c.psk_window = 45;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_UINT8(30, c.psk_window);
+    c.psk_window = 15;
+    c.psk_enabled = false;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_UINT8(15, c.psk_window);
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_FALSE(doc["psk_en"].as<bool>());
+    TEST_ASSERT_EQUAL_INT(15, doc["psk_win"].as<int>());
 }
 
 void test_board_setting_not_in_json() {
@@ -850,7 +942,9 @@ int main(int, char**) {
     RUN_TEST(test_weather_source_and_tz_defaults_on_update);
     RUN_TEST(test_weather_source_validation_and_json);
     RUN_TEST(test_wifi_list_json);
+    RUN_TEST(test_wifi_list_has_no_gaps);
     RUN_TEST(test_wifi_changed_covers_every_network);
+    RUN_TEST(test_psk_settings);
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
     RUN_TEST(test_dead_dx_fallback_replaced);

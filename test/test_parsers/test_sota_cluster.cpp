@@ -18,6 +18,7 @@
 #include "dx_show_tests.h"
 #include "open_meteo_tests.h"
 #include "web_files_tests.h"
+#include "psk_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -211,6 +212,9 @@ int main(int, char**) {
     RUN_TEST(test_wmo_codes);
     RUN_TEST(test_open_meteo_url);
     RUN_TEST(test_web_files_state_and_text);
+    RUN_TEST(test_psk_report_line);
+    RUN_TEST(test_psk_other_lines_and_missing_fields);
+    RUN_TEST(test_psk_countries);
     RUN_TEST(test_closest_first_keeps_unknown_last);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);

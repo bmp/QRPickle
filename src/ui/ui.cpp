@@ -22,6 +22,7 @@
 #include "screens/hamalert_view.h"
 #include "screens/cloud_ota.h"
 #include "screens/satellites.h"
+#include "screens/psk_view.h"
 #include "screens/touch_cal.h"
 #include "../services/hamalert_manager.h"
 #include "../services/aprs_manager.h"
@@ -99,6 +100,8 @@ namespace ui {
             ui_navigate_local(PAGE_CLOUD_OTA);
         } else if (dest == DEST_SATELLITES) {
             ui_navigate_local(PAGE_SATELLITES);
+        } else if (dest == DEST_PSK) {
+            ui_navigate_local(PAGE_PSK);
         }
     }
 
@@ -299,6 +302,9 @@ namespace ui {
             } else if (page == PAGE_SATELLITES) {
                 status_bar_set_title("Satellites");
                 draw_satellites_page(view_container);
+            } else if (page == PAGE_PSK) {
+                status_bar_set_title("PSKReporter");
+                draw_psk_page(view_container);
             }
         }
     }

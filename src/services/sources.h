@@ -20,6 +20,7 @@
     X(HAMALERT,  "hamalert",    3600000UL,  4096,  "hamalert.org, telnet", "always connected", "30 s; silence 4 h; TCP keepalive", "hamalert_task", "RAM (10 alerts)", "HamAlert") \
     X(APRS,      "aprs",        900000UL,   4608,  "APRS-IS, TCP", "always connected when switched on; range 50 km plus the watch list", "5 s; silence 3 min; TCP keepalive", "aprs_task", "RAM (30 stations, 10 messages)", "APRS screens") \
     X(OTA_CHECK, "ota_check",   86400000UL, 9216,  "GitHub Pages, HTTPS (certificate checked)", "2 min after boot, then every 10 min until one succeeds; a manual check at once", "30 s if the network is busy", "gh_ota_check", "RAM (version, notes)", "Cloud OTA") \
+    X(PSK,       "psk",         300000UL,   7168,  "retrieve.pskreporter.info, HTTPS (only the callsign sent)", "while the PSK screen is open or cycled, at most every 5 min (PSKReporter asks for no more)", "next visit; 30 min after a refusal (HTTP 429)", "psk_fetch", "RAM list (30), freed when no screen shows it", "PSK") \
     X(PASSES,    "passes",      1800000UL,  6144,  "none (SGP4 from the feed)", "every 30 min, and when the feed or the location changes", "next tick if the network is busy", "space_passes", "RAM", "Satellites, Dashboard") \
     X(OTA_INSTALL, "ota_install", 0UL,      12288, "GitHub Pages, HTTPS (certificate checked)", "on request (Cloud OTA screen or web console)", "none (the trial boot rolls back a bad image)", "ota_flash_worker", "the other app slot", "Cloud OTA")
 // clang-format on

@@ -38,10 +38,14 @@ static int saved_count() {
 }
 static int current_net = 0;  // the network joined or being tried
 static bool scan_pending = false;
+static bool retrying = false;  // an attempt failed since the last connection: the next in range gets its turn
+static bool first_begin = true;  // the boot timeout counts from the first real attempt (a scan comes first)
 
 static void sta_begin_net(int i) {
     disconnected_since_begin = false;
     current_net = i;
+    if (first_begin && current_state == WIFI_STATE_CONNECTING) connection_timeout_mark = millis();
+    first_begin = false;
     snprintf(status_msg, sizeof(status_msg), "CONNECTING TO %s...", net_ssid(i));
     WiFi.begin(net_ssid(i), net_password(i));
 }
@@ -59,6 +63,12 @@ static void sta_begin() {
     }
     if (scan_pending) return;
     disconnected_since_begin = false;
+    // Phones on the setup hotspot (fixing the WiFi) would drop while the radio scans other channels: take the
+    // saved networks in turn instead (review 2026-12-03).
+    if ((WiFi.getMode() & WIFI_MODE_AP) && WiFi.softAPgetStationNum() > 0) {
+        sta_begin_net(services::wifi_pick::next_in_turn(current_net, list, NETWORKS));
+        return;
+    }
     if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {  // async; 0 visible networks still means "in turn"
         sta_begin_net(services::wifi_pick::next_in_turn(current_net, list, NETWORKS));
         return;
@@ -75,7 +85,10 @@ static void sta_pick_after_scan() {
     const char* list[NETWORKS];
     for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
     // Every network the scan saw (a busy place lists 30+), read in place.
-    int pick = services::wifi_pick::pick(list, NETWORKS, [](size_t v) { return WiFi.SSID((uint8_t)v); }, n > 0 ? (size_t)n : 0);
+    // After a failed attempt the next saved network in range gets its turn (one in range but refusing, e.g. a
+    // changed password, would otherwise block the others for good).
+    int pick = services::wifi_pick::pick_after(list, NETWORKS, [](size_t v) { return WiFi.SSID((uint8_t)v); }, n > 0 ? (size_t)n : 0, retrying ? current_net : -1);
+    retrying = true;  // until a connection succeeds
     WiFi.scanDelete();
     if (pick < 0) pick = services::wifi_pick::next_in_turn(current_net, list, NETWORKS);
     Serial.printf("[Wi-Fi] Scan: %d networks; joining saved network %d of %d\n", n, pick + 1, saved_count());
@@ -86,7 +99,7 @@ void wifi_manager_init() {
     Serial.println("[Wi-Fi] Querying NVS parameters for link parameters...");
     const auto& cfg = config::get();
 
-    if (strcmp(cfg.wifi_ssid, "YOUR_WIFI_SSID_PLACEHOLDER") == 0 || strlen(cfg.wifi_ssid) == 0) {
+    if (strcmp(cfg.wifi_ssid, "YOUR_WIFI_SSID_PLACEHOLDER") == 0 || saved_count() == 0) {
         Serial.println("[Wi-Fi] NVS lacks configured network targets. Mounting AP standard...");
         wifi_manager_start_ap();
         return;
@@ -186,6 +199,7 @@ void wifi_manager_update() {
     if (WiFi.status() == WL_CONNECTED) {
         if (current_state != WIFI_STATE_CONNECTED) {
             current_state = WIFI_STATE_CONNECTED;
+            retrying = false;
             IPAddress ip = WiFi.localIP();
             snprintf(status_msg, sizeof(status_msg), "CONNECTED | IP: %d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
             Serial.printf("[Wi-Fi] Network Link Stable! %s\n", status_msg);
@@ -217,6 +231,10 @@ void wifi_manager_update() {
         // WATCHDOG: If the OS fails to reconnect for 30 straight seconds, force a hard reset
         if (current_state == WIFI_STATE_BACKGROUND_RETRY && (millis() - last_drop_mark > 30000)) {
             Serial.println("[Wi-Fi] Watchdog timeout. Native reconnect failed. Forcing hardware radio reset...");
+            if (scan_pending) {  // a scan cut off by the radio reset never finishes (core 3 waits 60 s)
+                WiFi.scanDelete();
+                scan_pending = false;
+            }
             WiFi.disconnect(true, true);
             delay(500);
             sta_begin();

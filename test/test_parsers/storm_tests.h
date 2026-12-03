@@ -35,6 +35,8 @@ inline void test_storm_now_soon_none() {
     const Block hourly[] = {{now - 1800, "11n", now + 5400}};
     TEST_ASSERT_TRUE(services::storm::state(true, "04n", now - 600, hourly, 1, now, at) == State::Soon);
     TEST_ASSERT_EQUAL_UINT32(now + 5400, at);
+    const Block far[] = {{now + 9000, "11n", now + 9000 + 7200}};  // the storm hour 4.5 h ahead: not yet
+    TEST_ASSERT_TRUE(services::storm::state(true, "04n", now - 600, far, 1, now, at) == State::None);
     const Block hourly_now[] = {{now - 1800, "11n", now - 1800}};  // in the current hour
     TEST_ASSERT_TRUE(services::storm::state(true, "04n", now - 600, hourly_now, 1, now, at) == State::Now);
 }
