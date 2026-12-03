@@ -153,19 +153,21 @@ namespace ui {
     static lv_obj_t* lbl_cur_desc = nullptr;
     static lv_obj_t* lbl_cur_loc = nullptr;
 
-    // The description and location lines end where the temperature's unit ends (+6 px), whatever its width
+    // The description line ends where the temperature's unit ends (+6 px), the location line below it where the
+    // digits end, whatever their width
     // ("9°C" or "-40°F"; review 2026-12-03: a fixed 180 px ran into it). Returns the width set.
     static int32_t fit_text_stack() {
         if (!lbl_cur_desc || !lbl_cur_loc || !lbl_cur_tunit) return 180;
         lv_obj_update_layout(lbl_cur_tunit);
-        lv_area_t unit, stack;
+        lv_area_t unit, temp, stack;
         lv_obj_get_coords(lbl_cur_tunit, &unit);
+        lv_obj_get_coords(lbl_cur_temp, &temp);
         lv_obj_get_coords(lv_obj_get_parent(lbl_cur_desc), &stack);
         const int32_t w = LV_CLAMP(60, stack.x2 - unit.x2 - 6, 180);
-        if (lv_obj_get_width(lbl_cur_desc) != w) {
-            lv_obj_set_width(lbl_cur_desc, w);
-            lv_obj_set_width(lbl_cur_loc, w);
-        }
+        // The location line sits below the raised unit: it only has to clear the digits.
+        const int32_t w_loc = LV_CLAMP(60, stack.x2 - temp.x2 - 6, 180);
+        if (lv_obj_get_width(lbl_cur_desc) != w) lv_obj_set_width(lbl_cur_desc, w);
+        if (lv_obj_get_width(lbl_cur_loc) != w_loc) lv_obj_set_width(lbl_cur_loc, w_loc);
         return w;
     }
 
@@ -215,7 +217,7 @@ namespace ui {
         lv_obj_set_style_text_font(lbl_cur_desc, &font_atkinson_14, 0);
         lv_obj_set_style_text_color(lbl_cur_desc, theme_color(COLOR_ACCENT_PRIMARY), 0);
         // Long descriptions ("thunderstorm with heavy rain") end in dots before the temperature (fit_text_stack).
-        lv_obj_set_width(lbl_cur_desc, 180);
+        lv_obj_set_size(lbl_cur_desc, 180, lv_font_get_line_height(&font_atkinson_14));  // one line: dots, no wrap
         lv_obj_set_style_text_align(lbl_cur_desc, LV_TEXT_ALIGN_RIGHT, 0);
         lv_label_set_long_mode(lbl_cur_desc, LV_LABEL_LONG_DOT);
         lv_label_set_text(lbl_cur_desc, "Connecting...");
@@ -223,7 +225,7 @@ namespace ui {
         lbl_cur_loc = lv_label_create(text_stack);
         lv_obj_set_style_text_font(lbl_cur_loc, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_cur_loc, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_set_width(lbl_cur_loc, 180);
+        lv_obj_set_size(lbl_cur_loc, 180, lv_font_get_line_height(&font_jetbrains_10));  // one line: dots, no wrap
         lv_obj_set_style_text_align(lbl_cur_loc, LV_TEXT_ALIGN_RIGHT, 0);
         lv_label_set_long_mode(lbl_cur_loc, LV_LABEL_LONG_DOT);
         lv_label_set_text(lbl_cur_loc, "---");

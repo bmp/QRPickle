@@ -64,7 +64,7 @@ Nothing here is automatic; tick each one that applies before the version bump.
 
 **Screenshots** (only new or changed screens, docs/UI_GUIDE.md):
 - [ ] Capture them: `pio run -e cyd-screens -t upload`, then `tools/device_screens.py --themes 0 --pages … --shots …` (flash `cyd` back afterwards).
-- [ ] Copy the chosen ones into `docs/pics/screens/` (same file name to replace one), and add a row or cell to the README's **Device Interface** gallery for a new screen.
+- [ ] Copy the chosen ones into `docs/pics/screens/` (same file name to replace one), and add a row or cell to the **Device Interface** gallery in `docs/FEATURES.md` for a new screen.
 - [ ] Rebuild the website's screen tour: `python3 scripts/make_screens_gif.py` (add a new screen's file name to its `ORDER` list), and commit `docs/pics/qrpickle-tour.gif`.
 
 **Website**
