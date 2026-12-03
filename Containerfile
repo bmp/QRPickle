@@ -8,6 +8,7 @@ ARG PLATFORMIO_VERSION=6.2.0
 ARG CLANG_FORMAT_VERSION=19.1.7
 ARG RUFF_VERSION=0.16.10
 ARG TYPST_VERSION=0.15.1
+ARG PILLOW_VERSION=13.0.0
 
 ENV DEBIAN_FRONTEND=noninteractive PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
@@ -17,6 +18,8 @@ RUN apt-get update \
 RUN python3 -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}" \
       "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}" \
+      # the image converter's tests (scripts/test_png_to_bin_lvgl9.py) and the screen tools
+      "pillow==${PILLOW_VERSION}" \
       # esptool's Python helpers: PlatformIO would install them at runtime into this (ephemeral)
       # venv, while its package cache volume remembers them as installed -> broken on the next run.
       intelhex pyserial

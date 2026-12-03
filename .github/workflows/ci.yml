@@ -45,7 +45,7 @@ jobs:
 
       - name: Image converter tests (Python and the web console's JS)
         run: |
-          pip install pillow
+          pip install "pillow==13.0.0"  # pinned like the Containerfile (PILLOW_VERSION); bump both together
           python3 -m unittest scripts/test_png_to_bin_lvgl9.py
           node test/js/logo_test.mjs
           node test/js/install_plan_test.mjs

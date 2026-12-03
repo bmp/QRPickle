@@ -36,7 +36,7 @@ run() {
         "$IMAGE" bash -euo pipefail -c "$1"
 }
 
-steps_test='pio test -e native'
+steps_test='pio test -e native && python3 -m unittest scripts/test_png_to_bin_lvgl9.py'
 # pioarduino (Arduino core 3) creates /pio-core/penv with a PlatformIO it then rejects; pin 6.2.0 there.
 steps_prep='pio pkg install -e cyd >/dev/null && /pio-core/penv/bin/uv pip install -q -p /pio-core/penv/bin/python "platformio==6.2.0"'
 steps_check='pio check -e cyd --severity=high --severity=medium --fail-on-defect=medium'
