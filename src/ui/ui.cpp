@@ -84,7 +84,7 @@ namespace ui {
         } else if (dest == DEST_NETWORK) {
             ui_navigate_local(PAGE_NETWORK);
         } else if (dest == DEST_SETTINGS) {
-            open_settings_screen();
+            ui_navigate_local(PAGE_SETTINGS);
         } else if (dest == DEST_SPOTS) { 
             ui_navigate_local(PAGE_SPOTS);
         } else if (dest == DEST_XOTA) { 
@@ -142,7 +142,7 @@ namespace ui {
 
         StatusBarCallbacks sb_cb;
         sb_cb.on_menu = []() { sidebar_toggle(); };
-        sb_cb.on_settings = []() { open_settings_screen(); };
+        sb_cb.on_settings = []() { ui_navigate_local(PAGE_SETTINGS); };
         sb_cb.on_network = []() { ui_navigate_local(PAGE_NETWORK); };
         sb_cb.on_storm = []() {  // silence the LED, show the weather (ONLINE says when)
             services::storm_alert::silence();
@@ -224,12 +224,13 @@ namespace ui {
         keyboard_hide();
         mem_stats::note_page((uint8_t)page);
         if (page == PAGE_SETTINGS) {
-            // Settings opens below the status bar: coming from a full-screen page (touch calibration), close
-            // that page and bring the status bar back first (review 2026-12-03: the page stayed alive under
-            // Settings and the status bar stayed hidden).
-            if (full_screen(active_page) && view_container) {
+            // Settings is one of the heaviest pages: the page below it goes first (leaving Settings always opens
+            // the dashboard), or both together ran LVGL's pool out and the board restarted (2026-12-03, the
+            // owner's CYD: lv_draw_add_task on a failed allocation). From a full-screen page (touch
+            // calibration) the status bar comes back too.
+            if (view_container && active_page != PAGE_SETTINGS) {
                 lv_obj_clean(view_container);
-                show_shell();
+                if (full_screen(active_page)) show_shell();
             }
             open_settings_screen();
             return;

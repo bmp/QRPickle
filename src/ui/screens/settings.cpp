@@ -367,7 +367,10 @@ namespace ui {
         }
     }
 
-    static void exit_clicked(lv_event_t*) { if (callbacks.on_exit) callbacks.on_exit(); }
+    // Leaving deletes this page: not from inside its own button's event, so after it (lv_async_call).
+    static void exit_clicked(lv_event_t*) {
+        lv_async_call([](void*) { if (callbacks.on_exit) callbacks.on_exit(); }, nullptr);
+    }
     static void reboot_clicked(lv_event_t*) { if (callbacks.on_reboot) callbacks.on_reboot(); }
 
     static lv_obj_t* touch_row = nullptr;  // the Touch row (screenshot build scrolls to it)
@@ -573,7 +576,10 @@ namespace ui {
                 lv_obj_t* btn = lv_button_create(row);
                 lv_obj_set_size(btn, 100, 26);
                 lv_obj_align(btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-                lv_obj_add_event_cb(btn, [](lv_event_t*) { ui::touch_cal_open(ui::PAGE_SETTINGS); }, LV_EVENT_CLICKED, NULL);
+                lv_obj_add_event_cb(btn, [](lv_event_t*) {
+                    lv_async_call([](void*) { ui::touch_cal_open(ui::PAGE_SETTINGS); }, nullptr);  // deletes this page
+                },
+                                    LV_EVENT_CLICKED, NULL);
                 lv_obj_t* bl = lv_label_create(btn);
                 lv_label_set_text(bl, "Calibrate");
                 lv_obj_set_style_text_font(bl, &font_atkinson_14, 0);
@@ -674,8 +680,9 @@ namespace ui {
 
     void settings_destroy() {
         if (scr) {
-            lv_obj_set_hidden(scr, true);
-            lv_obj_delete_async(scr);
+            // At once, not async: the next page is built right after, and Settings and that page together ran
+            // LVGL's pool out (2026-12-03). Callers inside this page's own events go through lv_async_call.
+            lv_obj_delete(scr);
 
             scr = nullptr;
             form = nullptr;

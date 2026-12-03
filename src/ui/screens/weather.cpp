@@ -400,6 +400,43 @@ namespace ui {
 
     void weather_open_tab(int tab) { open_tab = tab; }
 
+    // Only the tab on screen has its widgets: all four together reached 41.8 of LVGL's 44.7 KB and a tab
+    // switch ran the pool out (2026-12-03, the owner's CYD restarted). Its labels' pointers go with it.
+    static lv_obj_t* tabs[4] = {};
+    static int built_tab = -1;
+
+    static void forget_tab(int i) {
+        if (i == 0) {
+            lbl_loc_temp = lbl_unit_temp = lbl_loc_hum = lbl_unit_hum = lbl_loc_pres = lbl_unit_pres = nullptr;
+            lbl_loc_dew = lbl_unit_dew = lbl_loc_alt = lbl_no_sensor = nullptr;
+            pres_inhg_applied = -1;
+        } else if (i == 1) {
+            img_cur_icon = lbl_cur_temp = lbl_cur_tunit = lbl_cur_desc = lbl_cur_loc = nullptr;
+            lbl_cur_sr = lbl_cur_ss = lbl_cur_wind = lbl_cur_cloud = lbl_cur_vis = lbl_cur_pres = nullptr;
+        } else if (i == 2) {
+            forecast_scroll_container = nullptr;
+            for (int r = 0; r < 8; r++) dyn_rows[r].base_row = nullptr;
+            fc_12h_applied = -1;
+        } else {
+            lbl_nb_head = lbl_nb_rows = lbl_nb_note = nullptr;
+        }
+    }
+
+    static void show_tab_content(int i) {
+        if (i < 0 || i > 3 || i == built_tab) return;
+        if (built_tab >= 0) {
+            lv_obj_clean(tabs[built_tab]);
+            forget_tab(built_tab);
+        }
+        built_tab = i;
+        if (i == 0) build_tab_sensors(tabs[0]);
+        else if (i == 1) build_tab_current(tabs[1]);
+        else if (i == 2) build_tab_forecast(tabs[2]);
+        else build_tab_nearby(tabs[3]);
+        weather_update_data();  // fill it now, not on the next tick
+        if (i == 3) update_nearby();  // its own 2 s pace would leave it empty until then
+    }
+
     void draw_weather_page(lv_obj_t* parent) {
         scr = lv_obj_create(parent);
         lv_obj_set_size(scr, lv_pct(100), lv_pct(100));
@@ -437,27 +474,23 @@ namespace ui {
         lv_obj_set_style_bg_color(t3, theme_color(COLOR_BG_APP), 0);
         lv_obj_set_style_bg_color(t4, theme_color(COLOR_BG_APP), 0);
 
-        build_tab_sensors(t1);
-        build_tab_current(t2);
-        build_tab_forecast(t3);
-        build_tab_nearby(t4);
+        tabs[0] = t1;
+        tabs[1] = t2;
+        tabs[2] = t3;
+        tabs[3] = t4;
+        built_tab = -1;
         if (open_tab >= 0) {  // e.g. the thunderstorm icon opens ONLINE
             lv_tabview_set_active(tabview, (uint32_t)open_tab, LV_ANIM_OFF);
             open_tab = -1;
         }
+        show_tab_content((int)lv_tabview_get_tab_active(tabview));
+        lv_obj_add_event_cb(tabview, [](lv_event_t*) { show_tab_content((int)lv_tabview_get_tab_active(tabview)); }, LV_EVENT_VALUE_CHANGED, NULL);
 
         lv_obj_add_event_cb(scr, [](lv_event_t* e) {
             if (wx_timer) { lv_timer_delete(wx_timer); wx_timer = nullptr; }
-            scr = nullptr; forecast_scroll_container = nullptr;
-            lbl_loc_temp = lbl_unit_temp = nullptr;
-            lbl_loc_hum = lbl_unit_hum = nullptr;
-            lbl_loc_pres = lbl_unit_pres = nullptr;
-            lbl_loc_dew = lbl_unit_dew = lbl_loc_alt = lbl_no_sensor = nullptr;
-            img_cur_icon = lbl_cur_temp = lbl_cur_tunit = lbl_cur_desc = lbl_cur_loc = nullptr;
-            lbl_cur_sr = lbl_cur_ss = lbl_cur_wind = lbl_cur_cloud = lbl_cur_vis = lbl_cur_pres = nullptr;
-            for(int i=0; i<8; i++) dyn_rows[i].base_row = nullptr;
-            lbl_nb_head = lbl_nb_rows = lbl_nb_note = nullptr;
-            pres_inhg_applied = fc_12h_applied = -1;  // the next page starts from the create-time layout
+            scr = nullptr;
+            for (int i = 0; i < 4; i++) forget_tab(i);
+            built_tab = -1;
         }, LV_EVENT_DELETE, NULL);
 
         wx_timer = lv_timer_create([](lv_timer_t* t){ weather_update_data(); }, 250, NULL);
