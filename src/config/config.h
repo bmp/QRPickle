@@ -6,6 +6,7 @@ namespace config {
 
     constexpr float DEFAULT_LAT = 12.97f, DEFAULT_LON = 77.59f;  // factory lat/lon (Bengaluru)
     constexpr uint8_t BAND_GROUPS_ALL = 0x1F;
+    constexpr size_t WIFI_MORE = 4;  // saved WiFi networks besides network 1 (5 in all)
     constexpr int16_t ALTITUDE_MIN_M = -500, ALTITUDE_MAX_M = 9000;  // station altitude setting
     // Screen cycling: bit i = the entry with id i in core/cycle_list.h (the one list of what can cycle).
     // A new device cycles the seven screens cycling had before v0.3.3.
@@ -58,6 +59,9 @@ namespace config {
 
         char wifi_ssid[33];
         char wifi_password[64];
+        // Networks 2-5 (v0.3.5), in the owner's order after network 1 (wifi_ssid): the CYD joins the first in range.
+        char wifi_more_ssid[WIFI_MORE][33];
+        char wifi_more_password[WIFI_MORE][64];
         char openweather_api_key[40];
         uint8_t wx_source;  // WX_*
         bool tz_auto;  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
@@ -126,8 +130,14 @@ namespace config {
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board
     // never reconnects by itself), so every save that changes them restarts the board.
     inline bool wifi_changed(const Config& a, const Config& b) {
-        return strncmp(a.wifi_ssid, b.wifi_ssid, sizeof(a.wifi_ssid)) != 0 ||
-               strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0;
+        if (strncmp(a.wifi_ssid, b.wifi_ssid, sizeof(a.wifi_ssid)) != 0 ||
+            strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0)
+            return true;
+        for (size_t i = 0; i < WIFI_MORE; i++)
+            if (strncmp(a.wifi_more_ssid[i], b.wifi_more_ssid[i], sizeof(a.wifi_more_ssid[i])) != 0 ||
+                strncmp(a.wifi_more_password[i], b.wifi_more_password[i], sizeof(a.wifi_more_password[i])) != 0)
+                return true;
+        return false;
     }
 
     // Some settings as one number (FNV-1a), to notice when any of them changes.

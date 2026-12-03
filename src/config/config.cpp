@@ -38,6 +38,14 @@ namespace config {
         FIELD("clk12",      BOOL, clock_12h),
         FIELD("wifi_ssid",  STR,  wifi_ssid),
         FIELD("wifi_pw",    STR,  wifi_password),
+        FIELD_STR_AT("wifi_ssid1", wifi_more_ssid, 0),
+        FIELD_STR_AT("wifi_ssid2", wifi_more_ssid, 1),
+        FIELD_STR_AT("wifi_ssid3", wifi_more_ssid, 2),
+        FIELD_STR_AT("wifi_ssid4", wifi_more_ssid, 3),
+        FIELD_STR_AT("wifi_pw1",   wifi_more_password, 0),
+        FIELD_STR_AT("wifi_pw2",   wifi_more_password, 1),
+        FIELD_STR_AT("wifi_pw3",   wifi_more_password, 2),
+        FIELD_STR_AT("wifi_pw4",   wifi_more_password, 3),
         FIELD("ow_key",     STR,  openweather_api_key),
         FIELD("wx_src",     U8,   wx_source),
         FIELD("tz_auto",    BOOL, tz_auto),
@@ -135,6 +143,8 @@ namespace config {
         cfg.clock_12h = false;
         cfg.wifi_ssid[0] = '\0';
         cfg.wifi_password[0] = '\0';
+        memset(cfg.wifi_more_ssid, 0, sizeof(cfg.wifi_more_ssid));
+        memset(cfg.wifi_more_password, 0, sizeof(cfg.wifi_more_password));
         cfg.openweather_api_key[0] = '\0';
         cfg.wx_source = WX_OPEN_METEO;
         cfg.tz_auto = true;

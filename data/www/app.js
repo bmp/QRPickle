@@ -27,6 +27,65 @@ function renderCycle(order, mask) {
     }).join("");
 }
 
+// WiFi networks (v0.3.5): up to 5 in the order the CYD tries them. Passwords are write-only: an empty one keeps
+// the password saved for that network ("from" = the slot it came from, so reordering doesn't need them again).
+const WIFI_MAX = 5;
+let wifiRows = [];
+
+function renderWifiList(list) {
+    wifiRows = list.map(n => ({ ssid: n.ssid || "", password: "", set: !!n.password_set, from: n.from ?? -1 }));
+    if (!wifiRows.length) wifiRows.push({ ssid: "", password: "", set: false, from: -1 });
+    drawWifiRows();
+}
+
+function drawWifiRows() {
+    const box = document.getElementById("wifi-list");
+    if (!box) return;
+    box.replaceChildren();
+    wifiRows.forEach((r, i) => {
+        const row = document.createElement("div");
+        row.className = "wifi-row";
+        const ssid = document.createElement("input");
+        ssid.type = "text"; ssid.maxLength = 32; ssid.placeholder = `Network ${i + 1} name (SSID)`; ssid.value = r.ssid;
+        ssid.oninput = () => { r.ssid = ssid.value; };
+        const pw = document.createElement("input");
+        pw.type = "password"; pw.maxLength = 63; pw.value = r.password;
+        pw.placeholder = r.set ? "saved (leave blank to keep)" : "password";
+        pw.oninput = () => { r.password = pw.value; };
+        const button = (text, title, fn, off) => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "btn btn-secondary"; b.textContent = text; b.title = title;
+            b.disabled = !!off; b.onclick = fn;
+            return b;
+        };
+        row.append(ssid, pw,
+            button("↑", "Try earlier", () => moveWifiRow(i, -1), i === 0),
+            button("↓", "Try later", () => moveWifiRow(i, 1), i === wifiRows.length - 1),
+            button("Remove", "Remove this network", () => { wifiRows.splice(i, 1); drawWifiRows(); }, wifiRows.length === 1));
+        box.append(row);
+    });
+    const add = document.getElementById("wifi-add");
+    if (add) add.disabled = wifiRows.length >= WIFI_MAX;
+}
+
+function moveWifiRow(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= wifiRows.length) return;
+    [wifiRows[i], wifiRows[j]] = [wifiRows[j], wifiRows[i]];
+    drawWifiRows();
+}
+
+function addWifiRow() {
+    if (wifiRows.length >= WIFI_MAX) return;
+    wifiRows.push({ ssid: "", password: "", set: false, from: -1 });
+    drawWifiRows();
+}
+
+function wifiListValue() {
+    return wifiRows.filter(r => r.ssid.trim())
+        .map(r => ({ ssid: r.ssid.trim(), password: r.password, from: r.from }));
+}
+
 // Weather source (v0.3.5): the OpenWeather key only matters with OpenWeather.
 function onWxSourceChange() {
     const ow = getElementValue("cfg-wx-ow", true);
@@ -104,7 +163,7 @@ function moveCycle(btn, dir) {
 
 // Secrets are write-only (review 1.3): the device says whether one is saved and, for 6+
 // characters, its last 2 ("<key>_tail"); Clear sends "<key>_clear".
-const SECRET_FIELDS = [["cfg-password", "password"], ["cfg-apikey", "apikey"],
+const SECRET_FIELDS = [["cfg-apikey", "apikey"],
                        ["cfg-hamalert-pass", "hamalert_pass"], ["cfg-aprs-pass", "aprs_pass"]];
 const pendingClear = {};
 
@@ -208,7 +267,8 @@ let editingProfile = null;
 function fillForm(data) {
     setElementValue("cfg-callsign", data.callsign || "");
     setElementValue("cfg-grid", data.grid || "");
-    setElementValue("cfg-ssid", data.ssid || "");
+    // Several WiFi networks (v0.3.5): the list in order; older firmware sends network 1 only.
+    renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set, from: 0 }] : []));
     setElementValue("cfg-lat", data.lat ?? 12.97);
     setElementValue("cfg-lon", data.lon ?? 77.59);
     setElementValue("cfg-offset", data.offset ?? 5.5);
@@ -310,8 +370,7 @@ function collectForm() {
     const form = {
         callsign: getElementValue("cfg-callsign"),
         grid: getElementValue("cfg-grid"),
-        ssid: getElementValue("cfg-ssid"),
-        password: getElementValue("cfg-password"),
+        wifi_list: wifiListValue(),
         apikey: getElementValue("cfg-apikey"),
         lat: parseFloat(getElementValue("cfg-lat")),
         lon: parseFloat(getElementValue("cfg-lon")),

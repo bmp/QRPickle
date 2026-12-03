@@ -176,7 +176,7 @@ Owner 2026-12-03 (branch `release/v0.3.5`): size and heap work first, then the f
 - [x] (2026-12-03, on the CYD: Asia/Kolkata +5:30; minutes, so +5:45 works; OpenWeather's offset too; new installs on, updates keep the manual offset. **Deviation from the mockup, for the owner:** "Auto +5.5" doesn't fit between -/+ on the CYD, so the row label reads "UTC Offset (Auto)" with +5.5 and faded -/+) **Timezone from the station location** (Open-Meteo returns it).
 - [ ] **PSKReporter "who hears me"** as a list (callsign, band, distance, SNR, age); at most one request per 5 minutes, stream-parsed.
 - [ ] **Memory stress test, last (owner 2026-12-03):** after every v0.3.5 item: all screens, downloads and the web console under `tools/mem_stress.py` and the stress build; fix each memory issue found, measured before and after.
-- [ ] **Several saved WiFi networks** (home, phone hotspot, club): join whichever is in range; web console, Set up over USB and the setup hotspot.
+- [x] (2026-12-03, on the CYD: a second network added, moved first, removed; it rejoined the real one each time with 24-28 networks in view; passwords kept; e2e 55/55. Set up over USB, the CYD's Settings and the emergency page still set network 1) **Several saved WiFi networks** (home, phone hotspot, club): join whichever is in range; web console, Set up over USB and the setup hotspot.
 
 ## v0.3.6 (owner 2026-12-03; was v0.3.5): SD card and world map
 - [ ] **Contest calendar** (moved from v0.3.5, owner 2026-12-03): WA7BNM's terms forbid automated access without written permission (a JSON/XML feed is offered to contest-software authors after a signed agreement). Owner sends the request (draft in docs/private/notes/wa7bnm-request.md); build only after a written yes.

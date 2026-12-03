@@ -632,6 +632,78 @@ void test_weather_source_validation_and_json() {
     TEST_ASSERT_TRUE(d.tz_auto);
 }
 
+// Several WiFi networks (v0.3.5): network 1 stays ssid/password (USB setup, older profiles); wifi_list holds
+// all of them in order. A password left empty keeps the one saved in the slot the entry came from.
+void test_wifi_list_json() {
+    Config c = base();
+    strcpy(c.wifi_ssid, "Home");
+    strcpy(c.wifi_password, "homepass1");
+    strcpy(c.wifi_more_ssid[0], "Phone");
+    strcpy(c.wifi_more_password[0], "phonepass");
+    JsonDocument out;
+    to_json(c, out.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_EQUAL_size_t(2, out["wifi_list"].size());
+    TEST_ASSERT_EQUAL_STRING("Phone", out["wifi_list"][1]["ssid"]);
+    TEST_ASSERT_EQUAL_STRING("", out["wifi_list"][1]["password"]);  // masked
+    TEST_ASSERT_TRUE(out["wifi_list"][1]["password_set"].as<bool>());
+    // Reordered (Phone first), Club added, passwords not retyped.
+    JsonDocument in;
+    JsonArray l = in["wifi_list"].to<JsonArray>();
+    JsonObject a = l.add<JsonObject>();
+    a["ssid"] = "Phone";
+    a["password"] = "";
+    a["from"] = 1;
+    JsonObject b = l.add<JsonObject>();
+    b["ssid"] = "Home";
+    b["password"] = "";
+    b["from"] = 0;
+    JsonObject d = l.add<JsonObject>();
+    d["ssid"] = "Club";
+    d["password"] = "clubpass";
+    from_json(c, in.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("phonepass", c.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("Home", c.wifi_more_ssid[0]);
+    TEST_ASSERT_EQUAL_STRING("homepass1", c.wifi_more_password[0]);
+    TEST_ASSERT_EQUAL_STRING("Club", c.wifi_more_ssid[1]);
+    TEST_ASSERT_EQUAL_STRING("clubpass", c.wifi_more_password[1]);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_ssid[2]);
+    // Removing one: the list is what remains.
+    JsonDocument in2;
+    JsonObject only = in2["wifi_list"].to<JsonArray>().add<JsonObject>();
+    only["ssid"] = "Club";
+    only["password"] = "";
+    only["from"] = 2;
+    from_json(c, in2.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Club", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("clubpass", c.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_ssid[0]);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[0]);
+    // An older client sends network 1 only: the others stay.
+    strcpy(c.wifi_more_ssid[0], "Phone");
+    strcpy(c.wifi_more_password[0], "phonepass");
+    JsonDocument old;
+    old["ssid"] = "Home2";
+    old["password"] = "newpass12";
+    from_json(c, old.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Home2", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_more_ssid[0]);
+    // A backup never holds the passwords.
+    clear_secrets(c);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[0]);
+    TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_more_ssid[0]);
+}
+
+void test_wifi_changed_covers_every_network() {
+    Config a = base(), b = base();
+    TEST_ASSERT_FALSE(wifi_changed(a, b));
+    strcpy(b.wifi_more_ssid[3], "Club");
+    TEST_ASSERT_TRUE(wifi_changed(a, b));
+    b = base();
+    strcpy(b.wifi_more_password[0], "x");
+    TEST_ASSERT_TRUE(wifi_changed(a, b));
+}
+
 void test_board_setting_not_in_json() {
     Config c = base();
     strcpy(c.board, "3248S035R!");
@@ -777,6 +849,8 @@ int main(int, char**) {
     RUN_TEST(test_altitude_json);
     RUN_TEST(test_weather_source_and_tz_defaults_on_update);
     RUN_TEST(test_weather_source_validation_and_json);
+    RUN_TEST(test_wifi_list_json);
+    RUN_TEST(test_wifi_changed_covers_every_network);
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
     RUN_TEST(test_dead_dx_fallback_replaced);

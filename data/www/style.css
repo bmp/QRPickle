@@ -264,6 +264,8 @@ footer a:hover { text-decoration: underline; }
     border: 1px solid var(--accent); background: rgba(0,0,0,0.3);
 }
 .edit-banner .btn { margin-left: auto; }
+.wifi-row { display: grid; grid-template-columns: 1fr 1fr auto auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.wifi-row .btn { padding: 6px 10px; }
 .warn-banner { border-color: var(--warn, #e0a030); color: var(--warn, #e0a030); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 

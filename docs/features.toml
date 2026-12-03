@@ -119,7 +119,7 @@ title = "Web console and updates"
 name = "Web console"
 text = "every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved secrets show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
 home_name = "Easy to run"
-home = "set up over USB right after installing, a web console for every setting, profiles for home and field, updates over WiFi."
+home = "set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi."
 
 [[group.item]]
 name = "Set up over USB"

@@ -1,4 +1,5 @@
 #include "wifi_retry.h"
+#include "wifi_pick.h"
 #include "wifi_manager.h"
 #include "../config/config.h" 
 #include "web_server.h"
@@ -26,10 +27,59 @@ static std::atomic<uint32_t> last_disconnect_ms{0};
 static std::atomic<uint8_t> last_disconnect_reason{0};
 static std::atomic<bool> disconnected_since_begin{false};
 
-// Every connection attempt to the saved network starts here.
-static void sta_begin() {
+// Saved networks (v0.3.5): network 1 is wifi_ssid, networks 2-5 wifi_more_ssid, in the owner's order.
+static constexpr size_t NETWORKS = 1 + config::WIFI_MORE;
+static const char* net_ssid(size_t i) { return i ? config::get().wifi_more_ssid[i - 1] : config::get().wifi_ssid; }
+static const char* net_password(size_t i) { return i ? config::get().wifi_more_password[i - 1] : config::get().wifi_password; }
+static int saved_count() {
+    int n = 0;
+    for (size_t i = 0; i < NETWORKS; i++) n += net_ssid(i)[0] ? 1 : 0;
+    return n;
+}
+static int current_net = 0;  // the network joined or being tried
+static bool scan_pending = false;
+
+static void sta_begin_net(int i) {
     disconnected_since_begin = false;
-    WiFi.begin(config::get().wifi_ssid, config::get().wifi_password);
+    current_net = i;
+    snprintf(status_msg, sizeof(status_msg), "CONNECTING TO %s...", net_ssid(i));
+    WiFi.begin(net_ssid(i), net_password(i));
+}
+
+// Every connection attempt starts here. One saved network: joined directly (hidden networks too). Several:
+// a scan in the background first (WiFiMulti would block the main loop for seconds), then sta_pick_after_scan()
+// joins the first saved one in range, or each in turn when none was seen.
+static void sta_begin() {
+    const char* list[NETWORKS];
+    for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
+    if (saved_count() <= 1) {
+        const int i = services::wifi_pick::next_in_turn(-1, list, NETWORKS);
+        sta_begin_net(i < 0 ? 0 : i);
+        return;
+    }
+    if (scan_pending) return;
+    disconnected_since_begin = false;
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {  // async; 0 visible networks still means "in turn"
+        sta_begin_net(services::wifi_pick::next_in_turn(current_net, list, NETWORKS));
+        return;
+    }
+    scan_pending = true;
+}
+
+// Polled once a second (wifi_manager_update): when the scan has finished, join the chosen network.
+static void sta_pick_after_scan() {
+    if (!scan_pending) return;
+    const int n = WiFi.scanComplete();
+    if (n == WIFI_SCAN_RUNNING) return;
+    scan_pending = false;
+    const char* list[NETWORKS];
+    for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
+    // Every network the scan saw (a busy place lists 30+), read in place.
+    int pick = services::wifi_pick::pick(list, NETWORKS, [](size_t v) { return WiFi.SSID((uint8_t)v); }, n > 0 ? (size_t)n : 0);
+    WiFi.scanDelete();
+    if (pick < 0) pick = services::wifi_pick::next_in_turn(current_net, list, NETWORKS);
+    Serial.printf("[Wi-Fi] Scan: %d networks; joining saved network %d of %d\n", n, pick + 1, saved_count());
+    sta_begin_net(pick < 0 ? 0 : pick);
 }
 
 void wifi_manager_init() {
@@ -68,11 +118,10 @@ void wifi_manager_init() {
         },
         ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 
-    sta_begin();
-
     current_state = WIFI_STATE_CONNECTING;
     connection_timeout_mark = millis();
     snprintf(status_msg, sizeof(status_msg), "CONNECTING TO %s...", cfg.wifi_ssid);
+    sta_begin();  // may replace the message with the network it picks
 
     // Set Stage 2 -> Solid Blue when network search is active
     hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_WIFI);
@@ -117,6 +166,7 @@ void wifi_manager_update() {
     last_poll = millis();
 
     if (current_state == WIFI_STATE_AP_MODE) return;
+    sta_pick_after_scan();
 
     if (current_state == WIFI_STATE_AP_FALLBACK) {
         if (WiFi.status() != WL_CONNECTED) {
@@ -181,6 +231,8 @@ void wifi_manager_update() {
 }
 
 bool wifi_manager_is_connected() { return (current_state == WIFI_STATE_CONNECTED); }
+int wifi_manager_network_number() { return current_net + 1; }
+int wifi_manager_saved_networks() { return saved_count(); }
 bool wifi_manager_setup_hotspot() {
     return current_state == WIFI_STATE_AP_MODE || current_state == WIFI_STATE_AP_FALLBACK;
 }

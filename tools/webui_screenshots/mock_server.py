@@ -26,6 +26,8 @@ META = {"fw_name": "QRPickle", "fw_version": FW_VERSION, "author_call": "VU3GLJ"
 CONFIG = {
     **META,
     "callsign": "VU3GLJ", "grid": "MK82tw", "ssid": "Shack-WiFi",
+    "wifi_list": [{"ssid": "Shack-WiFi", "password": "", "password_set": True, "from": 0},
+                  {"ssid": "Phone-Hotspot", "password": "", "password_set": True, "from": 1}],
     # Demo tails ("xy"): the screenshots never show a real secret's ending.
     "password": "", "password_set": True, "password_tail": "xy", "apikey": "", "apikey_set": True, "apikey_tail": "xy",
     "lat": 12.92, "lon": 77.60, "offset": 5.5, "brightness": 180, "auto_bright": False,

@@ -99,7 +99,7 @@ In the web console's **Basic Settings** tab:
 | UTC Offset (Hours) | tick **Automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your offset, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
 | Local Clock | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
 | Metric units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
-| Local Network SSID / WPA Passphrase | your 2.4 GHz WiFi |
+| WiFi Networks | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club) with **+ Add network**, in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
 Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. Its new address is on the
 **Network** screen; open it in your browser (from your normal network) and log in again as `admin`.

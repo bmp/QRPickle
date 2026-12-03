@@ -98,17 +98,11 @@
                         </div>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>Local Network SSID</label>
-                    <input type="text" id="cfg-ssid" maxlength="32">
-                </div>
-                <div class="form-group">
-                    <label>Network Encryption WPA Passphrase</label>
-                    <div class="password-wrapper">
-                        <input type="password" id="cfg-password" placeholder="••••••••••••" maxlength="63">
-                        <button class="eye-toggle" type="button" onclick="togglePass('cfg-password')">👁️</button>
-                    </div>
-                    <button type="button" class="btn btn-secondary secret-clear" onclick="clearSecret('cfg-password')">Clear saved value</button>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label>WiFi Networks (2.4 GHz)</label>
+                    <div id="wifi-list"></div>
+                    <button type="button" class="btn btn-secondary" id="wifi-add" onclick="addWifiRow()">+ Add network</button>
+                    <p class="hint">Up to 5 (home, phone hotspot, club...). The CYD joins the first one in this order that is in range. A changed list restarts the CYD.</p>
                 </div>
                 <div class="form-group">
                     <label>TFT Display Backlight PWM</label>

@@ -8,7 +8,7 @@ namespace config {
 
     namespace {
         // clang-format off
-        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, BOOL, F32, TZ_HOURS, MACROS };
+        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, BOOL, F32, TZ_HOURS, MACROS, WIFI_LIST };
         // clang-format on
         struct Field { const char* key; const char* set_key; Kind kind; size_t offset; size_t size; };
         #define FIELD(key, kind, member)   { key, nullptr, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
@@ -62,6 +62,7 @@ namespace config {
             FIELD("aprs_icn",     STR,      aprs_icon),
             FIELD("aprs_watch",   STR,      aprs_watch),
             FIELD("aprs_macros",  MACROS,   aprs_macros),
+            FIELD("wifi_list",    WIFI_LIST, wifi_more_ssid),  // all networks; after ssid/password: it wins
             SECRET("hamalert_pass",     hamalert_password),
         };
         #undef FIELD
@@ -107,11 +108,25 @@ namespace config {
                     break;
                 case Kind::U8:   out[f.key] = *static_cast<const uint8_t*>(src); break;
                 case Kind::I8:   out[f.key] = *static_cast<const int8_t*>(src); break;
-                case Kind::I16:      out[f.key] = *static_cast<const int16_t*>(src); break;
+                case Kind::I16:       out[f.key] = *static_cast<const int16_t*>(src); break;
                 case Kind::U16:  out[f.key] = *static_cast<const uint16_t*>(src); break;
                 case Kind::BOOL: out[f.key] = *static_cast<const bool*>(src); break;
                 case Kind::F32:  out[f.key] = *static_cast<const float*>(src); break;
                 case Kind::TZ_HOURS: out[f.key] = *static_cast<const int8_t*>(src) / 2.0f; break;
+                case Kind::WIFI_LIST: {  // network 1 (wifi_ssid) and networks 2-5, in order; passwords masked
+                    JsonArray arr = out[f.key].to<JsonArray>();
+                    for (size_t n = 0; n <= WIFI_MORE; n++) {
+                        const char* ssid = n ? c.wifi_more_ssid[n - 1] : c.wifi_ssid;
+                        const char* pw = n ? c.wifi_more_password[n - 1] : c.wifi_password;
+                        if (!ssid[0]) continue;
+                        JsonObject o = arr.add<JsonObject>();
+                        o["ssid"] = (const char*)ssid;
+                        o["password"] = secrets == Secrets::Include ? (const char*)pw : "";
+                        if (secrets != Secrets::Include) o["password_set"] = pw[0] != '\0';
+                        o["from"] = (int)n;
+                    }
+                    break;
+                }
                 case Kind::MACROS: {
                     JsonArray arr = out[f.key].to<JsonArray>();
                     for (size_t i = 0; i < MACRO_COUNT; i++) arr.add((const char*)c.aprs_macros[i]);
@@ -158,6 +173,32 @@ namespace config {
                         if (half_hours >= -128.0f && half_hours <= 127.0f) *static_cast<int8_t*>(dst) = (int8_t)half_hours;
                     }
                     break;
+                case Kind::WIFI_LIST: {
+                    // The whole list in its new order; an entry's empty password keeps the one saved in the slot it
+                    // came from ("from", 0 = network 1), so reordering doesn't need the passwords again.
+                    if (!v.is<JsonArrayConst>()) break;
+                    char ssid[WIFI_MORE + 1][sizeof(c.wifi_ssid)] = {}, pw[WIFI_MORE + 1][sizeof(c.wifi_password)] = {};
+                    size_t n = 0;
+                    for (JsonObjectConst o : v.as<JsonArrayConst>()) {
+                        if (n > WIFI_MORE) break;
+                        const char* s = o["ssid"] | "";
+                        if (!s[0]) continue;
+                        copy_into(ssid[n], sizeof(ssid[n]), s);
+                        const char* p = o["password"] | "";
+                        const int from = o["from"] | -1;
+                        if (p[0]) copy_into(pw[n], sizeof(pw[n]), p);
+                        else if (from == 0) copy_into(pw[n], sizeof(pw[n]), c.wifi_password);
+                        else if (from > 0 && from <= (int)WIFI_MORE) copy_into(pw[n], sizeof(pw[n]), c.wifi_more_password[from - 1]);
+                        n++;
+                    }
+                    copy_into(c.wifi_ssid, sizeof(c.wifi_ssid), ssid[0]);
+                    copy_into(c.wifi_password, sizeof(c.wifi_password), pw[0]);
+                    for (size_t k = 0; k < WIFI_MORE; k++) {
+                        copy_into(c.wifi_more_ssid[k], sizeof(c.wifi_more_ssid[k]), ssid[k + 1]);
+                        copy_into(c.wifi_more_password[k], sizeof(c.wifi_more_password[k]), pw[k + 1]);
+                    }
+                    break;
+                }
                 case Kind::MACROS: {
                     JsonArrayConst arr = v.as<JsonArrayConst>();
                     for (size_t i = 0; i < MACRO_COUNT && i < arr.size(); i++) {
@@ -173,6 +214,7 @@ namespace config {
         for (const Field& f : FIELDS) {
             if (f.kind == Kind::SECRET) reinterpret_cast<char*>(&c)[f.offset] = '\0';
         }
+        for (size_t k = 0; k < WIFI_MORE; k++) c.wifi_more_password[k][0] = '\0';
     }
 
 }  // namespace config

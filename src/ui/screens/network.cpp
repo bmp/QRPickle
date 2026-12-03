@@ -1,3 +1,4 @@
+#include "../../services/wifi_manager.h"
 #include "../board_notice.h"
 #include "network.h"
 #include "../layout.h"
@@ -22,9 +23,12 @@ namespace ui {
 
         char buf[256];
         if (WiFi.isConnected()) {
-            snprintf(buf, sizeof(buf), "Status: CONNECTED\nSSID: %s\nIP: %s\nRSSI: %d dBm\nMAC: %s",
-                     privacy::ssid(WiFi.SSID().c_str()), privacy::ip(WiFi.localIP().toString().c_str()), WiFi.RSSI(),
-                     privacy::mac(WiFi.macAddress().c_str()));
+            char which[24] = "";  // several saved networks (v0.3.5): which one this is
+            if (wifi_manager_saved_networks() > 1)
+                snprintf(which, sizeof(which), " (%d of %d saved)", wifi_manager_network_number(), wifi_manager_saved_networks());
+            snprintf(buf, sizeof(buf), "Status: CONNECTED\nSSID: %s%s\nIP: %s\nRSSI: %d dBm\nMAC: %s",
+                     privacy::ssid(WiFi.SSID().c_str()), which, privacy::ip(WiFi.localIP().toString().c_str()),
+                     WiFi.RSSI(), privacy::mac(WiFi.macAddress().c_str()));
         } else {
             snprintf(buf, sizeof(buf), "Status: DISCONNECTED\nSSID: --\nIP: --\nRSSI: -- dBm\nMAC: --");
         }
