@@ -35,6 +35,8 @@ namespace services {
     public:
         static void start();
         static void stop();
+        // Log in again with the current settings (the login carries the filter; config::aprs_login_key).
+        static void relogin();
         // True once the background task has fully exited (stop() only requests the exit).
         static bool is_stopped();
 

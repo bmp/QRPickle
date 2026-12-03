@@ -177,9 +177,14 @@ namespace services {
         WiFiClient client;
         client.setTimeout(5000);  // ms (core 3 Stream::setTimeout; core 2's WiFiClient took seconds)
 
-        // JSON spots run to several hundred bytes: the line buffer lives in static memory, not on this
-        // task's stack (the stack with the least headroom, docs/MEMORY.md).
-        static char buffer[1024];
+        // JSON spots run to several hundred bytes: the line buffer is allocated once when the task starts
+        // (not on this task's stack, the one with the least headroom; not static: docs/MEMORY.md rules 1, 3).
+        constexpr size_t LINE_BYTES = 1024;
+        char* buffer = (char*)malloc(LINE_BYTES);
+        while (!buffer) {  // only possible at boot with the heap exhausted: try again later
+            vTaskDelay(pdMS_TO_TICKS(10000));
+            buffer = (char*)malloc(LINE_BYTES);
+        }
         size_t buf_idx = 0;
 
         for (;;) {
@@ -235,7 +240,7 @@ namespace services {
                                 } else if (strcasestr(buffer, "fail") || strcasestr(buffer, "incorrect") || strcasestr(buffer, "invalid")) {
                                     Serial.println("[HamAlert-Socket] Login rejected; check callsign/password.");
                                     break;
-                                } else if (c == '\n' || buf_idx >= sizeof(buffer) - 1) {
+                                } else if (c == '\n' || buf_idx >= LINE_BYTES - 1) {
                                     buf_idx = 0;
                                     buffer[0] = '\0';
                                 }
@@ -267,7 +272,7 @@ namespace services {
                             process_line(buffer);
                         }
                         buf_idx = 0;
-                    } else if (buf_idx < sizeof(buffer) - 1) {
+                    } else if (buf_idx < LINE_BYTES - 1) {
                         buffer[buf_idx++] = c;
                     }
                 }

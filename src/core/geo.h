@@ -21,7 +21,8 @@ namespace geo {
     inline float distance_km(float lat1, float lon1, float lat2, float lon2) {
         const float k = (float)M_PI / 180.0f;
         const float dlat = (lat2 - lat1) * k, dlon = (lon2 - lon1) * k;
-        const float a = sinf(dlat / 2) * sinf(dlat / 2) + cosf(lat1 * k) * cosf(lat2 * k) * sinf(dlon / 2) * sinf(dlon / 2);
+        float a = sinf(dlat / 2) * sinf(dlat / 2) + cosf(lat1 * k) * cosf(lat2 * k) * sinf(dlon / 2) * sinf(dlon / 2);
+        if (a > 1.0f) a = 1.0f;  // float rounding passes 1 near the antipode: NaN
         return EARTH_RADIUS_KM * 2.0f * atan2f(sqrtf(a), sqrtf(1.0f - a));
     }
 

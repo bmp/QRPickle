@@ -59,6 +59,13 @@ inline void test_dx_location_from_the_field_before_the_time() {
     // a word ending one column early is comment text, not the field
     TEST_ASSERT_FALSE(parse("DX de EA5JN:      7033.0  EA8RM/P      EAFF-0754 ES-1707 DME-38901    1904Z IM97",
                             Cluster::DXSpider, lat, lon, approx));
+    // a time in the comment is not the spot time: the last one is, with at most the spotter's field after
+    // it (review 2026-12-03: JN45 from the comment was taken as the DX grid)
+    TEST_ASSERT_FALSE(parse("DX de EA5JN:      7033.0  EA8RM/P      QRV DAILY FROM  JN45 1200Z     1904Z",
+                            Cluster::DXSpider, lat, lon, approx));
+    TEST_ASSERT_TRUE(parse("DX de EA5JN:      7033.0  EA8RM/P      QRV FROM 1200Z ON        IL18 1904Z IM97",
+                           Cluster::DXSpider, lat, lon, approx));
+    TEST_ASSERT_FLOAT_WITHIN(0.6f, 28.5f, lat);  // IL18, not a field near the comment's time
     // unknown server, short or odd lines: nothing
     TEST_ASSERT_FALSE(parse("DX de W7EY:      14074.0  W1AW/7       FT8 ARRL 250 MT           FN31 1742Z",
                             Cluster::Unknown, lat, lon, approx));

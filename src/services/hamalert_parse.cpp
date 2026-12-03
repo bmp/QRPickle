@@ -53,9 +53,9 @@ namespace services {
             memset(&out, 0, sizeof(out));
             if (!json || *json != '{' || !strchr(json, '}')) return false;  // a whole object only
             auto field = [json](const char* key, char* buf, size_t len) { return json_field::get(json, key, buf, len); };
-            if (!field("fullCallsign", out.call, sizeof(out.call)) && !field("callsign", out.call, sizeof(out.call))) {
-                return false;
-            }
+            field("fullCallsign", out.call, sizeof(out.call));
+            if (!out.call[0]) field("callsign", out.call, sizeof(out.call));  // missing or empty
+            if (!out.call[0]) return false;
             field("frequency", out.freq, sizeof(out.freq));
             field("mode", out.mode, sizeof(out.mode));
             for (char* p = out.mode; *p; p++) *p = (char)toupper((unsigned char)*p);
@@ -71,15 +71,18 @@ namespace services {
             field("comment", comment, sizeof(comment));
             field("entity", entity, sizeof(entity));
             line[0] = '\0';
+            // POTA spots carry the park in wwffRef/wwffName (HamAlert's published samples), so the source
+            // decides between POTA and WWFF.
+            const bool pota = strcasestr(source, "pota") != nullptr;
             if (field("summitRef", ref, sizeof(ref))) {
                 snprintf(out.type, sizeof(out.type), "SOTA");
                 snprintf(line, sizeof(line), field("summitName", name, sizeof(name)) ? "%s %s" : "%s", ref, name);
-            } else if (field("wwffRef", ref, sizeof(ref))) {
-                snprintf(out.type, sizeof(out.type), "WWFF");
+            } else if (field("potaRef", ref, sizeof(ref)) || field("wwffRef", ref, sizeof(ref))) {
+                snprintf(out.type, sizeof(out.type), pota ? "POTA" : "WWFF");
                 snprintf(line, sizeof(line), field("wwffName", name, sizeof(name)) ? "%s %s" : "%s", ref, name);
-            } else if (field("potaRef", ref, sizeof(ref)) || strcasestr(source, "pota")) {
+            } else if (pota) {
                 snprintf(out.type, sizeof(out.type), "POTA");
-                snprintf(line, sizeof(line), "%s", ref[0] ? ref : comment);
+                snprintf(line, sizeof(line), "%s", comment);
             } else {
                 snprintf(out.type, sizeof(out.type), strcasestr(source, "sota") ? "SOTA" : "DXCC");
                 snprintf(line, sizeof(line), "%s", entity[0] ? entity : comment);

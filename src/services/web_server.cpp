@@ -833,12 +833,16 @@ void web_server_update() {
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
+    const uint32_t aprs_login_was = config::aprs_login_key(config::get());
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board never
     // reconnects by itself): a save or profile that changes them restarts the board.
     bool wifi_new = false, board_new = false;
     if (config::Config* staged = pending_config.exchange(nullptr)) {
         wifi_new = config::wifi_changed(config::get(), *staged);
         board_new = config::board_changed(config::get(), *staged);  // pins are fixed at boot
+        // Touch calibration is set on its own (device screen, /api/touch/*), never by a staged config: keep
+        // the live value (review 2026-12-03: a reset or Save in the same pass was undone).
+        memcpy(staged->touch_cal, config::get().touch_cal, sizeof(staged->touch_cal));
         config::mutable_get() = *staged;
         delete staged;
         config::save();
@@ -864,6 +868,8 @@ void web_server_update() {
     if (config::get().aprs_enabled != aprs_was) {
         if (config::get().aprs_enabled) services::AprsManager::start();
         else services::AprsManager::stop();
+    } else if (config::get().aprs_enabled && config::aprs_login_key(config::get()) != aprs_login_was) {
+        services::AprsManager::relogin();  // a new watch list, call, passcode or location
     }
     if (flag_trigger_ui_refresh) {
         flag_trigger_ui_refresh = false;

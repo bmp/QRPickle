@@ -41,6 +41,18 @@ inline void test_hamalert_json_dx_and_pota() {
     TEST_ASSERT_EQUAL_STRING("POTA", s.type);
     TEST_ASSERT_EQUAL_STRING("US-1234 Shenandoah", s.info);
     TEST_ASSERT_EQUAL_STRING("SSB", s.mode);
+    // HamAlert's published POTA samples carry the park in wwffRef/wwffName with source "pota": POTA, not
+    // WWFF (review 2026-12-03; confirm on a real alert).
+    TEST_ASSERT_TRUE(services::hamalert::parse_json_spot(
+        "{\"fullCallsign\":\"K4ABC\",\"callsign\":\"K4ABC\",\"frequency\":\"14.285\",\"mode\":\"ssb\","
+        "\"wwffRef\":\"US-2838\",\"wwffName\":\"Pisgah National Forest\",\"source\":\"pota\"}",
+        s));
+    TEST_ASSERT_EQUAL_STRING("POTA", s.type);
+    TEST_ASSERT_EQUAL_STRING("US-2838 Pisgah National Forest", s.info);
+    TEST_ASSERT_TRUE(services::hamalert::parse_json_spot(
+        "{\"callsign\":\"DL1ABC\",\"wwffRef\":\"DLFF-0001\",\"wwffName\":\"Nationalpark\",\"source\":\"wwff\"}", s));
+    TEST_ASSERT_EQUAL_STRING("WWFF", s.type);
+    TEST_ASSERT_EQUAL_STRING("DLFF-0001 Nationalpark", s.info);
 }
 
 inline void test_hamalert_json_rejects_junk() {
@@ -49,6 +61,9 @@ inline void test_hamalert_json_rejects_junk() {
     TEST_ASSERT_FALSE(services::hamalert::parse_json_spot("DX de W1AW: 14025.0 K1ABC CW 1200Z", s));
     TEST_ASSERT_FALSE(services::hamalert::parse_json_spot("{\"callsign\":\"K1A\"", s));  // cut off
     TEST_ASSERT_FALSE(services::hamalert::parse_json_spot("{\"frequency\":\"14.0\"}", s));  // no callsign
+    TEST_ASSERT_TRUE(services::hamalert::parse_json_spot("{\"fullCallsign\":\"\",\"callsign\":\"K1A\"}", s));
+    TEST_ASSERT_EQUAL_STRING("K1A", s.call);  // an empty fullCallsign falls back to callsign
+    TEST_ASSERT_FALSE(services::hamalert::parse_json_spot("{\"fullCallsign\":\"\",\"callsign\":\"\"}", s));
     TEST_ASSERT_TRUE(services::hamalert::parse_json_spot("{\"callsign\":\"K1A\",\"cq\":\"x\"}", s));
     TEST_ASSERT_EQUAL(0, s.cq);  // not a zone
     TEST_ASSERT_EQUAL_STRING("DXCC", s.type);

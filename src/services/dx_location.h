@@ -41,14 +41,20 @@ namespace services {
         inline bool parse(const char* line, Cluster c, float& lat, float& lon, bool& approx) {
             if (!line || c == Cluster::Unknown) return false;
             const size_t n = strlen(line);
-            // the spot time "HHMMZ", preceded by a space, at column 60 or later
+            // The spot time: the last " HHMMZ" word at column 60 or later, with at most the spotter's field after
+            // it (a time in the comment comes earlier).
             size_t t = 0;
-            for (size_t i = 60; i + 5 <= n; i++) {
-                if (line[i - 1] == ' ' && isdigit((unsigned char)line[i]) && isdigit((unsigned char)line[i + 1]) &&
-                    isdigit((unsigned char)line[i + 2]) && isdigit((unsigned char)line[i + 3]) && line[i + 4] == 'Z') {
-                    t = i;
-                    break;
-                }
+            for (size_t i = n >= 5 ? n - 5 : 0; i >= 60; i--) {
+                const char* w = line + i;
+                if (line[i - 1] != ' ' || !isdigit((unsigned char)w[0]) || !isdigit((unsigned char)w[1]) ||
+                    !isdigit((unsigned char)w[2]) || !isdigit((unsigned char)w[3]) || w[4] != 'Z' ||
+                    (w[5] && !isspace((unsigned char)w[5])))
+                    continue;
+                int words = 0;
+                for (size_t j = i + 5; j < n; j++)
+                    if (!isspace((unsigned char)line[j]) && isspace((unsigned char)line[j - 1])) words++;
+                if (words <= 1) t = i;
+                break;
             }
             if (t < 3 || line[t - 2] == ' ') return false;  // the field must end right before the time
             size_t s = t - 2;

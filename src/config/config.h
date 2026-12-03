@@ -119,6 +119,28 @@ namespace config {
                strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0;
     }
 
+    // What the APRS-IS login is built from (call, SSID, passcode, the position filter, the watch list's buddy
+    // filter), as one number: when it changes, APRS-IS logs in again (FNV-1a over those fields).
+    inline uint32_t aprs_login_key(const Config& c) {
+        uint32_t h = 2166136261u;
+        auto mix = [&h](const void* p, size_t n) {
+            for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u;
+        };
+        auto mix_str = [&mix](const char* s, size_t cap) {
+            mix(s, strnlen(s, cap));
+            mix("", 1);  // the end, so "AB" + "C" and "A" + "BC" differ
+        };
+        mix_str(c.callsign, sizeof(c.callsign));
+        mix_str(c.aprs_passcode, sizeof(c.aprs_passcode));
+        mix_str(c.aprs_watch, sizeof(c.aprs_watch));
+        mix_str(c.grid, sizeof(c.grid));
+        mix(&c.aprs_ssid, sizeof(c.aprs_ssid));
+        mix(&c.lat, sizeof(c.lat));
+        mix(&c.lon, sizeof(c.lon));
+        mix(&c.latlon_set, sizeof(c.latlon_set));
+        return h;
+    }
+
     void load();
     void save();
     // True when the stored settings predate v0.3.2 (they have no board key yet): the board selection

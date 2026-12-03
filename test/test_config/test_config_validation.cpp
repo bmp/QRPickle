@@ -402,6 +402,37 @@ void test_display_units_key_changes_with_each_setting() {
     TEST_ASSERT_NOT_EQUAL(a, display_units_key(c));
 }
 
+// The APRS-IS login carries the call, passcode, position filter and watch list: a change to any of them
+// logs in again (review 2026-12-03: a new watch list waited for the next reconnect, maybe days).
+void test_aprs_login_key() {
+    Config a = base();
+    const uint32_t k = aprs_login_key(a);
+    a.brightness = 10;
+    a.theme_id = 2;
+    TEST_ASSERT_EQUAL_UINT32(k, aprs_login_key(a));  // other settings: same login
+    Config b = a;
+    strcpy(b.aprs_watch, "W1AW");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    b.lat += 0.5f;
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    strcpy(b.grid, "JN58");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    b.aprs_ssid = (int8_t)(a.aprs_ssid + 1);
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    strcpy(b.aprs_passcode, "12345");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    strcpy(b.callsign, "VU2XYZ");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    b.latlon_set = !a.latlon_set;
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+}
+
 // New WiFi details only take effect when the board restarts (the first-setup hotspot never
 // reconnects by itself), so a save that changes them restarts the board.
 void test_wifi_changed() {
@@ -593,6 +624,7 @@ int main(int, char**) {
     RUN_TEST(test_units_missing_keys_keep_live);
     RUN_TEST(test_display_units_key_changes_with_each_setting);
     RUN_TEST(test_wifi_changed);
+    RUN_TEST(test_aprs_login_key);
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
     RUN_TEST(test_board_setting_not_in_json);

@@ -5,6 +5,7 @@
 #include "../../src/core/units.h"
 #include "../../src/core/geo.h"
 #include "../../src/core/zones.h"
+#include "../../src/core/top_n.h"
 
 using namespace units;
 
@@ -153,6 +154,48 @@ void test_compass16_sectors() {
     for (int d = -720; d <= 720; d++) TEST_ASSERT_NOT_NULL(geo::compass16(d));
 }
 
+// Near the opposite side of the Earth float rounding pushed haversine's a above 1: NaN (review 2026-12-03).
+void test_distance_near_the_antipode() {
+    for (int i = 0; i <= 200; i++) {
+        const float d = i * 0.00001f;
+        const float km = geo::distance_km(10.0f + d, 20.0f - d, -10.0f, -160.0f);
+        TEST_ASSERT_FALSE(isnan(km));
+        TEST_ASSERT_FLOAT_WITHIN(5.0f, 20015.0f, km);
+    }
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 20015.1f, geo::distance_km(0, 0, 0, 180));
+    // points found where a rounds to 1 + 1.2e-7 in float (host search, 2026-12-03)
+    const float pts[][4] = {{-71.449997f, 108.040009f, 71.449104f, -71.959381f},
+                            {3.989998f, -10.039993f, -3.990050f, 169.960785f},
+                            {50.000000f, -159.540009f, -50.000504f, 20.460670f}};
+    for (const auto& p : pts) {
+        const float km = geo::distance_km(p[0], p[1], p[2], p[3]);
+        TEST_ASSERT_FALSE(isnan(km));
+        TEST_ASSERT_FLOAT_WITHIN(5.0f, 20015.0f, km);
+    }
+}
+
+// core/top_n.h: the first max of an order, in an array of max entries.
+void test_top_n_keeps_the_first_max() {
+    struct {
+        int v[3];
+        int guard;
+    } b = {{0, 0, 0}, 777};
+    auto less = [](int a, int c) { return a < c; };
+    size_t n = 0;
+    const int in1[] = {50, 10, 40, 5, 30, 20};
+    for (int x : in1) n = top_n::insert(b.v, n, 3, x, less);
+    TEST_ASSERT_EQUAL(3, (int)n);
+    const int want[] = {5, 10, 20};
+    TEST_ASSERT_EQUAL_INT_ARRAY(want, b.v, 3);
+    TEST_ASSERT_EQUAL(777, b.guard);  // nothing past max
+    n = 0;
+    const int in2[] = {7, 7, 3};
+    for (int x : in2) n = top_n::insert(b.v, n, 3, x, less);
+    const int ties[] = {3, 7, 7};
+    TEST_ASSERT_EQUAL_INT_ARRAY(ties, b.v, 3);
+    TEST_ASSERT_EQUAL(0, (int)top_n::insert(b.v, 0, 0, 1, less));  // max 0: nothing kept
+}
+
 void test_distance_and_bearing() {
     // Bengaluru to London: 8,035 km, bearing 320.3 (NW); reference values from a double-precision haversine
     TEST_ASSERT_FLOAT_WITHIN(10.0f, 8035.0f, geo::distance_km(12.97f, 77.59f, 51.51f, -0.13f));
@@ -212,6 +255,8 @@ int main(int, char**) {
     RUN_TEST(test_cq_zone_centres);
     RUN_TEST(test_compass16_sectors);
     RUN_TEST(test_distance_and_bearing);
+    RUN_TEST(test_distance_near_the_antipode);
+    RUN_TEST(test_top_n_keeps_the_first_max);
     RUN_TEST(test_temperature);
     RUN_TEST(test_pressure);
     RUN_TEST(test_wind);

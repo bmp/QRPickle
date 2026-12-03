@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "../core/top_n.h"
 
 namespace services {
     namespace aprs_watch {
@@ -58,25 +59,18 @@ namespace services {
         template <typename T, typename Watched, typename Keep>
         size_t order(const T* st, size_t n, bool far, Watched watched, Keep keep, uint8_t* idx, size_t max) {
             size_t out = 0;
-            for (int pass = 0; pass < 2; pass++) {
-                const size_t first = out;
+            for (int pass = 0; pass < 2 && out < max; pass++) {
+                const size_t first = out;  // the others fill the places the watched stations leave
+                auto before = [&](uint8_t a, uint8_t b) {  // pass 0 by last seen (newest first), pass 1 by distance
+                    return pass == 0 ? st[a].last_seen_millis > st[b].last_seen_millis
+                                     : (far ? st[a].distance_km > st[b].distance_km : st[a].distance_km < st[b].distance_km);
+                };
+                size_t count = 0;
                 for (size_t i = 0; i < n && i < 256; i++) {
-                    if (!keep(st[i]) || watched(st[i]) != (pass == 0)) continue;
-                    // insertion: pass 0 by last seen (newest first), pass 1 by distance
-                    size_t j = out;
-                    while (j > first) {
-                        const T& prev = st[idx[j - 1]];
-                        const bool before = pass == 0 ? st[i].last_seen_millis > prev.last_seen_millis
-                                                      : (far ? st[i].distance_km > prev.distance_km
-                                                             : st[i].distance_km < prev.distance_km);
-                        if (!before) break;
-                        j--;
-                    }
-                    if (j >= max) continue;  // after the last place: not shown
-                    if (out < max) out++;  // else the last entry drops out
-                    for (size_t k = out - 1; k > j; k--) idx[k] = idx[k - 1];
-                    idx[j] = (uint8_t)i;
+                    if (keep(st[i]) && watched(st[i]) == (pass == 0))
+                        count = top_n::insert(idx + first, count, max - first, (uint8_t)i, before);
                 }
+                out = first + count;
             }
             return out;
         }

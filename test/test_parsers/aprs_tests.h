@@ -62,4 +62,16 @@ inline void test_aprs_weather_report() {
     TEST_ASSERT_FALSE(services::aprs::parse_weather("", w));
     TEST_ASSERT_FALSE(services::aprs::parse_weather(nullptr, w));
     TEST_ASSERT_FALSE(services::aprs::parse_weather(".../...g...t...h..b.....", w));  // nothing in it
+    // Values no weather station can report count as missing (review 2026-12-03: -5 %, 0.0 hPa, 537 C).
+    TEST_ASSERT_TRUE(services::aprs::parse_weather("180/005t999h-5b00000", w));
+    TEST_ASSERT_TRUE(w.has_wind);
+    TEST_ASSERT_FALSE(w.has_temp);
+    TEST_ASSERT_FALSE(w.has_hum);
+    TEST_ASSERT_FALSE(w.has_press);
+    TEST_ASSERT_TRUE(services::aprs::parse_weather("400/900t-99h01b11000", w));  // limits: -99 F, 1 %, 1100 hPa
+    TEST_ASSERT_FALSE(w.has_wind);  // no direction 400, no 900 mph
+    TEST_ASSERT_TRUE(w.has_temp);
+    TEST_ASSERT_EQUAL(1, w.humidity);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1100.0f, w.press_hpa);
+    TEST_ASSERT_FALSE(services::aprs::parse_weather("000/000t141h..b07999", w) && (w.has_temp || w.has_press));
 }

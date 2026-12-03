@@ -12,6 +12,7 @@
 #include <freertos/semphr.h>
 #include "sun_calc.h"
 #include "../core/geo.h"
+#include "../core/top_n.h"
 #include "../config/config.h"
 #include <atomic>
 #include "../core/metadata.h" // Pulls dynamic version
@@ -39,6 +40,7 @@ namespace services {
     // stop/start doesn't move the stack around the heap (docs/MEMORY.md, v0.2.5 coordinator).
     static std::atomic<bool> task_alive{false};
     static std::atomic<bool> parked{false};
+    static std::atomic<bool> relogin_wanted{false};
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h)
 
     uint32_t AprsManager::tx_count = 0;
@@ -81,6 +83,8 @@ namespace services {
     }
 
     bool AprsManager::is_stopped() { return !task_alive || parked; }
+
+    void AprsManager::relogin() { relogin_wanted = true; }
 
     const AprsStation* AprsManager::get_stations() { return stations; }
     size_t AprsManager::get_station_count() { return station_count; }
@@ -175,14 +179,11 @@ namespace services {
 
     size_t AprsManager::weather_reports(AprsWeatherReport* out, size_t max) {
         Lock lock;
-        size_t n = 0;
-        for (size_t i = 0; i < wx_count && n < max; i++) {
-            size_t j = n++;  // insertion, nearest first
-            while (j > 0 && out[j - 1].distance_km > wx_reports[i].distance_km) {
-                out[j] = out[j - 1];
-                j--;
-            }
-            out[j] = wx_reports[i];
+        size_t n = 0;  // the nearest max of all kept reports, nearest first
+        for (size_t i = 0; i < wx_count; i++) {
+            n = top_n::insert(out, n, max, wx_reports[i], [](const AprsWeatherReport& a, const AprsWeatherReport& b) {
+                return a.distance_km < b.distance_km;
+            });
         }
         return n;
     }
@@ -404,6 +405,15 @@ namespace services {
         WiFiClient client;
         char buffer[256];
         size_t buf_idx = 0;
+        // The login with the watch list's buddy filter runs to about 330 characters: allocated once when the
+        // task starts (not on this task's stack; not static: docs/MEMORY.md rules 1, 3).
+        constexpr size_t LOGIN_MAX = 160 + aprs_watch::BUDDY_FILTER_MAX;
+        char* login = (char*)malloc(LOGIN_MAX + aprs_watch::BUDDY_FILTER_MAX);
+        while (!login) {  // only possible at boot with the heap exhausted: try again later
+            vTaskDelay(pdMS_TO_TICKS(10000));
+            login = (char*)malloc(LOGIN_MAX + aprs_watch::BUDDY_FILTER_MAX);
+        }
+        char* buddies = login + LOGIN_MAX;  // watched stations beyond the 50 km range
 
         for (;;) {
             while (running) {
@@ -413,24 +423,24 @@ namespace services {
                     continue;
                 }
 
+                if (relogin_wanted.exchange(false) && client.connected()) {
+                    Serial.println("[APRS] Settings changed: logging in again");
+                    client.stop();
+                }
                 if (!client.connected()) {
                     connected = false;
                     crashlog::mark(crashlog::SLOT_APRS, 2);
                     const bool conn = connect_host(client, "rotate.aprs.net", 14580, 3000, crashlog::SLOT_APRS);
                     if (!conn) fresh::fail(fresh::APRS);
                     if (conn) {
-                        // Static, not on this task's stack: with the watch list's buddy filter the login runs
-                        // to about 330 characters (only this task uses them).
-                        static char buddies[aprs_watch::BUDDY_FILTER_MAX];  // watched stations beyond 50 km
-                        static char login[160 + sizeof(buddies)];
                         char src_call[20];
                         if (cfg.aprs_ssid == 0) snprintf(src_call, sizeof(src_call), "%s", cfg.callsign);
                         else snprintf(src_call, sizeof(src_call), "%s-%d", cfg.callsign, cfg.aprs_ssid);
 
                         float my_lat, my_lon;
                         station_position(my_lat, my_lon);
-                        aprs_watch::buddy_filter(cfg.aprs_watch, buddies, sizeof(buddies));
-                        snprintf(login, sizeof(login), "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s%s\r\n",
+                        aprs_watch::buddy_filter(cfg.aprs_watch, buddies, aprs_watch::BUDDY_FILTER_MAX);
+                        snprintf(login, LOGIN_MAX, "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s%s\r\n",
                                  src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, my_lat, my_lon, cfg.callsign,
                                  buddies);
 

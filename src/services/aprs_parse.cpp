@@ -74,7 +74,9 @@ namespace aprs {
         memset(&w, 0, sizeof(w));
         if (!c || strlen(c) < 7 || c[3] != '/') return false;  // "DDD/SSS" comes first
         int v;
-        if (wx_number(c, 3, w.wind_dir) && wx_number(c + 4, 3, v)) {
+        // Values no weather station reports count as missing (a broken station or a typo).
+        if (wx_number(c, 3, w.wind_dir) && wx_number(c + 4, 3, v) && w.wind_dir >= 0 && w.wind_dir <= 360 && v >= 0 &&
+            v <= 250) {
             w.has_wind = true;
             w.wind_ms = v * 0.44704f;  // mph
         }
@@ -98,13 +100,13 @@ namespace aprs {
                 default:  width = 0; break;
             }
             if (!width || strlen(p + 1) < (size_t)width) break;
-            if (key == 't' && wx_number(p + 1, width, v)) {
+            if (key == 't' && wx_number(p + 1, width, v) && v >= -99 && v <= 140) {  // F
                 w.has_temp = true;
                 w.temp_c = (v - 32) * 5.0f / 9.0f;
-            } else if (key == 'h' && wx_number(p + 1, width, v)) {
+            } else if (key == 'h' && wx_number(p + 1, width, v) && v >= 0) {  // 00 = 100 %
                 w.has_hum = true;
                 w.humidity = v == 0 ? 100 : v;
-            } else if (key == 'b' && wx_number(p + 1, width, v)) {
+            } else if (key == 'b' && wx_number(p + 1, width, v) && v >= 8000 && v <= 11000) {  // tenths of hPa
                 w.has_press = true;
                 w.press_hpa = v / 10.0f;
             }
