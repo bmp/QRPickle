@@ -90,7 +90,7 @@ for (const link of [reportUrl(autoFromBoard(status.board), { back: "", works: {}
 }
 // autoFromBoard copies only the board facts it knows, never other keys
 assert.deepEqual(Object.keys(autoFromBoard({ ...board, ssid: "x", password: "y" })).sort(),
-                 ["board", "cal", "decision", "fw", "ids", "orient", "sensor", "touch"]);
+                 ["board", "cal", "colour", "decision", "fw", "ids", "orient", "sensor", "touch"]);
 
 // ---- the sensor the board found (v0.3.3, hw/inventory): full link only, like the calibration ----
 const withSensor = autoFromBoard({ ...board, sensor: "bme280-76" });
@@ -117,5 +117,11 @@ assert.ok(!qrUrl(turned).includes("orient="));
 assert.equal(autoFromBoard({ ...board, orient: 0 }).orient, "0");  // as the board list says: still reported
 assert.equal(autoFromBoard(board).orient, "");  // firmware before v0.3.4
 assert.equal(new URL(reportUrl(autoFromBoard(board), { works: {} })).searchParams.has("orient"), false);
+
+// ---- screen colours (v0.3.4 board check): full link only ----
+const recoloured = autoFromBoard({ ...board, colour: 2 });
+assert.equal(new URL(reportUrl(recoloured, { works: {} })).searchParams.get("colour"), "2");
+assert.ok(!qrUrl(recoloured).includes("colour="));
+assert.equal(autoFromBoard(board).colour, "");
 
 console.log("board_report_test: all passed");

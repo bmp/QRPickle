@@ -34,6 +34,7 @@ DECISION = "How the board was chosen (filled in)"
 PROBES = "Touch probes (filled in)"
 CAL = "Touch calibration (filled in)"  # v0.3.3; empty from the QR code and older firmware
 ORIENT = "Screen orientation (filled in)"  # v0.3.4 board check; empty from the QR code and older firmware
+COLOUR = "Screen colours (filled in)"  # v0.3.4 board check
 SENSOR_FOUND = "Sensor found (filled in)"  # v0.3.3 (hw/inventory); empty from the QR code and older firmware
 
 ANSWERS = ["works", "doesn't work", "not tried"]
@@ -129,6 +130,10 @@ def check(body, ids=None):
     orient = answer(ORIENT)
     if orient is not None and not re.fullmatch(r"[0-3]", orient):
         problems.append(f"**{ORIENT}**: {quote(orient)} should be 0, 1, 2 or 3. "
+                        f"Please don't change the filled-in values.")
+    colour = answer(COLOUR)
+    if colour is not None and not re.fullmatch(r"[0-3]", colour):
+        problems.append(f"**{COLOUR}**: {quote(colour)} should be 0, 1, 2 or 3. "
                         f"Please don't change the filled-in values.")
     found = answer(SENSOR_FOUND)
     if found is not None and not re.fullmatch(r"none|bme280-7[67]", found):

@@ -10,6 +10,10 @@ namespace ui {
         void pattern(int n);
         // Saves orientation n for this board and uses it from now on (the pattern closes).
         bool save_orientation(int n);
+        // The colour squares (RED, GREEN, BLUE, WHITE, BLACK) with colours c (0-3: as listed, red and blue
+        // swapped, inverted, both); -1 closes them and puts the saved colours back. Closes after 2 minutes.
+        void colours(int c);
+        bool save_colours(int c);
         void update();  // every main-loop pass: the pattern's time limit
     }  // namespace board_check
 }  // namespace ui

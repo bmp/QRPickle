@@ -33,6 +33,8 @@ namespace hw {
         // How long to hold a colour before re-evaluating (unchanged from the original loop).
         static volatile PassAlert pass_alert = PassAlert::NONE;
         static volatile bool watch_active = false, storm_alert = false;
+        static volatile int8_t test_channel = -1;  // board check: 0 red, 1 green, 2 blue pin lit (-1 none)
+        static volatile uint32_t test_until = 0;
         static volatile unsigned long watch_start = 0;
 
         static uint32_t hold_ms(LEDState state, bool strobe, bool pulse, PassAlert pass, bool watch, bool storm) {
@@ -83,7 +85,13 @@ namespace hw {
 
                 const LEDState state = current_state;
                 const PassAlert pass = pass_alert;
-                const Rgb c = pattern_color(state, now, strobe_age, pulse_age, pass, watch_age, storm);
+                Rgb c = pattern_color(state, now, strobe_age, pulse_age, pass, watch_age, storm);
+                // Board check: one pin full on, the others off, ahead of every other signal.
+                const int8_t ch = test_channel;
+                if (ch >= 0) {
+                    if ((int32_t)(now - test_until) >= 0) test_channel = -1;
+                    else c = Rgb{(uint8_t)(ch == 0 ? 255 : 0), (uint8_t)(ch == 1 ? 255 : 0), (uint8_t)(ch == 2 ? 255 : 0)};
+                }
                 // Only touch the PWM channels when the colour changes (review 5.3): in standby the
                 // task used to rewrite all three every 100 ms forever.
                 if (c.r != shown.r || c.g != shown.g || c.b != shown.b) {
@@ -105,6 +113,11 @@ namespace hw {
             pinMode(pin_b, OUTPUT);
             write_raw_rgb(0, 0, 0);  
             xTaskCreatePinnedToCore(led_engine_task, "rgb_telemetry_loop", 2048, NULL, 1, NULL, 0);
+        }
+
+        void test_pin(int8_t channel) {
+            test_until = millis() + TEST_PIN_MS;
+            test_channel = channel >= 0 && channel <= 2 ? channel : -1;
         }
 
         void use_pins(int8_t r, int8_t g, int8_t b) {

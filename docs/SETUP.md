@@ -52,11 +52,14 @@ fingertip (capacitive touch).
   2. **Backlight**: Off, Half, Full; the screen should go dark and come back (by itself after 20 seconds).
   3. **Picture**: **Show test pattern**, then **Orientation 1-4** until you can read TOP with 1 at the top
      left; **Looks right** saves it for this board.
-  4. **Touch**: **Start touch test** and tap the corners; a dot shows where the CYD reads the touch. On the
+  4. **Colours**: **Show colour squares**, then **Colours 1-4** until each square matches its name;
+     **Looks right** saves it.
+  5. **Touch**: **Start touch test** and tap the corners; a dot shows where the CYD reads the touch. On the
      wrong side: calibrate on the CYD (below) once the picture is right.
-  5. A check that fails lists the boards of the same size: **Try this board** (safe: QRPickle never drives
+  6. **LED** (on the back): each button lights one pin for 3 seconds; say what colour you saw.
+  7. A check that fails lists the boards of the same size: **Try this board** (safe: QRPickle never drives
      a pin against a chip of the detected board). Or pick yours under **Board in use** and **Use this board**.
-  6. **Report this board**: the answers and the saved orientation are filled in.
+  8. **Report this board**: the answers, the saved orientation and colours are filled in.
 - You can change it later in the web console: **System Info → Board**.
 
 **Calibrate the touch screen (R boards, v0.3.3 or newer).** If taps land in the wrong place, open

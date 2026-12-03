@@ -28,3 +28,8 @@ uint8_t display_saved_orientation();
 uint8_t display_orientation();
 void display_set_orientation(uint8_t n);
 bool display_save_orientation(uint8_t n);
+// Colours the same way: 0 as listed, 1 red and blue swapped, 2 inverted, 3 both.
+uint8_t display_saved_colours();
+uint8_t display_colours();
+void display_set_colours(uint8_t c);
+bool display_save_colours(uint8_t c);

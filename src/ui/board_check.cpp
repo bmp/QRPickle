@@ -44,10 +44,48 @@ namespace ui {
                 lv_obj_add_event_cb(scr, [](lv_event_t*) { scr = note = nullptr; }, LV_EVENT_DELETE, nullptr);
             }
 
+            lv_obj_t* squares = nullptr;  // the colour test's page (on the top layer, like the pattern)
+
             void close() {
                 if (scr) lv_obj_delete(scr);
+                if (squares) lv_obj_delete(squares);
                 until = 0;
                 display_set_orientation(display_saved_orientation());
+                display_set_colours(display_saved_colours());
+            }
+
+            // Five squares in true colours (not the theme's), each named under it.
+            void build_squares() {
+                squares = lv_obj_create(lv_layer_top());
+                lv_obj_remove_style_all(squares);
+                lv_obj_set_size(squares, SCREEN_W, SCREEN_H);
+                lv_obj_set_style_bg_color(squares, lv_color_hex(0x808080), 0);  // mid grey: black and white both show
+                lv_obj_set_style_bg_opa(squares, LV_OPA_COVER, 0);
+                static const struct {
+                    uint32_t rgb;
+                    const char* name;
+                } SQ[] = {{0xFF0000, "RED"}, {0x00FF00, "GREEN"}, {0x0000FF, "BLUE"}, {0xFFFFFF, "WHITE"}, {0x000000, "BLACK"}};
+                for (int i = 0; i < 5; i++) {
+                    lv_obj_t* q = lv_obj_create(squares);
+                    lv_obj_remove_style_all(q);
+                    lv_obj_set_size(q, 52, 80);
+                    lv_obj_set_pos(q, 10 + i * 61, 40);
+                    lv_obj_set_style_bg_color(q, lv_color_hex(SQ[i].rgb), 0);
+                    lv_obj_set_style_bg_opa(q, LV_OPA_COVER, 0);
+                    lv_obj_t* l = lv_label_create(squares);
+                    lv_obj_set_style_text_font(l, &font_jetbrains_14, 0);
+                    lv_obj_set_style_text_color(l, lv_color_hex(0x000000), 0);
+                    lv_label_set_text(l, SQ[i].name);
+                    lv_obj_set_width(l, 61);
+                    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+                    lv_obj_set_pos(l, 6 + i * 61, 128);
+                }
+                note = lv_label_create(squares);
+                lv_obj_set_style_text_font(note, &font_atkinson_14, 0);
+                lv_obj_set_style_text_color(note, lv_color_hex(0x000000), 0);
+                lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_CENTER, 0);
+                lv_obj_align(note, LV_ALIGN_BOTTOM_MID, 0, -20);
+                lv_obj_add_event_cb(squares, [](lv_event_t*) { squares = note = nullptr; }, LV_EVENT_DELETE, nullptr);
             }
         }  // namespace
 
@@ -57,6 +95,7 @@ namespace ui {
                 return;
             }
             if (services::display_manager::is_sleeping()) services::display_manager::wake();
+            if (squares) lv_obj_delete(squares);  // one test page at a time
             if (!scr) build();
             lv_label_set_text_fmt(note, "Board check: orientation %d of 4\nCan you read TOP? Is 1 top left?", n + 1);
             display_set_orientation((uint8_t)n);
@@ -70,6 +109,30 @@ namespace ui {
             until = 0;
             display_set_orientation((uint8_t)n);
             Serial.printf("[Check] Orientation %d saved for this board\n", n);
+            return true;
+        }
+
+        void colours(int c) {
+            if (c < 0 || c > 3) {
+                close();
+                return;
+            }
+            if (services::display_manager::is_sleeping()) services::display_manager::wake();
+            if (scr) lv_obj_delete(scr);  // one test page at a time
+            display_set_orientation(display_saved_orientation());
+            if (!squares) build_squares();
+            lv_label_set_text_fmt(note, "Board check: colours %d of 4\nDoes each square match its name?", c + 1);
+            display_set_colours((uint8_t)c);
+            until = (millis() + PATTERN_MS) | 1;
+            Serial.printf("[Check] Colour squares, colours %d\n", c);
+        }
+
+        bool save_colours(int c) {
+            if (c < 0 || c > 3 || !display_save_colours((uint8_t)c)) return false;
+            if (squares) lv_obj_delete(squares);
+            until = 0;
+            display_set_colours((uint8_t)c);
+            Serial.printf("[Check] Colours %d saved for this board\n", c);
             return true;
         }
 

@@ -221,6 +221,7 @@ namespace hw {
             snprintf(found, sizeof(found), addr ? "bme280-%02x" : "none", addr);
             out["sensor"] = found;
             out["orient"] = display_orientation();  // v0.3.4 board check: 0 = as the board list says
+            out["colour"] = display_colours();
             // Touch calibration (resistive boards): what raw readings are mapped with, for the web
             // console and board reports ("board" = the board list's values).
             JsonObject tc = out["touch_cal"].to<JsonObject>();

@@ -87,7 +87,16 @@
     <p><button type="button" id="orient-save">Looks right</button> <button type="button" id="pat-close">Close the pattern</button>
        <span id="orient-msg" class="small">saved for this board; part of the report</span></p>
 
-    <h4>3 Touch <span id="pins-touch" class="small"></span></h4>
+    <h4>3 Colours</h4>
+    <p><button type="button" id="col-show">Show colour squares</button>
+       <span class="small">The CYD shows RED, GREEN, BLUE, WHITE and BLACK squares on grey.</span></p>
+    <p>Does each square match its name? If not, try:
+       <button type="button" data-colour="0">Colours 1</button> <button type="button" data-colour="1">2</button>
+       <button type="button" data-colour="2">3</button> <button type="button" data-colour="3">4</button></p>
+    <p><button type="button" id="col-save">Looks right</button> <button type="button" id="col-close">Close the squares</button>
+       <span id="col-msg" class="small">saved for this board; part of the report</span></p>
+
+    <h4>4 Touch <span id="pins-touch" class="small"></span></h4>
     <p><button type="button" id="touch-start">Start touch test</button> <button type="button" id="touch-stop" disabled>Stop</button>
        <span class="small">tap the four corners of the glass; it stops by itself after a minute</span></p>
     <div class="touch-test">
@@ -99,6 +108,14 @@
       <label><input type="radio" name="ans-touch" value="wrong"> The dot is on the wrong side: calibrate on the
         CYD (Settings, Touch, Calibrate) once the picture is right</label>
       <label><input type="radio" name="ans-touch" value="broken"> Nothing happens</label></p>
+
+    <h4>5 LED <span id="pins-led" class="small"></span></h4>
+    <p class="small">The LED is on the back. Each button lights one pin for 3 seconds: say what colour you saw.</p>
+    <table class="led-check">
+      <tr><td><button type="button" data-led="R">Red pin</button></td><td data-led-ans="R"></td></tr>
+      <tr><td><button type="button" data-led="G">Green pin</button></td><td data-led-ans="G"></td></tr>
+      <tr><td><button type="button" data-led="B">Blue pin</button></td><td data-led-ans="B"></td></tr>
+    </table>
 
     <div id="could-match" class="hidden">
       <h4>A check failed? Boards that could be yours</h4>
@@ -172,6 +189,7 @@
         const p = checkPins(listed);
         $("pins-bl").textContent = p.backlight;
         $("pins-touch").textContent = p.touch;
+        $("pins-led").textContent = listed.led ? `red ${listed.led[0]} · green ${listed.led[1]} · blue ${listed.led[2]}` : "";
       }
       $("checks").classList.toggle("hidden", !b.orient && b.orient !== 0);  // the checks need v0.3.4
       if (b.orient == null) boardMsg(`QRPickle ${escapeHtml(r.version)} has no board checks yet: update to v0.3.4 or newer.`, "warn");
@@ -262,6 +280,43 @@
     });
     $("pat-close").addEventListener("click", () => check("PATTERN OFF"));
 
+    // 3 Colours
+    let colour = 0;
+    $("col-show").addEventListener("click", () => { colour = boardInfo?.colour || 0; check(`COLOURS ${colour}`); });
+    document.querySelectorAll("[data-colour]").forEach(btn => btn.addEventListener("click", () => {
+      colour = +btn.dataset.colour;
+      check(`COLOURS ${colour}`);
+    }));
+    $("col-save").addEventListener("click", async () => {
+      const r = await check(`COLOURFIX ${colour}`);
+      if (!r.ok) return;
+      if (boardInfo) boardInfo.colour = colour;
+      $("col-msg").textContent = `Saved: colours ${colour + 1} for this board; part of the report.`;
+      answerReport("colours", "works");
+    });
+    $("col-close").addEventListener("click", () => check("COLOURS OFF"));
+
+    // 5 LED: one pin at a time; the answers go into the report (all as named = works).
+    const LED_NAMES = { R: "red", G: "green", B: "blue" };
+    const ledSeen = {};
+    document.querySelectorAll("[data-led-ans]").forEach(td => {
+      const pin = td.dataset.ledAns;
+      td.innerHTML = ["red", "green", "blue", "nothing"].map(c =>
+        `<label><input type="radio" name="led-${pin}" value="${c}"> ${c}</label>`).join(" ");
+    });
+    document.querySelectorAll("[data-led]").forEach(btn => btn.addEventListener("click", () => check(`LED ${btn.dataset.led}`)));
+    document.querySelectorAll('[name^="led-"]').forEach(r => r.addEventListener("change", () => {
+      ledSeen[r.name.slice(4)] = r.value;
+      if (Object.keys(ledSeen).length === 3) {
+        const ok = Object.entries(ledSeen).every(([pin, seen]) => seen === LED_NAMES[pin]);
+        answerReport("led", ok ? "works" : "broken");
+        if (!ok) offerBoards();
+      }
+    }));
+    const ledNote = () => Object.keys(ledSeen).length
+      ? "LED check: " + Object.entries(ledSeen).map(([pin, seen]) => `${LED_NAMES[pin]} pin lit ${seen}`).join(", ")
+      : "";
+
     // 3 Touch: the CYD sends raw and screen positions while the test runs.
     $("touch-start").addEventListener("click", async () => {
       const r = await check("TOUCH ON");
@@ -340,8 +395,9 @@
     updateReportButton();
     $("board-report-open").addEventListener("click", () => {
       if (!boardInfo || reportMissing().length) return updateReportButton();
+      const notes = [$("board-notes").value, ledNote()].filter(Boolean).join("\n");
       window.open(reportUrl(autoFromBoard(boardInfo), { back: $("board-back").value.trim(), ...readAnswers($("board-report")),
-                                                       notes: $("board-notes").value }),
+                                                       notes }),
                   "_blank", "noopener");
     });
 

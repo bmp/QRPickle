@@ -13,6 +13,7 @@
 #include "json_copy.h"
 #include "display_manager.h"
 #include "../hw/touch.h"
+#include "../hw/led_rgb.h"
 #include "../ui/board_check.h"
 
 namespace services {
@@ -51,6 +52,20 @@ namespace services {
                     touch_until = r.value ? (millis() + TOUCH_STREAM_MS) | 1 : 0;
                     touch_was_down = false;
                     Serial.printf("QRPSETUP OK TOUCH %s\n", r.value ? "ON" : "OFF");
+                    break;
+                case Test::Colours:
+                    ui::board_check::colours(r.value);
+                    if (r.value < 0) Serial.println("QRPSETUP OK COLOURS OFF");
+                    else Serial.printf("QRPSETUP OK COLOURS %d\n", r.value);
+                    break;
+                case Test::SaveColours:
+                    if (ui::board_check::save_colours(r.value)) Serial.printf("QRPSETUP OK COLOURFIX %d\n", r.value);
+                    else Serial.println("QRPSETUP ERR colours");
+                    break;
+                case Test::Led:
+                    hw::led_rgb::test_pin((int8_t)r.value);
+                    if (r.value < 0) Serial.println("QRPSETUP OK LED OFF");
+                    else Serial.printf("QRPSETUP OK LED %c\n", "RGB"[r.value]);
                     break;
                 case Test::SaveOrient:
                     if (ui::board_check::save_orientation(r.value)) Serial.printf("QRPSETUP OK ORIENT %d\n", r.value);

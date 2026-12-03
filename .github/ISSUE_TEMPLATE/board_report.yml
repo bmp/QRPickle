@@ -111,6 +111,11 @@ body:
       label: Screen orientation (filled in)
       description: 0 = as the board list says; 1 = mirrored left-right, 2 = up-down, 3 = both (chosen in the board check on the Set up over USB page). Empty from the QR code and before v0.3.4.
   - type: input
+    id: colour
+    attributes:
+      label: Screen colours (filled in)
+      description: 0 = as the board list says; 1 = red and blue swapped, 2 = inverted, 3 = both (chosen in the board check). Empty from the QR code and before v0.3.4.
+  - type: input
     id: sensor_found
     attributes:
       label: Sensor found (filled in)

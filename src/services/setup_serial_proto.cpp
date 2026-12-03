@@ -116,6 +116,30 @@ namespace services {
                     p += 7;
                     if (!number(p, n) || *p || n > 3) return reply("ERR command");
                     r.test = Test::SaveOrient;
+                } else if (strcmp(p, "COLOURS OFF") == 0) {
+                    r.test = Test::Colours;
+                    r.value = -1;
+                    return r;
+                } else if (strncmp(p, "COLOURS ", 8) == 0) {
+                    p += 8;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::Colours;
+                } else if (strncmp(p, "COLOURFIX ", 10) == 0) {
+                    p += 10;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::SaveColours;
+                } else if (strncmp(p, "LED ", 4) == 0) {
+                    const char* c = p + 4;
+                    if (strcmp(c, "OFF") == 0) {
+                        r.test = Test::Led;
+                        r.value = -1;
+                        return r;
+                    }
+                    const char* rgb = "RGB";
+                    const char* at = (c[0] && !c[1]) ? strchr(rgb, c[0]) : nullptr;
+                    if (!at) return reply("ERR command");
+                    r.test = Test::Led;
+                    n = (unsigned long)(at - rgb);
                 } else {
                     return reply("ERR command");
                 }

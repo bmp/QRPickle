@@ -105,3 +105,5 @@ dialog.board-check .board-list { width:100%; margin:.5rem 0; }
 .touch-test { display:flex; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
 .touch-pad { position:relative; width:240px; height:180px; border:2px solid var(--td-border); background:var(--row-odd); }
 .touch-dot { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--link-color); }
+.led-check td { padding:.15rem .6rem .15rem 0; }
+.led-check label { margin-right:.6rem; }

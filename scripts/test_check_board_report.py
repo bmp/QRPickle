@@ -198,6 +198,14 @@ class CheckBoardReport(unittest.TestCase):
             self.assertEqual(len(problems), 1, bad)
             self.assertIn("don't change", problems[0])
 
+    def test_colour_fact(self):
+        for ok in ["0", "1", "2", "3", ""]:
+            self.assertEqual(c.check(body(dict(GOOD, **{c.COLOUR: ok}))), (True, []), ok)
+        for bad in ["4", "red", "1.0"]:
+            _, problems = c.check(body(dict(GOOD, **{c.COLOUR: bad})))
+            self.assertEqual(len(problems), 1, bad)
+            self.assertIn("don't change", problems[0])
+
     def test_link_carries_the_calibration(self):
         b = body_from_link(link_from_page({"works": {}}, touch_cal={"resistive": True, "code": "3800.300.200.3790.1"}))
         self.assertIn(f"### {c.CAL}\n\n3800.300.200.3790.1", b)
