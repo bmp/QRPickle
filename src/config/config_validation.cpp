@@ -2,7 +2,9 @@
 #include "config.h"
 #include "../hw/boards_gen.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 namespace config {
 
@@ -83,23 +85,33 @@ namespace config {
         return true;
     }
 
-    bool parse_cycle_order(const char* s, uint8_t out[7]) {
+    bool parse_cycle_order(const char* s, uint8_t out[cycle_list::COUNT]) {
         if (!s) return false;
-        uint8_t seen = 0;
-        for (int i = 0; i < 7; i++) {
-            const char ch = s[i * 2];
-            if (ch < '0' || ch > '6' || (seen & (1u << (ch - '0')))) return false;
-            seen |= 1u << (ch - '0');
-            out[i] = (uint8_t)(ch - '0');
-            const char sep = s[i * 2 + 1];
-            if (i < 6 ? sep != ',' : sep != '\0') return false;
+        uint32_t seen = 0;
+        size_t n = 0;
+        for (const char* p = s; *p;) {
+            if (!isdigit((unsigned char)*p)) return false;  // also ",0", "1,,2", " 1"
+            int id = 0, digits = 0;
+            while (isdigit((unsigned char)*p) && digits < 3) id = id * 10 + (*p++ - '0'), digits++;
+            if (isdigit((unsigned char)*p) || id > 15 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
+                return false;
+            seen |= 1u << id;
+            out[n++] = (uint8_t)id;
+            if (*p == ',') {
+                if (!*++p) return false;  // "0,1,"
+            } else if (*p) {
+                return false;
+            }
         }
+        for (const auto& e : cycle_list::ENTRIES)  // the rest in the table's order
+            if (!(seen & (1u << e.id))) out[n++] = e.id;
         return true;
     }
 
-    int cycle_next(const uint8_t order[7], uint16_t mask, int pos) {
-        for (int step = 1; step <= 7; step++) {
-            const int p = ((pos < 0 ? -1 : pos) + step) % 7;
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos) {
+        const int count = (int)cycle_list::COUNT;
+        for (int step = 1; step <= count; step++) {
+            const int p = ((pos < 0 ? -1 : pos) + step) % count;
             if (mask & (1u << order[p])) return p;
         }
         return -1;
@@ -130,6 +142,67 @@ namespace config {
         return false;
     }
 
+    void normalize_watch_list(char* s, size_t len) {
+        if (!s || !len) return;
+        char out[110] = "";
+        size_t n = 0, count = 0;
+        const char* p = s;
+        while (*p && count < 10) {
+            while (*p == ',' || *p == ';' || isspace((unsigned char)*p)) p++;
+            const char* start = p;
+            while (*p && *p != ',' && *p != ';' && !isspace((unsigned char)*p)) p++;
+            const size_t m = (size_t)(p - start);
+            if (m == 0 || m > 9) continue;
+            char tok[10];
+            for (size_t i = 0; i < m; i++) tok[i] = (char)toupper((unsigned char)start[i]);
+            tok[m] = '\0';
+            // A callsign: at least 3 letters and digits with both kinds (no "/": APRS-IS calls never have
+            // one, and it would split the buddy filter), then maybe "-" and a 1-2 character SSID.
+            const char* dash = strchr(tok, '-');
+            const size_t base = dash ? (size_t)(dash - tok) : m;
+            bool ok = base >= 3 && (!dash || (m - base - 1 >= 1 && m - base - 1 <= 2));
+            bool letter = false, digit = false;
+            for (size_t i = 0; ok && i < m; i++) {
+                const unsigned char c = (unsigned char)tok[i];
+                ok = i == base ? c == '-' : isalnum(c) != 0;
+                if (i < base) letter = letter || isalpha(c), digit = digit || isdigit(c);
+            }
+            if (!ok || !letter || !digit) continue;
+            bool dup = false;
+            for (const char* q = out; *q && !dup;) {  // already on the list?
+                const char* e = strchr(q, ',');
+                const size_t k = e ? (size_t)(e - q) : strlen(q);
+                dup = k == m && strncmp(q, tok, m) == 0;
+                q = e ? e + 1 : q + k;
+            }
+            if (dup) continue;
+            const int w = snprintf(out + n, sizeof(out) - n, "%s%s", n ? "," : "", tok);
+            if (w < 0 || n + (size_t)w >= sizeof(out)) break;
+            n += (size_t)w;
+            count++;
+        }
+        strncpy(s, out, len - 1);
+        s[len - 1] = '\0';
+    }
+
+    bool replace_dead_dx_servers(Config& c) {
+        static const char* const DEAD = "dxc.w6bgr.com";
+        bool changed = false;
+        if (strcasecmp(c.dx_url_primary, DEAD) == 0) {
+            strncpy(c.dx_url_primary, DX_FALLBACK_HOST, sizeof(c.dx_url_primary) - 1);
+            c.dx_url_primary[sizeof(c.dx_url_primary) - 1] = '\0';
+            c.dx_port_primary = DX_FALLBACK_PORT;
+            changed = true;
+        }
+        if (strcasecmp(c.dx_url_secondary, DEAD) == 0) {
+            strncpy(c.dx_url_secondary, DX_FALLBACK_HOST, sizeof(c.dx_url_secondary) - 1);
+            c.dx_url_secondary[sizeof(c.dx_url_secondary) - 1] = '\0';
+            c.dx_port_secondary = DX_FALLBACK_PORT;
+            changed = true;
+        }
+        return changed;
+    }
+
     bool apply_board_setting(Config& c, const char* value) {
         if (!is_valid_board_setting(value)) return false;
         strncpy(c.board, value, sizeof(c.board) - 1);
@@ -150,11 +223,15 @@ namespace config {
         terminate(c.cycle_order);
         terminate(c.aprs_passcode);
         terminate(c.aprs_comment);
+        terminate(c.aprs_watch);
+        normalize_watch_list(c.aprs_watch, sizeof(c.aprs_watch));
         terminate(c.aprs_icon);
         for (auto& m : c.aprs_macros) terminate(m);
         terminate(c.hamalert_password);
         terminate(c.admin_password);
         terminate(c.board);
+        terminate(c.touch_cal);
+        replace_dead_dx_servers(c);  // also from old profiles and backups
         if (!is_valid_board_setting(c.board)) strcpy(c.board, "auto");
 
         if (!normalize_callsign(c.callsign, sizeof(c.callsign))) memcpy(c.callsign, prev.callsign, sizeof(c.callsign));
@@ -172,11 +249,11 @@ namespace config {
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
         c.band_groups &= BAND_GROUPS_ALL;
         if (!c.band_groups) c.band_groups = prev.band_groups ? prev.band_groups : BAND_GROUPS_ALL;  // at least one
-        c.cycle_screens &= CYCLE_SCREENS_ALL;
-        if (!c.cycle_screens) c.cycle_screens = prev.cycle_screens ? prev.cycle_screens : CYCLE_SCREENS_ALL;
+        c.cycle_screens &= cycle_list::ALL_BITS;
+        if (!c.cycle_screens) c.cycle_screens = prev.cycle_screens ? prev.cycle_screens : CYCLE_SCREENS_DEFAULT;
         if (c.cycle_seconds < CYCLE_SECONDS_MIN) c.cycle_seconds = CYCLE_SECONDS_MIN;
         if (c.cycle_seconds > CYCLE_SECONDS_MAX) c.cycle_seconds = CYCLE_SECONDS_MAX;
-        uint8_t order[7];
+        uint8_t order[cycle_list::COUNT];
         if (!parse_cycle_order(c.cycle_order, order)) {
             if (parse_cycle_order(prev.cycle_order, order)) memcpy(c.cycle_order, prev.cycle_order, sizeof(c.cycle_order));
             else strcpy(c.cycle_order, CYCLE_ORDER_DEFAULT);

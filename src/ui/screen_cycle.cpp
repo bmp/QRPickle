@@ -4,6 +4,9 @@
 #include "status_bar.h"
 #include "ui.h"
 #include "screens/xota.h"
+#include "screens/band_cond.h"
+#include "screens/weather.h"
+#include "../core/cycle_list.h"
 #include "../config/config.h"
 #include "../config/config_validation.h"
 #include "../services/display_manager.h"
@@ -21,16 +24,25 @@ namespace ui {
         static uint32_t last_switch_ms = 0;
         static int index = -1;  // the position in the cycling order shown last
 
-        static void show(Screen s) {
-            switch (s) {
-                case DASHBOARD:  ui_navigate_local(PAGE_DASHBOARD); break;
-                case BAND:       ui_navigate_local(PAGE_BAND_COND); break;
-                case WEATHER:    ui_navigate_local(PAGE_WEATHER); break;
-                case DX:         ui_navigate_local(PAGE_SPOTS); break;
-                case POTA:       xota_open_for_cycle(false); break;
-                case SOTA:       xota_open_for_cycle(true); break;
-                case APRS_RADAR: ui_navigate_local(PAGE_APRS_RADAR); break;
-                default:         break;
+        static void show(const cycle_list::Entry& e) {
+            using cycle_list::Target;
+            switch (e.target) {
+                case Target::Dashboard: ui_navigate_local(PAGE_DASHBOARD); break;
+                case Target::Band:
+                    band_cond_open_tab(e.tab);
+                    ui_navigate_local(PAGE_BAND_COND);
+                    break;
+                case Target::Weather:
+                    weather_open_tab(e.tab);
+                    ui_navigate_local(PAGE_WEATHER);
+                    break;
+                case Target::Dx:         ui_navigate_local(PAGE_SPOTS); break;
+                case Target::Pota:       xota_open_for_cycle(false); break;
+                case Target::Sota:       xota_open_for_cycle(true); break;
+                case Target::AprsRadar:  ui_navigate_local(PAGE_APRS_RADAR); break;
+                case Target::HamAlert:   ui_navigate_local(PAGE_HAMALERT); break;
+                case Target::Aprs:       ui_navigate_local(PAGE_APRS); break;
+                case Target::Satellites: ui_navigate_local(PAGE_SATELLITES); break;
             }
         }
 
@@ -40,7 +52,7 @@ namespace ui {
             if (user_paused) return State::PAUSED_USER;
             const bool busy = services::display_manager::is_sleeping() || ui_active_page() == PAGE_SETTINGS ||
                               sidebar_is_visible() || ui_active_page() == PAGE_APRS_MSG ||
-                              splash_preview_active();
+                              ui_active_page() == PAGE_TOUCH_CAL || splash_preview_active();
             if (busy || lv_display_get_inactive_time(nullptr) < RESUME_AFTER_MS) return State::PAUSED_TOUCH;
             return State::RUNNING;
         }
@@ -65,13 +77,13 @@ namespace ui {
             if (s != State::RUNNING) return;
             const auto& cfg = config::get();
             if (millis() - last_switch_ms < (uint32_t)cfg.cycle_seconds * 1000) return;
-            uint8_t order[SCREEN_COUNT];  // the web console's order (sanitised; default as a fallback)
-            if (!config::parse_cycle_order(cfg.cycle_order, order))
-                for (int i = 0; i < SCREEN_COUNT; i++) order[i] = (uint8_t)i;
+            uint8_t order[cycle_list::COUNT];  // the web console's order (sanitised; the table's as a fallback)
+            if (!config::parse_cycle_order(cfg.cycle_order, order)) config::parse_cycle_order("", order);
             const int pos = config::cycle_next(order, cfg.cycle_screens, index);
-            if (pos >= 0) {
+            const cycle_list::Entry* e = pos >= 0 ? cycle_list::find(order[pos]) : nullptr;
+            if (e) {
                 index = pos;
-                show(static_cast<Screen>(order[pos]));
+                show(*e);
                 lv_mem_monitor_t mon;
                 lv_mem_monitor(&mon);
                 Serial.printf("[Cycle] screen %d, LVGL pool %u%% used (peak %u B, largest free %u B)\n", order[pos],
@@ -86,9 +98,9 @@ namespace ui {
             const auto& cfg = config::get();
             const auto page = ui_active_page();
             const bool xota = page == PAGE_XOTA, spots = page == PAGE_SPOTS;
-            const auto cycles = [&](Screen s) { return cfg.cycle_enabled && (cfg.cycle_screens & (1u << s)); };
-            if (services::PotaManager::release_spots(xota, cycles(POTA))) Serial.println("[Mem] POTA list freed");
-            if (services::SotaManager::release_spots(xota, cycles(SOTA))) Serial.println("[Mem] SOTA list freed");
+            const auto cycles = [&](cycle_list::Target t) { return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(t)); };
+            if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
+            if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
             if (services::DxManager::release_spots(spots, keeps_dx_connected())) Serial.println("[Mem] DX list freed");
         }
 
@@ -109,7 +121,7 @@ namespace ui {
 
         bool keeps_dx_connected() {
             const auto& cfg = config::get();
-            return cfg.cycle_enabled && (cfg.cycle_screens & (1u << DX));
+            return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(cycle_list::Target::Dx));
         }
 
     }  // namespace cycle

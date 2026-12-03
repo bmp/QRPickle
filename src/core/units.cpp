@@ -51,35 +51,35 @@ namespace units {
         }
     }
 
+    float temp_in(uint8_t unit, float c) { return unit == TEMP_F ? c * 9.0f / 5.0f + 32.0f : c; }
+    float pres_in(uint8_t unit, float hpa) { return unit == PRES_INHG ? hpa * 0.029530f : hpa; }
+    float wind_in(uint8_t unit, float mps) {
+        switch (unit) {
+            case WIND_KMH: return mps * 3.6f;
+            case WIND_MPH: return mps * 2.23694f;
+            case WIND_KN:  return mps * 1.94384f;
+            default:       return mps;
+        }
+    }
+    float dist_in(uint8_t unit, float km) { return unit == DIST_MI ? km * 0.621371f : km; }
+
     size_t fmt_temp(char* buf, size_t len, uint8_t unit, float c, uint8_t decimals) {
-        const float v = unit == TEMP_F ? c * 9.0f / 5.0f + 32.0f : c;
-        return number(buf, len, v, decimals ? 1 : 0, "", temp_unit(unit));
+        return number(buf, len, temp_in(unit, c), decimals ? 1 : 0, "", temp_unit(unit));
     }
 
     size_t fmt_pres(char* buf, size_t len, uint8_t unit, float hpa) {
         if (unit == PRES_INHG) {
             if (!buf || !len) return 0;
             if (isnan(hpa)) return finish(buf, len, snprintf(buf, len, "-- inHg"));
-            return finish(buf, len, snprintf(buf, len, "%.2f inHg", (double)(hpa * 0.029530f)));
+            return finish(buf, len, snprintf(buf, len, "%.2f inHg", (double)pres_in(unit, hpa)));
         }
         return number(buf, len, hpa, 0, " ", "hPa");
     }
 
     size_t fmt_wind(char* buf, size_t len, uint8_t unit, float mps, uint8_t decimals) {
-        float v = mps;
-        switch (unit) {
-            case WIND_KMH:
-                v = mps * 3.6f;
-                decimals = 0;
-                break;
-            case WIND_MPH: v = mps * 2.23694f; break;
-            case WIND_KN:  v = mps * 1.94384f; break;
-            default:       break;
-        }
-        return number(buf, len, v, decimals ? 1 : 0, " ", wind_unit(unit));
+        if (unit == WIND_KMH) decimals = 0;  // km/h never with decimals
+        return number(buf, len, wind_in(unit, mps), decimals ? 1 : 0, " ", wind_unit(unit));
     }
-
-    float dist_in(uint8_t unit, float km) { return unit == DIST_MI ? km * 0.621371f : km; }
 
     size_t fmt_dist(char* buf, size_t len, uint8_t unit, float km) {
         return number(buf, len, dist_in(unit, km), 1, " ", dist_unit(unit));

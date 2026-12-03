@@ -6,6 +6,9 @@
 #include "../core/mem_stats.h"
 #include "../core/crashlog.h"
 #include "hamalert_manager.h"
+#include "sun_calc.h"
+#include "../core/geo.h"
+#include "../core/zones.h"
 #include "hamalert_parse.h"
 #include "../config/config.h"
 #include "../hw/led_rgb.h" // Needed for LED telemetry
@@ -15,6 +18,8 @@
 #include <cstring>
 #include <cstdio>
 #include <atomic>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 namespace services {
 
@@ -66,13 +71,68 @@ namespace services {
     bool HamAlertManager::is_stopped() { return !task_alive || parked; }
     bool HamAlertManager::is_connected() { return connected; }
     bool HamAlertManager::is_dirty() { return dirty; }
-    void HamAlertManager::clear_dirty() { dirty = false; }
-    const HamAlertMessage* HamAlertManager::get_messages() { return messages; }
-    size_t HamAlertManager::get_message_count() { return message_count; }
+
+    static SemaphoreHandle_t list_mutex() {
+        static SemaphoreHandle_t m = xSemaphoreCreateMutex();
+        return m;
+    }
+
+    size_t HamAlertManager::copy_messages(HamAlertMessage* out, size_t max) {
+        xSemaphoreTake(list_mutex(), portMAX_DELAY);
+        dirty = false;
+        const size_t n = message_count < max ? message_count : max;
+        if (messages && n) memcpy(out, messages, n * sizeof(HamAlertMessage));
+        xSemaphoreGive(list_mutex());
+        return n;
+    }
+
+    static uint16_t json_ok = 0, json_bad = 0;
+    uint16_t HamAlertManager::json_spots() { return json_ok; }
+    uint16_t HamAlertManager::json_rejected() { return json_bad; }
+
+    // Keeps the newest 10 alerts and signals the user (LED strobe).
+    static void add_alert(HamAlertMessage* messages, size_t& count, bool& dirty, const HamAlertMessage& m) {
+        xSemaphoreTake(list_mutex(), portMAX_DELAY);
+        if (count < 10) {
+            messages[count++] = m;
+        } else {
+            memmove(messages, messages + 1, 9 * sizeof(HamAlertMessage));
+            messages[9] = m;
+        }
+        dirty = true;
+        xSemaphoreGive(list_mutex());
+        hw::led_rgb::trigger_priority_strobe();
+    }
 
     void HamAlertManager::process_line(char* line) {
         fresh::ok(fresh::HAMALERT);
-        Serial.printf("[HamAlert-Raw] '%s'\n", line);
+
+        if (line[0] == '{') {  // set/json (owner 2026-12-03)
+            hamalert::JsonSpot j;
+            if (!hamalert::parse_json_spot(line, j)) {
+                if (json_bad < UINT16_MAX) json_bad++;
+                Serial.println("[HamAlert] JSON spot not understood");
+                return;
+            }
+            if (json_ok < UINT16_MAX) json_ok++;
+            HamAlertMessage m{};
+            strlcpy(m.time, j.time, sizeof(m.time));
+            strlcpy(m.callsign, j.call, sizeof(m.callsign));
+            strlcpy(m.freq, j.freq, sizeof(m.freq));
+            strlcpy(m.mode, j.mode[0] ? j.mode : "DATA", sizeof(m.mode));
+            strlcpy(m.type, j.type, sizeof(m.type));
+            strlcpy(m.info, j.info[0] ? j.info : "Alert Triggered", sizeof(m.info));
+            m.dist_km = -1;
+            float lat, lon;
+            if (zones::cq_centre(j.cq, lat, lon)) {
+                const auto& c = config::get();
+                float my_lat, my_lon;
+                sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
+                m.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, lat, lon));
+            }
+            add_alert(messages, message_count, dirty, m);
+            return;
+        }
 
         if (strstr(line, "DX de") == nullptr) return;
 
@@ -122,16 +182,8 @@ namespace services {
         else if (strcasestr(comment, "SSB")) strncpy(m.mode, "SSB", sizeof(m.mode)-1);
         else strncpy(m.mode, "DATA", sizeof(m.mode)-1);
 
-        if (message_count < 10) {
-            messages[message_count++] = m;
-        } else {
-            for (int i = 0; i < 9; i++) messages[i] = messages[i + 1];
-            messages[9] = m;
-        }
-        dirty = true;
-        
-        // Fire the visual LED alert for the user
-        hw::led_rgb::trigger_priority_strobe();
+        m.dist_km = -1;  // plain spot lines carry no zone
+        add_alert(messages, message_count, dirty, m);
     }
 
     void HamAlertManager::task_loop(void* param) {
@@ -140,7 +192,14 @@ namespace services {
         WiFiClient client;
         client.setTimeout(5000);  // ms (core 3 Stream::setTimeout; core 2's WiFiClient took seconds)
 
-        char buffer[256];
+        // JSON spots run to several hundred bytes: the line buffer is allocated once when the task starts
+        // (not on this task's stack, the one with the least headroom; not static: docs/MEMORY.md rules 1, 3).
+        constexpr size_t LINE_BYTES = 1024;
+        char* buffer = (char*)malloc(LINE_BYTES);
+        while (!buffer) {  // only possible at boot with the heap exhausted: try again later
+            vTaskDelay(pdMS_TO_TICKS(10000));
+            buffer = (char*)malloc(LINE_BYTES);
+        }
         size_t buf_idx = 0;
 
         for (;;) {
@@ -190,12 +249,13 @@ namespace services {
                                     connected = true;
                                     last_rx = millis();
                                     authenticated = true;
+                                    client.print("set/json\r\n");  // full spot details, incl. the CQ zone
                                     buf_idx = 0;
                                     buffer[0] = '\0';
                                 } else if (strcasestr(buffer, "fail") || strcasestr(buffer, "incorrect") || strcasestr(buffer, "invalid")) {
                                     Serial.println("[HamAlert-Socket] Login rejected; check callsign/password.");
                                     break;
-                                } else if (c == '\n' || buf_idx >= sizeof(buffer) - 1) {
+                                } else if (c == '\n' || buf_idx >= LINE_BYTES - 1) {
                                     buf_idx = 0;
                                     buffer[0] = '\0';
                                 }
@@ -227,7 +287,7 @@ namespace services {
                             process_line(buffer);
                         }
                         buf_idx = 0;
-                    } else if (buf_idx < sizeof(buffer) - 1) {
+                    } else if (buf_idx < LINE_BYTES - 1) {
                         buffer[buf_idx++] = c;
                     }
                 }

@@ -8,19 +8,71 @@ body:
       value: |
         Thanks for reporting! Reports move boards from "mapped" to "reported" in the [board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md).
         **Please attach a photo of the back of the board** (drag it into the notes box) so the number printed there is readable.
+        **Answer every item** below with works, doesn't work or not tried, so we know what was checked.
         **Don't paste passwords, API keys or passcodes.** The details below come from the board and never contain them.
   - type: input
     id: back
     attributes:
       label: Number printed on the back
-      description: For example ESP32-2432S028R, ESP32-3248S035C, JC2432W328C.
+      description: For example ESP32-2432S028 or ESP32-3248S035. Type what is printed, even without an R or C at the end.
     validations:
       required: true
   - type: input
-    id: works
+    id: touch_type
     attributes:
-      label: What works
-      description: Any of picture, colours, orientation (right way up), touch, backlight, LED, sensor.
+      label: Touch type
+      description: "resistive (reacts to a fingernail or the back of a pen), capacitive (needs a fingertip) or don't know"
+    validations:
+      required: true
+  - type: input
+    id: works_picture
+    attributes:
+      label: "Picture"
+      description: "works, doesn't work or not tried"
+    validations:
+      required: true
+  - type: input
+    id: works_colours
+    attributes:
+      label: "Colours"
+      description: "works, doesn't work or not tried"
+    validations:
+      required: true
+  - type: input
+    id: works_orientation
+    attributes:
+      label: "Right way up"
+      description: "works, doesn't work or not tried"
+    validations:
+      required: true
+  - type: input
+    id: works_touch
+    attributes:
+      label: "Touch"
+      description: "works, doesn't work or not tried"
+    validations:
+      required: true
+  - type: input
+    id: works_backlight
+    attributes:
+      label: "Backlight"
+      description: "works, doesn't work or not tried"
+    validations:
+      required: true
+  - type: input
+    id: works_led
+    attributes:
+      label: "LED"
+      description: "works, doesn't work or not tried"
+    validations:
+      required: true
+  - type: input
+    id: works_sensor
+    attributes:
+      label: "Sensor"
+      description: "works, doesn't work, not tried or not fitted (no BME280 on the board)"
+    validations:
+      required: true
   - type: textarea
     id: notes
     attributes:
@@ -48,3 +100,13 @@ body:
     attributes:
       label: Touch probes (filled in)
       description: I2C address that answered . XPT2046 on its own bus . XPT2046 on the screen bus (-1 = not tried).
+  - type: input
+    id: cal
+    attributes:
+      label: Touch calibration (filled in)
+      description: x_min . x_max . y_min . y_max . axes exchanged (0/1) after calibrating on the CYD; board = the board list's values; none = no resistive touch. Empty from the QR code.
+  - type: input
+    id: sensor_found
+    attributes:
+      label: Sensor found (filled in)
+      description: bme280-76 or bme280-77 = a BME280 answered at that I2C address; none = no sensor answered. Empty from the QR code.

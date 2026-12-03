@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { reportUrl, qrUrl, autoFromBoard, BASE, MAX_URL } = require("../../data/www/board_report.js");
+const { reportUrl, qrUrl, autoFromBoard, missingAnswers, answersHtml, WORKS, BASE, MAX_URL } = require("../../data/www/board_report.js");
 
 // What /api/board returns on the owner's board (plus fields a report must never copy).
 const board = {
@@ -21,7 +21,9 @@ assert.equal(qrUrl({ ...auto, decision: "anyway", touch: "0.1.-1" }),
              "&board=2432S028R-2USB&ids=8181B3-FFFFFF-000000&decision=anyway&touch=0.1.-1");
 
 // ---- builds the form link: fixed order, issue form field ids ---------------------------------------
-const url = reportUrl(auto, { back: "ESP32-2432S028", works: { picture: true, touch: true, sensor: false }, notes: "ok" });
+const answered = { picture: "works", colours: "broken", orientation: "works", touch: "works", backlight: "works",
+                   led: "untried", sensor: "untried" };
+const url = reportUrl(auto, { back: "ESP32-2432S028", works: answered, touch_type: "resistive", notes: "ok" });
 assert.ok(url.startsWith(BASE + "&"), url);
 const q = new URL(url).searchParams;
 assert.equal(q.get("template"), "board_report.yml");
@@ -29,7 +31,36 @@ assert.equal(q.get("board"), "2432S028R-2USB");
 assert.equal(q.get("ids"), "8181B3-FFFFFF-000000");
 assert.equal(q.get("decision"), "detected");
 assert.equal(q.get("back"), "ESP32-2432S028");
-assert.equal(q.get("works"), "picture, touch");
+assert.equal(q.get("works"), null, "no combined list any more");
+assert.equal(q.get("touch_type"), "resistive");
+assert.equal(q.get("works_picture"), "works");
+assert.equal(q.get("works_colours"), "doesn't work");
+assert.equal(q.get("works_led"), "not tried");
+assert.equal(q.get("works_sensor"), "not tried");
+// an item without an answer stays empty, so GitHub's required field asks for it
+const partial = new URL(reportUrl(auto, { works: { picture: "works", touch: "yes" } })).searchParams;
+assert.equal(partial.get("works_picture"), "works");
+assert.equal(partial.get("works_touch"), "", "unknown answers are dropped");
+assert.equal(partial.get("works_sensor"), "");
+assert.equal(partial.get("touch_type"), "");
+
+// ---- every item needs its own answer ---------------------------------------------------------------
+assert.deepEqual(missingAnswers({ works: answered, touch_type: "unsure" }), []);
+assert.deepEqual(missingAnswers({}), ["Touch type", ...WORKS.map(([, l]) => l)]);
+assert.deepEqual(missingAnswers({ works: { ...answered, touch: "", led: "maybe" }, touch_type: "resistive" }), ["Touch", "LED"]);
+assert.deepEqual(missingAnswers({ works: answered, touch_type: "x" }), ["Touch type"]);
+// the boxes start with nothing chosen: one select per item plus touch type, each with an empty first choice
+const html = answersHtml();
+assert.equal((html.match(/<select /g) || []).length, WORKS.length + 1);
+assert.equal((html.match(/<select [^>]*><option value="">/g) || []).length, WORKS.length + 1);
+assert.ok(!html.includes("selected") && !html.includes("checked"), "nothing pre-chosen");
+// "not fitted" (no BME280) is offered for the sensor only
+assert.equal((html.match(/value="absent"/g) || []).length, 1, "one not-fitted choice");
+assert.ok(/data-work="sensor">[^]*?value="absent">not fitted</.test(html), "it belongs to the sensor");
+assert.equal(new URL(reportUrl(auto, { works: { sensor: "absent" } })).searchParams.get("works_sensor"), "not fitted");
+assert.equal(new URL(reportUrl(auto, { works: { touch: "absent" } })).searchParams.get("works_touch"), "", "not for other items");
+assert.deepEqual(missingAnswers({ works: { ...answered, sensor: "absent" }, touch_type: "resistive" }), []);
+assert.deepEqual(missingAnswers({ works: { ...answered, led: "absent" }, touch_type: "resistive" }), ["LED"]);
 assert.equal(q.get("notes"), "ok");
 assert.equal(q.get("labels"), "board-report");
 
@@ -59,6 +90,23 @@ for (const link of [reportUrl(autoFromBoard(status.board), { back: "", works: {}
 }
 // autoFromBoard copies only the board facts it knows, never other keys
 assert.deepEqual(Object.keys(autoFromBoard({ ...board, ssid: "x", password: "y" })).sort(),
-                 ["board", "decision", "fw", "ids", "touch"]);
+                 ["board", "cal", "decision", "fw", "ids", "sensor", "touch"]);
+
+// ---- the sensor the board found (v0.3.3, hw/inventory): full link only, like the calibration ----
+const withSensor = autoFromBoard({ ...board, sensor: "bme280-76" });
+assert.equal(withSensor.sensor, "bme280-76");
+assert.equal(new URL(reportUrl(withSensor, { works: {} })).searchParams.get("sensor_found"), "bme280-76");
+assert.ok(!qrUrl(withSensor).includes("sensor_found="));
+assert.equal(autoFromBoard(board).sensor, "");  // firmware before v0.3.3
+assert.equal(new URL(reportUrl(autoFromBoard(board), { works: {} })).searchParams.has("sensor_found"), false);
+
+// ---- touch calibration (v0.3.3): in the full link, never in the QR link (it must stay <= 170 chars) ----
+const calibrated = autoFromBoard({ ...board, touch_cal: { resistive: true, calibrated: true, code: "3800.300.200.3790.1" } });
+assert.equal(calibrated.cal, "3800.300.200.3790.1");
+assert.equal(new URL(reportUrl(calibrated, { works: {} })).searchParams.get("cal"), "3800.300.200.3790.1");
+assert.ok(!qrUrl(calibrated).includes("cal="));
+assert.equal(autoFromBoard({ ...board, touch_cal: { resistive: false } }).cal, "none");  // capacitive or no touch
+assert.equal(autoFromBoard(board).cal, "");  // firmware before v0.3.3
+assert.equal(new URL(reportUrl(autoFromBoard(board), { works: {} })).searchParams.has("cal"), false);
 
 console.log("board_report_test: all passed");

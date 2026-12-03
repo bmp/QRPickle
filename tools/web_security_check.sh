@@ -26,7 +26,10 @@ check "POST /api/logos/upload requires auth"     "$(code -X POST -F 'f=@/dev/nul
 check "POST /api/logos/delete requires auth"     "$(code -X POST "$B/api/logos/delete?side=left")" 401
 check "POST /api/splash/preview requires auth"   "$(code -X POST "$B/api/splash/preview")" 401
 check "GET /api/board requires auth"             "$(code "$B/api/board")" 401
+check "GET /api/cycle_list requires auth"        "$(code "$B/api/cycle_list")" 401
 check "POST /api/board requires auth"            "$(code -X POST -H 'Content-Type: application/json' -d '{"board":"auto"}' "$B/api/board")" 401
+check "POST /api/touch/calibrate requires auth"  "$(code -X POST "$B/api/touch/calibrate")" 401
+check "POST /api/touch/reset requires auth"      "$(code -X POST "$B/api/touch/reset")" 401
 check "GET /api/config with auth"                "$(code "${auth[@]}" "$B/api/config")" 200
 
 cfg=$(curl -s -m 10 "${auth[@]}" "$B/api/config")
@@ -46,5 +49,6 @@ check "markup profile name rejected"             "$(code "${auth[@]}" -X POST -H
 check "unknown board rejected"                   "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"board":"<x>"}' "$B/api/board")" 400
 check "non-string board rejected"                "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"board":5}' "$B/api/board")" 400
 check "board not in /api/config"                 "$(echo "$cfg" | python3 -c 'import sys,json;print("board" not in json.load(sys.stdin))')" True
+check "touch_cal not in /api/config"             "$(echo "$cfg" | python3 -c 'import sys,json;print("touch_cal" not in json.load(sys.stdin))')" True
 check "path-traversal profile delete rejected"  "$(code "${auth[@]}" -X POST "$B/api/profiles/delete?name=..%2Fwww%2Findex.html")" 404
 echo "RESULT pass=$pass fail=$fail"; [ "$fail" -eq 0 ]

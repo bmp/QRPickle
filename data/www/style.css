@@ -292,7 +292,11 @@ footer a:hover { text-decoration: underline; }
 .board-report-auto dd { margin: 0; word-break: break-all; }
 .board-works { border: 1px solid var(--border); border-radius: 6px; margin: 12px 0; padding: 8px 12px; }
 .board-works legend { font-size: 13px; font-weight: 600; color: var(--text-muted); padding: 0 4px; }
-.board-works label { display: inline-flex; gap: 6px; align-items: center; margin: 4px 14px 4px 0; font-weight: normal; color: var(--text-main); }
+.board-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 16px; }
+.board-works legend { grid-column: 1 / -1; }
+.board-works .board-answer.board-answer-wide { grid-column: 1 / -1; justify-content: flex-start; }
+.board-works .board-answer select { width: auto; max-width: 100%; }
+.board-works .board-answer { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0; font-weight: normal; color: var(--text-main); }
 .board-report textarea { width: 100%; box-sizing: border-box; font-family: inherit; }
 #board-model, #board-status, #board-decision, #board-ids { word-break: normal; overflow-wrap: anywhere; }
 .board-setting a, .board-report a { color: var(--accent); }

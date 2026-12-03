@@ -6,6 +6,7 @@
 
 static Adafruit_BME280 bme;
 static bool sensor_online = false;
+static uint8_t sensor_addr = 0;  // the address that answered (hw/inventory)
 
 void sensor_init() {
     // The module connector's I2C pins come from the board (CN1 on the 2.8" boards: IO27/IO22). Boards
@@ -18,12 +19,13 @@ void sensor_init() {
     Wire.begin(b.i2c_sda, b.i2c_scl);
 
     // Attempt connection on either standard default I2C slave address addresses (0x76 or 0x77)
-    if (bme.begin(0x76, &Wire) || bme.begin(0x77, &Wire)) {
-        sensor_online = true;
-    }
+    if (bme.begin(0x76, &Wire)) sensor_addr = 0x76;
+    else if (bme.begin(0x77, &Wire)) sensor_addr = 0x77;
+    sensor_online = sensor_addr != 0;
 }
 
 bool sensor_is_online() { return sensor_online; }
+uint8_t sensor_address() { return sensor_addr; }
 
 float sensor_get_temp() {
     return sensor_online ? bme.readTemperature() : 0.0f;

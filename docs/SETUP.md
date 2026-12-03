@@ -39,18 +39,31 @@ saved and the admin password; the CYD restarts and joins your WiFi. Its address 
 Nothing you type there leaves your computer except over the USB cable. If the page says the board
 doesn't answer, close other programs using the port and try again, or use the hotspot below.
 
-**Check the board (v0.3.2 or newer).** At the first start the CYD shows the board it detected and asks
-whether the number printed on the back matches.
+**Check the board (v0.3.2 or newer).** The start screen lists what the CYD found: board, screen answer, touch, sensor, light sensor, files and memory; anything missing is in amber. At the first start the CYD shows the board it detected and asks
+whether the number printed on the back matches. The letter at the end (R or C) may be missing: an R
+board's screen reacts to a fingernail or the back of a pen (resistive touch), a C board's screen needs a
+fingertip (capacitive touch).
 
 - Tap **Correct**, or **Choose another** and pick your board (the CYD restarts).
-- Screen dark or white? On the Set up over USB page, use the **Board** card below the setup form:
+- Screen dark, white or mirrored (text backwards), or touch not working? Some boards can't be told apart
+  from another by their screen ([boards list](BOARDS.md): "chosen by hand"). On the Set up over USB page, use the **Board** card below the setup form:
   **Check which board the CYD detected**, then pick yours under **Change the board to** and click
   **Send the board choice**.
 - You can change it later in the web console: **System Info → Board**.
 
+**Calibrate the touch screen (R boards, v0.3.3 or newer).** If taps land in the wrong place, open
+**Settings → Touch → Calibrate** on the CYD, or **System Info → Board → Calibrate on the CYD** in the web
+console when touch is too far off to reach Settings. Tap the centre of each of the four crosses with a
+stylus or fingernail, then the circle: the CYD shows how far off the tap was. **Save** keeps the new
+values (when the tap was far off, Save is greyed: **Redo**); nothing changes unless you tap **Save**. An
+untested R board offers this once at its first start, before anything else. **Reset to board values** in
+the web console undoes it.
+
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
 board** in the web console (System Info → Board), the Board card on the Set up over USB page, or the QR code
-on the CYD. GitHub opens with the details filled in; add a photo of the back and submit.
+on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
+tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (from the web console and Set up over USB also the touch calibration); add a photo of the back and submit.
+From the QR code, type the answers on GitHub.
 
 **Or with the setup hotspot:**
 
@@ -86,10 +99,10 @@ Network screen always shows the current one, so you can't lock yourself out.
 
 | Service | In the web console | Notes |
 | :--- | :--- | :--- |
-| Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes |
+| Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or soon: tap it to silence the LED |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
-| APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages | on the device, APRS can also be switched on and off in Settings |
-| DX cluster | Advanced → DX Cluster Endpoints | works with the defaults (`dxspider.co.uk`, fallback `dxc.w6bgr.com`); the list fills as spots arrive |
+| APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
+| DX cluster | Advanced → DX Cluster Endpoints | works with the default servers (README, Features: DX Cluster); the list fills as spots arrive |
 | Band conditions | Advanced → Solar Data; Dashboard Band Tile Shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
 | Satellites | Advanced → Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |
 
@@ -100,10 +113,10 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 ## 6. On the device
 
 - **Menu** (top-left): every screen. The **home** button (bottom-right) returns to the dashboard.
-- **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), theme, screen sleep,
-  and APRS, screen cycling and satellite pass alerts on or off.
-- **Screen cycling** (web console, Basic Settings): chosen screens in turn, in the order of the list
-  (move them with the arrows); a touch pauses it.
+- **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), touch calibration (R
+  boards), theme, screen sleep, and APRS, screen cycling and satellite pass alerts on or off.
+- **Screen cycling** (web console, Basic Settings): chosen screens and tabs in turn, in the order of the
+  list (move them with the arrows); a touch pauses it.
 - The clock shows `--:--` until the CYD has set its time from the internet; UTC is always right.
 
 ## 7. Save your setup
@@ -130,9 +143,11 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 | No `QRPickle-Setup` network | wait 30 seconds after a restart; the LED should be amber. It only appears when the saved WiFi can't be reached |
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
+| Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
 | No weather | check the key; new OpenWeather keys can take a couple of hours to work |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |
+| Start again from scratch (forgotten settings, giving the CYD away) | **factory reset:** hold the **BOOT** button for 6 seconds. After 1 second the screen counts down from 5 ("Release BOOT to cancel"); then the settings, saved profiles (with their WiFi passwords and keys) and uploaded logos are erased and the CYD restarts as new. Firmware and web console stay. Download a backup first if you may want it back (Profiles) |
 | Lost everything after a full install | restore your backup (Profiles), then enter the passwords and keys again (Profiles → Restore from Backup) |
 
 More: [LED colours](LEDColours.md), [Hardware and Wiring](HARDWARE.md), and the full

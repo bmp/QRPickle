@@ -4,8 +4,13 @@
 //   python3 -m http.server -d <site-out> 8765 &
 //   chromium --headless=new --remote-debugging-port=9223 --user-data-dir="$(mktemp -d)" about:blank &
 //   node tools/webui_e2e/site_board_test.mjs http://localhost:8765 9223 [screenshot-dir]
-import { writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// The board count from the generated list (boards/boards.toml -> data/www/boards.json).
+const BOARDS_JSON = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../data/www/boards.json");
+const N_BOARDS = JSON.parse(await readFile(BOARDS_JSON, "utf8")).boards.length;
 
 const SITE = process.argv[2] || "http://localhost:8765";
 const DEVTOOLS = `http://127.0.0.1:${process.argv[3] || 9223}`;
@@ -43,7 +48,7 @@ try {
     await js(`document.querySelector('#install [slot="activate"]').click()`);
     await sleep(300);
     check(await js(`document.getElementById("board-check").open`), "Install opens the board check first");
-    check(await js(`document.querySelectorAll("#board-check-list tr").length`) === 10, "lists the 10 boards");
+    check(await js(`document.querySelectorAll("#board-check-list tr").length`) === N_BOARDS, `lists the ${N_BOARDS} boards`);
     check(await js(`/Tested|Untested|Reported/.test(document.getElementById("board-check-list").innerText)`), "statuses shown");
     check(await js(`document.querySelector("#board-check img").complete && document.querySelector("#board-check img").naturalWidth > 0`),
           "photo of the back loads");
@@ -66,12 +71,22 @@ try {
     await send("Page.navigate", { url: `${SITE}/setup/` });
     await sleep(2000);
     const opts = await js(`[...document.getElementById("board").options].map(o => o.value)`);
-    check(opts[0] === "auto" && opts.length === 11, `board choice: auto + 10 boards (${opts.length})`);
+    check(opts[0] === "auto" && opts.length === N_BOARDS + 1, `board choice: auto + ${N_BOARDS} boards (${opts.length})`);
     check(await js(`!document.getElementById("setup-form").contains(document.getElementById("board"))`),
           "the board card is separate from the setup form");
     check(await js(`!!document.getElementById("board-send") && !!document.getElementById("board-check")`),
           "the board card has its own check and send buttons");
     check(await js(`document.getElementById("board-report").classList.contains("hidden")`), "report hidden until the board was read");
+    check(await js(`document.querySelectorAll("#board-report select").length`) === 8 &&
+          await js(`[...document.querySelectorAll("#board-report select")].every(s => s.value === "")`),
+          "report: touch type + seven items, nothing chosen");
+    check(await js(`document.getElementById("board-report-open").disabled`), "report button locked until every item is answered");
+    await js(`document.querySelectorAll("#board-report select").forEach(s => { s.value = s.options[1].value; ` +
+             `s.dispatchEvent(new Event("change", { bubbles: true })); })`);
+    check(!await js(`document.getElementById("board-report-open").disabled`), "all answered: button unlocked");
+    await js(`document.getElementById("board-report").classList.remove("hidden"); document.getElementById("board-report").scrollIntoView()`);
+    await shot("6b-setup-report");
+    await js(`document.getElementById("board-report").classList.add("hidden")`);
     await js(`document.getElementById("board-photo-link").click()`);
     check(!await js(`document.getElementById("board-photo").classList.contains("hidden")`), "where to look: photo shows");
     await shot("6-setup-board");

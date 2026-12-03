@@ -2,13 +2,19 @@
 #include "../../src/services/sota_cluster_parse.h"
 #include "version_tests.h"
 #include "aprs_tests.h"
+#include "aprs_watch_tests.h"
+#include "wx_nearby_tests.h"
+#include "storm_tests.h"
 #include "solar_tests.h"
 #include "sun_tests.h"
 #include "band_tests.h"
 #include "hamalert_tests.h"
+#include "hamalert_json_tests.h"
+#include "json_field_tests.h"
 #include "space_tests.h"
 #include "logo_tests.h"
 #include "dx_tests.h"
+#include "dx_location_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -31,6 +37,20 @@ void setUp() {}
 void tearDown() {}
 
 // Lines below are verbatim from cluster.sota.org.uk (2026-10-06) unless noted.
+
+// sh/dx at login replays the cluster's recent spots (SOTA's advice, 2026-12-03), hours old: only those of
+// the last RECENT_MIN minutes count as on air. Midnight UTC wraps; no time or no clock: kept / not judged.
+void test_spot_recent() {
+    using services::sota_cluster::spot_recent;
+    TEST_ASSERT_TRUE(spot_recent("08:30", 8 * 60 + 40, 120));
+    TEST_ASSERT_TRUE(spot_recent("06:40", 8 * 60 + 40, 120));  // exactly 2 h
+    TEST_ASSERT_FALSE(spot_recent("06:39", 8 * 60 + 40, 120));
+    TEST_ASSERT_TRUE(spot_recent("23:30", 0 * 60 + 20, 120));  // across midnight
+    TEST_ASSERT_FALSE(spot_recent("20:25", 8 * 60 + 40, 120));  // yesterday evening
+    TEST_ASSERT_TRUE(spot_recent("08:45", 8 * 60 + 40, 120));  // a few minutes ahead (clock skew): now
+    TEST_ASSERT_TRUE(spot_recent("20:25", -1, 120));  // clock not set yet: not judged
+    TEST_ASSERT_FALSE(spot_recent("", 8 * 60 + 40, 120));
+}
 
 void test_parses_standard_spot() {
     ParsedSpot s;
@@ -113,6 +133,7 @@ void test_mode_for_freq_band_plan() {
 
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_spot_recent);
     RUN_TEST(test_parses_standard_spot);
     RUN_TEST(test_parses_vhf_fm_spot);
     RUN_TEST(test_parses_spotter_glued_to_frequency);
@@ -129,6 +150,8 @@ int main(int, char**) {
     RUN_TEST(test_solar_parses_hamqsl_sample);
     RUN_TEST(test_solar_rejects_garbage_and_missing_fields);
     RUN_TEST(test_solar_parse_updated);
+    RUN_TEST(test_solar_vhf_conditions);
+    RUN_TEST(test_solar_vhf_area);
     RUN_TEST(test_solar_fetch_schedule);
     RUN_TEST(test_solar_manual_refresh_limit);
     RUN_TEST(test_grid_to_latlon);
@@ -143,6 +166,20 @@ int main(int, char**) {
     RUN_TEST(test_band_model_parts);
     RUN_TEST(test_band_groups_show_best_band);
     RUN_TEST(test_hamalert_split_spot);
+    RUN_TEST(test_aprs_weather_report);
+    RUN_TEST(test_wx_nearby_header_and_rows);
+    RUN_TEST(test_storm_now_soon_none);
+    RUN_TEST(test_storm_current_report_ages_out);
+    RUN_TEST(test_space_doppler);
+    RUN_TEST(test_aprs_watch_matching);
+    RUN_TEST(test_aprs_watch_buddy_filter);
+    RUN_TEST(test_aprs_list_order);
+    RUN_TEST(test_aprs_list_order_bounded);
+    RUN_TEST(test_json_field_reads_strings_numbers_and_null);
+    RUN_TEST(test_json_field_escapes_and_limits);
+    RUN_TEST(test_hamalert_json_sota_spot);
+    RUN_TEST(test_hamalert_json_dx_and_pota);
+    RUN_TEST(test_hamalert_json_rejects_junk);
     RUN_TEST(test_version_parse_edge_cases);
     RUN_TEST(test_space_parse_sat);
     RUN_TEST(test_space_parse_event);
@@ -153,10 +190,17 @@ int main(int, char**) {
     RUN_TEST(test_space_retry_backs_off);
     RUN_TEST(test_dx_status_line_follows_the_connection);
     RUN_TEST(test_dx_row_text_has_fixed_columns);
+    RUN_TEST(test_dx_cluster_detected_from_greeting);
+    RUN_TEST(test_dx_location_from_the_field_before_the_time);
+    RUN_TEST(test_closest_first_keeps_unknown_last);
+    RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
+    RUN_TEST(test_dx_status_line_for_the_distance_sort);
     RUN_TEST(test_mem_frag_pct);
     RUN_TEST(test_mem_web_can_serve);
     RUN_TEST(test_xota_row_text_columns);
+    RUN_TEST(test_xota_dist_text);
     RUN_TEST(test_aprs_row_text_columns);
+    RUN_TEST(test_aprs_row_text_longest_values);
     RUN_TEST(test_aprs_row_text_miles);
     RUN_TEST(test_utf8_trim_partial_end);
     RUN_TEST(test_utf8_copy_cuts_whole_letters);

@@ -11,6 +11,7 @@ namespace services {
         char mode[12];
         char type[12]; // POTA, SOTA, DXCC, etc.
         char info[36]; // Park/Summit references or descriptions
+        int16_t dist_km;  // to the DX station from its CQ zone (always "~"), -1 = unknown
     };
 
     class HamAlertManager {
@@ -21,10 +22,13 @@ namespace services {
         static bool is_stopped();
         static bool is_connected();
         static bool is_dirty();
-        static void clear_dirty();
-        
-        static const HamAlertMessage* get_messages();
-        static size_t get_message_count();
+        // The alerts (oldest first, at most 10), copied under a lock: the HamAlert task shifts the list while
+        // pages read it (review 2026-12-03). Clears the dirty flag before copying, so an alert added meanwhile
+        // marks the list again.
+        static size_t copy_messages(HamAlertMessage* out, size_t max);
+        // JSON spots read and rejected since boot (set/json; /api/status shows them, no content).
+        static uint16_t json_spots();
+        static uint16_t json_rejected();
 
     private:
         static HamAlertMessage* messages;

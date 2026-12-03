@@ -27,14 +27,14 @@ namespace ui {
             t[strlen(t) - strlen(units::temp_unit(u))] = '\0';
             const char letter = u == config::TEMP_F ? 'F' : 'C';
             if (sensor_is_online()) snprintf(buf, sizeof(buf), "%s %c  |  %.1f%%", t, letter, sensor_get_humidity());
-            else snprintf(buf, sizeof(buf), "%s %c  |  --%%", t, letter);
+            else snprintf(buf, sizeof(buf), "no sensor");  // hw/inventory: none answered at boot
             lv_label_set_text(lbl_th, buf);
         }
 
         if (lbl_pres) {
             char buf[32];
             units::fmt_pres(buf, sizeof(buf), config::get().unit_pres, sensor_is_online() ? sensor_get_pressure() : NAN);
-            lv_label_set_text(lbl_pres, buf);
+            lv_label_set_text(lbl_pres, sensor_is_online() ? buf : "");
         }
     }
 

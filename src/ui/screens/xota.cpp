@@ -7,6 +7,9 @@
 #include "../ui.h"
 #include "../../services/pota_manager.h"
 #include "../../services/xota_row_text.h"
+#include "../sort_order.h"
+#include "../../config/config.h"
+#include "../../core/units.h"
 #include "../../services/sota_manager.h"
 #include "../../services/dx_manager.h"
 #include "../xota_fetch.h"
@@ -35,6 +38,9 @@ namespace ui {
     static lv_obj_t* btn_freq = nullptr;
     static lv_obj_t* btn_mode = nullptr;
     static lv_obj_t* btn_qrp = nullptr;
+    static lv_obj_t* btn_sort = nullptr;  // POTA only: NEW / FAR over the time column (owner 2026-12-03)
+    static lv_obj_t* lbl_time = nullptr;  // the SOTA tab keeps the TIME label there
+    static SortOrder pota_sort = SortOrder::Newest;
     static lv_obj_t* list_container = nullptr;
     static lv_obj_t* lbl_comment = nullptr;
     static bool footer_default = true;  // the footer shows the default line, not a tapped row's comment
@@ -131,6 +137,8 @@ namespace ui {
             lv_obj_set_style_text_color(lbl_tab_sota, theme_color(COLOR_TEXT_MUTED), 0);
             lv_obj_set_style_border_width(btn_tab_sota, 0, 0);
             lv_label_set_text(lbl_hdr_ref, "PARK");
+            if (btn_sort) lv_obj_set_hidden(btn_sort, false);
+            if (lbl_time) lv_obj_set_hidden(lbl_time, true);
         } else {
             lv_obj_set_style_text_color(lbl_tab_pota, theme_color(COLOR_TEXT_MUTED), 0);
             lv_obj_set_style_border_width(btn_tab_pota, 0, 0);
@@ -139,6 +147,8 @@ namespace ui {
             lv_obj_set_style_border_width(btn_tab_sota, 2, 0);
             lv_obj_set_style_border_color(btn_tab_sota, theme_color(COLOR_ACCENT_PRIMARY), 0);
             lv_label_set_text(lbl_hdr_ref, "SUMMIT");
+            if (btn_sort) lv_obj_set_hidden(btn_sort, true);  // SOTA spots carry no position
+            if (lbl_time) lv_obj_set_hidden(lbl_time, false);
         }
     }
 
@@ -184,6 +194,14 @@ namespace ui {
         update_ui(nullptr);
     }
 
+    static void sort_cb(lv_event_t*) {
+        if (delayed_fetch_timer) return;
+        pota_sort = next_sort(pota_sort);
+        lv_label_set_text(lv_obj_get_child(btn_sort, 0), sort_label(pota_sort));
+        footer_last[0] = '\0';  // the footer says what the column shows
+        update_ui(nullptr);
+    }
+
     static void row_click(lv_event_t* e) {
         int idx = (intptr_t)lv_event_get_user_data(e);
         char b[64] = "COMMENT: ";
@@ -223,9 +241,14 @@ namespace ui {
         // POTA tab, nothing tapped: say how old the list is (services/fresh_registry.h).
         if (lbl_comment && footer_default && !failed && !fetching && active_tab == TAB_POTA) {
             char age[32], line[64];
-            const bool stale = fresh_text(age, sizeof(age), services::fresh::POTA);
-            snprintf(line, sizeof(line), "%s - tap a row to read", age);
-            line[0] = (char)toupper((unsigned char)line[0]);
+            bool stale = fresh_text(age, sizeof(age), services::fresh::POTA);
+            if (pota_sort == SortOrder::Closest) {
+                snprintf(line, sizeof(line), "Closest first, distances in %s", units::dist_unit(config::get().unit_dist));
+                stale = false;
+            } else {
+                snprintf(line, sizeof(line), "%s - tap a row to read", age);
+                line[0] = (char)toupper((unsigned char)line[0]);
+            }
             if (strcmp(line, footer_last) != 0) {
                 strlcpy(footer_last, line, sizeof(footer_last));
                 lv_label_set_text(lbl_comment, line);
@@ -256,22 +279,41 @@ namespace ui {
             }
         }
 
-        if (dirty || t == nullptr) {
+        // A POTA download rewrites the list from the top: the rows drawn stay until it ends, and its dirty flag
+        // redraws them then, with any filter tapped meanwhile (review 2026-12-03: a tap drew a partial list).
+        static bool redraw_pending = false;  // a redraw asked for during a download (a failed one sets no flag)
+        const bool pota_busy = active_tab == TAB_POTA && services::PotaManager::is_fetching();
+        if (pota_busy && t == nullptr) redraw_pending = true;
+        if ((dirty || t == nullptr || redraw_pending) && !pota_busy) {
+            redraw_pending = false;
             if (lbl_loading) lv_obj_set_hidden(lbl_loading, true);
 
             lv_obj_set_hidden(list_container, true);
             int vis = 0;
 
             if (active_tab == TAB_POTA) {
+                services::PotaManager::clear_dirty();  // before reading: news from now on marks it again
                 const auto* spots = services::PotaManager::get_spots();
                 size_t c = services::PotaManager::get_spot_count();
-                for(size_t i=0; i<c && vis < MAX_UI_ROWS; i++) {
-                    bool show = match_b(spots[i].freq, active_band) &&
-                    (active_mode == 0 || strcasecmp(spots[i].mode, MODES[active_mode])==0) &&
-                    (active_qrp == 0 || (active_qrp==1 && spots[i].is_qrp) || (active_qrp==2 && !spots[i].is_qrp));
-                    if(show) {
-                        char line[48];
-                        services::xota_row_text(spots[i].time, spots[i].reference, spots[i].freq, spots[i].mode,
+                // Every match (newest first), then FAR orders them by distance.
+                const services::PotaSpot* match[30];
+                size_t found = 0;
+                for (size_t i = 0; spots && i < c && found < 30; i++) {
+                    if (match_b(spots[i].freq, active_band) &&
+                        (active_mode == 0 || strcasecmp(spots[i].mode, MODES[active_mode]) == 0) &&
+                        (active_qrp == 0 || (active_qrp == 1 && spots[i].is_qrp) || (active_qrp == 2 && !spots[i].is_qrp))) {
+                        match[found++] = &spots[i];
+                    }
+                }
+                const bool far = pota_sort == SortOrder::Closest;  // the column shows the distance
+                if (far) order_closest_first(match, found, [](const services::PotaSpot* s) { return s->dist_km; });
+                const uint8_t dist_unit = config::get().unit_dist;
+                for (size_t k = 0; k < found && vis < MAX_UI_ROWS; k++) {
+                    const size_t i = (size_t)(match[k] - spots);
+                    {
+                        char line[48], first[8];
+                        if (far) services::xota_dist_text(spots[i].dist_km, dist_unit, first, sizeof(first));
+                        services::xota_row_text(far ? first : spots[i].time, spots[i].reference, spots[i].freq, spots[i].mode,
                                                 spots[i].activator, line, sizeof(line));
                         lv_label_set_text(rows[vis].l_line, line);
                         lv_label_set_text(rows[vis].l_q, spots[i].is_qrp ? "•" : "-");
@@ -281,8 +323,8 @@ namespace ui {
                         vis++;
                     }
                 }
-                services::PotaManager::clear_dirty();
             } else {
+                services::SotaManager::clear_dirty();
                 const auto* spots = services::SotaManager::get_spots();
                 size_t c = services::SotaManager::get_spot_count();
                 for(size_t i=0; i<c && vis < MAX_UI_ROWS; i++) {
@@ -301,7 +343,6 @@ namespace ui {
                         vis++;
                     }
                 }
-                services::SotaManager::clear_dirty();
             }
 
             for (int i = vis; i < MAX_UI_ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
@@ -330,7 +371,7 @@ namespace ui {
 
         status_dot = lv_obj_create(lv_layer_top());
         lv_obj_set_size(status_dot, 6, 6);
-        lv_obj_set_pos(status_dot, 150, 9);
+        lv_obj_set_pos(status_dot, 118, 9);  // as on DX: clear of the status-bar icons (they reach x 136)
         lv_obj_set_style_radius(status_dot, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(status_dot, 0, 0);
 
@@ -375,7 +416,27 @@ namespace ui {
         lv_obj_set_style_pad_all(head, 0, 0);
         lv_obj_set_scrollable(head, false);
 
-        lv_obj_t* l1 = lv_label_create(head); lv_label_set_text(l1, "TIME"); lv_obj_set_style_text_font(l1, &font_jetbrains_10, 0); lv_obj_set_style_text_color(l1, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(l1, LV_ALIGN_LEFT_MID, 4, 0);
+        lbl_time = lv_label_create(head);
+        lv_label_set_text(lbl_time, "TIME");
+        lv_obj_set_style_text_font(lbl_time, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_time, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_align(lbl_time, LV_ALIGN_LEFT_MID, 4, 0);
+
+        // POTA: NEW / FAR over the time column, short like FRQ / MOD / Q (style_tabs() shows it on POTA only).
+        btn_sort = lv_button_create(head);
+        lv_obj_set_size(btn_sort, 32, 20);
+        lv_obj_align(btn_sort, LV_ALIGN_LEFT_MID, 1, 0);
+        lv_obj_set_style_bg_color(btn_sort, theme_color(COLOR_BG_APP), 0);
+        lv_obj_set_style_border_color(btn_sort, theme_color(COLOR_BORDER), 0);
+        lv_obj_set_style_border_width(btn_sort, 1, 0);
+        lv_obj_set_style_radius(btn_sort, 3, 0);
+        lv_obj_set_style_pad_all(btn_sort, 0, 0);
+        lv_obj_add_event_cb(btn_sort, sort_cb, LV_EVENT_CLICKED, nullptr);
+        lv_obj_t* lbl_sort = lv_label_create(btn_sort);
+        lv_label_set_text(lbl_sort, sort_label(pota_sort));
+        lv_obj_set_style_text_font(lbl_sort, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_sort, theme_color(COLOR_TEXT_MAIN), 0);
+        lv_obj_center(lbl_sort);
         lbl_hdr_ref = lv_label_create(head); lv_label_set_text(lbl_hdr_ref, "PARK"); lv_obj_set_style_text_font(lbl_hdr_ref, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_hdr_ref, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(lbl_hdr_ref, LV_ALIGN_LEFT_MID, 40, 0);
 
         btn_freq = lv_button_create(head);
@@ -481,8 +542,8 @@ namespace ui {
             if(delayed_fetch_timer) { lv_timer_delete(delayed_fetch_timer); delayed_fetch_timer = nullptr; }
             services::SotaManager::stop();
             if(status_dot) { lv_obj_delete(status_dot); status_dot = nullptr; }
-            scr = list_container = lbl_comment = lbl_loading = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = nullptr;
-            
+            scr = list_container = lbl_comment = lbl_loading = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = btn_sort = lbl_time = nullptr;
+
             if (rows) {
                 free(rows);
                 rows = nullptr;

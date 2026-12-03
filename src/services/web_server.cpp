@@ -20,6 +20,9 @@
 #endif
 #include "json_copy.h"
 #include <atomic>
+#include "../hw/touch.h"
+#include "../ui/screens/touch_cal.h"
+#include "storm_alert.h"
 #include "../core/metadata.h"
 #include "../hw/sensor.h"
 #include "../ui/status_bar.h"
@@ -32,6 +35,8 @@
 #include <Update.h>  
 #include <esp_arduino_version.h>
 #include "../core/logo_file.h"
+#include "../core/cycle_list.h"
+#include "../ui/factory_reset.h"
 #include "../core/mem_math.h"
 #include <esp_heap_caps.h>
 
@@ -52,6 +57,12 @@ static unsigned long reboot_timer_mark = 0;
 static std::atomic<config::Config*> pending_config{nullptr};
 static char pending_profile[25];
 static std::atomic<bool> pending_profile_flag{false};
+static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate -> main loop
+static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
+#ifdef QRP_SCREEN_TOOLS
+static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
+static std::atomic<int> reset_countdown{-1};  // POST /api/debug/factory_reset -> main loop (dialog only)
+#endif
 
 // Digest auth on every route, user "admin" (review 1.2).
 static bool authorized(AsyncWebServerRequest* r) {
@@ -241,6 +252,8 @@ void web_server_init() {
         JsonObject links = doc["links"].to<JsonObject>();  // background connections (diagnostics)
         links["aprs"] = services::AprsManager::is_connected();
         links["hamalert"] = services::HamAlertManager::is_connected();
+        links["hamalert_json"] = services::HamAlertManager::json_spots();  // JSON spots read since boot
+        links["hamalert_json_rejected"] = services::HamAlertManager::json_rejected();  // not understood
         links["dx"] = (int)services::DxManager::get_status();  // 0 off .. 4 connected  // esp_reset_reason_t: 1 power-on, 3 software, 4 panic
         {
             JsonObject board = doc["board"].to<JsonObject>();  // for reports and tests (no secrets)
@@ -475,14 +488,15 @@ void web_server_init() {
         JsonDocument doc;
         JsonArray arr = doc.to<JsonArray>();
 
-        const auto* msgs = services::AprsManager::get_messages();
-        size_t count = services::AprsManager::get_message_count();
-
-        for(size_t i = 0; i < count; i++) {
+        // A copy on the heap: 800 B on this task's 6 KB stack would eat most of its headroom.
+        auto* msgs = (services::AprsMessage*)malloc(10 * sizeof(services::AprsMessage));
+        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10) : 0;
+        for (size_t i = 0; i < count; i++) {
             JsonObject obj = arr.add<JsonObject>();
-            obj["from"] = msgs[i].from;
+            obj["from"] = msgs[i].from;  // char arrays: the document keeps copies
             obj["text"] = msgs[i].text;
         }
+        free(msgs);
 
         serializeJson(doc, *response);
         request->send(response);
@@ -526,6 +540,34 @@ void web_server_init() {
         request->send(200, "application/json", "{\"status\":\"rebooting into the splash\"}");
         flag_debug_splash = true;  // restart from the main loop after the response went out
     });
+    // Thunderstorm alert state for screenshots: state=none|now|soon.
+    server.on("/api/debug/storm", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const String st = request->hasParam("state") ? request->getParam("state")->value() : "none";
+        storm_force = st == "now" ? 1 : st == "soon" ? 2
+                                                     : 0;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // The factory reset countdown dialog for screenshots (left=1..5); nothing is erased.
+    server.on("/api/debug/factory_reset", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int left = request->hasParam("left") ? request->getParam("left")->value().toInt() : 4;
+        reset_countdown = left < 1 ? 1 : left > 5 ? 5
+                                                  : left;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // Touch calibration screen (step=cross|check) and Settings scrolled to the Touch row.
+    server.on("/api/debug/touch_cal", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const bool check = request->hasParam("step") && request->getParam("step")->value() == "check";
+        screen_tools::request_touch_cal(check);
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    server.on("/api/debug/settings_touch", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        screen_tools::request_settings_touch();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     server.on("/api/debug/band", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : -1;
@@ -546,6 +588,21 @@ void web_server_init() {
         request->send(request->beginResponse(200, "application/octet-stream", data, screen_tools::BAND_BYTES));
     });
 #endif
+
+    // What screen cycling can show (core/cycle_list.h): the web console builds its list from this.
+    server.on("/api/cycle_list", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        JsonDocument doc;
+        JsonArray arr = doc.to<JsonArray>();
+        for (const auto& e : cycle_list::ENTRIES) {
+            JsonObject o = arr.add<JsonObject>();
+            o["id"] = e.id;
+            o["name"] = e.name;  // string literals: stored by pointer
+        }
+        serializeJson(doc, *response);
+        request->send(response);
+    });
 
     server.on("/api/about", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
@@ -568,6 +625,23 @@ void web_server_init() {
         request->send(200, "text/html", "<h3>Basic Config Committed. Rebooting...</h3>");
         flag_trigger_reboot = true;
         reboot_timer_mark = millis();
+    });
+
+    // Touch calibration (resistive boards): start the calibration screen on the CYD (for when touch is too
+    // far off to reach Settings), or go back to the board list's values. Both run on the main loop.
+    server.on("/api/touch/calibrate", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (!touch_resistive()) {
+            request->send(409, "application/json", "{\"status\":\"not_resistive\"}");
+            return;
+        }
+        pending_touch_cal = true;
+        request->send(200, "application/json", "{\"status\":\"started\"}");
+    });
+    server.on("/api/touch/reset", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        pending_touch_reset = true;
+        request->send(200, "application/json", "{\"status\":\"reset\"}");
     });
 
     server.on("/api/system/reboot", HTTP_POST, [](AsyncWebServerRequest *request) {
@@ -769,15 +843,35 @@ void web_server_init() {
 void web_server_stop() { server.end(); }
 
 void web_server_update() {
+#ifdef QRP_SCREEN_TOOLS
+    const int force = storm_force.exchange(-1);
+    if (force >= 0) services::storm_alert::debug_force(force);
+    const int left = reset_countdown.exchange(-1);
+    if (left > 0) ui::factory_reset::debug_show(left);
+#endif
+    if (pending_touch_reset.exchange(false)) {
+        config::mutable_get().touch_cal[0] = '\0';
+        config::save();
+        touch_reload_cal();
+        Serial.println("[Touch] back to the board's values");
+    }
+    if (pending_touch_cal.exchange(false) && touch_resistive() && ui::ui_active_page() != ui::PAGE_TOUCH_CAL) {
+        if (services::display_manager::is_sleeping()) services::display_manager::wake();
+        ui::touch_cal_open(ui::ui_active_page());
+    }
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
+    const uint32_t aprs_login_was = config::aprs_login_key(config::get());
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board never
     // reconnects by itself): a save or profile that changes them restarts the board.
     bool wifi_new = false, board_new = false;
     if (config::Config* staged = pending_config.exchange(nullptr)) {
         wifi_new = config::wifi_changed(config::get(), *staged);
         board_new = config::board_changed(config::get(), *staged);  // pins are fixed at boot
+        // Touch calibration is set on its own (device screen, /api/touch/*), never by a staged config: keep
+        // the live value (review 2026-12-03: a reset or Save in the same pass was undone).
+        memcpy(staged->touch_cal, config::get().touch_cal, sizeof(staged->touch_cal));
         config::mutable_get() = *staged;
         delete staged;
         config::save();
@@ -803,6 +897,8 @@ void web_server_update() {
     if (config::get().aprs_enabled != aprs_was) {
         if (config::get().aprs_enabled) services::AprsManager::start();
         else services::AprsManager::stop();
+    } else if (config::get().aprs_enabled && config::aprs_login_key(config::get()) != aprs_login_was) {
+        services::AprsManager::relogin();  // a new watch list, call, passcode or location
     }
     if (flag_trigger_ui_refresh) {
         flag_trigger_ui_refresh = false;

@@ -64,12 +64,23 @@ Nothing here is automatic; tick each one that applies before the version bump.
 
 **Screenshots** (only new or changed screens, docs/UI_GUIDE.md):
 - [ ] Capture them: `pio run -e cyd-screens -t upload`, then `tools/device_screens.py --themes 0 --pages … --shots …` (flash `cyd` back afterwards).
-- [ ] Copy the chosen ones into `docs/pics/screens/` (same file name to replace one), and add a row or cell to the README's **Device Interface** gallery for a new screen.
+- [ ] Copy the chosen ones into `docs/pics/screens/` (same file name to replace one), and add a row or cell to the **Device Interface** gallery in `docs/FEATURES.md` for a new screen.
 - [ ] Rebuild the website's screen tour: `python3 scripts/make_screens_gif.py` (add a new screen's file name to its `ORDER` list), and commit `docs/pics/qrpickle-tour.gif`.
 
 **Website**
 - [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/ota.json` has it).
 - [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning.
+
+### 1c. Size review (every release, owner 2026-12-03)
+Look for ways to make the firmware and the code smaller without giving up a feature, a check or a safety
+margin. Record the numbers and what was done in `docs/TASKS.md` under the release.
+- [ ] Firmware: image size and its share of the OTA slot (`check_size.py`), the largest contributors from a
+  map file (`PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`, `tools/dram_report.py`
+  for DRAM), library and framework parts the firmware doesn't use, duplicated tables and strings.
+- [ ] Code: duplicated logic (one source per fact, e.g. `core/geo.h`), dead code, modules that grew past one
+  purpose.
+- [ ] Each candidate measured before and after; nothing merged that changes behaviour without tests showing
+  it doesn't.
 
 ### 2. Update the changelog and bump the version
 Summarise what changed since the last release for users: `git log <last tag>..HEAD --oneline`. Add a section at the top of `CHANGELOG.md`:

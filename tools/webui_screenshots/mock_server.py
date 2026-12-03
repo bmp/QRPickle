@@ -15,6 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WWW = os.path.join(ROOT, "data", "www")
 with open(os.path.join(ROOT, "src", "core", "metadata.h"), encoding="utf-8") as f:
     FW_VERSION = re.search(r'FW_VERSION\s*=\s*"([^"]+)"', f.read()).group(1)
+# What cycling can show: read from the firmware's one list (src/core/cycle_list.h), not copied here.
+with open(os.path.join(ROOT, "src", "core", "cycle_list.h"), encoding="utf-8") as f:
+    CYCLE_LIST = [{"id": int(i), "name": n}
+                  for i, n in re.findall(r'\{(\d+), Target::\w+, -?\d+, "([^"]+)"\}', f.read())]
 with open(os.path.join(ROOT, "data", "about.txt"), encoding="utf-8") as f:
     ABOUT = f.read()
 
@@ -26,9 +30,9 @@ CONFIG = {
     "password": "", "password_set": True, "password_tail": "xy", "apikey": "", "apikey_set": True, "apikey_tail": "xy",
     "lat": 12.92, "lon": 77.60, "offset": 5.5, "brightness": 180, "auto_bright": False,
     "theme_id": 0, "timeout": 5, "fc_slots": 15,
-    "dx_url_p": "dxspider.co.uk", "dx_port_p": 7300, "dx_url_s": "dxc.w6bgr.com", "dx_port_s": 7373,
+    "dx_url_p": "dxspider.co.uk", "dx_port_p": 7300, "dx_url_s": "gb7djk.dxcluster.net", "dx_port_s": 7300,
     "aprs_en": True, "aprs_pass": "", "aprs_pass_set": True, "aprs_ssid": 7,
-    "aprs_cmt": "QRPickle on the CYD", "aprs_icn": "/[",
+    "aprs_cmt": "QRPickle on the CYD", "aprs_icn": "/[", "aprs_watch": "VU2ABC-9,VU3XYZ",
     "aprs_macros": ["QRT. Packing up gear.", "CQ POTA, spotting active now.", "All OK, monitoring frequency.",
                     "Changing bands shortly.", "Testing APRS-IS link."],
     "hamalert_pass": "", "hamalert_pass_set": True, "hamalert_pass_tail": "xy",
@@ -50,7 +54,10 @@ BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432
          "setting_unknown": False, "warn_mismatch": False, "readable": True, "rddid": "8181B3", "rdid4": "FFFFFF",
          "rdid4_indexed": "FFFFFF", "probes": {"i2c": -1, "xpt_own": -1, "xpt_shared": -1},
          "candidates": ["2432S028R-2USB"], "backlight_on": True, "touch_on": True, "sensors_on": True,
-         "touch_note": "", "fw": FW_VERSION}
+         "touch_note": "", "fw": FW_VERSION, "sensor": "bme280-76",
+         # v0.3.3: a calibrated resistive screen (the Touch calibration card)
+         "touch_cal": {"resistive": True, "calibrated": True, "code": "3815.287.214.3792.0",
+                       "x_min": 3815, "x_max": 287, "y_min": 214, "y_max": 3792, "swap": False}}
 CLOUD_OTA = {"available": False, "latest_ver": FW_VERSION, "notes": "", "local_ver": FW_VERSION}
 APRS_MESSAGES = [{"from": "N0CALL-9", "text": "QSY to 145.500, see you there"},
                  {"from": "N0CALL-7", "text": "Activating VU/KA-001 at 0600z"}]
@@ -80,6 +87,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/aprs/messages": lambda: APRS_MESSAGES,
             "/api/logos": lambda: LOGOS,
             "/api/board": lambda: BOARD,
+            "/api/cycle_list": lambda: CYCLE_LIST,
         }
         if url.path in routes:
             return self.send(routes[url.path]())

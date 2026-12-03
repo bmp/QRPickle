@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "../core/cycle_list.h"
 
 namespace config {
 
@@ -17,6 +18,21 @@ namespace config {
     // Format checker for Maidenhead grid identifiers (Enforces AA00aa case layout)
     bool normalize_grid(char* s, size_t len);
 
+    // Default fallback DX cluster (owner 2026-12-02): GB7DJK, DXSpider, which sends the grid fields the
+    // distance sort needs. Used by the defaults and to replace the server that no longer exists.
+    constexpr const char* DX_FALLBACK_HOST = "gb7djk.dxcluster.net";
+    constexpr uint16_t DX_FALLBACK_PORT = 7300;
+
+    // dxc.w6bgr.com (the old default fallback) no longer resolves: a DX server field still holding it gets
+    // DX_FALLBACK_HOST/PORT. True if anything changed.
+    struct Config;
+    bool replace_dead_dx_servers(Config& c);
+
+    // APRS watch list: callsigns (letters, digits, "/", an optional -SSID of 1-2 letters/digits, at most
+    // 9 characters) separated by commas, spaces or semicolons; upper case, no duplicates, at most 10,
+    // joined by commas. Anything else is dropped.
+    void normalize_watch_list(char* s, size_t len);
+
     // The board setting: "auto", a board id from boards_gen.h, or "<id>!".
     bool is_valid_board_setting(const char* s);
     // Sets c.board when value is a valid board setting; false (c unchanged) otherwise.
@@ -29,13 +45,14 @@ namespace config {
     // Own solar data URL: "" (use hamqsl.com) or http(s)://host/..., printable ASCII without spaces.
     bool is_valid_solar_url(const char* s);
 
-    // The cycling order: true only for the 7 screen ids 0..6, each once, comma-separated, no
-    // spaces (e.g. "2,0,1,3,4,5,6"); out gets them in order.
-    bool parse_cycle_order(const char* s, uint8_t out[7]);
+    // The cycling order: ids of core/cycle_list.h, each once, comma-separated, no spaces (e.g. "2,0,1";
+    // "" = none listed). out gets every entry's id: the listed ones, then the rest in the table's order (an
+    // order saved before v0.3.3 lists 7). False for anything else.
+    bool parse_cycle_order(const char* s, uint8_t out[cycle_list::COUNT]);
 
-    // The next position in order (after position pos, -1 = start) whose screen is chosen in mask
-    // (CYCLE_SCREENS_* bits); -1 when none is chosen.
-    int cycle_next(const uint8_t order[7], uint16_t mask, int pos);
+    // The next position in order (after position pos, -1 = start) whose entry is chosen in mask (bit i =
+    // id i); -1 when none is chosen.
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos);
 
     struct Config;
     // Validate a candidate config in place before it goes live. Invalid callsign/grid/ports/

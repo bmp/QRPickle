@@ -102,6 +102,17 @@ namespace services {
         hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
     }
 
+    static constexpr int RECENT_MIN = 120;  // a SOTA spot older than this is likely over
+
+    // Minutes since midnight UTC, or -1 before the clock is set.
+    static int utc_minutes() {
+        const time_t now = time(nullptr);
+        if (now < 1700000000) return -1;
+        struct tm t;
+        gmtime_r(&now, &t);
+        return t.tm_hour * 60 + t.tm_min;
+    }
+
     void SotaManager::task_loop(void* param) {
         WiFiClient client;
         char line[192];
@@ -129,6 +140,9 @@ namespace services {
                     continue;
                 }
                 client.printf("%s\r\n", config::get().callsign);
+                // The cluster sends only spots posted after login: sh/dx replays the ones it knows (SOTA's
+                // advice, 2026-12-03), so the list isn't empty after a restart. After its prompt.
+                if (client.find((char*)">")) client.print("sh/dx\r\n");
                 idx = 0;
                 fetching = false;
                 Serial.println("[SOTA] Logged in to SOTA cluster.");
@@ -147,7 +161,10 @@ namespace services {
                     line[idx] = '\0';
                     fresh::ok(fresh::SOTA);
                     sota_cluster::ParsedSpot p;
-                    crashlog::mark(crashlog::SLOT_SOTA, 2); if (sota_cluster::parse_line(line, p)) store_spot(p);
+                    crashlog::mark(crashlog::SLOT_SOTA, 2);
+                    // Replayed spots go back hours: only the last RECENT_MIN minutes count as on air.
+                    if (sota_cluster::parse_line(line, p) && sota_cluster::spot_recent(p.time, utc_minutes(), RECENT_MIN))
+                        store_spot(p);
                     idx = 0;
                 } else if (c != '\r' && idx < sizeof(line) - 1) {
                     line[idx++] = c;

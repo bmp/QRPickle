@@ -10,6 +10,7 @@
 #include "hw/touch.h"
 #include "hw/sensor.h"
 #include "hw/led_rgb.h"
+#include "ui/factory_reset.h"
 #include "config/config.h"
 #include "core/timekeeper.h"
 #include "core/lvgl_fs.h"
@@ -22,6 +23,7 @@
 #include "services/cloud_ota.h"
 #include "services/net_lock.h"
 #include "services/aprs_manager.h"
+#include "services/storm_alert.h"
 #include "ui/ui.h"
 #include "ui/fonts.h"
 #ifdef QRP_SCREEN_TOOLS
@@ -58,8 +60,9 @@ void setup() {
     config::load();
     config::log_summary();
     Serial.flush();
-    // Before any board pin is driven (the status LED is on the same pins on every board: check_boards.py).
+    // Before any board pin is driven (the LED's early pins are safe on every board: check_boards.py).
     hw::board::select_at_boot();
+    hw::led_rgb::use_pins(hw::board::active().led_r, hw::board::active().led_g, hw::board::active().led_b);
     services::SpaceManager::init();
 
     Serial.println("[Boot Check] Initializing Sensors...");
@@ -93,6 +96,7 @@ void setup() {
 
     fonts_init();
     ui::ui_init();
+    ui::factory_reset::init();  // BOOT held: countdown, then settings erased (ui/factory_reset.h)
     heap_step("ui");
     web_server_init();
     heap_step("web");
@@ -123,6 +127,8 @@ void loop() {
     web_server_update();  // web_server_update() applies in this same pass
     crashlog::mark(crashlog::SLOT_LOOP, 5); services::display_manager::update();
     crashlog::mark(crashlog::SLOT_LOOP, 6); services::weather_manager::update();
+    services::storm_alert::update();  // thunderstorm: status-bar icon, LED (owner 2026-12-03)
+    ui::factory_reset::update();  // BOOT held: factory reset countdown
     crashlog::mark(crashlog::SLOT_LOOP, 8);
     services::net_lock_watch();  // a download that never returns: warn, then restart (lock_watch.h)
     services::PropagationManager::update();

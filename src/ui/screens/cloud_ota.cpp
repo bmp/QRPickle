@@ -3,6 +3,7 @@
 #include "../theme.h"
 #include "../corner.h"
 #include "../fonts.h"
+#include "../msg_box.h"
 #include "../../services/cloud_ota.h"
 #include "../../core/metadata.h"
 #include <Arduino.h>
@@ -15,22 +16,10 @@ namespace ui {
     static lv_obj_t* btn_lbl = nullptr;
 
     static void flash_confirm_cb(lv_event_t* e) {
-        lv_obj_t* mbox = lv_msgbox_create(NULL);
-        lv_msgbox_add_title(mbox, "System Upgrade");
-        lv_msgbox_add_text(mbox, "Halt telemetry and flash firmware from GitHub?");
+        lv_obj_t* m = msg_box::open("System Upgrade", "Halt telemetry and flash firmware from GitHub?");
+        msg_box::button(m, "Flash", msg_box::Button::Primary, [](lv_event_t* e) {
+            msg_box::close_cb(e);
 
-        lv_obj_t* btn_ok = lv_msgbox_add_footer_button(mbox, "Flash");
-        lv_obj_t* btn_cancel = lv_msgbox_add_footer_button(mbox, "Cancel");
-
-        lv_obj_set_style_bg_color(mbox, theme_color(COLOR_BG_PANEL), 0);
-        lv_obj_set_style_text_color(mbox, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_set_style_border_color(mbox, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(mbox, 1, 0);
-
-        lv_obj_add_event_cb(btn_ok, [](lv_event_t* e) {
-            lv_obj_t* m = (lv_obj_t*)lv_event_get_user_data(e);
-            lv_msgbox_close(m);
-            
             // 1. Give interactive feedback on screen right away
             lv_label_set_text(notes_label, "[UPGRADING] Deallocating processes and opening secure connection pipeline to GitHub CDN channels. Please observe console monitor telemetry. Do NOT remove input power lines.");
             lv_label_set_text(btn_lbl, "FLASHING SUB-SYSTEM ACTIVE...");
@@ -39,12 +28,8 @@ namespace ui {
 
             // 2. Safely launch background execution thread
             services::cloud_ota::execute_firmware_flash();
-        }, LV_EVENT_CLICKED, mbox);
-
-        lv_obj_add_event_cb(btn_cancel, [](lv_event_t* e) {
-            lv_obj_t* m = (lv_obj_t*)lv_event_get_user_data(e);
-            lv_msgbox_close(m);
-        }, LV_EVENT_CLICKED, mbox);
+        });
+        msg_box::button(m, "Cancel", msg_box::Button::Neutral, msg_box::close_cb);
     }
 
     void draw_cloud_ota_page(lv_obj_t* parent) {

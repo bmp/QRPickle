@@ -7,4 +7,6 @@ namespace ui {
      * @param parent The target view container pointer.
      */
     void draw_band_cond_page(lv_obj_t* parent);
+    // The tab the page opens on next (0 BANDS, 1 SOLAR, 2 VHF, 3 GUIDE): screen cycling.
+    void band_cond_open_tab(int tab);
 }

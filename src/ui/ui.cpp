@@ -22,10 +22,12 @@
 #include "screens/hamalert_view.h"
 #include "screens/cloud_ota.h"
 #include "screens/satellites.h"
+#include "screens/touch_cal.h"
 #include "../services/hamalert_manager.h"
 #include "../services/aprs_manager.h"
 #include "../services/prop_manager.h"
 #include "../services/cloud_ota.h"
+#include "../services/storm_alert.h"
 #include "../hw/led_rgb.h" // RGB LED controller inclusion
 #include "fonts.h"
 #include "../config/config.h"
@@ -66,6 +68,8 @@ namespace ui {
         status_bar_set_clock(clock);
 
         status_bar_set_wifi(WiFi.isConnected());
+        status_bar_set_storm(services::storm_alert::state() != services::storm::State::None,
+                             services::storm_alert::silenced());
     }
 
     static void sidebar_selection_cb(DestScreen dest) {
@@ -80,7 +84,7 @@ namespace ui {
         } else if (dest == DEST_NETWORK) {
             ui_navigate_local(PAGE_NETWORK);
         } else if (dest == DEST_SETTINGS) {
-            open_settings_screen();
+            ui_navigate_local(PAGE_SETTINGS);
         } else if (dest == DEST_SPOTS) { 
             ui_navigate_local(PAGE_SPOTS);
         } else if (dest == DEST_XOTA) { 
@@ -138,8 +142,13 @@ namespace ui {
 
         StatusBarCallbacks sb_cb;
         sb_cb.on_menu = []() { sidebar_toggle(); };
-        sb_cb.on_settings = []() { open_settings_screen(); };
+        sb_cb.on_settings = []() { ui_navigate_local(PAGE_SETTINGS); };
         sb_cb.on_network = []() { ui_navigate_local(PAGE_NETWORK); };
+        sb_cb.on_storm = []() {  // silence the LED, show the weather (ONLINE says when)
+            services::storm_alert::silence();
+            weather_open_tab(1);
+            ui_navigate_local(PAGE_WEATHER);
+        };
 
         status_bar_obj = status_bar_create(main_screen, sb_cb);
         lv_obj_set_hidden(status_bar_obj, true);
@@ -199,12 +208,30 @@ namespace ui {
         });
     }
 
+    // Pages that take the whole screen (no status bar, no home button).
+    static bool full_screen(LocalPage p) { return p == PAGE_APRS_RADAR || p == PAGE_APRS_MSG || p == PAGE_TOUCH_CAL; }
+
+    // The status bar back and the page area below it.
+    static void show_shell() {
+        if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, false);
+        lv_obj_set_size(view_container, SCREEN_W, CONTENT_H);
+        lv_obj_align(view_container, LV_ALIGN_BOTTOM_MID, 0, 0);
+    }
+
     void ui_navigate_local(LocalPage page) {
         // The on-screen keyboard is a modal on the top layer: a page change (home, menu, cycling)
         // closes it, or it stays over the next page.
         keyboard_hide();
         mem_stats::note_page((uint8_t)page);
         if (page == PAGE_SETTINGS) {
+            // Settings is one of the heaviest pages: the page below it goes first (leaving Settings always opens
+            // the dashboard), or both together ran LVGL's pool out and the board restarted (2026-12-03, the
+            // owner's CYD: lv_draw_add_task on a failed allocation). From a full-screen page (touch
+            // calibration) the status bar comes back too.
+            if (view_container && active_page != PAGE_SETTINGS) {
+                lv_obj_clean(view_container);
+                if (full_screen(active_page)) show_shell();
+            }
             open_settings_screen();
             return;
         }
@@ -216,7 +243,7 @@ namespace ui {
 
         lv_obj_clean(view_container);
 
-        if (page == PAGE_APRS_RADAR || page == PAGE_APRS_MSG) {
+        if (full_screen(page)) {
             if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, true);
             if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
 
@@ -225,12 +252,11 @@ namespace ui {
             
             if (page == PAGE_APRS_RADAR) draw_aprs_radar_page(view_container);
             if (page == PAGE_APRS_MSG) draw_aprs_msg_page(view_container);
+            if (page == PAGE_TOUCH_CAL) draw_touch_cal_page(view_container);
             return;
         }
 
-        if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, false);
-        lv_obj_set_size(view_container, SCREEN_W, CONTENT_H);
-        lv_obj_align(view_container, LV_ALIGN_BOTTOM_MID, 0, 0);
+        show_shell();
 
         if (page == PAGE_DASHBOARD) {
             if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);

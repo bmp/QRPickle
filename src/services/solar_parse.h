@@ -23,7 +23,24 @@ namespace services {
             char geomag[12];  // e.g. "QUIET", "UNSETTLD", "MINOR STORM"
             char noise[10];  // e.g. "S2-S3"
             char muf[8];  // MHz, often "NoRpt"; "" = none
+            // VHF (owner 2026-12-03): HAMQSL's <calculatedvhfconditions>, as sent ("Band Closed",
+            // "50MHz ES", ...); "" = not in the document. Europe, North America and the northern aurora only.
+            struct Vhf {
+                char aurora_north[16];
+                char es_eu_2m[16];
+                char es_eu_4m[16];
+                char es_eu_6m[16];
+                char es_na_2m[16];
+            } vhf;
         };
+
+        // The station's area for the VHF tab: HAMQSL covers Europe and North America.
+        enum class VhfArea : uint8_t { None,
+                                       Europe,
+                                       NorthAmerica };
+        VhfArea vhf_area(float lat, float lon);
+        // VHF aurora matters at these latitudes (45 N and north).
+        bool vhf_aurora_latitude(float lat);
 
         // Parses one solarxml document. False if it isn't one (no <solardata> or no SFI/K).
         bool parse_xml(const char* xml, SolarData& out);

@@ -6,6 +6,8 @@
 #include "board.h"
 #include "display.h"
 #include "touch_gt911.h"
+#include "touch_cal.h"
+#include "../config/config.h"
 #include "../services/display_manager.h"
 #include <Arduino.h>
 #include <SPI.h>
@@ -19,14 +21,54 @@ static SPIClass touchSpi = SPIClass(HSPI);
 static XPT2046_Touchscreen* xpt = nullptr;
 static bool use_gt911 = false;
 
+// Calibration: a trial (the check step) wins over the saved values, which win over the board list's.
+static hw::tcal::TouchCal saved_cal{}, trial_cal{};
+static bool has_saved = false, has_trial = false;
+static bool capturing = false;
+
+static hw::tcal::TouchCal board_cal() {
+    const hw::BoardDef& b = hw::board::active();
+    return hw::tcal::TouchCal{b.cal[0], b.cal[1], b.cal[2], b.cal[3], false};
+}
+
+hw::tcal::TouchCal touch_active_cal() {
+    if (has_trial) return trial_cal;
+    if (has_saved) return saved_cal;
+    return board_cal();
+}
+
+void touch_reload_cal() {
+    has_saved = xpt && hw::tcal::parse(config::get().touch_cal, hw::board::active().id, &saved_cal);
+}
+
+bool touch_resistive() { return xpt != nullptr; }
+bool touch_calibrated() { return has_saved; }
+
+bool touch_read_raw(int16_t& rx, int16_t& ry) {
+    if (!xpt || !xpt->touched()) return false;
+    TS_Point p = xpt->getPoint();
+    rx = p.x;
+    ry = p.y;
+    return true;
+}
+
+void touch_set_capture(bool on) { capturing = on; }
+
+void touch_set_trial(const hw::tcal::TouchCal* cal) {
+    has_trial = cal != nullptr;
+    if (cal) trial_cal = *cal;
+}
+
 // Raw touch -> panel pixels (landscape). False when nothing is pressed.
 static bool read_panel(int16_t& px, int16_t& py) {
     const hw::BoardDef& b = hw::board::active();
     if (xpt) {
         if (!xpt->touched()) return false;
         TS_Point p = xpt->getPoint();
-        px = (int16_t)map(p.x, b.cal[0], b.cal[1], 0, b.width);
-        py = (int16_t)map(p.y, b.cal[2], b.cal[3], 0, b.height);
+        int x, y;
+        hw::tcal::apply(touch_active_cal(), p.x, p.y, b.width, b.height, &x, &y);
+        px = (int16_t)x;
+        py = (int16_t)y;
         return true;
     }
     if (use_gt911) return hw::gt911::read(px, py);
@@ -47,6 +89,10 @@ static void touch_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
         return;
     }
 #endif
+    if (capturing) {  // the calibration screen reads the raw points itself
+        data->state = LV_INDEV_STATE_RELEASED;
+        return;
+    }
     int16_t px, py;
     if (!read_panel(px, py)) {
         data->state = LV_INDEV_STATE_RELEASED;
@@ -102,6 +148,8 @@ void touch_init() {
     }
     Serial.printf("[Touch] %s\n", xpt ? "XPT2046" : use_gt911 ? "GT911"
                                                               : "off (no supported touch chip)");
+    touch_reload_cal();
+    if (has_saved) Serial.println("[Touch] using the saved calibration");
 
     lv_indev_t* indev = lv_indev_create();
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);

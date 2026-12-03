@@ -197,7 +197,7 @@ void test_location_marker_and_band_groups() {
 void test_screen_cycling_settings() {
     Config prev = base(), c = base();
     prev.cycle_screens = 0x15;
-    c.cycle_screens = 0x80;  // no valid bit -> previous choice
+    c.cycle_screens = 0x8000;  // no entry has id 15 -> previous choice
     c.cycle_seconds = 3;  // below the minimum
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_HEX16(0x15, c.cycle_screens);
@@ -205,7 +205,7 @@ void test_screen_cycling_settings() {
     c.cycle_screens = 0xFFFF;
     c.cycle_seconds = 5000;
     sanitize(c, prev);
-    TEST_ASSERT_EQUAL_HEX16(CYCLE_SCREENS_ALL, c.cycle_screens);
+    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS, c.cycle_screens);
     TEST_ASSERT_EQUAL_UINT16(CYCLE_SECONDS_MAX, c.cycle_seconds);
 
     Config src = base(), dst{};
@@ -253,16 +253,19 @@ void test_satellite_settings() {
     TEST_ASSERT_EQUAL_UINT8(45, dst.pass_alert_min);
 }
 
+// The cycle list is one table (core/cycle_list.h, owner 2026-12-03). The order lists ids; entries it doesn't
+// list follow in the table's order, so an order saved before v0.3.3 ("0,1,2,3,4,5,6") gets the new ones.
 void test_cycle_order() {
-    uint8_t o[7];
+    uint8_t o[cycle_list::COUNT];
     TEST_ASSERT_TRUE(parse_cycle_order("0,1,2,3,4,5,6", o));
-    TEST_ASSERT_EQUAL_UINT8(0, o[0]);
-    TEST_ASSERT_EQUAL_UINT8(6, o[6]);
-    TEST_ASSERT_TRUE(parse_cycle_order("6,5,4,3,2,1,0", o));
-    TEST_ASSERT_EQUAL_UINT8(6, o[0]);
-    TEST_ASSERT_EQUAL_UINT8(0, o[6]);
-    const char* bad[] = {"0,0,1,2,3,4,5", "7,1,2,3,4,5,6", "0,1,2", "", "0, 1,2,3,4,5,6", "0,1,2,3,4,5,6,",
-                         "0123456", "a,1,2,3,4,5,6", "0,1,2,3,4,5,6,0"};
+    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(old_order, o, cycle_list::COUNT);
+    TEST_ASSERT_TRUE(parse_cycle_order("", o));  // the table's order
+    for (size_t i = 0; i < cycle_list::COUNT; i++) TEST_ASSERT_EQUAL_UINT8(cycle_list::ENTRIES[i].id, o[i]);
+    TEST_ASSERT_TRUE(parse_cycle_order("14,6,12", o));
+    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(moved, o, cycle_list::COUNT);
+    const char* bad[] = {"0,0,1", "15,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
     for (const char* b : bad) TEST_ASSERT_FALSE_MESSAGE(parse_cycle_order(b, o), b);
     TEST_ASSERT_FALSE(parse_cycle_order(nullptr, o));
 
@@ -272,23 +275,42 @@ void test_cycle_order() {
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("2,0,1,3,4,5,6", c.cycle_order);  // invalid: keep the previous
     strcpy(prev.cycle_order, "also bad");
-    strcpy(c.cycle_order, "9");
+    strcpy(c.cycle_order, "15");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING(CYCLE_ORDER_DEFAULT, c.cycle_order);  // both invalid: the default
 
     Config src = base(), dst = base();
-    strcpy(src.cycle_order, "6,5,4,3,2,1,0");
+    strcpy(src.cycle_order, "14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Mask);
     from_json(dst, doc.as<JsonObjectConst>());
-    TEST_ASSERT_EQUAL_STRING("6,5,4,3,2,1,0", dst.cycle_order);
+    TEST_ASSERT_EQUAL_STRING("14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
+    // every entry can be chosen: the mask keeps all table bits
+    c = base();
+    c.cycle_screens = 0xFFFF;
+    sanitize(c, base());
+    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS, c.cycle_screens);
+}
+
+// The table itself: ids unique and below 16, every id from 0 to COUNT-1 present.
+void test_cycle_list_table() {
+    uint32_t seen = 0;
+    for (const auto& e : cycle_list::ENTRIES) {
+        TEST_ASSERT_TRUE(e.id < 16);
+        TEST_ASSERT_FALSE(seen & (1u << e.id));
+        seen |= 1u << e.id;
+        TEST_ASSERT_NOT_NULL(e.name);
+    }
+    TEST_ASSERT_EQUAL_HEX32(cycle_list::ALL_BITS, seen);
+    TEST_ASSERT_EQUAL_HEX16(1u << 3, cycle_list::bit_of(cycle_list::Target::Dx));
 }
 
 void test_cycle_next_follows_the_order() {
-    const uint8_t order[7] = {2, 0, 1, 3, 4, 5, 6};
+    uint8_t order[cycle_list::COUNT];
+    TEST_ASSERT_TRUE(parse_cycle_order("2,0,1", order));
     TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x7F, -1));  // first: position 0 (screen 2)
     TEST_ASSERT_EQUAL_INT(1, cycle_next(order, 0x7F, 0));
-    TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x7F, 6));  // wraps
+    TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x7F, (int)cycle_list::COUNT - 1));  // wraps
     // Only screens 0 and 2 chosen: positions 0 (screen 2) and 1 (screen 0) alternate.
     TEST_ASSERT_EQUAL_INT(1, cycle_next(order, 0x05, 0));
     TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x05, 1));
@@ -402,6 +424,37 @@ void test_display_units_key_changes_with_each_setting() {
     TEST_ASSERT_NOT_EQUAL(a, display_units_key(c));
 }
 
+// The APRS-IS login carries the call, passcode, position filter and watch list: a change to any of them
+// logs in again (review 2026-12-03: a new watch list waited for the next reconnect, maybe days).
+void test_aprs_login_key() {
+    Config a = base();
+    const uint32_t k = aprs_login_key(a);
+    a.brightness = 10;
+    a.theme_id = 2;
+    TEST_ASSERT_EQUAL_UINT32(k, aprs_login_key(a));  // other settings: same login
+    Config b = a;
+    strcpy(b.aprs_watch, "W1AW");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    b.lat += 0.5f;
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    strcpy(b.grid, "JN58");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    b.aprs_ssid = (int8_t)(a.aprs_ssid + 1);
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    strcpy(b.aprs_passcode, "12345");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    strcpy(b.callsign, "VU2XYZ");
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+    b = a;
+    b.latlon_set = !a.latlon_set;
+    TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
+}
+
 // New WiFi details only take effect when the board restarts (the first-setup hotspot never
 // reconnects by itself), so a save that changes them restarts the board.
 void test_wifi_changed() {
@@ -471,6 +524,83 @@ void test_board_setting_not_in_json() {
     TEST_ASSERT_EQUAL_STRING("3248S035R!", c.board);  // a profile can't change it
 }
 
+// Touch calibration belongs to this CYD's screen, like the board: never in profiles, backups or /api/config.
+void test_touch_cal_not_in_json() {
+    Config c = base();
+    strcpy(c.touch_cal, "2432S028R-2USB 3800 300 200 3790 1");
+    JsonDocument a, b;
+    to_json(c, a.to<JsonObject>(), Secrets::Include);
+    to_json(c, b.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_TRUE(a["touch_cal"].isNull());
+    TEST_ASSERT_TRUE(b["touch_cal"].isNull());
+    JsonDocument in;
+    in["touch_cal"] = "2432S028R-2USB 1 2 3 4 0";
+    from_json(c, in.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("2432S028R-2USB 3800 300 200 3790 1", c.touch_cal);
+}
+
+void test_touch_cal_terminated_by_sanitize() {
+    Config c = base(), prev = base();
+    memset(c.touch_cal, 'x', sizeof(c.touch_cal));
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL(sizeof(c.touch_cal) - 1, strlen(c.touch_cal));
+}
+
+// The old default fallback DX server (dxc.w6bgr.com) no longer exists (2026-12-02): devices that still
+// hold it get the new default; a server the user typed stays as it is.
+void test_dead_dx_fallback_replaced() {
+    Config c = base();
+    strcpy(c.dx_url_primary, "dxspider.co.uk");
+    c.dx_port_primary = 7300;
+    strcpy(c.dx_url_secondary, "dxc.w6bgr.com");
+    c.dx_port_secondary = 7373;
+    TEST_ASSERT_TRUE(replace_dead_dx_servers(c));
+    TEST_ASSERT_EQUAL_STRING("gb7djk.dxcluster.net", c.dx_url_secondary);
+    TEST_ASSERT_EQUAL(7300, c.dx_port_secondary);
+    TEST_ASSERT_EQUAL_STRING("dxspider.co.uk", c.dx_url_primary);
+    TEST_ASSERT_FALSE(replace_dead_dx_servers(c));  // nothing left to change
+
+    strcpy(c.dx_url_primary, "DXC.W6BGR.COM");  // typed as primary, any case
+    TEST_ASSERT_TRUE(replace_dead_dx_servers(c));
+    TEST_ASSERT_EQUAL_STRING("gb7djk.dxcluster.net", c.dx_url_primary);
+
+    Config old = base(), prev = base();  // an old profile or backup, applied through sanitize()
+    strcpy(old.dx_url_secondary, "dxc.w6bgr.com");
+    old.dx_port_secondary = 7373;
+    sanitize(old, prev);
+    TEST_ASSERT_EQUAL_STRING("gb7djk.dxcluster.net", old.dx_url_secondary);
+    TEST_ASSERT_EQUAL(7300, old.dx_port_secondary);
+
+    strcpy(c.dx_url_secondary, "dxc.ve7cc.net");  // the user's own choice
+    c.dx_port_secondary = 23;
+    TEST_ASSERT_FALSE(replace_dead_dx_servers(c));
+    TEST_ASSERT_EQUAL_STRING("dxc.ve7cc.net", c.dx_url_secondary);
+    TEST_ASSERT_EQUAL(23, c.dx_port_secondary);
+}
+
+// APRS watch list (owner 2026-12-03): callsigns only, upper case, at most 10, joined by commas.
+void test_watch_list_normalized() {
+    char s[110];
+    strcpy(s, " vu2abc-9; VU3XYZ  vu2abc-9 ,bad call!, TOOLONGCALL1, W1AW-99, -9 ");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("VU2ABC-9,VU3XYZ,W1AW-99", s);  // "bad" (no digit), "call!", too long, lone -9 dropped
+    strcpy(s, "w1a,w1b,w1c,w1d,w1e,w1f,w1g,w1h,w1i,w1j,w1k,w1l");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("W1A,W1B,W1C,W1D,W1E,W1F,W1G,W1H,W1I,W1J", s);  // at most 10
+    // Nothing that would widen the APRS-IS buddy filter (review 2026-12-03): "/" splits the filter, and a
+    // short entry with the filter's "*" would match every call starting with it.
+    strcpy(s, "w, k1, 1, /, vu2abc/p, abc, 123, k1a-, k1a-123, k1a");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("K1A", s);
+    strcpy(s, "");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("", s);
+    Config c = base(), prev = base();
+    strcpy(c.aprs_watch, "w1aw, k1abc-7");
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("W1AW,K1ABC-7", c.aprs_watch);
+}
+
 void test_board_changed() {
     Config a = base(), b = base();
     strcpy(a.board, "auto");
@@ -509,6 +639,7 @@ int main(int, char**) {
     RUN_TEST(test_screen_cycling_settings);
     RUN_TEST(test_satellite_settings);
     RUN_TEST(test_cycle_order);
+    RUN_TEST(test_cycle_list_table);
     RUN_TEST(test_cycle_next_follows_the_order);
     RUN_TEST(test_secret_tails_and_clear);
     RUN_TEST(test_units_round_trip_json);
@@ -516,9 +647,14 @@ int main(int, char**) {
     RUN_TEST(test_units_missing_keys_keep_live);
     RUN_TEST(test_display_units_key_changes_with_each_setting);
     RUN_TEST(test_wifi_changed);
+    RUN_TEST(test_aprs_login_key);
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
     RUN_TEST(test_board_setting_not_in_json);
+    RUN_TEST(test_touch_cal_not_in_json);
+    RUN_TEST(test_dead_dx_fallback_replaced);
+    RUN_TEST(test_watch_list_normalized);
+    RUN_TEST(test_touch_cal_terminated_by_sanitize);
     RUN_TEST(test_board_changed);
     RUN_TEST(test_setup_board_key_not_in_profile);
     return UNITY_END();

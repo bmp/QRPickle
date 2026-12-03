@@ -60,6 +60,7 @@ namespace config {
         FIELD("aprs_pass",  STR,  aprs_passcode),
         FIELD("aprs_cmt",   STR,  aprs_comment),
         FIELD("aprs_icn",   STR,  aprs_icon),
+        FIELD("aprs_watch", STR,  aprs_watch),
         FIELD_STR_AT("mac0", aprs_macros, 0),
         FIELD_STR_AT("mac1", aprs_macros, 1),
         FIELD_STR_AT("mac2", aprs_macros, 2),
@@ -68,6 +69,7 @@ namespace config {
         FIELD("ham_pass",   STR,  hamalert_password),
         FIELD("admin_pw",   STR,  admin_password),
         FIELD("board",      STR,  board),
+        FIELD("tcal",       STR,  touch_cal),
     };
     #undef FIELD
     #undef FIELD_STR_AT
@@ -131,7 +133,7 @@ namespace config {
         cfg.latlon_set = false;
         cfg.band_groups = BAND_GROUPS_ALL;
         cfg.cycle_enabled = false;
-        cfg.cycle_screens = CYCLE_SCREENS_ALL;
+        cfg.cycle_screens = CYCLE_SCREENS_DEFAULT;
         cfg.cycle_seconds = CYCLE_SECONDS_DEFAULT;
         strcpy(cfg.cycle_order, CYCLE_ORDER_DEFAULT);
         cfg.sat_categories = SAT_CATEGORIES_DEFAULT;
@@ -141,8 +143,8 @@ namespace config {
 
         strncpy(cfg.dx_url_primary, "dxspider.co.uk", sizeof(cfg.dx_url_primary) - 1);
         cfg.dx_port_primary = 7300;
-        strncpy(cfg.dx_url_secondary, "dxc.w6bgr.com", sizeof(cfg.dx_url_secondary) - 1);
-        cfg.dx_port_secondary = 7373;
+        strncpy(cfg.dx_url_secondary, DX_FALLBACK_HOST, sizeof(cfg.dx_url_secondary) - 1);
+        cfg.dx_port_secondary = DX_FALLBACK_PORT;
 
         cfg.aprs_enabled = false;
         cfg.aprs_passcode[0] = '\0';
@@ -170,8 +172,9 @@ namespace config {
         // Settings from before v0.3.2 have no board key: the board selection keeps v0.3.1's screen.
         upgrade = has_settings && !p.isKey("board");
         for (const Field& f : FIELDS) {
-            // The admin password and the board can be set before any other setting (USB setup).
-            bool standalone = strcmp(f.key, "admin_pw") == 0 || strcmp(f.key, "board") == 0;
+            // The admin password, the board and its touch calibration can be set before any other
+            // setting (USB setup; calibration on the first start of an untested board).
+            bool standalone = strcmp(f.key, "admin_pw") == 0 || strcmp(f.key, "board") == 0 || strcmp(f.key, "tcal") == 0;
             if ((has_settings || standalone) && p.isKey(f.key)) read_field(p, f);
         }
         // Upgrade from v0.2.3 (no marker yet): lat/lon other than the factory values were entered.
@@ -194,6 +197,11 @@ namespace config {
         cfg.tz_offset_hh = clamp_tz_hh((int)cfg.tz_offset_hh);
         cfg.board[sizeof(cfg.board) - 1] = '\0';
         if (!is_valid_board_setting(cfg.board)) strncpy(cfg.board, "auto", sizeof(cfg.board));
+        // The old default fallback DX server is gone (2026-12-02): use the new one from now on.
+        if (replace_dead_dx_servers(cfg)) {
+            Serial.printf("[Config] DX server dxc.w6bgr.com no longer exists: now %s:%u\n", DX_FALLBACK_HOST, DX_FALLBACK_PORT);
+            save();
+        }
     }
 
     bool is_upgrade() { return upgrade; }

@@ -71,18 +71,11 @@
     <h4>Report how this board works</h4>
     <p class="small">Opens GitHub's "Board report" form with the details filled in; you sign in, attach a photo
        of the back and submit. Nothing is sent from this page.</p>
-    <label>Number printed on the back <input id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028R"></label>
-    <div class="board-works">What works:
-      <label class="check"><input type="checkbox" data-work="picture"> Picture</label>
-      <label class="check"><input type="checkbox" data-work="colours"> Colours</label>
-      <label class="check"><input type="checkbox" data-work="orientation"> Right way up</label>
-      <label class="check"><input type="checkbox" data-work="touch"> Touch</label>
-      <label class="check"><input type="checkbox" data-work="backlight"> Backlight</label>
-      <label class="check"><input type="checkbox" data-work="led"> LED</label>
-      <label class="check"><input type="checkbox" data-work="sensor"> Sensor</label>
-    </div>
+    <label>Number printed on the back <input id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028 (an R or C at the end may be missing)"></label>
+    <div class="board-works" id="board-works"><p>Touch type and what works (answer each one):</p></div>
     <label>Notes <textarea id="board-notes" rows="3" maxlength="2000"></textarea></label>
-    <p><button id="board-report-open" type="button">Open report on GitHub</button></p>
+    <p><button id="board-report-open" type="button" disabled>Open report on GitHub</button>
+       <span id="board-report-missing" class="small" role="status"></span></p>
   </div>
 </section>
 
@@ -167,11 +160,20 @@
       $("status").classList.add("hidden");
     }));
 
+    // One answer per item; the report opens only when every item has one.
+    $("board-works").insertAdjacentHTML("beforeend", answersHtml());
+    const reportMissing = () => missingAnswers(readAnswers($("board-report")));
+    const updateReportButton = () => {
+      const missing = reportMissing();
+      $("board-report-open").disabled = missing.length > 0;
+      $("board-report-missing").textContent = missing.length ? `Still to answer: ${missing.join(", ")}` : "";
+    };
+    $("board-works").addEventListener("change", updateReportButton);
+    updateReportButton();
     $("board-report-open").addEventListener("click", () => {
-      if (!boardInfo) return;
-      const works = {};
-      document.querySelectorAll("#board-report [data-work]").forEach(c => { works[c.dataset.work] = c.checked; });
-      window.open(reportUrl(autoFromBoard(boardInfo), { back: $("board-back").value.trim(), works, notes: $("board-notes").value }),
+      if (!boardInfo || reportMissing().length) return updateReportButton();
+      window.open(reportUrl(autoFromBoard(boardInfo), { back: $("board-back").value.trim(), ...readAnswers($("board-report")),
+                                                       notes: $("board-notes").value }),
                   "_blank", "noopener");
     });
 

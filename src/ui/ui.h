@@ -14,7 +14,8 @@ namespace ui {
         PAGE_BAND_COND,
         PAGE_HAMALERT,
         PAGE_CLOUD_OTA,
-        PAGE_SATELLITES  // appended: the screenshot tool and /api/debug/screen use these numbers
+        PAGE_SATELLITES,  // appended: the screenshot tool and /api/debug/screen use these numbers
+        PAGE_TOUCH_CAL  // full screen; opened by ui::touch_cal_open()
     };
 
     void ui_init();

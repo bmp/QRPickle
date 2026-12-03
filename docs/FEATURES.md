@@ -1,0 +1,106 @@
+# Features and screens
+
+What QRPickle shows, how it looks, and where its data comes from. Back to the [README](../README.md); installing: [INSTALL.md](INSTALL.md).
+
+## Features and data sources
+
+<!-- BEGIN generated: features (scripts/gen_features.py from docs/features.toml) -->
+What each screen shows and where its data comes from. Accounts and keys are entered in the web console and stay on the device.
+
+| Screen | What it shows | Data from |
+| :--- | :--- | :--- |
+| **Dashboard** | Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups | the screens below |
+| **DX Cluster** | Live DX spots, filtered by band and mode, newest or closest first (distance from the cluster's grid or zone for each spot) | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
+| **xOTA** | POTA and SOTA activators on air, filtered by band, mode and QRP; POTA newest or closest first (from each park's position); says how old the POTA list is | [POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet) |
+| **HamAlert** | Spots matching your own triggers, newest or closest first (distance estimated from the CQ zone) | [HamAlert](https://hamalert.org) (your account, telnet) |
+| **APRS** | Stations heard (list and radar), newest or closest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink) | [APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode) |
+| **Band Conditions** | 11 bands (160 m to 6 m) rated for day and night at your location, greyline, next sunrise/sunset, solar indicators explained, VHF conditions (aurora, E-skip; Europe and North America, with whether they cover your location) ([how bands are rated](BAND_RATING.md)) | [HAMQSL.com](https://www.hamqsl.com/solar.html) solar data, courtesy of N0NBH (every 3 hours, hourly in storms), or your own source |
+| **Satellites** | The next passes over your station of popular amateur satellites (FM, linear, SSTV, voice beacons, optionally APRS) with times, directions and frequencies, and the Doppler shift to tune for (at rise, overhead, set and during the pass); ISS SSTV events and ARISS school contacts | A feed built every 6 hours from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), [CelesTrak](https://celestrak.org) orbits and [ARISS](https://www.ariss.org) ([about the feed](https://quixotic.bharathpalavalli.com/QRPickle/space/)); passes computed on the device, your location is never sent |
+| **Weather** | Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours | BME280 sensor (optional, [wiring](HARDWARE.md)); [OpenWeather](https://openweathermap.org) (your free API key); nearby stations from APRS-IS (needs APRS on) |
+| **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org` |
+
+**On the device**
+* **Screen cycling:** chosen screens and tabs in turn, in your order (10 s each by default); a touch pauses it, a status-bar icon shows and toggles it.
+* **Status LED:** setup and network states, a faint pulse when data arrives, a strobe for HamAlert or APRS messages, and a purple signal before ISS SSTV and school-contact passes ([LED Colours](LEDColours.md)).
+* **Themes:** 7 themes in LVGL 9, including Tactical Field Red, Terminal Green and two E-Ink styles.
+* **Display:** sleep timeout, manual or automatic brightness (light sensor).
+* **Boards:** detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device. Untested boards ask once for a short report ([board list](BOARDS.md)).
+* **Units and clock:** metric by default, or your own choice of °F, inHg, mph, km/h or knots and miles, and a 12- or 24-hour local clock (web console); UTC always stays 24-hour. Accented names (É, ñ, ü) in park, city and event names show as they should.
+* **Privacy:** passwords and network details are masked on screen and in the serial log.
+* **Factory reset:** hold the BOOT button: a 5-second countdown on screen (release to cancel), then settings, profiles and logos are erased.
+* **Splash logos:** your own logos left and right of the title on the start screen (uploaded in the web console, scaled into 60 x 60; kept across updates and in backups; "Preview on the device" shows the start screen for 10 seconds without a restart).
+
+**Web console and updates**
+* **Web console:** every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved secrets show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
+* **Set up over USB:** right after installing, the website's [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/) page sends your callsign, location, units, WiFi and keys to the board over the USB cable (Chrome or Edge), without joining its hotspot.
+* **Updates:** firmware upload in the web console, or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/).
+
+**How it fits on an ESP32 without PSRAM**
+* One network session at a time and streamed JSON parsing keep HTTPS (about 40 KB per session) within memory; long-running work runs in background tasks, never in the UI loop ([memory budget](MEMORY.md)).
+* WiFi transmit power is capped (15 dBm) to avoid brownouts on the CYD's regulator.
+* Guides for hardware, releasing, debugging and assets: [docs/](README.md).
+<!-- END generated: features -->
+
+## Device Interface
+
+| Boot & Splash | Main Dashboard | App Menu |
+| :---: | :---: | :---: |
+| <img src="pics/screens/splash.png" alt="Boot & Splash" width="250"> | <img src="pics/screens/dashboard.png" alt="Main Dashboard" width="250"> | <img src="pics/screens/menu.png" alt="App Menu" width="250"> |
+| **DX Cluster** | **POTA Spots** | **SOTA Spots** |
+| <img src="pics/screens/dx-cluster.png" alt="DX Cluster" width="250"> | <img src="pics/screens/pota.png" alt="POTA Spots" width="250"> | <img src="pics/screens/sota.png" alt="SOTA Spots" width="250"> |
+| **Band Conditions** | **Solar Indicators** | **Reading the Indicators** |
+| <img src="pics/screens/band-conditions.png" alt="Band Conditions" width="250"> | <img src="pics/screens/band-solar.png" alt="Solar Indicators" width="250"> | <img src="pics/screens/band-guide.png" alt="Reading the Indicators" width="250"> |
+| **VHF Conditions** | | |
+| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | | |
+| **Satellite Passes** | **A Pass** | **SSTV & School Contacts** |
+| <img src="pics/screens/satellites.png" alt="Satellite Passes" width="250"> | <img src="pics/screens/satellites-pass.png" alt="A Satellite Pass" width="250"> | <img src="pics/screens/satellites-events.png" alt="SSTV Events and School Contacts" width="250"> |
+| **APRS Traffic** | **APRS Radar** | **APRS Messages** |
+| <img src="pics/screens/aprs-traffic.png" alt="APRS Traffic" width="250"> | <img src="pics/screens/aprs-radar.png" alt="APRS Radar" width="250"> | <img src="pics/screens/aprs-messages.png" alt="APRS Messages" width="250"> |
+| **APRS Quick Messages** | **APRS Beacon** | **HamAlert** |
+| <img src="pics/screens/aprs-compose.png" alt="APRS Quick Messages" width="250"> | <img src="pics/screens/aprs-beacon.png" alt="APRS Beacon" width="250"> | <img src="pics/screens/hamalert.png" alt="HamAlert" width="250"> |
+| **Local Sensor** | **Online Weather** | **Forecast** |
+| <img src="pics/screens/weather-local.png" alt="Local Sensor" width="250"> | <img src="pics/screens/weather-online.png" alt="Online weather" width="250"> | <img src="pics/screens/forecast.png" alt="Forecast" width="250"> |
+| **Nearby Weather (APRS)** | **Thunderstorm Alert** | |
+| <img src="pics/screens/weather-nearby.png" alt="Nearby weather: the sensor, online and APRS weather stations side by side" width="250"> | <img src="pics/screens/weather-storm.png" alt="Thunderstorm alert: lightning icon in the status bar, the time on the Online tab" width="250"> | |
+| **Network** | **WiFi Scan** | **Cloud Updates** |
+| <img src="pics/screens/network.png" alt="Network" width="250"> | <img src="pics/screens/wifi-scan.png" alt="WiFi Scan" width="250"> | <img src="pics/screens/cloud-ota.png" alt="Cloud Updates" width="250"> |
+| **On-Device Settings** | **On-Screen Keyboard** |   |
+| <img src="pics/screens/settings.png" alt="On-Device Settings" width="250"> | <img src="pics/screens/keyboard.png" alt="On-Screen Keyboard" width="250"> |   |
+| **Board Check (first start)** | **Board Doesn't Match the Screen** | **Report an Untested Board** |
+| <img src="pics/screens/board-confirm.png" alt="Board check at the first start" width="250"> | <img src="pics/screens/board-check.png" alt="Board choice doesn't match the screen" width="250"> | <img src="pics/screens/board-report-code.png" alt="QR code to report a board" width="250"> |
+| **Touch Calibration** | **Check Before Saving** | **Settings: Touch** |
+| <img src="pics/screens/touch-cal.png" alt="Touch calibration: tap the cross" width="250"> | <img src="pics/screens/touch-cal-check.png" alt="Touch calibration: check the tap, then save" width="250"> | <img src="pics/screens/settings-touch.png" alt="Settings: Touch, Calibrate" width="250"> |
+| **Factory Reset (hold BOOT)** | | |
+| <img src="pics/screens/factory-reset.png" alt="Factory reset: a countdown while BOOT is held; release to cancel" width="250"> | | |
+
+Screenshots are taken on the device (`tools/device_screens.py`, Classic theme); network names, addresses and positions are replaced or hidden in them. **Smart sleep:** after the screen timeout the backlight turns off; a touch wakes it (the first touch only wakes).
+
+## Web Management Console
+
+When on the same network, navigate to the device's IP address to access the integrated Web UI. The UI interacts with the C++ backend via asynchronous REST API endpoints.
+
+| Basic Network & Station Config | Advanced Settings |
+| :---: | :---: |
+| <img src="screenshots/WebUI.png" alt="Web UI Basic" width="400"> | <img src="screenshots/AdvancedSettings.png" alt="Advanced Settings" width="400"> |
+| **Profiles, Backup & Restore** | **Editing a Profile in the Settings Form** |
+| <img src="screenshots/Profiles.png" alt="Profiles" width="400"> | <img src="screenshots/ProfileEdit.png" alt="Editing a profile" width="400"> |
+| **Live Hardware Telemetry & Manual Update** | **Cloud OTA** |
+| <img src="screenshots/SysInfo.png" alt="System Info" width="400"> | <img src="screenshots/OTA.png" alt="Cloud OTA" width="400"> |
+| **APRS Messaging** | |
+| <img src="screenshots/APRS_Msg.png" alt="APRS Messaging" width="400"> | |
+
+## Web Console Login
+
+The web console and the `QRPickle-Setup` hotspot are password-protected.
+
+- **Username:** `admin`
+- **Password:** generated on first boot. It's shown on the device's **Network** screen (the serial boot log masks it). The same password is the WPA2 key for the setup hotspot.
+- **Changing it:** Basic Settings → **Admin Password** (8-16 characters, no spaces), then **Save Configuration**. The browser then asks you to log in again, and the setup hotspot uses the new password.
+
+Saved secrets (WiFi password, API keys, passcodes) are never shown again in the web console. Leave those fields blank to keep the stored values.
+
+**Note:** saved profiles store their WiFi credentials on the device's filesystem, so they can switch networks. The flash is not encrypted. A profile without a stored password or key keeps the device's current one when applied. Backups never contain secrets.
+
+## Time Zone Note
+
+QRPickle uses a fixed UTC offset (in half-hour steps), with no automatic daylight saving. In regions that observe DST, change the offset in Settings twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.

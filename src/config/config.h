@@ -6,12 +6,13 @@ namespace config {
 
     constexpr float DEFAULT_LAT = 12.97f, DEFAULT_LON = 77.59f;  // factory lat/lon (Bengaluru)
     constexpr uint8_t BAND_GROUPS_ALL = 0x1F;
-    // Screen cycling (ui/screen_cycle.h): bit i = cycle screen i (Dashboard, Band Conditions,
-    // Weather, DX Cluster, POTA, SOTA, APRS Radar).
-    constexpr uint16_t CYCLE_SCREENS_ALL = 0x7F;
+    // Screen cycling: bit i = the entry with id i in core/cycle_list.h (the one list of what can cycle).
+    // A new device cycles the seven screens cycling had before v0.3.3.
+    constexpr uint16_t CYCLE_SCREENS_DEFAULT = 0x7F;
     constexpr uint16_t CYCLE_SECONDS_MIN = 10, CYCLE_SECONDS_MAX = 600, CYCLE_SECONDS_DEFAULT = 10;
-    // The order the cycle visits them: the 7 screen ids above, comma-separated (web console).
-    constexpr const char* CYCLE_ORDER_DEFAULT = "0,1,2,3,4,5,6";
+    // The order the cycle visits them: ids, comma-separated (web console); entries not listed follow in
+    // the table's order, "" = the table's order (config::parse_cycle_order).
+    constexpr const char* CYCLE_ORDER_DEFAULT = "";
     // Satellites (services/space_parse.h): category bits FM 1, linear 2, SSTV 4, voice 8, APRS 16.
     constexpr uint8_t SAT_CATEGORIES_ALL = 0x1F, SAT_CATEGORIES_DEFAULT = 0x0F;
     constexpr uint8_t SAT_MIN_EL_MAX = 60, SAT_MIN_EL_DEFAULT = 10;
@@ -57,9 +58,9 @@ namespace config {
         bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square
         uint8_t band_groups;  // groups on the dashboard band tile, bit 0 = 160-60 m ... bit 4 = 6 m
         bool cycle_enabled;  // show the chosen screens one after another (off by default)
-        uint16_t cycle_screens;  // CYCLE_SCREENS_* bits
+        uint16_t cycle_screens;  // bit i = cycle_list entry id i
         uint16_t cycle_seconds;  // per screen, CYCLE_SECONDS_MIN..MAX
-        char cycle_order[16];  // e.g. "0,1,2,3,4,5,6" (CYCLE_ORDER_DEFAULT); parse_cycle_order
+        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (15 ids) is 35 characters
 
         // Satellites and ARISS events (services/space_manager.h).
         char space_url[96];  // own feed in the same format; "" = the project's space-feed branch
@@ -82,6 +83,7 @@ namespace config {
         char aprs_comment[48];
         char aprs_icon[4];
         char aprs_macros[5][64];
+        char aprs_watch[110];  // watch list "CALL[-SSID],..." (up to 10; config::normalize_watch_list)
 
         char hamalert_password[33];
 
@@ -92,6 +94,11 @@ namespace config {
         // (the user kept their choice although the screen reported a different chip). Hardware, not a
         // preference: kept out of config_json, so never in /api/config, profiles or backups.
         char board[24];
+
+        // Touch calibration of this CYD (hw/touch_cal.h text "<board id> x_min x_max y_min y_max swap");
+        // empty = the board list's values. Used only while the named board is active. Hardware, like
+        // `board`: kept out of config_json.
+        char touch_cal[48];
     };
 
     // The display settings in one byte. Screens that redraw only when their data changes keep
@@ -111,6 +118,28 @@ namespace config {
     inline bool wifi_changed(const Config& a, const Config& b) {
         return strncmp(a.wifi_ssid, b.wifi_ssid, sizeof(a.wifi_ssid)) != 0 ||
                strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0;
+    }
+
+    // What the APRS-IS login is built from (call, SSID, passcode, the position filter, the watch list's buddy
+    // filter), as one number: when it changes, APRS-IS logs in again (FNV-1a over those fields).
+    inline uint32_t aprs_login_key(const Config& c) {
+        uint32_t h = 2166136261u;
+        auto mix = [&h](const void* p, size_t n) {
+            for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u;
+        };
+        auto mix_str = [&mix](const char* s, size_t cap) {
+            mix(s, strnlen(s, cap));
+            mix("", 1);  // the end, so "AB" + "C" and "A" + "BC" differ
+        };
+        mix_str(c.callsign, sizeof(c.callsign));
+        mix_str(c.aprs_passcode, sizeof(c.aprs_passcode));
+        mix_str(c.aprs_watch, sizeof(c.aprs_watch));
+        mix_str(c.grid, sizeof(c.grid));
+        mix(&c.aprs_ssid, sizeof(c.aprs_ssid));
+        mix(&c.lat, sizeof(c.lat));
+        mix(&c.lon, sizeof(c.lon));
+        mix(&c.latlon_set, sizeof(c.latlon_set));
+        return h;
     }
 
     void load();

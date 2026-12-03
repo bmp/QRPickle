@@ -72,7 +72,6 @@ LATIN1="0x20-0x7F,0xC0-0xFF"
 # --- Atkinson Hyperlegible Generations ---
 generate_font "Atkinson Hyperlegible (10px)" 10 "assets/fonts/AtkinsonHyperlegible-Regular.ttf" "src/ui/fonts/font_atkinson_10_raw.c" "$LATIN1"
 generate_font "Atkinson Hyperlegible (14px)" 14 "assets/fonts/AtkinsonHyperlegible-Regular.ttf" "src/ui/fonts/font_atkinson_14_raw.c" "$LATIN1"
-generate_font "Atkinson Hyperlegible (18px)" 18 "assets/fonts/AtkinsonHyperlegible-Regular.ttf" "src/ui/fonts/font_atkinson_18_raw.c" "$LATIN1"
 
 # --- JetBrains Mono Generations ---
 generate_font "JetBrains Mono (10px)" 10 "assets/fonts/JetBrainsMono-Bold.ttf" "src/ui/fonts/font_jetbrains_10_raw.c" "$LATIN1"
@@ -82,7 +81,7 @@ generate_font "JetBrains Mono (24px)" 24 "assets/fonts/JetBrainsMono-Bold.ttf" "
 # --- Icons-only fallback (replaces LVGL's Montserrat 10/14; fonts.cpp) ---
 # Font Awesome 5 code points of every LV_SYMBOL_ QRPickle and its LVGL widgets use, plus the degree
 # sign and bullet from JetBrains Mono. Add a code point here when code starts using a new symbol.
-SYMBOLS="0xf00b,0xf00c,0xf00d,0xf013,0xf015,0xf021,0xf043,0xf053,0xf054,0xf06e,0xf070,0xf078,0xf079,0xf093,0xf11c,0xf124,0xf1eb,0xf55a,0xf8a2"
+SYMBOLS="0xf00b,0xf00c,0xf00d,0xf013,0xf015,0xf021,0xf043,0xf053,0xf054,0xf06e,0xf070,0xf078,0xf079,0xf093,0xf0e7,0xf11c,0xf124,0xf1eb,0xf55a,0xf8a2"
 generate_symbols() {
     local size="$1" out_path="src/ui/fonts/font_symbols_${1}_raw.c" tmp
     if [ -f "$out_path" ]; then

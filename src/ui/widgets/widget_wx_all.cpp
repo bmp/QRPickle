@@ -92,7 +92,7 @@ namespace ui {
                 three_lines(buf, sizeof(buf), t, (int)lroundf(h), p);
             } else {
                 lv_obj_set_style_text_font(lbl_data, &font_atkinson_10, 0);
-                snprintf(buf, sizeof(buf), "SENSOR OFFLINE\n\nNo local environmental\ndata detected.");
+                snprintf(buf, sizeof(buf), "No sensor fitted\n\nBME280 on CN1,\nsee Hardware");
             }
         } else {
             if (dsc_web.data)    lv_obj_set_style_image_opa(img_owm, LV_OPA_COVER, 0);

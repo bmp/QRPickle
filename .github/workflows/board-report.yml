@@ -1,0 +1,64 @@
+name: Board report check
+
+# Checks each board report (.github/ISSUE_TEMPLATE/board_report.yml) for exact answers: the form's
+# fields are text (links can't pre-fill dropdowns), so a reporter can type anything. Labels the issue
+# board-report, and needs-info with one comment listing what to fix; the comment updates and the
+# label goes when the reporter edits the issue. Rules and tests: scripts/check_board_report.py.
+# The issue text is untrusted: it reaches the script only through an environment variable.
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: board-report-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: startsWith(github.event.issue.title, 'Board report') || contains(github.event.issue.body, '### Number printed on the back')
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check the answers
+        id: check
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          set +e
+          printf '%s' "$BODY" | python3 -I scripts/check_board_report.py --comment "$RUNNER_TEMP/comment.md"
+          echo "result=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Label and comment
+        # 0 = complete, 1 = something to fix, 2 = not checked (earlier form or not a report)
+        if: steps.check.outputs.result == '0' || steps.check.outputs.result == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ github.event.issue.number }}
+          RESULT: ${{ steps.check.outputs.result }}
+        run: |
+          gh label create board-report --color 1d76db --description "How QRPickle runs on a board" --force
+          gh label create needs-info --color d93f0b --description "Some answers need fixing" --force
+          gh issue edit "$N" --add-label board-report
+          existing=$(gh api "repos/$GH_REPO/issues/$N/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- qrpickle-board-report-check -->"))) | .id' | head -n 1)
+          if [ "$RESULT" = 1 ]; then
+            gh issue edit "$N" --add-label needs-info
+            if [ -n "$existing" ]; then
+              gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+            else
+              gh issue comment "$N" --body-file "$RUNNER_TEMP/comment.md"
+            fi
+          else
+            gh issue edit "$N" --remove-label needs-info || true
+            if [ -n "$existing" ]; then
+              gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+            fi
+          fi

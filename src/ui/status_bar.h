@@ -7,6 +7,7 @@ namespace ui {
         void (*on_menu)();
         void (*on_settings)();
         void (*on_network)();
+        void (*on_storm)();  // the thunderstorm icon (silence the LED, open Weather)
     };
 
     // Generates the top diagnostics panel inside the parent screen instance
@@ -20,5 +21,7 @@ namespace ui {
     void status_bar_refresh_theme();
     // Screen-cycling icon: 0 off (hidden), 1 running, 2/3 paused (ui::cycle::State).
     void status_bar_set_cycle(int state);
+    // Thunderstorm alert (owner 2026-12-03): amber lightning next to WiFi; muted when the LED was silenced.
+    void status_bar_set_storm(bool shown, bool silenced);
 
 }  // namespace ui

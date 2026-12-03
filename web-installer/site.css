@@ -80,7 +80,10 @@ form.setup select { display:block; }
 form.setup textarea { font:inherit; width:100%; max-width:32rem; display:block; padding:.25em .4em; box-sizing:border-box;
   background:var(--input-bg); color:var(--input-color); border:1px solid var(--td-border); }
 form.setup .board-works { margin:.45rem 0; }
-form.setup .board-works label.check { display:inline-flex; margin:.2rem 1rem .2rem 0; }
+.board-works { display:grid; grid-template-columns:repeat(auto-fill, minmax(15rem, 1fr)); gap:.3rem 1rem; }
+.board-works p { grid-column:1 / -1; margin:0; }
+.board-works .board-answer.board-answer-wide { grid-column:1 / -1; justify-content:flex-start; }
+.board-works .board-answer { display:flex; gap:.5rem; align-items:center; justify-content:space-between; margin:0; }
 .board-photo { display:block; max-width:min(100%, 520px); margin:.5rem 0; border:1px solid var(--td-border); }
 #board-found { margin:.6rem 0; }
 /* Install: "Before installing" board check (pages/install.html) */

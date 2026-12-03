@@ -1,12 +1,16 @@
 /*
- * Converted from $(basename "$font_path") with lv_font_conv (glyphs 0x20-0x7F).
- * $copyright
- * Licensed under the SIL Open Font License, Version 1.1: see $licence_file
+ * Icons-only fallback font (LV_SYMBOL_* used by QRPickle and its LVGL widgets, plus degree sign
+ * and bullet), converted with lv_font_conv by scripts/build_fonts.sh.
+ * Font Awesome 5 Free glyphs: Copyright Fonticons, Inc. (https://fontawesome.com)
+ * Degree sign and bullet: Copyright 2020 The JetBrains Mono Project Authors
+ * (https://github.com/JetBrains/JetBrainsMono)
+ * Licensed under the SIL Open Font License, Version 1.1: see assets/fonts/OFL-LVGL-builtin.txt and
+ * assets/fonts/OFL-JetBrainsMono.txt
  */
 /*******************************************************************************
  * Size: 10 px
  * Bpp: 4
- * Opts: --no-compress --no-prefilter --bpp 4 --size 10 --font assets/fonts/FontAwesome5-Solid+Brands+Regular.woff -r 0xf00b,0xf00c,0xf00d,0xf013,0xf015,0xf021,0xf043,0xf053,0xf054,0xf06e,0xf070,0xf078,0xf079,0xf093,0xf11c,0xf124,0xf1eb,0xf55a,0xf8a2 --font assets/fonts/JetBrainsMono-Bold.ttf -r 0xB0,0x2022 --format lvgl --lv-include lvgl.h -o src/ui/fonts/font_symbols_10_raw.c
+ * Opts: --no-compress --no-prefilter --bpp 4 --size 10 --font assets/fonts/FontAwesome5-Solid+Brands+Regular.woff -r 0xf00b,0xf00c,0xf00d,0xf013,0xf015,0xf021,0xf043,0xf053,0xf054,0xf06e,0xf070,0xf078,0xf079,0xf093,0xf0e7,0xf11c,0xf124,0xf1eb,0xf55a,0xf8a2 --font assets/fonts/JetBrainsMono-Bold.ttf -r 0xB0,0x2022 --format lvgl --lv-include lvgl.h -o src/ui/fonts/font_symbols_10_raw.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -145,6 +149,14 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     0xff, 0xff, 0xdd, 0xfe, 0xdf, 0xff, 0xff, 0xff,
     0xfc, 0xbe, 0x0, 0x0, 0x0, 0x0, 0x0,
 
+    /* U+F0E7 "" */
+    0x3, 0xaa, 0xa2, 0x0, 0x7, 0xff, 0xf2, 0x0,
+    0x9, 0xff, 0xd0, 0x0, 0xb, 0xff, 0xd8, 0x81,
+    0xe, 0xff, 0xff, 0xe1, 0xe, 0xff, 0xff, 0x60,
+    0x0, 0x5, 0xfd, 0x0, 0x0, 0x9, 0xf4, 0x0,
+    0x0, 0xd, 0xa0, 0x0, 0x0, 0xf, 0x20, 0x0,
+    0x0, 0x2, 0x0, 0x0,
+
     /* U+F11C "" */
     0x24, 0x44, 0x44, 0x44, 0x44, 0x30, 0xff, 0xff,
     0xff, 0xff, 0xff, 0xf3, 0xf4, 0xa0, 0xa0, 0xb0,
@@ -215,11 +227,12 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
     {.bitmap_index = 521, .adv_w = 140, .box_w = 9, .box_h = 6, .ofs_x = 0, .ofs_y = 1},
     {.bitmap_index = 548, .adv_w = 200, .box_w = 13, .box_h = 8, .ofs_x = 0, .ofs_y = 0},
     {.bitmap_index = 600, .adv_w = 160, .box_w = 10, .box_h = 11, .ofs_x = 0, .ofs_y = -2},
-    {.bitmap_index = 655, .adv_w = 180, .box_w = 12, .box_h = 8, .ofs_x = 0, .ofs_y = 0},
-    {.bitmap_index = 703, .adv_w = 160, .box_w = 12, .box_h = 11, .ofs_x = -1, .ofs_y = -2},
-    {.bitmap_index = 769, .adv_w = 200, .box_w = 13, .box_h = 10, .ofs_x = 0, .ofs_y = -1},
-    {.bitmap_index = 834, .adv_w = 200, .box_w = 13, .box_h = 8, .ofs_x = 0, .ofs_y = 0},
-    {.bitmap_index = 886, .adv_w = 161, .box_w = 11, .box_h = 7, .ofs_x = 0, .ofs_y = 0}
+    {.bitmap_index = 655, .adv_w = 100, .box_w = 8, .box_h = 11, .ofs_x = -1, .ofs_y = -2},
+    {.bitmap_index = 699, .adv_w = 180, .box_w = 12, .box_h = 8, .ofs_x = 0, .ofs_y = 0},
+    {.bitmap_index = 747, .adv_w = 160, .box_w = 12, .box_h = 11, .ofs_x = -1, .ofs_y = -2},
+    {.bitmap_index = 813, .adv_w = 200, .box_w = 13, .box_h = 10, .ofs_x = 0, .ofs_y = -1},
+    {.bitmap_index = 878, .adv_w = 200, .box_w = 13, .box_h = 8, .ofs_x = 0, .ofs_y = 0},
+    {.bitmap_index = 930, .adv_w = 161, .box_w = 11, .box_h = 7, .ofs_x = 0, .ofs_y = 0}
 };
 
 /*---------------------
@@ -229,7 +242,7 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
 static const uint16_t unicode_list_0[] = {
     0x0, 0x1f72, 0xef5b, 0xef5c, 0xef5d, 0xef63, 0xef65, 0xef71,
     0xef93, 0xefa3, 0xefa4, 0xefbe, 0xefc0, 0xefc8, 0xefc9, 0xefe3,
-    0xf06c, 0xf074, 0xf13b, 0xf4aa, 0xf7f2
+    0xf037, 0xf06c, 0xf074, 0xf13b, 0xf4aa, 0xf7f2
 };
 
 /*Collect the unicode lists and glyph_id offsets*/
@@ -237,7 +250,7 @@ static const lv_font_fmt_txt_cmap_t cmaps[] =
 {
     {
         .range_start = 176, .range_length = 63475, .glyph_id_start = 1,
-        .unicode_list = unicode_list_0, .glyph_id_ofs_list = NULL, .list_length = 21, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
+        .unicode_list = unicode_list_0, .glyph_id_ofs_list = NULL, .list_length = 22, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
     }
 };
 

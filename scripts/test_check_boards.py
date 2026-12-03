@@ -111,8 +111,22 @@ def test_unknown_fallback_rejected():
 
 
 @case
-def test_led_pins_must_match():
-    has(data(board(), board(id="B", led={"r": 4, "g": 16, "b": 22})), "LED pins differ")
+def test_led_pins_may_differ_when_safe():
+    # The LED starts on the first board's pins and moves after detection (LCDWIKI E32R28T: red on IO22).
+    e = errs(data(board(), board(id="B", led={"r": 22, "g": 16, "b": 17, "active_low": True})))
+    assert not any("LED" in x for x in e), e
+
+
+@case
+def test_early_led_pin_must_be_safe():
+    other = board(id="B", led={"r": 22, "g": 16, "b": 17, "active_low": True})
+    other["chip_outputs"] = list(other.get("chip_outputs", [])) + [4]
+    has(data(board(), other), "early LED pin")
+
+
+@case
+def test_led_active_low_must_match():
+    has(data(board(), board(id="B", led={"r": 4, "g": 16, "b": 17, "active_low": False})), "LED polarity")
 
 
 @case

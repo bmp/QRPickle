@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Flash layout in the docs, generated from partitions.csv (the single source).
 
-Writes the sections between the markers in README.md (partition table, web-flasher offsets) and
+Writes the sections between the markers in docs/INSTALL.md (partition table, web-flasher offsets) and
 docs/RELEASING.md (offsets table). `--check` (also used by scripts/check_flash_docs.py before every
 build and in CI) fails when a generated section is out of date, or when a flash command in the
 docs (`0x... file.bin`) uses an address that differs from the layout.
@@ -33,7 +33,7 @@ INFO = {
 FIXED = [("bootloader", 0x1000, None), ("table", 0x8000, None)]  # set by the ESP32, not in the CSV
 FILE_OF = {"bootloader": "bootloader.bin", "table": "partitions.bin", "otadata": "boot_app0.bin",
            "app0": "firmware.bin", "spiffs": "littlefs.bin"}
-DOCS = ["README.md", "docs/RELEASING.md", "docs/SETUP.md", "docs/DEVELOPMENT.md", "docs/DEBUGGING.md"]
+DOCS = ["docs/INSTALL.md", "docs/RELEASING.md", "docs/SETUP.md", "docs/DEVELOPMENT.md", "docs/DEBUGGING.md"]
 
 
 def layout(root=ROOT):
@@ -73,7 +73,7 @@ def offsets_table(rows):
                      + [f"| `{f}` | `0x{off:X}` |" for f, off in install_files(rows)])
 
 
-SECTIONS = {"README.md": {"partitions": partition_table, "flash offsets": offsets_list},
+SECTIONS = {"docs/INSTALL.md": {"partitions": partition_table, "flash offsets": offsets_list},
             "docs/RELEASING.md": {"flash offsets": offsets_table}}
 
 
