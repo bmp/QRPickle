@@ -108,5 +108,15 @@ namespace sota_cluster {
         return true;
     }
 
+    bool spot_recent(const char* hhmm, int now_min, int max_age_min) {
+        if (!hhmm || strlen(hhmm) < 5 || !isdigit((unsigned char)hhmm[0]) || !isdigit((unsigned char)hhmm[1]) ||
+            hhmm[2] != ':' || !isdigit((unsigned char)hhmm[3]) || !isdigit((unsigned char)hhmm[4]))
+            return false;
+        if (now_min < 0) return true;
+        const int t = ((hhmm[0] - '0') * 10 + (hhmm[1] - '0')) * 60 + (hhmm[3] - '0') * 10 + (hhmm[4] - '0');
+        const int age = ((now_min - t) % 1440 + 1440) % 1440;  // minutes since the spot, 0..1439
+        return age <= max_age_min || age >= 1440 - 15;  // up to 15 min "ahead": clock skew, counts as now
+    }
+
 }  // namespace sota_cluster
 }  // namespace services

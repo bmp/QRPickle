@@ -38,6 +38,20 @@ void tearDown() {}
 
 // Lines below are verbatim from cluster.sota.org.uk (2026-10-06) unless noted.
 
+// sh/dx at login replays the cluster's recent spots (SOTA's advice, 2026-12-03), hours old: only those of
+// the last RECENT_MIN minutes count as on air. Midnight UTC wraps; no time or no clock: kept / not judged.
+void test_spot_recent() {
+    using services::sota_cluster::spot_recent;
+    TEST_ASSERT_TRUE(spot_recent("08:30", 8 * 60 + 40, 120));
+    TEST_ASSERT_TRUE(spot_recent("06:40", 8 * 60 + 40, 120));  // exactly 2 h
+    TEST_ASSERT_FALSE(spot_recent("06:39", 8 * 60 + 40, 120));
+    TEST_ASSERT_TRUE(spot_recent("23:30", 0 * 60 + 20, 120));  // across midnight
+    TEST_ASSERT_FALSE(spot_recent("20:25", 8 * 60 + 40, 120));  // yesterday evening
+    TEST_ASSERT_TRUE(spot_recent("08:45", 8 * 60 + 40, 120));  // a few minutes ahead (clock skew): now
+    TEST_ASSERT_TRUE(spot_recent("20:25", -1, 120));  // clock not set yet: not judged
+    TEST_ASSERT_FALSE(spot_recent("", 8 * 60 + 40, 120));
+}
+
 void test_parses_standard_spot() {
     ParsedSpot s;
     TEST_ASSERT_TRUE(parse_line("DX de K1GC:      14054.0  K1GC         W1/DI-009                      1704Z", s));
@@ -119,6 +133,7 @@ void test_mode_for_freq_band_plan() {
 
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_spot_recent);
     RUN_TEST(test_parses_standard_spot);
     RUN_TEST(test_parses_vhf_fm_spot);
     RUN_TEST(test_parses_spotter_glued_to_frequency);

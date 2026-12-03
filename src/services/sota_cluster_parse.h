@@ -18,6 +18,10 @@ namespace sota_cluster {
     // "DX de K1GC:      14054.0  K1GC         W1/DI-009                      1704Z"
     bool parse_line(const char* line, ParsedSpot& out);
 
+    // Whether a spot's "HH:MM" (UTC) is at most max_age_min old at now_min (minutes since midnight UTC, -1 =
+    // clock not set: true). A time up to 15 minutes ahead counts as now (clock skew); midnight wraps.
+    bool spot_recent(const char* hhmm, int now_min, int max_age_min);
+
     // ASSOC/RR-NNN, e.g. "W0C/SR-046", "G/LD-001"
     bool is_summit_ref(const char* s);
 
