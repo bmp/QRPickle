@@ -7,6 +7,8 @@ namespace hw {
 
         // Initializes the GPIO allocations and launches the background FreeRTOS task
         void init();
+        // After board detection: the detected board's LED pins, when they differ from the early ones.
+        void use_pins(int8_t r, int8_t g, int8_t b);
 
         // Updates the active underlying persistent operational state
         void set_state(LEDState new_state);

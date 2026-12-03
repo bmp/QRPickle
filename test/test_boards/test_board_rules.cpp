@@ -162,6 +162,22 @@ void test_unreadable_never_mismatch() {
     TEST_ASSERT_FALSE(s.warn_mismatch);
 }
 
+// LCDWIKI E32R28T (issue #31): its screen reads like the 2432S028R's, so it has no IDs: never detected (the
+// common one-USB board stays detected), but chosen by hand it is used without a mismatch warning.
+void test_real_list_e32r28t_only_by_hand() {
+    PanelIds ili{0, 0xFFFFFF, 0x009341};
+    Probes p;
+    p.i2c_addr = 0;
+    p.xpt_shared = 0;
+    p.xpt_own = 1;
+    Selection t = select(BOARDS, BOARD_COUNT, BOARD_CONFLICT, ili, p, "auto", false, BOARD_FALLBACK);
+    TEST_ASSERT_EQUAL_STRING("2432S028R", BOARDS[t.board].id);
+    Selection c = select(BOARDS, BOARD_COUNT, BOARD_CONFLICT, ili, p, "E32R28T", false, BOARD_FALLBACK);
+    TEST_ASSERT_EQUAL_STRING("E32R28T", BOARDS[c.board].id);
+    TEST_ASSERT_FALSE(c.warn_mismatch);
+    TEST_ASSERT_TRUE(c.touch_on);
+}
+
 void test_choice_matches() {
     Selection s = sel({0x858552, 0, 0}, "R");
     TEST_ASSERT_EQUAL(1, s.board);
@@ -284,6 +300,7 @@ int main(int, char**) {
     make();
     UNITY_BEGIN();
     RUN_TEST(test_auto_unique_id_detected);
+    RUN_TEST(test_real_list_e32r28t_only_by_hand);
     RUN_TEST(test_auto_rdid4_detects_big_panel);
     RUN_TEST(test_auto_ambiguous_fresh_safe);
     RUN_TEST(test_auto_ambiguous_same_bl_keeps_backlight);

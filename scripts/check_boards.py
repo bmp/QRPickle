@@ -95,13 +95,21 @@ def check(data, root=gen_boards.ROOT):
         errors.append(f"screen SPI pins differ between boards {sorted(spi, key=str)}: detection reads the "
                       "screen ID on them before the board is known (src/hw/board.cpp)")
 
-    # The status LED starts before the board is known (boot faults stay visible): every board must
-    # have it on the same pins, or the LED would drive another board's pins.
-    leds = {(b.get("led", {}).get("r"), b.get("led", {}).get("g"), b.get("led", {}).get("b"),
-             b.get("led", {}).get("active_low", True)) for b in boards}
-    if len(leds) > 1:
-        errors.append(f"LED pins differ between boards {sorted(leds, key=str)}: the LED can't start before "
-                      "detection any more (src/main.cpp)")
+    # The status LED starts before the board is known (boot faults stay visible) on the first board's
+    # pins, then moves to the detected board's (led_rgb::use_pins). Those early pins are driven on every
+    # board: none may be a pin a chip drives, or a screen or touch pin that detection reads.
+    if boards:
+        first = boards[0].get("led", {})
+        early = [first.get(k) for k in ("r", "g", "b") if first.get(k) is not None]
+        for b in boards[1:]:
+            led, bid = b.get("led", {}), b.get("id")
+            if led.get("active_low", True) != first.get("active_low", True):
+                errors.append(f"{bid}: LED polarity differs from the first board's (the early colours would invert)")
+            busy = set(b.get("chip_outputs", []))
+            busy |= {p for r, p in _pins(b) if r.startswith(("screen.", "touch."))}
+            for p in early:
+                if p in busy:
+                    errors.append(f"{bid}: early LED pin {p} is a chip output, screen or touch pin on this board")
     return errors
 
 

@@ -45,7 +45,8 @@ board's screen reacts to a fingernail or the back of a pen (resistive touch), a 
 fingertip (capacitive touch).
 
 - Tap **Correct**, or **Choose another** and pick your board (the CYD restarts).
-- Screen dark or white? On the Set up over USB page, use the **Board** card below the setup form:
+- Screen dark, white or mirrored (text backwards), or touch not working? Some boards can't be told apart
+  from another by their screen ([boards list](BOARDS.md): "chosen by hand"). On the Set up over USB page, use the **Board** card below the setup form:
   **Check which board the CYD detected**, then pick yours under **Change the board to** and click
   **Send the board choice**.
 - You can change it later in the web console: **System Info → Board**.

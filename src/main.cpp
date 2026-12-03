@@ -59,8 +59,9 @@ void setup() {
     config::load();
     config::log_summary();
     Serial.flush();
-    // Before any board pin is driven (the status LED is on the same pins on every board: check_boards.py).
+    // Before any board pin is driven (the LED's early pins are safe on every board: check_boards.py).
     hw::board::select_at_boot();
+    hw::led_rgb::use_pins(hw::board::active().led_r, hw::board::active().led_g, hw::board::active().led_b);
     services::SpaceManager::init();
 
     Serial.println("[Boot Check] Initializing Sensors...");

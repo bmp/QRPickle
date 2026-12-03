@@ -26,6 +26,18 @@
    "selectable": true
   },
   {
+   "id": "E32R28T",
+   "model": "E32R28T",
+   "name": "E32R28T (2.8\", LCDWIKI, ESP32-32E module)",
+   "size": "2.8\"",
+   "recognise": "LCDWIKI 2.8\" board with an ESP32-32E module (printed on its metal cover), one USB-C port, a speaker and a battery connector; E32R28T on the back. Its screen reads like the 2432S028R's, so it is chosen by hand (Set up over USB or the web console).",
+   "status": "mapped",
+   "chip": "ILI9341V",
+   "touch_note": "calibration taken from the 2.8\" CYD; mirrored like the screen if off: calibrate",
+   "photo": "",
+   "selectable": true
+  },
+  {
    "id": "2432S028R-ST7789",
    "model": "ESP32-2432S028R",
    "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB, ST7789 screen)",

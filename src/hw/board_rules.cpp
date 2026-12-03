@@ -85,7 +85,9 @@ namespace hw {
                 bool in_candidates = false;
                 for (size_t i = 0; i < s.n_candidates; i++) in_candidates |= s.candidates[i] == chosen;
                 s.board = chosen;
-                if (readable(ids) && s.n_candidates > 0 && !in_candidates) {
+                // A board with no known screen ID (E32R28T reads like another board) can't be contradicted.
+                const bool has_id = boards[chosen].rddid != NO_ID || boards[chosen].rdid4 != NO_ID;
+                if (has_id && readable(ids) && s.n_candidates > 0 && !in_candidates) {
                     s.decision = anyway ? Decision::ChosenAnyway : Decision::Mismatch;
                     s.warn_mismatch = !anyway;
                     for (size_t i = 0; i < s.n_candidates; i++) s.pins_off |= conflict[s.candidates[i]][chosen];
