@@ -391,7 +391,7 @@ namespace ui {
         snprintf(head, sizeof(head), "%s\n%s", l1, l2);
         lv_label_set_text(lbl_nb_head, head);
 
-        char row[64], age[8];
+        char row[64], age[12];  // the longest age, "4294967295h", fits
         int n = 0;
         auto add = [&](const char* line) {
             if (n >= NB_ROWS) return;

@@ -206,7 +206,8 @@ namespace ui {
                         lv_obj_set_width(lbl, 300);
                         lv_obj_set_style_text_font(lbl, &font_jetbrains_10, 0);
 
-                        char m_buf[96]; snprintf(m_buf, sizeof(m_buf), "%s: %s", msgs[i].from, msgs[i].text);
+                        char m_buf[96];
+                        snprintf(m_buf, sizeof(m_buf), "%.15s: %.63s", msgs[i].from, msgs[i].text);  // from[16], text[64]
                         lv_label_set_text(lbl, m_buf);
                     }
                 }

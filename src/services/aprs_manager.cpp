@@ -407,12 +407,17 @@ namespace services {
         // The login with the watch list's buddy filter runs to about 330 characters: allocated once when the
         // task starts (not on this task's stack; not static: docs/MEMORY.md rules 1, 3).
         constexpr size_t LOGIN_MAX = 160 + aprs_watch::BUDDY_FILTER_MAX;
-        char* login = (char*)malloc(LOGIN_MAX + aprs_watch::BUDDY_FILTER_MAX);
-        while (!login) {  // only possible at boot with the heap exhausted: try again later
+        struct LoginBuffers {
+            char login[LOGIN_MAX];
+            char buddies[aprs_watch::BUDDY_FILTER_MAX];  // watched stations beyond the 50 km range
+        };
+        LoginBuffers* lb = (LoginBuffers*)malloc(sizeof(LoginBuffers));
+        while (!lb) {  // only possible at boot with the heap exhausted: try again later
             vTaskDelay(pdMS_TO_TICKS(10000));
-            login = (char*)malloc(LOGIN_MAX + aprs_watch::BUDDY_FILTER_MAX);
+            lb = (LoginBuffers*)malloc(sizeof(LoginBuffers));
         }
-        char* buddies = login + LOGIN_MAX;  // watched stations beyond the 50 km range
+        char* login = lb->login;
+        char* buddies = lb->buddies;
 
         for (;;) {
             while (running) {
