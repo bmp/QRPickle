@@ -46,8 +46,8 @@ fingertip (capacitive touch).
 
 - Tap **Correct**, or **Choose another** and pick your board (the CYD restarts).
 - Screen dark, white, mirrored (text backwards) or upside down, or touch not working? Some boards can't be
-  told apart from another by their screen ([boards list](BOARDS.md): "chosen by hand"). On the Set up over
-  USB page, use **Check your board** below the setup form (v0.3.4 or newer):
+  told apart from another by their screen ([boards list](BOARDS.md): "chosen by hand"). Use the website's
+  [Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page (v0.3.4 or newer):
   1. **Connect the CYD**: it shows the board in use and what it detected.
   2. **Backlight**: Off, Half, Full; the screen should go dark and come back (by itself after 20 seconds).
   3. **Picture**: **Show test pattern**, then **Orientation 1-4** until you can read TOP with 1 at the top

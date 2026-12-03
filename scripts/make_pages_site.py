@@ -96,6 +96,7 @@ SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web-insta
 REPO_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # The microsite's pages: (fragment in web-installer/pages, output folder, menu label).
 PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install"), ("setup.html", "setup", "Set up over USB"),
+         ("check.html", "check", "Check your board"),
          ("manual.html", "manual", "Manual"),
          ("space.html", "space", "Space feed")]
 # Files next to the pages (web-installer/), copied as they are; pages load them as "../<name>".
