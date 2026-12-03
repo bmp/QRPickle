@@ -15,7 +15,9 @@ namespace config {
 
     // One table drives NVS load and save (review 1.9). NVS keys are unchanged so existing
     // devices keep their settings. Add a field here once instead of in two lists.
-    enum class Kind : uint8_t { STR, U8, I8, U16, BOOL, F32 };
+    // clang-format off
+    enum class Kind : uint8_t { STR, U8, I8, I16, U16, BOOL, F32 };
+    // clang-format on
     struct Field { const char* key; Kind kind; size_t offset; size_t size; };
     #define FIELD(key, kind, member) { key, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
     #define FIELD_STR_AT(key, member, idx) { key, Kind::STR, offsetof(Config, member) + (idx) * sizeof(Config::member[0]), sizeof(Config::member[0]) }
@@ -40,6 +42,8 @@ namespace config {
         FIELD("lat",        F32,  lat),
         FIELD("lon",        F32,  lon),
         FIELD("ll_set",     BOOL, latlon_set),
+        FIELD("alt_m",      I16,  altitude_m),
+        FIELD("alt_set",    BOOL, altitude_set),
         FIELD("band_grp",   U8,   band_groups),
         FIELD("cyc_en",     BOOL, cycle_enabled),
         FIELD("cyc_scr",    U16,  cycle_screens),
@@ -81,6 +85,7 @@ namespace config {
             case Kind::STR:  p.getString(f.key, static_cast<char*>(dst), f.size); static_cast<char*>(dst)[f.size - 1] = '\0'; break;
             case Kind::U8:   *static_cast<uint8_t*>(dst)  = p.getUChar(f.key, *static_cast<uint8_t*>(dst)); break;
             case Kind::I8:   *static_cast<int8_t*>(dst)   = p.getChar(f.key, *static_cast<int8_t*>(dst)); break;
+            case Kind::I16:  *static_cast<int16_t*>(dst) = p.getShort(f.key, *static_cast<int16_t*>(dst)); break;
             case Kind::U16:  *static_cast<uint16_t*>(dst) = (uint16_t)p.getUInt(f.key, *static_cast<uint16_t*>(dst)); break;
             case Kind::BOOL: *static_cast<bool*>(dst)     = p.getBool(f.key, *static_cast<bool*>(dst)); break;
             case Kind::F32:  *static_cast<float*>(dst)    = p.getFloat(f.key, *static_cast<float*>(dst)); break;
@@ -93,6 +98,7 @@ namespace config {
             case Kind::STR:  p.putString(f.key, static_cast<const char*>(src)); break;
             case Kind::U8:   p.putUChar(f.key, *static_cast<const uint8_t*>(src)); break;
             case Kind::I8:   p.putChar(f.key, *static_cast<const int8_t*>(src)); break;
+            case Kind::I16:  p.putShort(f.key, *static_cast<const int16_t*>(src)); break;
             case Kind::U16:  p.putUInt(f.key, *static_cast<const uint16_t*>(src)); break;
             case Kind::BOOL: p.putBool(f.key, *static_cast<const bool*>(src)); break;
             case Kind::F32:  p.putFloat(f.key, *static_cast<const float*>(src)); break;
@@ -131,6 +137,8 @@ namespace config {
         cfg.lat = DEFAULT_LAT;
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;
+        cfg.altitude_m = 0;
+        cfg.altitude_set = false;
         cfg.band_groups = BAND_GROUPS_ALL;
         cfg.cycle_enabled = false;
         cfg.cycle_screens = CYCLE_SCREENS_DEFAULT;

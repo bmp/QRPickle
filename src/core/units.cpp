@@ -53,6 +53,11 @@ namespace units {
 
     float temp_in(uint8_t unit, float c) { return unit == TEMP_F ? c * 9.0f / 5.0f + 32.0f : c; }
     float pres_in(uint8_t unit, float hpa) { return unit == PRES_INHG ? hpa * 0.029530f : hpa; }
+
+    float sea_level_hpa(float station_hpa, float alt_m, float temp_c) {
+        const float lapse = 0.0065f * alt_m;  // K over the height
+        return station_hpa * powf(1.0f - lapse / (temp_c + lapse + 273.15f), -5.257f);
+    }
     float wind_in(uint8_t unit, float mps) {
         switch (unit) {
             case WIND_KMH: return mps * 3.6f;

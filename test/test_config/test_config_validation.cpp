@@ -510,6 +510,46 @@ void test_board_setting_unknown_becomes_auto() {
     TEST_ASSERT_EQUAL_STRING("auto", c.board);
 }
 
+// Station altitude (v0.3.5): whole metres, entered or not; out-of-range values keep the previous one.
+void test_altitude_validation() {
+    Config prev = base(), c = base();
+    prev.altitude_m = 920;
+    prev.altitude_set = true;
+    c.altitude_m = 9500;
+    c.altitude_set = true;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(920, c.altitude_m);
+    c.altitude_m = -501;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(920, c.altitude_m);
+    c.altitude_m = -430;  // the Dead Sea shore
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(-430, c.altitude_m);
+    c.altitude_m = 8848;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(8848, c.altitude_m);
+}
+
+void test_altitude_json() {
+    Config c = base();
+    c.altitude_m = -12;
+    c.altitude_set = true;
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_EQUAL_INT(-12, doc["alt_m"].as<int>());
+    TEST_ASSERT_TRUE(doc["alt_set"].as<bool>());
+    Config d = base();
+    from_json(d, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_INT16(-12, d.altitude_m);
+    TEST_ASSERT_TRUE(d.altitude_set);
+    JsonDocument in;
+    in["alt_m"] = 40000;  // clamped to int16 by the table, then sanitize() rejects it
+    in["alt_set"] = false;
+    from_json(d, in.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_INT16(32767, d.altitude_m);
+    TEST_ASSERT_FALSE(d.altitude_set);
+}
+
 void test_board_setting_not_in_json() {
     Config c = base();
     strcpy(c.board, "3248S035R!");
@@ -650,6 +690,8 @@ int main(int, char**) {
     RUN_TEST(test_aprs_login_key);
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
+    RUN_TEST(test_altitude_validation);
+    RUN_TEST(test_altitude_json);
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
     RUN_TEST(test_dead_dx_fallback_replaced);

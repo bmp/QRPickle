@@ -36,7 +36,7 @@ CONFIG = {
     "aprs_macros": ["QRT. Packing up gear.", "CQ POTA, spotting active now.", "All OK, monitoring frequency.",
                     "Changing bands shortly.", "Testing APRS-IS link."],
     "hamalert_pass": "", "hamalert_pass_set": True, "hamalert_pass_tail": "xy",
-    "latlon_set": True, "band_groups": 31, "solar_url": "",
+    "latlon_set": True, "alt_m": 920, "alt_set": True, "band_groups": 31, "solar_url": "",
     "cycle_en": True, "cycle_screens": 0x4B, "cycle_s": 15, "cycle_order": "2,0,1,3,4,5,6",
     "space_url": "", "sat_categories": 15, "sat_min_el": 10, "pass_alert_en": True, "pass_alert_min": 30,
 }

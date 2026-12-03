@@ -27,6 +27,12 @@ function renderCycle(order, mask) {
     }).join("");
 }
 
+// Station altitude: an empty field means "not entered" (the CYD then estimates it); the device range-checks it.
+function altitudeValue() {
+    const v = String(getElementValue("cfg-alt") ?? "").trim();
+    return v === "" ? { alt_set: false } : { alt_set: true, alt_m: Math.round(Number(v)) };
+}
+
 function cycleOrderValue() {
     const ol = document.getElementById("cyc-order");
     return ol ? [...ol.children].map(li => li.dataset.id).join(",") : "";
@@ -187,6 +193,7 @@ function fillForm(data) {
     setElementValue("dx_port_s", data.dx_port_s ?? 7300);
     setElementValue("solar_url", data.solar_url || "");
     setElementValue("cfg-latlon-set", !!data.latlon_set, true);
+    setElementValue("cfg-alt", data.alt_set ? data.alt_m : "");
     const groups = data.band_groups ?? 31;
     for (let i = 0; i < 5; i++) setElementValue(`bg-bit${i}`, (groups & (1 << i)) !== 0, true);
     const satCats = data.sat_categories ?? 15;
@@ -266,6 +273,7 @@ function collectForm() {
         dx_port_s: parseInt(getElementValue("dx_port_s")),
         solar_url: getElementValue("solar_url").trim(),
         latlon_set: getElementValue("cfg-latlon-set", true),
+        ...altitudeValue(),
         band_groups: bandGroups || 31,  // the device also refuses "none"
         sat_categories: [0, 1, 2, 3, 4].reduce((m, i) => m | (getElementValue(`sat-bit${i}`, true) ? 1 << i : 0), 0) || 15,
         sat_min_el: parseInt(getElementValue("sat-min-el")) || 0,

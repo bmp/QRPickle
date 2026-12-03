@@ -7,7 +7,9 @@
 namespace config {
 
     namespace {
-        enum class Kind : uint8_t { STR, SECRET, U8, I8, U16, BOOL, F32, TZ_HOURS, MACROS };
+        // clang-format off
+        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, BOOL, F32, TZ_HOURS, MACROS };
+        // clang-format on
         struct Field { const char* key; const char* set_key; Kind kind; size_t offset; size_t size; };
         #define FIELD(key, kind, member)   { key, nullptr, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
         #define SECRET(key, member)    { key, key "_set", Kind::SECRET, offsetof(Config, member), sizeof(Config::member) }
@@ -23,6 +25,8 @@ namespace config {
             FIELD("lat",          F32,      lat),
             FIELD("lon",          F32,      lon),
             FIELD("latlon_set",   BOOL,     latlon_set),
+            FIELD("alt_m",        I16,      altitude_m),
+            FIELD("alt_set",      BOOL,     altitude_set),
             FIELD("band_groups",  U8,       band_groups),
             FIELD("cycle_en",     BOOL,     cycle_enabled),
             FIELD("cycle_screens", U16,     cycle_screens),
@@ -101,6 +105,7 @@ namespace config {
                     break;
                 case Kind::U8:   out[f.key] = *static_cast<const uint8_t*>(src); break;
                 case Kind::I8:   out[f.key] = *static_cast<const int8_t*>(src); break;
+                case Kind::I16:      out[f.key] = *static_cast<const int16_t*>(src); break;
                 case Kind::U16:  out[f.key] = *static_cast<const uint16_t*>(src); break;
                 case Kind::BOOL: out[f.key] = *static_cast<const bool*>(src); break;
                 case Kind::F32:  out[f.key] = *static_cast<const float*>(src); break;
@@ -134,6 +139,9 @@ namespace config {
                 }
                 case Kind::U8:   if (v.is<long>()) *static_cast<uint8_t*>(dst)  = (uint8_t)clamp_int(v, 0, 255); break;
                 case Kind::I8:   if (v.is<long>()) *static_cast<int8_t*>(dst)   = (int8_t)clamp_int(v, -128, 127); break;
+                case Kind::I16:
+                    if (v.is<long>()) *static_cast<int16_t*>(dst) = (int16_t)clamp_int(v, -32768, 32767);
+                    break;
                 case Kind::U16:  if (v.is<long>()) *static_cast<uint16_t*>(dst) = (uint16_t)clamp_int(v, 0, 65535); break;
                 case Kind::BOOL: if (v.is<bool>()) *static_cast<bool*>(dst) = v.as<bool>(); break;
                 case Kind::F32:  if (v.is<float>()) *static_cast<float*>(dst) = v.as<float>(); break;

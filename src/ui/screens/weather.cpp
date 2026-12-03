@@ -405,7 +405,12 @@ namespace ui {
             s.has_temp = s.has_hum = true;
             s.temp_c = sensor_get_temp();
             s.humidity = (int)lroundf(sensor_get_humidity());
-            // Sea-level pressure needs the station's altitude: shown once the owner picks its source.
+            // Sea-level pressure from the station's altitude (Altitude setting), like the APRS and online reports.
+            float alt_m;
+            if (services::weather_manager::station_altitude_m(alt_m)) {
+                s.press_hpa = units::sea_level_hpa(sensor_get_pressure(), alt_m, s.temp_c);
+                s.has_press = !isnan(s.press_hpa) && s.press_hpa > 100.0f;
+            }
             services::wx_nearby_row("Sensor", s, "now", -1, c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
             add(row);
         }
@@ -586,11 +591,16 @@ namespace ui {
             lv_label_set_text(lbl_loc_dew, buf);
         }
 
-        if (lbl_loc_alt && p > 100.0f) {
-            float alt_m = 44330.0f * (1.0f - powf((p / 1013.25f), 0.1903f));
-            float alt_ft = alt_m * 3.28084f;
-            snprintf(buf, sizeof(buf), "EST. ALTITUDE: %.0f m / %.0f ft", alt_m, alt_ft);
-            lv_label_set_text(lbl_loc_alt, buf);
+        if (lbl_loc_alt) {
+            float alt_m;
+            if (services::weather_manager::station_altitude_m(alt_m)) {  // the Altitude setting
+                snprintf(buf, sizeof(buf), "ALTITUDE: %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
+                lv_label_set_text(lbl_loc_alt, buf);
+            } else if (p > 100.0f) {  // estimated from the pressure against the standard 1013.25 hPa
+                alt_m = 44330.0f * (1.0f - powf((p / 1013.25f), 0.1903f));
+                snprintf(buf, sizeof(buf), "EST. ALTITUDE: %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
+                lv_label_set_text(lbl_loc_alt, buf);
+            }
         }
 
         // 2. Tab 2: Live Regional

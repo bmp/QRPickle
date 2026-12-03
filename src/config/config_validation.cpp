@@ -247,6 +247,7 @@ namespace config {
         if (c.aprs_ssid < 0 || c.aprs_ssid > 15) c.aprs_ssid = prev.aprs_ssid;
         if (!(c.lat >= -90.0f && c.lat <= 90.0f)) c.lat = prev.lat;  // also rejects NaN
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
+        if (c.altitude_m < ALTITUDE_MIN_M || c.altitude_m > ALTITUDE_MAX_M) c.altitude_m = prev.altitude_m;
         c.band_groups &= BAND_GROUPS_ALL;
         if (!c.band_groups) c.band_groups = prev.band_groups ? prev.band_groups : BAND_GROUPS_ALL;  // at least one
         c.cycle_screens &= cycle_list::ALL_BITS;

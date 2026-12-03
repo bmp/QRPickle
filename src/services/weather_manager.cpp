@@ -175,5 +175,12 @@ namespace services {
         void force_refresh() { last_fetch_ms = 0; initial_fetch_done = false; }
         const CurrentWeather& get_current() { return current_wx; }
         const ForecastWeather& get_forecast() { return forecast_wx; }
+
+        bool station_altitude_m(float& out) {
+            const auto& c = config::get();
+            if (!c.altitude_set) return false;
+            out = c.altitude_m;
+            return true;
+        }
     }
 }

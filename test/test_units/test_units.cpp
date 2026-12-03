@@ -120,6 +120,16 @@ void test_small_buffer_is_terminated() {
     TEST_ASSERT_EQUAL_size_t(0, fmt_temp(nullptr, 0, 0, 1.0f, 1));
 }
 
+// Sea-level pressure from the sensor's station pressure, the station altitude and the temperature
+// (the barometric formula WMO stations use; reference values from the same formula).
+void test_sea_level_pressure() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1000.0f, sea_level_hpa(1000.0f, 0.0f, 15.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1012.49f, sea_level_hpa(912.6f, 900.0f, 20.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1014.86f, sea_level_hpa(1065.5f, -430.0f, 30.0f));
+    TEST_ASSERT_TRUE(isnan(sea_level_hpa(NAN, 900.0f, 20.0f)));
+    TEST_ASSERT_TRUE(isnan(sea_level_hpa(912.6f, 900.0f, NAN)));
+}
+
 void test_utc_to_local() {
     struct tm t;
     const uint32_t new_year = 1767225600;  // 2026-01-01 00:00 UTC
@@ -267,5 +277,6 @@ int main(int, char**) {
     RUN_TEST(test_clock_12h);
     RUN_TEST(test_small_buffer_is_terminated);
     RUN_TEST(test_utc_to_local);
+    RUN_TEST(test_sea_level_pressure);
     return UNITY_END();
 }

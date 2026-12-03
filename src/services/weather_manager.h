@@ -40,5 +40,7 @@ namespace services {
         void force_refresh();
         const CurrentWeather& get_current();
         const ForecastWeather& get_forecast();
+        // The station's altitude in metres: the Altitude setting when entered; false when unknown.
+        bool station_altitude_m(float& out);
     }
 }

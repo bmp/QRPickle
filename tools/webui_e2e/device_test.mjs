@@ -137,6 +137,28 @@ try {
     check(await js(`getElementValue("cfg-metric", true) && document.getElementById("units-custom").classList.contains("hidden")`),
           "units: after reload the Metric box is ticked");
 
+    // ---- 1c. Station altitude (v0.3.5): empty = not entered; out of range keeps the last value ----------
+    await js(`setElementValue("cfg-alt", "-430"); saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "altitude: -430 m saved");
+    await sleep(1500);
+    let alt = await apiJson("/api/config");
+    check(alt.alt_set === true && alt.alt_m === -430, "altitude: device holds -430 m, entered");
+    await open();
+    check(await js(`getElementValue("cfg-alt")`) === "-430", "altitude: shown after reload");
+    await js(`setElementValue("cfg-alt", "12000"); saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "altitude: 12000 m sent");
+    await sleep(1500);
+    alt = await apiJson("/api/config");
+    check(alt.alt_m === -430, "altitude: out of range refused by the device (keeps -430)");
+    await open();
+    await js(`setElementValue("cfg-alt", ""); saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "altitude: cleared");
+    await sleep(1500);
+    alt = await apiJson("/api/config");
+    check(alt.alt_set === false, "altitude: empty field = not entered");
+    await open();
+    check(await js(`getElementValue("cfg-alt")`) === "", "altitude: empty after reload");
+
     // ---- 2. Profiles ----------------------------------------------------------------------
     await open();
     await js(`document.getElementById("new-profile-name").value = ${JSON.stringify(TEST_PROFILE)}; saveProfile()`);

@@ -26,6 +26,9 @@ namespace units {
     float dist_in(uint8_t unit, float km);
     float temp_in(uint8_t unit, float celsius);
     float pres_in(uint8_t unit, float hpa);
+    // Sea-level pressure (hPa) from station pressure, station altitude (m) and air temperature (C): the
+    // barometric formula with the standard lapse rate. NAN in, NAN out.
+    float sea_level_hpa(float station_hpa, float alt_m, float temp_c);
     float wind_in(uint8_t unit, float mps);
 
     const char* temp_unit(uint8_t unit);  // "°C" / "°F"

@@ -95,6 +95,7 @@ In the web console's **Basic Settings** tab:
 | Operator Callsign | your callsign (replaces `N0CALL`) |
 | Grid Square | your 4- or 6-character locator |
 | Station Latitude / Longitude | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; tick "Use latitude/longitude for band conditions" |
+| Station Altitude (m) | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
 | UTC Offset (Hours) | your time zone, e.g. `5.5` for India (half-hour steps; no automatic daylight saving: change it twice a year where clocks change) |
 | Local Clock | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
 | Metric units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |

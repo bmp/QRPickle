@@ -54,6 +54,11 @@
                     <p class="hint">Unticked: the centre of the grid square is used. Typing a latitude or longitude ticks this. <span id="latlon-grid-warn" style="color: var(--warn, #e0a030);"></span></p>
                 </div>
                 <div class="form-group">
+                    <label>Station Altitude (m)</label>
+                    <input type="number" id="cfg-alt" step="1" min="-500" max="9000" placeholder="not set">
+                    <p class="hint">For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitude. Empty: estimated from the pressure.</p>
+                </div>
+                <div class="form-group">
                     <label>UTC Offset (Hours)</label>
                     <input type="number" id="cfg-offset" step="0.5" min="-12" max="14">
                 </div>
