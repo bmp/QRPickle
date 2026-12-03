@@ -10,6 +10,7 @@ using namespace hw::rules;
 
 void run_touch_cal_tests();  // test_touch_cal.cpp
 void run_inventory_tests();  // test_inventory.cpp
+void run_boot_hold_tests();  // test_boot_hold.cpp
 
 void setUp() {}
 void tearDown() {}
@@ -324,5 +325,6 @@ int main(int, char**) {
     RUN_TEST(test_qr_url_exact_and_short);
     run_touch_cal_tests();
     run_inventory_tests();
+    run_boot_hold_tests();
     return UNITY_END();
 }

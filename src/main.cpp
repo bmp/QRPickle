@@ -10,6 +10,7 @@
 #include "hw/touch.h"
 #include "hw/sensor.h"
 #include "hw/led_rgb.h"
+#include "ui/factory_reset.h"
 #include "config/config.h"
 #include "core/timekeeper.h"
 #include "core/lvgl_fs.h"
@@ -95,6 +96,7 @@ void setup() {
 
     fonts_init();
     ui::ui_init();
+    ui::factory_reset::init();  // BOOT held: countdown, then settings erased (ui/factory_reset.h)
     heap_step("ui");
     web_server_init();
     heap_step("web");
@@ -126,6 +128,7 @@ void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 5); services::display_manager::update();
     crashlog::mark(crashlog::SLOT_LOOP, 6); services::weather_manager::update();
     services::storm_alert::update();  // thunderstorm: status-bar icon, LED (owner 2026-12-03)
+    ui::factory_reset::update();  // BOOT held: factory reset countdown
     crashlog::mark(crashlog::SLOT_LOOP, 8);
     services::net_lock_watch();  // a download that never returns: warn, then restart (lock_watch.h)
     services::PropagationManager::update();

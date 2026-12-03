@@ -147,6 +147,7 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
 | No weather | check the key; new OpenWeather keys can take a couple of hours to work |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |
+| Start again from scratch (forgotten settings, giving the CYD away) | **factory reset:** hold the **BOOT** button for 6 seconds. After 1 second the screen counts down from 5 ("Release BOOT to cancel"); then the settings, saved profiles (with their WiFi passwords and keys) and uploaded logos are erased and the CYD restarts as new. Firmware and web console stay. Download a backup first if you may want it back (Profiles) |
 | Lost everything after a full install | restore your backup (Profiles), then enter the passwords and keys again (Profiles → Restore from Backup) |
 
 More: [LED colours](LEDColours.md), [Hardware and Wiring](HARDWARE.md), and the full

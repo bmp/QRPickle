@@ -103,6 +103,10 @@ home_name = "Private and open"
 home = "passes and band ratings are worked out on the device, your location stays there; MIT-licensed, [source on GitHub](https://github.com/bmp/QRPickle)."
 
 [[group.item]]
+name = "Factory reset"
+text = "hold the BOOT button: a 5-second countdown on screen (release to cancel), then settings, profiles and logos are erased."
+
+[[group.item]]
 name = "Splash logos"
 text = "your own logos left and right of the title on the start screen (uploaded in the web console, scaled into 60 x 60; kept across updates and in backups; \"Preview on the device\" shows the start screen for 10 seconds without a restart)."
 home_name = "Your own logos"

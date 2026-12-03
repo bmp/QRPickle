@@ -36,6 +36,7 @@
 #include <esp_arduino_version.h>
 #include "../core/logo_file.h"
 #include "../core/cycle_list.h"
+#include "../ui/factory_reset.h"
 #include "../core/mem_math.h"
 #include <esp_heap_caps.h>
 
@@ -60,6 +61,7 @@ static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate
 static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
 #ifdef QRP_SCREEN_TOOLS
 static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
+static std::atomic<int> reset_countdown{-1};  // POST /api/debug/factory_reset -> main loop (dialog only)
 #endif
 
 // Digest auth on every route, user "admin" (review 1.2).
@@ -546,6 +548,14 @@ void web_server_init() {
                                                      : 0;
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
+    // The factory reset countdown dialog for screenshots (left=1..5); nothing is erased.
+    server.on("/api/debug/factory_reset", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int left = request->hasParam("left") ? request->getParam("left")->value().toInt() : 4;
+        reset_countdown = left < 1 ? 1 : left > 5 ? 5
+                                                  : left;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     // Touch calibration screen (step=cross|check) and Settings scrolled to the Touch row.
     server.on("/api/debug/touch_cal", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -836,6 +846,8 @@ void web_server_update() {
 #ifdef QRP_SCREEN_TOOLS
     const int force = storm_force.exchange(-1);
     if (force >= 0) services::storm_alert::debug_force(force);
+    const int left = reset_countdown.exchange(-1);
+    if (left > 0) ui::factory_reset::debug_show(left);
 #endif
     if (pending_touch_reset.exchange(false)) {
         config::mutable_get().touch_cal[0] = '\0';
