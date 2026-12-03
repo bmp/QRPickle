@@ -63,7 +63,8 @@ static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -
 #ifdef QRP_SCREEN_TOOLS
 static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
 static std::atomic<int> reset_countdown{-1};
-static std::atomic<int> check_pattern{-2};  // POST /api/debug/pattern -> main loop (board check pattern)  // POST /api/debug/factory_reset -> main loop (dialog only)
+static std::atomic<int> check_pattern{-2};  // POST /api/debug/pattern -> main loop (board check pattern)
+static std::atomic<int> check_colours{-2};  // POST /api/debug/colours -> main loop (board check squares)  // POST /api/debug/factory_reset -> main loop (dialog only)
 #endif
 
 // Digest auth on every route, user "admin" (review 1.2).
@@ -558,6 +559,14 @@ void web_server_init() {
                                             : n;
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
+    // The board check's colour squares for screenshots (n=0..3, -1 closes them); nothing is saved.
+    server.on("/api/debug/colours", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : 0;
+        check_colours = n < -1 ? -1 : n > 3 ? 3
+                                            : n;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     // The factory reset countdown dialog for screenshots (left=1..5); nothing is erased.
     server.on("/api/debug/factory_reset", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -860,6 +869,8 @@ void web_server_update() {
     if (left > 0) ui::factory_reset::debug_show(left);
     const int pat = check_pattern.exchange(-2);
     if (pat > -2) ui::board_check::pattern(pat);
+    const int col = check_colours.exchange(-2);
+    if (col > -2) ui::board_check::colours(col);
 #endif
     if (pending_touch_reset.exchange(false)) {
         config::mutable_get().touch_cal[0] = '\0';

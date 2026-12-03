@@ -14,7 +14,7 @@ OUT = os.path.join(ROOT, "docs", "pics", "qrpickle-tour.gif")
 ORDER = ["dashboard", "menu", "band-conditions", "band-solar", "band-vhf", "satellites", "satellites-pass",
          "dx-cluster", "pota", "sota", "aprs-radar", "aprs-traffic", "hamalert", "weather-local",
          "weather-online", "forecast", "weather-nearby", "cloud-ota", "settings", "touch-cal-check",
-         "factory-reset"]
+         "factory-reset", "board-check-pattern", "board-check-colours"]
 
 
 def main():

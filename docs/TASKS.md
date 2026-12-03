@@ -151,14 +151,15 @@ The website and GitHub's report form update when this merges to `main`; the CYD'
 - [ ] **Release:** CHANGELOG section, `FW_VERSION`, `docs/features.toml` and `docs/SETUP.md` for the new features, screenshots of the changed report form and the new or changed screens, screen tour (`docs/RELEASING.md` step 1b); flash stays under 95 % (1,645,152 of 1,835,008 B on 2026-12-02).
 
 ## v0.3.4 (owner 2026-12-03): board check, released on its own
+- [ ] After the release: the #31 reply (owner 2026-12-04: after v0.3.4; the reporter's board may be a USB-C-only Sunton 2432S028R or the LCDWIKI E32R28T: ask for the number on the back, point to Check board).
 Owner 2026-12-03: the next small release, before anything else (v0.3.3 is out; the plan below moved one number).
-- [ ] **Check your board** card on the Set up over USB page (mockup approved 2026-12-03; replaces the Board card):
+- [x] (2026-12-04: its own website page "Check board"; colours and LED checks added after comparing with LCD Wizard's CYD diagnostic; tested by the owner on the CYD) **Check your board** card on the Set up over USB page (mockup approved 2026-12-03; replaces the Board card):
   connect, board in use / detected / choose another; 1 backlight Off / Half / Full; 2 test pattern (TOP, arrow,
   corners 1-4) and the eight orientations tried live, "Looks right" saves an orientation setting per board (NVS,
   like the touch calibration); 3 touch test: live raw readout and a dot, "follows / wrong side -> Calibrate /
   nothing"; when a check fails, the boards that could match (pins safe by the pin-conflict table) with "Try this
   board"; report with the answers, orientation and calibration filled in. No pins typed in by hand.
-- [ ] Firmware: Set up over USB commands (backlight level, pattern + orientation, touch readout, save
+- [x] Firmware: Set up over USB commands (backlight level, pattern + orientation, touch readout, save
   orientation), the orientation setting applied at start-up, the board report's orientation. Host tests for the
   protocol and orientation; browser tests for the card; the owner's hands-on test plan.
 
