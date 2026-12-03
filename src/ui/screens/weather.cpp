@@ -318,27 +318,65 @@ namespace ui {
         else snprintf(out, len, "%uh", (unsigned)(age_s / 3600));
     }
 
+    // Laid out like the list screens (DX, POTA, APRS; owner 2026-12-03, approved mockup): a header bar with
+    // the column titles, rows in alternating colours, a footer bar.
+    static constexpr int NB_ROWS = 6;  // sensor, online, 4 APRS stations
+    static lv_obj_t* nb_row[NB_ROWS] = {};
+    static lv_obj_t* nb_row_lbl[NB_ROWS] = {};
+
+    static lv_obj_t* nb_bar(lv_obj_t* parent, int h, lv_border_side_t side) {
+        lv_obj_t* o = lv_obj_create(parent);
+        lv_obj_set_size(o, SCREEN_W, h);
+        lv_obj_set_style_bg_color(o, theme_color(COLOR_BG_PANEL), 0);
+        lv_obj_set_style_border_side(o, side, 0);
+        lv_obj_set_style_border_color(o, theme_color(COLOR_BORDER), 0);
+        lv_obj_set_style_border_width(o, 1, 0);
+        lv_obj_set_style_radius(o, 0, 0);
+        lv_obj_set_style_pad_all(o, 0, 0);
+        lv_obj_set_scrollable(o, false);
+        return o;
+    }
+
     static void build_tab_nearby(lv_obj_t* tab) {
-        lv_obj_set_style_pad_all(tab, 4, 0);
+        lv_obj_set_style_pad_all(tab, 0, 0);
         lv_obj_set_scrollable(tab, false);
-        lbl_nb_head = lv_label_create(tab);
+        lv_obj_t* head = nb_bar(tab, 30, LV_BORDER_SIDE_BOTTOM);
+        lv_obj_align(head, LV_ALIGN_TOP_MID, 0, 0);
+        lbl_nb_head = lv_label_create(head);
         lv_obj_set_style_text_font(lbl_nb_head, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_nb_head, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(lbl_nb_head, LV_ALIGN_TOP_LEFT, 2, 2);
+        lv_obj_align(lbl_nb_head, LV_ALIGN_LEFT_MID, 6, 0);
         lv_label_set_text(lbl_nb_head, "");
-        lbl_nb_rows = lv_label_create(tab);
-        lv_obj_set_style_text_font(lbl_nb_rows, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_nb_rows, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_set_style_text_line_space(lbl_nb_rows, 4, 0);
-        lv_obj_align(lbl_nb_rows, LV_ALIGN_TOP_LEFT, 2, 32);
-        lv_label_set_text(lbl_nb_rows, "");
-        lbl_nb_note = lv_label_create(tab);  // footer: ends before the corner (corner.h)
+
+        for (int i = 0; i < NB_ROWS; i++) {
+            lv_obj_t* r = lv_obj_create(tab);
+            lv_obj_set_size(r, SCREEN_W, 21);
+            lv_obj_set_pos(r, 0, 31 + i * 22);
+            lv_obj_set_style_bg_color(r, theme_color(i % 2 == 0 ? COLOR_BG_PANEL : COLOR_BG_APP), 0);
+            lv_obj_set_style_border_width(r, 0, 0);
+            lv_obj_set_style_radius(r, 0, 0);
+            lv_obj_set_style_pad_all(r, 0, 0);
+            lv_obj_set_scrollable(r, false);
+            lv_obj_set_hidden(r, true);
+            nb_row[i] = r;
+            nb_row_lbl[i] = lv_label_create(r);
+            lv_obj_set_style_text_font(nb_row_lbl[i], &font_jetbrains_10, 0);
+            lv_obj_set_style_text_color(nb_row_lbl[i], theme_color(COLOR_TEXT_MAIN), 0);
+            lv_obj_set_width(nb_row_lbl[i], SCREEN_W - 6);
+            lv_label_set_long_mode(nb_row_lbl[i], LV_LABEL_LONG_CLIP);
+            lv_obj_align(nb_row_lbl[i], LV_ALIGN_LEFT_MID, 6, 0);
+        }
+
+        lv_obj_t* foot = nb_bar(tab, 24, LV_BORDER_SIDE_TOP);
+        lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lbl_nb_note = lv_label_create(foot);  // ends before the corner (corner.h)
         lv_obj_set_style_text_font(lbl_nb_note, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_nb_note, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_set_width(lbl_nb_note, CONTENT_RIGHT - 8);
+        lv_obj_set_size(lbl_nb_note, CONTENT_RIGHT - 8, 12);
         lv_label_set_long_mode(lbl_nb_note, LV_LABEL_LONG_DOT);
-        lv_obj_align(lbl_nb_note, LV_ALIGN_BOTTOM_LEFT, 2, -2);
+        lv_obj_align(lbl_nb_note, LV_ALIGN_LEFT_MID, 8, 0);
         lv_label_set_text(lbl_nb_note, "Pressure at sea level");
+        lbl_nb_rows = nb_row_lbl[0];  // "built" marker for update_nearby()
     }
 
     // The table: the sensor, the online weather, then the nearest APRS weather stations.
@@ -351,9 +389,14 @@ namespace ui {
         snprintf(head, sizeof(head), "%s\n%s", l1, l2);
         lv_label_set_text(lbl_nb_head, head);
 
-        char rows[420] = "", row[64], age[8];
-        size_t n = 0;
-        auto add = [&](const char* line) { n += (size_t)snprintf(rows + n, n < sizeof(rows) ? sizeof(rows) - n : 0, "%s%s", n ? "\n" : "", line); };
+        char row[64], age[8];
+        int n = 0;
+        auto add = [&](const char* line) {
+            if (n >= NB_ROWS) return;
+            lv_label_set_text(nb_row_lbl[n], line);
+            lv_obj_set_hidden(nb_row[n], false);
+            n++;
+        };
 
         if (sensor_is_online()) {  // no row without a sensor (hw/inventory)
             services::aprs::Weather s{};
@@ -395,7 +438,7 @@ namespace ui {
                 add(row);
             }
         }
-        lv_label_set_text(lbl_nb_rows, rows);
+        for (int i = n; i < NB_ROWS; i++) lv_obj_set_hidden(nb_row[i], true);
     }
 
     void weather_open_tab(int tab) { open_tab = tab; }
@@ -419,6 +462,7 @@ namespace ui {
             fc_12h_applied = -1;
         } else {
             lbl_nb_head = lbl_nb_rows = lbl_nb_note = nullptr;
+            for (int r = 0; r < NB_ROWS; r++) nb_row[r] = nb_row_lbl[r] = nullptr;
         }
     }
 
