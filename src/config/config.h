@@ -158,7 +158,7 @@ namespace config {
     }
 
     // What the weather request is built from (service, key, the station's position): when it changes, the
-    // weather is fetched again at once.
+    // weather manager drops what it showed and fetches again at once.
     inline uint32_t weather_key(const Config& c) {
         SettingsKey k;
         k.mix(&c.wx_source, sizeof(c.wx_source));

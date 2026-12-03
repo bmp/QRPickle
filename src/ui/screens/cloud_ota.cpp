@@ -1,3 +1,4 @@
+#include "../../core/web_files.h"
 #include "cloud_ota.h"
 #include "../layout.h"
 #include "../theme.h"
@@ -74,9 +75,22 @@ namespace ui {
         lv_obj_set_style_border_width(notes_area, 1, 0);
         
         // Explicitly hidden scrollbar trackers
-        lv_obj_set_scrollbar_mode(notes_area, LV_SCROLLBAR_MODE_OFF); 
+        lv_obj_set_scrollbar_mode(notes_area, LV_SCROLLBAR_MODE_OFF);
+
+        // Web console files older (or newer) than the firmware: Cloud OTA updates only the firmware (v0.3.5).
+        char wf_text[96];
+        lv_obj_t* wf_label = nullptr;
+        if (web_files::warning(web_files::state(), web_files::version(), meta::FW_VERSION, wf_text, sizeof(wf_text))) {
+            wf_label = lv_label_create(notes_area);
+            lv_obj_set_width(wf_label, 280);
+            lv_label_set_long_mode(wf_label, LV_LABEL_LONG_WRAP);
+            lv_label_set_text(wf_label, wf_text);
+            lv_obj_set_style_text_font(wf_label, &font_jetbrains_10, 0);
+            lv_obj_set_style_text_color(wf_label, theme_color(COLOR_STATUS_WARN), 0);
+        }
 
         notes_label = lv_label_create(notes_area);
+        if (wf_label) lv_obj_align_to(notes_label, wf_label, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 4);
         lv_obj_set_width(notes_label, 280);
         lv_label_set_text(notes_label, info.update_available ? info.release_notes : "System is currently up to date with repository head.");
         lv_obj_set_style_text_font(notes_label, &font_jetbrains_10, 0);

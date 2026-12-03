@@ -18,6 +18,10 @@
             <span>Editing profile <strong id="profile-edit-name"></strong>: saving writes to the profile, not the device.</span>
             <button class="btn btn-secondary" onclick="stopEditingProfile()">Stop Editing</button>
         </div>
+        <div id="web-files-banner" class="edit-banner warn-banner hidden">
+            <span id="web-files-text"></span>
+            <button class="btn btn-secondary" onclick="openSystemTab()">How</button>
+        </div>
         <nav class="tabs">
             <button class="tab-btn active" data-tab="basic">Basic Settings</button>
             <button class="tab-btn" data-tab="advanced">Advanced</button>
@@ -367,6 +371,7 @@
                 <div class="sys-card"><label>Serialization Parser</label><div id="sys-lib-json" class="val">--</div></div>
                 <div class="sys-card"><label>ESP32 Arduino Core</label><div id="sys-lib-core" class="val">--</div></div>
                 <div class="sys-card"><label>Native Espressif IDF</label><div id="sys-lib-idf" class="val">--</div></div>
+                <div class="sys-card"><label>Web Console Files</label><div id="sys-web-files" class="val">--</div></div>
             </div>
 
             <div class="sys-section-title" style="margin-top: 25px;">Board</div>

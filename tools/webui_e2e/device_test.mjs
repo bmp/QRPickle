@@ -184,6 +184,15 @@ try {
         await open();
     }
 
+    // ---- 1e. Web console files against the firmware (v0.3.5) ------------------------------------------
+    const st = await apiJson("/api/status");
+    check(st.web_files === st.fw_version && await js(`document.getElementById("web-files-banner").classList.contains("hidden")`),
+          "web files: stamped with the firmware version, no banner");
+    check(/^Web console files are from v0\.3\.2, the firmware is v0\.3\.5\. Update littlefs\.bin/.test(await js(`webFilesText("v0.3.2", "v0.3.5")`))
+          && /from before v0\.3\.5/.test(await js(`webFilesText("", "v0.3.5")`))
+          && /Update the firmware/.test(await js(`webFilesText("v0.3.6", "v0.3.5")`)),
+          "web files: banner texts for older, unstamped and newer files");
+
     // ---- 2. Profiles ----------------------------------------------------------------------
     await open();
     await js(`document.getElementById("new-profile-name").value = ${JSON.stringify(TEST_PROFILE)}; saveProfile()`);

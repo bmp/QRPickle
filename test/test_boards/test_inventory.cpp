@@ -32,8 +32,21 @@ static void test_inventory_cells_all_found() {
     TEST_ASSERT_EQUAL_STRING("sensor GPIO34", c[4].value);
     TEST_ASSERT_EQUAL_STRING("212/448 KB", c[5].value);
     TEST_ASSERT_EQUAL_STRING("82 KB", c[6].value);
-    TEST_ASSERT_EQUAL_STRING("key set", c[9].value);
+    TEST_ASSERT_EQUAL_STRING("Open-Meteo", c[9].value);  // v0.3.5: no key needed
     for (size_t k = 0; k < 10; k++) TEST_ASSERT_FALSE_MESSAGE(c[k].missing, c[k].key);
+}
+
+static void test_inventory_weather_cell() {
+    Info i = owners_cyd();
+    Cell c[CELLS];
+    i.weather_openweather = true;
+    cells(i, c);
+    TEST_ASSERT_EQUAL_STRING("OpenWeather", c[9].value);
+    TEST_ASSERT_FALSE(c[9].missing);
+    i.weather_key_set = false;
+    cells(i, c);
+    TEST_ASSERT_EQUAL_STRING("no key", c[9].value);
+    TEST_ASSERT_FALSE(c[9].missing);  // optional, not amber (as before v0.3.5)
 }
 
 static void test_inventory_cells_missing_parts() {
@@ -70,4 +83,5 @@ static void test_inventory_cells_missing_parts() {
 void run_inventory_tests() {
     RUN_TEST(test_inventory_cells_all_found);
     RUN_TEST(test_inventory_cells_missing_parts);
+    RUN_TEST(test_inventory_weather_cell);
 }

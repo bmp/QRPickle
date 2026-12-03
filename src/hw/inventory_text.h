@@ -23,6 +23,7 @@ namespace hw {
             uint32_t fs_used_kb, fs_total_kb;  // total 0 = not mounted
             uint32_t heap_free_kb;
             bool station_set, wifi_set, weather_key_set;
+            bool weather_openweather;  // OpenWeather chosen (else Open-Meteo, no key needed)
         };
 
         struct Cell {
@@ -58,7 +59,8 @@ namespace hw {
             add("HEAP", false, "%lu KB", (unsigned long)i.heap_free_kb);
             add("STATION", !i.station_set, "%s", i.station_set ? "set" : "not set");
             add("WIFI", !i.wifi_set, "%s", i.wifi_set ? "set" : "not set");
-            add("WEATHER", false, "%s", i.weather_key_set ? "key set" : "no key");  // optional service
+            if (!i.weather_openweather) add("WEATHER", false, "%s", "Open-Meteo");
+            else add("WEATHER", false, "%s", i.weather_key_set ? "OpenWeather" : "no key");  // optional service
             return n;
         }
 

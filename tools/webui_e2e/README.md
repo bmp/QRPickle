@@ -6,6 +6,7 @@
 - **Display units:** untick Metric, choose °F/inHg/mph/miles/12-hour, save, reload (kept, box unticked); tick Metric, save, reload (four units metric, clock unchanged, box ticked).
 - **Station altitude:** -430 m saved and shown after reload; 12000 m refused by the device; an empty field means not entered.
 - **Weather source and time zone:** OpenWeather with a manual offset, then Open-Meteo with the automatic time zone (manual offset greyed out after reload); the device's own choice is put back.
+- **Web console files:** stamped with the firmware's version (no banner); the banner's texts for older, unstamped and newer files.
 - **Backup and restore:** the backup contains no secrets; delete, then restore.
 
 At the end it restores the device's settings and admin password exactly, and deletes its test profile (`E2E_Test`). It changes the theme on the device for a few seconds while it runs.
@@ -18,4 +19,4 @@ QRP_ADMIN_PW=<admin password> node tools/webui_e2e/device_test.mjs <device-ip> 9
 kill %1
 ```
 
-(Flatpak Ungoogled Chromium: see `tools/webui_screenshots/README.md`.) The password comes only from the environment. Expect `RESULT pass=53 fail=0`.
+(Flatpak Ungoogled Chromium: see `tools/webui_screenshots/README.md`.) The password comes only from the environment. Expect `RESULT pass=55 fail=0`.

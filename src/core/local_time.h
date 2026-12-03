@@ -10,6 +10,8 @@ namespace local_time {
 
     // From a weather reply (main loop): offset in seconds and the zone's name, e.g. "Asia/Kolkata" ("" = none).
     void set_auto(int32_t offset_s, const char* tz_name);
+    // The station moved or the weather service changed: the reported zone no longer applies (main loop).
+    void forget_auto();
     // Whether a zone has arrived since start-up, its offset and name (any task).
     bool auto_known();
     int32_t auto_offset_s();

@@ -103,4 +103,4 @@ Saved secrets (WiFi password, API keys, passcodes) are never shown again in the 
 
 ## Time Zone Note
 
-QRPickle uses a fixed UTC offset (in half-hour steps), with no automatic daylight saving. In regions that observe DST, change the offset in Settings twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.
+With **Automatic from my location** ticked (web console, Basic Settings; on for new installs), QRPickle takes the UTC offset of your station's position from the weather service, summer time included. Unticked, it uses the offset you type (half-hour steps): where clocks change, change it twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.

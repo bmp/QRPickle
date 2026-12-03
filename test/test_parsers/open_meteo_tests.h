@@ -90,6 +90,8 @@ static void test_open_meteo_storm_and_rain_reach_the_block() {
     services::open_meteo::Extra x;
     TEST_ASSERT_TRUE(om_test::parse(json.c_str(), cur, fc, x));
     TEST_ASSERT_EQUAL_STRING("11n", fc.blocks[1].icon);  // the storm alert reads "11"
+    TEST_ASSERT_EQUAL_UINT32(fc.blocks[1].dt + 3600, fc.blocks[1].storm_dt);  // the hour of the storm
+    TEST_ASSERT_EQUAL_UINT32(0, fc.blocks[0].storm_dt);
     TEST_ASSERT_EQUAL_UINT8(70, fc.blocks[1].pop);
 }
 

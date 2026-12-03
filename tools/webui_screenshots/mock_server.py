@@ -46,7 +46,8 @@ PROFILES = {
     "Field_Day": {"ssid": "Phone-Hotspot", "aprs_ssid": 9, "aprs_icn": "\\F", "theme_id": 1, "timeout": 2},
     "SOTA_Portable": {"ssid": "Phone-Hotspot", "aprs_ssid": 7, "aprs_icn": "/;", "theme_id": 5, "brightness": 255},
 }
-STATUS = {**META, "tz": {"known": True, "name": "Asia/Kolkata", "offset_s": 19800, "in_use_min": 330},
+STATUS = {**META, "web_files": FW_VERSION,
+          "tz": {"known": True, "name": "Asia/Kolkata", "offset_s": 19800, "in_use_min": 330},
           "wx": {"source": "Open-Meteo", "elevation_m": 914},
           "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "sensor_online": True,
           "temp": 28.5, "humidity": 51.7, "pressure": 913.6,

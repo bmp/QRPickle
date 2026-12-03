@@ -103,7 +103,7 @@ namespace services {
 
             // Eight blocks from the hour the current report is in (the list can begin an hour earlier): the first
             // hour's time, temperature, wind and day/night, the highest rain chance and the worst weather (the
-            // highest WMO code: a storm in any of the three hours shows).
+            // highest WMO code, roughly the worst: a storm in any of the three hours shows).
             JsonVariantConst h = doc["hourly"];
             JsonArrayConst t = h["time"].as<JsonArrayConst>();
             size_t start = 0;
@@ -116,10 +116,14 @@ namespace services {
                 fb.temp = h["temperature_2m"][i0] | 0.0f;
                 fb.wind_speed = h["wind_speed_10m"][i0] | 0.0f;
                 int worst = 0, pop = 0;
+                fb.storm_dt = 0;
                 for (int i = i0; i < i0 + BLOCK_H; i++) {
                     const int wc = h["weather_code"][i] | 0, pp = h["precipitation_probability"][i] | 0;
                     if (wc > worst) worst = wc;
                     if (pp > pop) pop = pp;
+                    // The storm alert's time: the first thunderstorm hour, not the block's start (the first block
+                    // starts with the current hour, so a storm two hours on would read "now").
+                    if (!fb.storm_dt && wc >= 95) fb.storm_dt = t[i] | 0u;
                 }
                 fb.pop = (uint8_t)(pop < 0 ? 0 : (pop > 100 ? 100 : pop));
                 wmo_icon(worst, (h["is_day"][i0] | 1) != 0, fb.icon);

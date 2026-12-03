@@ -40,10 +40,32 @@ function onTzAutoToggle() {
     if (el) el.disabled = getElementValue("cfg-tz-auto", true);
 }
 
-// What the weather service reported for the station (GET /api/status: tz, wx): the zone next to the box and the
-// ground height in the altitude hint.
-function showStationFromWeather() {
+// The web console files against the firmware (v0.3.5): the filesystem build stamps the files with the firmware
+// version (/api/status web_files; "" = files from before v0.3.5). Same rule as the CYD (core/web_files_rule.h).
+function webFilesText(files, fw) {
+    if (files == null || files === fw) return "";
+    if (files === "") return `Web console files are from before v0.3.5, the firmware is ${fw}. Update littlefs.bin (System Info → Update).`;
+    const [a, b] = [files, fw].map(v => v.replace(/^v/, "").split(".").map(Number));
+    const newer = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+    return newer > 0 ? `Web console files are from ${files}, newer than the firmware ${fw}. Update the firmware (System Info → Update).`
+                     : `Web console files are from ${files}, the firmware is ${fw}. Update littlefs.bin (System Info → Update).`;
+}
+
+function openSystemTab() {
+    const b = document.querySelector('.tab-btn[data-tab="system"]');
+    if (b) b.click();
+}
+
+// What the device reports once per page load (GET /api/status): the web files banner and System Info card, the
+// weather service's time zone next to its box and the ground height in the altitude hint.
+function showDeviceStatus() {
     fetch("/api/status").then(r => r.json()).then(s => {
+        const warn = webFilesText(s.web_files, s.fw_version || "");
+        document.getElementById("web-files-banner")?.classList.toggle("hidden", !warn);
+        const wt = document.getElementById("web-files-text");
+        if (wt) wt.textContent = warn ? "⚠ " + warn : "";
+        const wc = document.getElementById("sys-web-files");
+        if (wc) wc.textContent = s.web_files == null ? "--" : (s.web_files || "before v0.3.5") + (warn ? " (doesn't match the firmware)" : "");
         const tz = s.tz || {};
         let text = "";
         if (tz.known) {
@@ -229,7 +251,7 @@ function fillForm(data) {
     onWxSourceChange();
     setElementValue("cfg-tz-auto", !!data.tz_auto, true);
     onTzAutoToggle();
-    showStationFromWeather();
+    showDeviceStatus();
     const groups = data.band_groups ?? 31;
     for (let i = 0; i < 5; i++) setElementValue(`bg-bit${i}`, (groups & (1 << i)) !== 0, true);
     const satCats = data.sat_categories ?? 15;

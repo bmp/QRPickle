@@ -19,6 +19,14 @@ namespace local_time {
         portEXIT_CRITICAL(&mux);
     }
 
+    void forget_auto() {
+        portENTER_CRITICAL(&mux);
+        known = false;
+        offset_s = 0;
+        name[0] = '\0';
+        portEXIT_CRITICAL(&mux);
+    }
+
     bool auto_known() {
         portENTER_CRITICAL(&mux);
         const bool k = known;

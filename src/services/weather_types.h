@@ -29,6 +29,7 @@ namespace services {
             uint8_t pop = 0;
             float wind_speed = 0.0f;  // Added wind speed extraction for Forecast tab
             char icon[4] = "";
+            uint32_t storm_dt = 0;  // Open-Meteo: the first hour with a thunderstorm (the alert's time); 0 = dt
         };
 
         struct ForecastWeather {

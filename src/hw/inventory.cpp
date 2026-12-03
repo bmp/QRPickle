@@ -30,6 +30,7 @@ namespace hw {
             i.station_set = c.callsign[0] && c.grid[0];
             i.wifi_set = c.wifi_ssid[0] != '\0';
             i.weather_key_set = c.openweather_api_key[0] != '\0';
+            i.weather_openweather = c.wx_source == config::WX_OPENWEATHER;
             return i;
         }
     }  // namespace inventory

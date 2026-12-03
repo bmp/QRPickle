@@ -28,6 +28,7 @@ namespace services {
 
         // Open-Meteo's ground elevation at the station (station_altitude_m() when no altitude was entered).
         static bool elevation_known = false;
+        static uint32_t fetched_for = 0;  // config::weather_key() of the last fetch (update(): a change starts over)
         static float elevation_m = 0.0f;
 
         // The station's position: Settings lat/lon when entered, else the grid square's centre (the weather
@@ -36,8 +37,10 @@ namespace services {
             sun::station_location(cfg.latlon_set, cfg.lat, cfg.lon, cfg.grid, lat, lon);
         }
 
-        // Open-Meteo: current weather, forecast, elevation and time zone in one ~1.7 KB reply (open_meteo.h).
-        static bool fetch_open_meteo(const config::Config& cfg) {
+        // Open-Meteo: current weather, forecast, elevation and time zone in one ~1.8 KB reply (open_meteo.h).
+        // True when the current weather arrived; fore: whether the forecast did too.
+        static bool fetch_open_meteo(const config::Config& cfg, bool& fore) {
+            fore = false;
             float lat, lon;
             station_position(cfg, lat, lon);
             char url[open_meteo::URL_MAX];
@@ -71,7 +74,8 @@ namespace services {
                         elevation_known = true;
                     }
                     if (x.has_offset) local_time::set_auto(x.utc_offset_s, x.tz_name);
-                    got = fc.valid;
+                    got = true;
+                    fore = fc.valid;
                     hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
                 }
             }
@@ -202,6 +206,18 @@ namespace services {
                 }
             }
 
+            // A new service, key or station position (web console, the CYD's Settings, a profile, USB setup): what
+            // was shown belongs to the old one (its data, the ground elevation, the time zone), so it goes, and
+            // the weather is fetched again at once (review 2026-12-03: Open-Meteo data stayed under OpenWeather's
+            // name, an old position's elevation stayed in the sea-level pressure).
+            if (initial_fetch_done && config::weather_key(config::get()) != fetched_for) {
+                current_wx = CurrentWeather{};
+                forecast_wx = ForecastWeather{};
+                elevation_known = false;
+                local_time::forget_auto();
+                initial_fetch_done = false;
+            }
+
             // A failed fetch (heap is tight at boot) is retried after RETRY_MS, not after the normal
             // 2-hour interval: the OpenWeather tab showed "Connecting..." for up to 2 hours.
             constexpr uint32_t RETRY_MS = 300000;
@@ -211,6 +227,7 @@ namespace services {
                 initial_fetch_done = true;
                 const auto& cfg = config::get();
                 const bool om = cfg.wx_source == config::WX_OPEN_METEO;
+                fetched_for = config::weather_key(cfg);
                 if (!om && strlen(cfg.openweather_api_key) == 0) return;
                 // The main loop must never wait for the network (30 s loop watchdog): a download in a
                 // task can hold NetLock for 20 s or more, and each fetch below waited up to 20 s for
@@ -223,8 +240,9 @@ namespace services {
                     return;
                 }
                 mem_stats::job_begin("weather");
-                const bool cur = om ? fetch_open_meteo(cfg) : fetch_current(cfg);
-                const bool fore = om ? cur : fetch_forecast(cfg);
+                bool fore = false;
+                const bool cur = om ? fetch_open_meteo(cfg, fore) : fetch_current(cfg);
+                if (!om) fore = fetch_forecast(cfg);
                 mem_stats::job_end();
                 if (cur && fore) fresh::ok(fresh::WEATHER);
                 else fresh::fail(fresh::WEATHER);
