@@ -150,9 +150,24 @@ The website and GitHub's report form update when this merges to `main`; the CYD'
 - [ ] **After the merge:** open the real form from the web console, Set up over USB and the QR code links in the signed-in test browser (never submit) and check each field fills in; then delete the browser profile `/tmp/claude-1000/gh-test-profile`.
 - [ ] **Release:** CHANGELOG section, `FW_VERSION`, `docs/features.toml` and `docs/SETUP.md` for the new features, screenshots of the changed report form and the new or changed screens, screen tour (`docs/RELEASING.md` step 1b); flash stays under 95 % (1,645,152 of 1,835,008 B on 2026-12-02).
 
-## v0.3.4 (owner 2026-12-02): new data sources
+## v0.3.4 (owner 2026-12-03): board check, released on its own
+Owner 2026-12-03: the next small release, before anything else (v0.3.3 is out; the plan below moved one number).
+- [ ] **Check your board** card on the Set up over USB page (mockup approved 2026-12-03; replaces the Board card):
+  connect, board in use / detected / choose another; 1 backlight Off / Half / Full; 2 test pattern (TOP, arrow,
+  corners 1-4) and the eight orientations tried live, "Looks right" saves an orientation setting per board (NVS,
+  like the touch calibration); 3 touch test: live raw readout and a dot, "follows / wrong side -> Calibrate /
+  nothing"; when a check fails, the boards that could match (pins safe by the pin-conflict table) with "Try this
+  board"; report with the answers, orientation and calibration filled in. No pins typed in by hand.
+- [ ] Firmware: Set up over USB commands (backlight level, pattern + orientation, touch readout, save
+  orientation), the orientation setting applied at start-up, the board report's orientation. Host tests for the
+  protocol and orientation; browser tests for the card; the owner's hands-on test plan.
+
+## v0.3.5 (owner 2026-12-02; was v0.3.4): new data sources, memory and v0.3.3 leftovers
 Each one adds a download, so each is added and measured on its own (heap, `tls_heap_ready()`, NetLock, `sources.h` + DATA_FLOW), then the stress and soak checks.
-- [ ] **Station elevation from Open-Meteo** (owner 2026-12-03): fills the altitude setting when it is empty (v0.3.3 added the setting).
+- [ ] **Station altitude setting** (12a, moved from v0.3.3): web console Station section; the sensor's sea-level pressure on NEARBY, LOCAL's altitude.
+- [ ] **Heap** (13d-2): POTA's lowest point (about 9 KB free, 5 KB block), measured with tools/mem_stress.py; C++ exceptions; release log levels (small in `cyd`, today's in `cyd-debug`).
+- [ ] **DX list filled on connect** (13h): `sh/dx` per cluster type, its own parser and tests.
+- [ ] **Station elevation from Open-Meteo**: fills the altitude setting when it is empty.
 - [ ] **mDNS `qrpickle.local`** (owner 2026-12-03: a later release): measured +36.6 KB flash, +2.6 KB static DRAM and a task in v0.3.3; only with room to spare after the size work.
 - [ ] **Open-Meteo weather** (no API key), the default; OpenWeather stays as an option. Check its terms (free use is non-commercial, CC BY 4.0 credit).
 - [ ] **Timezone from the station location** (Open-Meteo returns it).
@@ -160,7 +175,7 @@ Each one adds a download, so each is added and measured on its own (heap, `tls_h
 - [ ] **PSKReporter "who hears me"** as a list (callsign, band, distance, SNR, age); at most one request per 5 minutes, stream-parsed.
 - [ ] **Several saved WiFi networks** (home, phone hotspot, club): join whichever is in range; web console, Set up over USB and the setup hotspot.
 
-## v0.3.5 (owner 2026-12-03): SD card and world map
+## v0.3.6 (owner 2026-12-03; was v0.3.5): SD card and world map
 Before the v0.4 hardware: the owner's CYD already has an SD card. SD support (mount, detect, the board report's SD item) comes with it.
 - [ ] **SD card screenshots (owner 2026-12-02; moved to v0.3.5 2026-12-03; the owner's CYD has a card fitted):** the screen redrawn in strips into a BMP on the card (little RAM); measure the SD/FAT library's flash and heap first; pick the trigger (web console button or a long press).
 - [ ] **World map (owner 2026-12-02; moved to v0.3.5 2026-12-03):** one map for the greyline, the ISS ground track and PSKReporter dots; the image is too big for LittleFS next to the web console, so possibly on the SD card. Decide when SD support exists.
