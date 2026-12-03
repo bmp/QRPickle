@@ -15,6 +15,7 @@ namespace services {
         char comment[64];
         bool is_qrp;
         int16_t dist_km;  // from the station to the park (POTA's latitude/longitude), -1 = unknown
+        uint32_t id;  // POTA's spotId: grows with each spot, so the newest has the largest
     };
 
     class PotaManager {

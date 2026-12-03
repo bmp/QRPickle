@@ -17,7 +17,7 @@ namespace services {
 
     const char* dx_status_line(DxStatus status, size_t spots_total, size_t shown, bool far, bool no_locations) {
         if (far && status == DX_STATUS_CONNECTED && spots_total > 0 && shown > 0) {
-            return no_locations ? "No locations from this server" : "Farthest first, ~ = zone estimate";
+            return no_locations ? "No locations from this server" : "Closest first, ~ = zone estimate";
         }
         return dx_status_line(status, spots_total, shown);
     }

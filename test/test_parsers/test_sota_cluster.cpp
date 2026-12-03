@@ -177,7 +177,7 @@ int main(int, char**) {
     RUN_TEST(test_dx_row_text_has_fixed_columns);
     RUN_TEST(test_dx_cluster_detected_from_greeting);
     RUN_TEST(test_dx_location_from_the_field_before_the_time);
-    RUN_TEST(test_farthest_first_keeps_unknown_last);
+    RUN_TEST(test_closest_first_keeps_unknown_last);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);
     RUN_TEST(test_mem_frag_pct);

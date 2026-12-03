@@ -26,7 +26,7 @@ namespace ui {
     
     static int active_type_idx = 0; 
     static const char* FILTER_TYPES[] = {"TYPE: ALL", "PORTABLE", "RUNNER", "RADIOS", "FIXED"};
-    static bool sort_ascending = true;
+    static SortOrder sort_order = SortOrder::Closest;  // the list as before: closest first
     static bool force_ui_refresh = false;
     static bool force_msg_refresh = false;
 
@@ -116,8 +116,8 @@ namespace ui {
     }
 
     static void toggle_dist_sort_cb(lv_event_t* e) {
-        sort_ascending = !sort_ascending;
-        lv_label_set_text(lv_obj_get_child(btn_hdr_dist, 0), sort_label(sort_ascending ? SortOrder::Nearest : SortOrder::Farthest));
+        sort_order = next_sort(sort_order);
+        lv_label_set_text(lv_obj_get_child(btn_hdr_dist, 0), sort_label(sort_order));
         force_ui_refresh = true;  // the page orders its rows; the shared list isn't sorted any more
     }
 
@@ -148,10 +148,10 @@ namespace ui {
                     const auto* st = services::AprsManager::get_stations();
                     const size_t c = st ? services::AprsManager::get_station_count() : 0;
                     const char* watch = config::get().aprs_watch;
-                    // Watched stations first (newest first), then nearest or farthest (services/aprs_watch.h).
+                    // Watched stations first (newest first), then closest or newest first (services/aprs_watch.h).
                     uint8_t order[ROWS];
                     const size_t n = services::aprs_watch::order(
-                        st, c, !sort_ascending,
+                        st, c, sort_order == SortOrder::Closest,
                         [watch](const services::AprsStation& s) { return services::aprs_watch::matches(watch, s.callsign); },
                         keep_type, order, ROWS);
                     for (size_t k = 0; k < n; k++) {
@@ -365,7 +365,7 @@ namespace ui {
         lv_obj_set_style_bg_color(btn_hdr_dist, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_hdr_dist, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_hdr_dist, 1, 0); lv_obj_set_style_radius(btn_hdr_dist, 3, 0); lv_obj_set_style_pad_all(btn_hdr_dist, 0, 0);
         lv_obj_add_event_cb(btn_hdr_dist, toggle_dist_sort_cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_hd = lv_label_create(btn_hdr_dist);
-        lv_label_set_text(lbl_hd, sort_label(sort_ascending ? SortOrder::Nearest : SortOrder::Farthest));
+        lv_label_set_text(lbl_hd, sort_label(sort_order));
         lv_obj_set_style_text_font(lbl_hd, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_hd, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_hd);

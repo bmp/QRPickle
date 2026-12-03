@@ -17,7 +17,7 @@ namespace services {
         snprintf(out, len, "%-5.5s %-10.10s %7.3f %-4.4s %.12s", time, ref, (double)freq_mhz, mode, activator);
     }
 
-    // The distance for the time column when POTA is sorted farthest first: a whole number in the user's
+    // The distance for the time column when POTA is sorted closest first: a whole number in the user's
     // unit (config::DIST_*; the footer names the unit), "--" when unknown.
     inline void xota_dist_text(int dist_km, uint8_t dist_unit, char* out, size_t len) {
         if (!out || !len) return;

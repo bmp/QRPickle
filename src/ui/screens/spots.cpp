@@ -2,7 +2,6 @@
 #include "../screen_cycle.h"
 #include "../layout.h"
 #include "../theme.h"
-#include "../privacy.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../sort_order.h"
@@ -91,7 +90,7 @@ namespace ui {
 
     static void sort_cb(lv_event_t*) {
         filters_changed = true;
-        sort_order = sort_order == SortOrder::Newest ? SortOrder::Farthest : SortOrder::Newest;
+        sort_order = next_sort(sort_order);
         lv_label_set_text(lv_obj_get_child(btn_sort, 0), sort_label(sort_order));
         services::DxManager::update();
     }
@@ -139,7 +138,7 @@ namespace ui {
             const size_t total_raw = raw_spots ? services::DxManager::get_spot_count() : 0;
             memset(displayed_spots, 0, sizeof(displayed_spots));
 
-            // Every match (newest first), then FAR orders them by distance; 20 rows are shown.
+            // Every match (newest first), then CLOSE orders them by distance; 20 rows are shown.
             const services::DxSpot* matches[50];
             size_t found = 0;
             for (size_t i = 0; i < total_raw && found < 50; i++) {
@@ -147,8 +146,8 @@ namespace ui {
                     matches[found++] = &raw_spots[i];
                 }
             }
-            const bool far = sort_order == SortOrder::Farthest;
-            if (far) order_farthest_first(matches, found, [](const services::DxSpot* s) { return s->dist_km; });
+            const bool close = sort_order == SortOrder::Closest;
+            if (close) order_closest_first(matches, found, [](const services::DxSpot* s) { return s->dist_km; });
             const size_t match_count = found < 20 ? found : 20;
             const uint8_t dist_unit = config::get().unit_dist;
 
@@ -157,13 +156,7 @@ namespace ui {
             for (size_t i = 0; i < match_count; i++) {
                 displayed_spots[i] = matches[i];
                 char line[80];
-                if (privacy::HIDE_POSITIONS && far) {  // screenshot builds: grid distances would locate the station
-                    services::DxSpot hidden = *matches[i];
-                    hidden.dist_km = -1;
-                    services::dx_row_text(hidden, far, dist_unit, line, sizeof(line));
-                } else {
-                    services::dx_row_text(*matches[i], far, dist_unit, line, sizeof(line));
-                }
+                services::dx_row_text(*matches[i], close, dist_unit, line, sizeof(line));
                 lv_label_set_text(row_pool[i].lbl, line);
                 lv_obj_set_hidden(row_pool[i].base_row, false);
             }
@@ -178,7 +171,7 @@ namespace ui {
         const size_t total = services::DxManager::get_spots() ? services::DxManager::get_spot_count() : 0;
         if (lbl_comment && (redraw || current_status != last_status || total != last_total || shown != last_shown)) {
             lv_label_set_text(lbl_comment, services::dx_status_line(current_status, total, shown,
-                                                                    sort_order == SortOrder::Farthest,
+                                                                    sort_order == SortOrder::Closest,
                                                                     services::DxManager::no_locations()));
             last_status = current_status;
             last_total = total;
@@ -254,7 +247,7 @@ namespace ui {
         lv_obj_set_style_text_color(lbl_bm, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_bm);
 
-        // SORT: NEW shows the spotter in this column, SORT: FAR the distance (owner 2026-12-03).
+        // NEW shows the spotter in this column, CLOSE the distance (owner 2026-12-03).
         btn_sort = lv_button_create(header_bar);
         lv_obj_set_size(btn_sort, 58, 20);  // over the spotter column (x 186)
         lv_obj_align(btn_sort, LV_ALIGN_LEFT_MID, 186, 0);

@@ -2,7 +2,6 @@
 #include "xota.h"
 #include "../layout.h"
 #include "../theme.h"
-#include "../privacy.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../ui.h"
@@ -197,8 +196,8 @@ namespace ui {
 
     static void sort_cb(lv_event_t*) {
         if (delayed_fetch_timer) return;
-        pota_sort = pota_sort == SortOrder::Newest ? SortOrder::Farthest : SortOrder::Newest;
-        lv_label_set_text(lv_obj_get_child(btn_sort, 0), sort_label(pota_sort, true));
+        pota_sort = next_sort(pota_sort);
+        lv_label_set_text(lv_obj_get_child(btn_sort, 0), sort_label(pota_sort));
         footer_last[0] = '\0';  // the footer says what the column shows
         update_ui(nullptr);
     }
@@ -243,8 +242,8 @@ namespace ui {
         if (lbl_comment && footer_default && !failed && !fetching && active_tab == TAB_POTA) {
             char age[32], line[64];
             bool stale = fresh_text(age, sizeof(age), services::fresh::POTA);
-            if (pota_sort == SortOrder::Farthest) {
-                snprintf(line, sizeof(line), "Farthest first, distances in %s", units::dist_unit(config::get().unit_dist));
+            if (pota_sort == SortOrder::Closest) {
+                snprintf(line, sizeof(line), "Closest first, distances in %s", units::dist_unit(config::get().unit_dist));
                 stale = false;
             } else {
                 snprintf(line, sizeof(line), "%s - tap a row to read", age);
@@ -306,15 +305,14 @@ namespace ui {
                         match[found++] = &spots[i];
                     }
                 }
-                const bool far = pota_sort == SortOrder::Farthest;
-                if (far) order_farthest_first(match, found, [](const services::PotaSpot* s) { return s->dist_km; });
+                const bool far = pota_sort == SortOrder::Closest;  // the column shows the distance
+                if (far) order_closest_first(match, found, [](const services::PotaSpot* s) { return s->dist_km; });
                 const uint8_t dist_unit = config::get().unit_dist;
                 for (size_t k = 0; k < found && vis < MAX_UI_ROWS; k++) {
                     const size_t i = (size_t)(match[k] - spots);
                     {
                         char line[48], first[8];
-                        // Screenshot builds: parks are exact places, so distances would locate the station.
-                        if (far) services::xota_dist_text(privacy::HIDE_POSITIONS ? -1 : spots[i].dist_km, dist_unit, first, sizeof(first));
+                        if (far) services::xota_dist_text(spots[i].dist_km, dist_unit, first, sizeof(first));
                         services::xota_row_text(far ? first : spots[i].time, spots[i].reference, spots[i].freq, spots[i].mode,
                                                 spots[i].activator, line, sizeof(line));
                         lv_label_set_text(rows[vis].l_line, line);
@@ -435,7 +433,7 @@ namespace ui {
         lv_obj_set_style_pad_all(btn_sort, 0, 0);
         lv_obj_add_event_cb(btn_sort, sort_cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_sort = lv_label_create(btn_sort);
-        lv_label_set_text(lbl_sort, sort_label(pota_sort, true));
+        lv_label_set_text(lbl_sort, sort_label(pota_sort));
         lv_obj_set_style_text_font(lbl_sort, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_sort, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_sort);

@@ -80,14 +80,17 @@ namespace dxloc_test {
     };
 }  // namespace dxloc_test
 
-inline void test_farthest_first_keeps_unknown_last() {
+// The lists sort NEW (newest first) or CLOSE (closest first; owner 2026-12-03, was FAR).
+inline void test_closest_first_keeps_unknown_last() {
     using dxloc_test::Item;
-    Item a{1, 500}, b{2, -1}, c{3, 9000}, d{4, 500}, e{5, -1}, f{6, 20000};
+    Item a{1, 500}, b{2, -1}, c{3, 9000}, d{4, 500}, e{5, -1}, f{6, 20};
     Item* items[] = {&a, &b, &c, &d, &e, &f};
-    ui::order_farthest_first(items, 6, [](const Item* i) { return i->dist; });
-    const int want[] = {6, 3, 1, 4, 2, 5};  // equal distances and unknowns keep their order
+    ui::order_closest_first(items, 6, [](const Item* i) { return i->dist; });
+    const int want[] = {6, 1, 4, 3, 2, 5};  // equal distances and unknowns keep their order
     for (int i = 0; i < 6; i++) TEST_ASSERT_EQUAL(want[i], items[i]->id);
-    ui::order_farthest_first(items, 0, [](const Item* i) { return i->dist; });  // empty: no-op
+    ui::order_closest_first(items, 0, [](const Item* i) { return i->dist; });  // empty: no-op
+    TEST_ASSERT_EQUAL_STRING("NEW", ui::sort_label(ui::SortOrder::Newest));
+    TEST_ASSERT_EQUAL_STRING("CLOSE", ui::sort_label(ui::SortOrder::Closest));
 }
 
 inline void test_dx_row_text_shows_distance_in_far_mode() {
@@ -114,7 +117,7 @@ inline void test_dx_row_text_shows_distance_in_far_mode() {
 
 inline void test_dx_status_line_for_the_distance_sort() {
     using namespace services;
-    TEST_ASSERT_EQUAL_STRING("Farthest first, ~ = zone estimate", dx_status_line(DX_STATUS_CONNECTED, 5, 3, true, false));
+    TEST_ASSERT_EQUAL_STRING("Closest first, ~ = zone estimate", dx_status_line(DX_STATUS_CONNECTED, 5, 3, true, false));
     TEST_ASSERT_EQUAL_STRING("No locations from this server", dx_status_line(DX_STATUS_CONNECTED, 12, 12, true, true));
     TEST_ASSERT_EQUAL_STRING("Tap a row to read the full spot.", dx_status_line(DX_STATUS_CONNECTED, 5, 3, false, true));
     TEST_ASSERT_EQUAL_STRING("No spots match the filters.", dx_status_line(DX_STATUS_CONNECTED, 5, 0, true, false));

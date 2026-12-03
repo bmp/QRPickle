@@ -53,17 +53,17 @@ namespace services {
             if (n >= len) out[0] = '\0';  // cut off: no half filter
         }
 
-        // The APRS list order into idx[]: watched stations first (newest first), then the others nearest
-        // (far = false) or farthest first; keep() is the type filter. Writes at most max entries (the first
+        // The APRS list order into idx[]: watched stations first (newest first), then the others closest first
+        // (by_distance, CLOSE) or newest heard first (NEW); keep() is the type filter. Writes at most max entries (the first
         // max of the full order) and returns how many.
         template <typename T, typename Watched, typename Keep>
-        size_t order(const T* st, size_t n, bool far, Watched watched, Keep keep, uint8_t* idx, size_t max) {
+        size_t order(const T* st, size_t n, bool by_distance, Watched watched, Keep keep, uint8_t* idx, size_t max) {
             size_t out = 0;
             for (int pass = 0; pass < 2 && out < max; pass++) {
                 const size_t first = out;  // the others fill the places the watched stations leave
-                auto before = [&](uint8_t a, uint8_t b) {  // pass 0 by last seen (newest first), pass 1 by distance
-                    return pass == 0 ? st[a].last_seen_millis > st[b].last_seen_millis
-                                     : (far ? st[a].distance_km > st[b].distance_km : st[a].distance_km < st[b].distance_km);
+                auto before = [&](uint8_t a, uint8_t b) {  // newest first, or (others, CLOSE) closest first
+                    return pass == 1 && by_distance ? st[a].distance_km < st[b].distance_km
+                                                    : st[a].last_seen_millis > st[b].last_seen_millis;
                 };
                 size_t count = 0;
                 for (size_t i = 0; i < n && i < 256; i++) {

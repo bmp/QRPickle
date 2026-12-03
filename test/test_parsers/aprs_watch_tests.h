@@ -48,15 +48,15 @@ inline void test_aprs_list_order() {
     auto watched = [](const St& s) { return s.callsign[0] == 'W'; };
     auto keep = [](const St& s) { return strcmp(s.callsign, "C") != 0; };  // a type filter that hides C
     uint8_t idx[8];
-    size_t n = services::aprs_watch::order(st, 5, false, watched, keep, idx, 8);  // NEAR
+    size_t n = services::aprs_watch::order(st, 5, true, watched, keep, idx, 8);  // CLOSE
     TEST_ASSERT_EQUAL(4, n);
-    const uint8_t near_want[] = {3, 1, 2, 0};  // watched newest first (W2, W1), then nearest (B, A)
+    const uint8_t near_want[] = {3, 1, 2, 0};  // watched newest first (W2, W1), then closest (B, A)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(near_want, idx, 4);
-    n = services::aprs_watch::order(st, 5, true, watched, [](const St&) { return true; }, idx, 8);  // FAR, all
-    const uint8_t far_want[] = {3, 1, 4, 0, 2};  // W2, W1, then C 800, A 50, B 5
+    n = services::aprs_watch::order(st, 5, false, watched, [](const St&) { return true; }, idx, 8);  // NEW, all
+    const uint8_t new_want[] = {3, 1, 4, 2, 0};  // W2, W1, then newest heard: C 500, B 300, A 100
     TEST_ASSERT_EQUAL(5, n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(far_want, idx, 5);
-    n = services::aprs_watch::order(st, 5, true, watched, [](const St&) { return true; }, idx, 2);  // capped
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(new_want, idx, 5);
+    n = services::aprs_watch::order(st, 5, false, watched, [](const St&) { return true; }, idx, 2);  // capped
     TEST_ASSERT_EQUAL(2, n);
 }
 
@@ -73,24 +73,24 @@ inline void test_aprs_list_order_bounded() {
         uint8_t guard[4];
     } b;
     memset(&b, 0xEE, sizeof(b));
-    size_t n = services::aprs_watch::order(st, 5, false, watched, all, b.idx, 3);  // NEAR, room for 3 of 5
+    size_t n = services::aprs_watch::order(st, 5, true, watched, all, b.idx, 3);  // CLOSE, room for 3 of 5
     TEST_ASSERT_EQUAL(3, n);
-    const uint8_t near3[] = {3, 1, 2};  // W2, W1, then the nearest other (B)
+    const uint8_t near3[] = {3, 1, 2};  // W2, W1, then the closest other (B)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(near3, b.idx, 3);
     const uint8_t untouched[] = {0xEE, 0xEE, 0xEE, 0xEE};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(untouched, b.guard, 4);
-    n = services::aprs_watch::order(st, 5, true, watched, all, b.idx, 3);  // FAR: W2, W1, C
+    n = services::aprs_watch::order(st, 5, false, watched, all, b.idx, 3);  // NEW: W2, W1, C (heard last)
     const uint8_t far3[] = {3, 1, 4};
     TEST_ASSERT_EQUAL(3, n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(far3, b.idx, 3);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(untouched, b.guard, 4);
     memset(&b, 0xEE, sizeof(b));
-    n = services::aprs_watch::order(st, 5, true, watched, all, b.idx, 1);  // more watched than room: newest
+    n = services::aprs_watch::order(st, 5, false, watched, all, b.idx, 1);  // more watched than room: newest
     TEST_ASSERT_EQUAL(1, n);
     TEST_ASSERT_EQUAL_UINT8(3, b.idx[0]);
     TEST_ASSERT_EQUAL_UINT8(0xEE, b.idx[1]);  // nothing written past max
     memset(&b, 0xEE, sizeof(b));
-    n = services::aprs_watch::order(st, 5, false, watched, all, b.idx, 0);
+    n = services::aprs_watch::order(st, 5, true, watched, all, b.idx, 0);
     TEST_ASSERT_EQUAL(0, n);
     TEST_ASSERT_EQUAL_UINT8(0xEE, b.idx[0]);  // max 0 writes nothing
 }

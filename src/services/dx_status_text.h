@@ -8,7 +8,7 @@ namespace services {
     // The page's status line: follows the connection, not only new spots (after a restart the
     // page showed an empty list with no explanation).
     const char* dx_status_line(DxStatus status, size_t spots_total, size_t shown);
-    // With the distance sort: far = SORT: FAR is on; no_locations = the server sent none so far.
+    // With the distance sort: far = CLOSE is on; no_locations = the server sent none so far.
     const char* dx_status_line(DxStatus status, size_t spots_total, size_t shown, bool far, bool no_locations);
 
     // One spot as one monospace line (6 px per character): call 9, frequency 9, mode 9, spotter 8,

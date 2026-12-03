@@ -47,8 +47,8 @@ namespace ui {
         const services::HamAlertMessage* order[10];
         size_t n = 0;
         for (int i = (int)count - 1; i >= 0 && n < 10; i--) order[n++] = &alerts[i];
-        if (sort_order == SortOrder::Farthest) {
-            order_farthest_first(order, n, [](const services::HamAlertMessage* m) { return m->dist_km; });
+        if (sort_order == SortOrder::Closest) {
+            order_closest_first(order, n, [](const services::HamAlertMessage* m) { return m->dist_km; });
         }
         const uint8_t dist_unit = config::get().unit_dist;
         for (size_t k = 0; k < n; k++) {
@@ -147,7 +147,7 @@ namespace ui {
         lv_obj_add_event_cb(
             btn_sort,
             [](lv_event_t*) {
-                sort_order = sort_order == SortOrder::Newest ? SortOrder::Farthest : SortOrder::Newest;
+                sort_order = next_sort(sort_order);
                 lv_label_set_text(lv_obj_get_child(btn_sort, 0), sort_label(sort_order));
                 resort = true;
             },

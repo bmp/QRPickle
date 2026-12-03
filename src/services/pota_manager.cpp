@@ -11,6 +11,7 @@
 #include "sun_calc.h"
 #include <math.h>
 #include "../core/geo.h"
+#include "../core/top_n.h"
 #include "../core/metadata.h" 
 #include <Arduino.h>
 #include <WiFiClientSecure.h>
@@ -163,12 +164,17 @@ namespace services {
                     const auto& c = config::get();
                     sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
                 }
-                while (spot_count < 30) {
+                // The API lists one spot per activator in no time order: keep the 30 newest, newest first
+                // (owner 2026-12-03: NEW must mean newest first; the first 30 sent weren't the newest).
+                for (int objects = 0; objects < 400; objects++) {
                     if (!read_next_json_object(stream, chunk, sizeof(chunk))) break;
 
                     PotaSpot s{};
                     char time_buf[24] = {0};
                     extract_json_value(chunk, "spotTime", time_buf, sizeof(time_buf));
+                    char id_buf[16] = {0};
+                    extract_json_value(chunk, "spotId", id_buf, sizeof(id_buf));
+                    s.id = (uint32_t)strtoul(id_buf, nullptr, 10);
                     if (strlen(time_buf) >= 16) snprintf(s.time, sizeof(s.time), "%.5s", time_buf + 11);
 
                     extract_json_value(chunk, "reference", s.reference, sizeof(s.reference));
@@ -197,7 +203,8 @@ namespace services {
                     if (lat_buf[0] && lon_buf[0]) {
                         s.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, (float)atof(lat_buf), (float)atof(lon_buf)));
                     }
-                    spots[spot_count++] = s;
+                    spot_count = top_n::insert(spots, spot_count, 30, s,
+                                               [](const PotaSpot& a, const PotaSpot& b) { return a.id > b.id; });
                 }
                 dirty = true;
                 failed = false;
