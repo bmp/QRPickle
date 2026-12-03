@@ -420,9 +420,9 @@ namespace services {
                     if (!conn) fresh::fail(fresh::APRS);
                     if (conn) {
                         // Static, not on this task's stack: with the watch list's buddy filter the login runs
-                        // to about 200 characters (only this task uses them).
-                        static char login[256];
-                        static char buddies[128];  // watched stations beyond the 50 km range (watch list)
+                        // to about 330 characters (only this task uses them).
+                        static char buddies[aprs_watch::BUDDY_FILTER_MAX];  // watched stations beyond 50 km
+                        static char login[160 + sizeof(buddies)];
                         char src_call[20];
                         if (cfg.aprs_ssid == 0) snprintf(src_call, sizeof(src_call), "%s", cfg.callsign);
                         else snprintf(src_call, sizeof(src_call), "%s-%d", cfg.callsign, cfg.aprs_ssid);

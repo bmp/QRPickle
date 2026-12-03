@@ -154,10 +154,12 @@ int main(int, char**) {
     RUN_TEST(test_aprs_weather_report);
     RUN_TEST(test_wx_nearby_header_and_rows);
     RUN_TEST(test_storm_now_soon_none);
+    RUN_TEST(test_storm_current_report_ages_out);
     RUN_TEST(test_space_doppler);
     RUN_TEST(test_aprs_watch_matching);
     RUN_TEST(test_aprs_watch_buddy_filter);
     RUN_TEST(test_aprs_list_order);
+    RUN_TEST(test_aprs_list_order_bounded);
     RUN_TEST(test_json_field_reads_strings_numbers_and_null);
     RUN_TEST(test_json_field_escapes_and_limits);
     RUN_TEST(test_hamalert_json_sota_spot);

@@ -530,10 +530,15 @@ void test_watch_list_normalized() {
     char s[110];
     strcpy(s, " vu2abc-9; VU3XYZ  vu2abc-9 ,bad call!, TOOLONGCALL1, W1AW-99, -9 ");
     normalize_watch_list(s, sizeof(s));
-    TEST_ASSERT_EQUAL_STRING("VU2ABC-9,VU3XYZ,BAD,W1AW-99", s);  // "call!" and the too-long, the lone -9 dropped
-    strcpy(s, "a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11,a12");
+    TEST_ASSERT_EQUAL_STRING("VU2ABC-9,VU3XYZ,W1AW-99", s);  // "bad" (no digit), "call!", too long, lone -9 dropped
+    strcpy(s, "w1a,w1b,w1c,w1d,w1e,w1f,w1g,w1h,w1i,w1j,w1k,w1l");
     normalize_watch_list(s, sizeof(s));
-    TEST_ASSERT_EQUAL_STRING("A1,A2,A3,A4,A5,A6,A7,A8,A9,A10", s);  // at most 10
+    TEST_ASSERT_EQUAL_STRING("W1A,W1B,W1C,W1D,W1E,W1F,W1G,W1H,W1I,W1J", s);  // at most 10
+    // Nothing that would widen the APRS-IS buddy filter (review 2026-12-03): "/" splits the filter, and a
+    // short entry with the filter's "*" would match every call starting with it.
+    strcpy(s, "w, k1, 1, /, vu2abc/p, abc, 123, k1a-, k1a-123, k1a");
+    normalize_watch_list(s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("K1A", s);
     strcpy(s, "");
     normalize_watch_list(s, sizeof(s));
     TEST_ASSERT_EQUAL_STRING("", s);

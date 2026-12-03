@@ -17,9 +17,16 @@ inline void test_aprs_watch_matching() {
 }
 
 inline void test_aprs_watch_buddy_filter() {
-    char out[128];
+    char out[services::aprs_watch::BUDDY_FILTER_MAX];
     services::aprs_watch::buddy_filter("VU2ABC-9,VU3XYZ", out, sizeof(out));
-    TEST_ASSERT_EQUAL_STRING(" b/VU2ABC-9/VU3XYZ*", out);  // appended to the login's filter
+    // Appended to the login's filter. No SSID on the list: the call and any SSID, not every call that starts
+    // with it ("VU3XYZ*" also matched VU3XYZA; review 2026-12-03).
+    TEST_ASSERT_EQUAL_STRING(" b/VU2ABC-9/VU3XYZ/VU3XYZ-*", out);
+    // The longest list the setting allows (10 calls of 9 characters, none with an SSID) fits.
+    services::aprs_watch::buddy_filter(
+        "AAAAAA001,AAAAAA002,AAAAAA003,AAAAAA004,AAAAAA005,AAAAAA006,AAAAAA007,AAAAAA008,AAAAAA009,AAAAAA010", out,
+        sizeof(out));
+    TEST_ASSERT_EQUAL(222, (int)strlen(out));
     services::aprs_watch::buddy_filter("", out, sizeof(out));
     TEST_ASSERT_EQUAL_STRING("", out);
     char small[10];
@@ -51,4 +58,39 @@ inline void test_aprs_list_order() {
     TEST_ASSERT_EQUAL_UINT8_ARRAY(far_want, idx, 5);
     n = services::aprs_watch::order(st, 5, true, watched, [](const St&) { return true; }, idx, 2);  // capped
     TEST_ASSERT_EQUAL(2, n);
+}
+
+// The page passes a buffer of exactly `max` entries: order() must never write past it (it wrote one index
+// per shown station before, a stack overflow with more than 15 stations; review 2026-12-03), and the
+// entries it keeps must be the first ones of the full order.
+inline void test_aprs_list_order_bounded() {
+    using aprs_watch_test::St;
+    const St st[] = {{"A", 50, 100}, {"W1", 300, 200}, {"B", 5, 300}, {"W2", 10, 400}, {"C", 800, 500}};
+    auto watched = [](const St& s) { return s.callsign[0] == 'W'; };
+    auto all = [](const St&) { return true; };
+    struct {
+        uint8_t idx[3];
+        uint8_t guard[4];
+    } b;
+    memset(&b, 0xEE, sizeof(b));
+    size_t n = services::aprs_watch::order(st, 5, false, watched, all, b.idx, 3);  // NEAR, room for 3 of 5
+    TEST_ASSERT_EQUAL(3, n);
+    const uint8_t near3[] = {3, 1, 2};  // W2, W1, then the nearest other (B)
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(near3, b.idx, 3);
+    const uint8_t untouched[] = {0xEE, 0xEE, 0xEE, 0xEE};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(untouched, b.guard, 4);
+    n = services::aprs_watch::order(st, 5, true, watched, all, b.idx, 3);  // FAR: W2, W1, C
+    const uint8_t far3[] = {3, 1, 4};
+    TEST_ASSERT_EQUAL(3, n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(far3, b.idx, 3);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(untouched, b.guard, 4);
+    memset(&b, 0xEE, sizeof(b));
+    n = services::aprs_watch::order(st, 5, true, watched, all, b.idx, 1);  // more watched than room: newest
+    TEST_ASSERT_EQUAL(1, n);
+    TEST_ASSERT_EQUAL_UINT8(3, b.idx[0]);
+    TEST_ASSERT_EQUAL_UINT8(0xEE, b.idx[1]);  // nothing written past max
+    memset(&b, 0xEE, sizeof(b));
+    n = services::aprs_watch::order(st, 5, false, watched, all, b.idx, 0);
+    TEST_ASSERT_EQUAL(0, n);
+    TEST_ASSERT_EQUAL_UINT8(0xEE, b.idx[0]);  // max 0 writes nothing
 }

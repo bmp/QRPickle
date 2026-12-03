@@ -35,7 +35,8 @@ namespace hw {
         constexpr uint32_t STORM_PERIOD_MS = 5000;
 
         // Colour for `state` at `now_ms`. An age is the time since that effect was triggered,
-        // or -1 when it isn't active. Priority: strobe, pulse, watch blink, storm, pass alert, state.
+        // or -1 when it isn't active. Priority: strobe, pulse, watch blink, storm blink, pass alert, state;
+        // the storm blink takes the LED only for its 150 ms (docs/LEDColours.md).
         Rgb pattern_color(LEDState state, uint32_t now_ms, int32_t strobe_age_ms, int32_t pulse_age_ms,
                           PassAlert pass = PassAlert::NONE, int32_t watch_age_ms = -1, bool storm = false);
 

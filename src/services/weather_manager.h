@@ -19,6 +19,7 @@ namespace services {
             char location[32] = "";
             uint32_t sunrise = 0;
             uint32_t sunset = 0;
+            uint32_t dt = 0;  // when the report was made (UTC; the thunderstorm alert ignores old ones)
         };
 
         struct ForecastBlock {

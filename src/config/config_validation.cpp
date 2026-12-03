@@ -146,14 +146,18 @@ namespace config {
             char tok[10];
             for (size_t i = 0; i < m; i++) tok[i] = (char)toupper((unsigned char)start[i]);
             tok[m] = '\0';
+            // A callsign: at least 3 letters and digits with both kinds (no "/": APRS-IS calls never have
+            // one, and it would split the buddy filter), then maybe "-" and a 1-2 character SSID.
             const char* dash = strchr(tok, '-');
             const size_t base = dash ? (size_t)(dash - tok) : m;
-            bool ok = base >= 1 && (!dash || (m - base - 1 >= 1 && m - base - 1 <= 2));
+            bool ok = base >= 3 && (!dash || (m - base - 1 >= 1 && m - base - 1 <= 2));
+            bool letter = false, digit = false;
             for (size_t i = 0; ok && i < m; i++) {
-                const char c = tok[i];
-                ok = isalnum((unsigned char)c) || (c == '/' && i < base) || (c == '-' && i == base);
+                const unsigned char c = (unsigned char)tok[i];
+                ok = i == base ? c == '-' : isalnum(c) != 0;
+                if (i < base) letter = letter || isalpha(c), digit = digit || isdigit(c);
             }
-            if (!ok) continue;
+            if (!ok || !letter || !digit) continue;
             bool dup = false;
             for (const char* q = out; *q && !dup;) {  // already on the list?
                 const char* e = strchr(q, ',');

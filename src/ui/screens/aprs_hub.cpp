@@ -51,11 +51,12 @@ namespace ui {
         lv_obj_t* l_line;
         uint8_t station;  // index into AprsManager::get_stations() (the list is ordered, maybe filtered)
     };
+    static constexpr int ROWS = 15;  // rows on the page (the list holds more stations)
     static AprsRow* rows = nullptr;
 
     static void row_click(lv_event_t* e) {
         const int row = (intptr_t)lv_event_get_user_data(e);
-        if (!rows || row < 0 || row >= 15 || !lbl_comment) return;
+        if (!rows || row < 0 || row >= ROWS || !lbl_comment) return;
         services::AprsManager::Lock lock;  // the APRS task writes the list
         const auto* st = services::AprsManager::get_stations();
         const size_t idx = rows[row].station;
@@ -147,11 +148,11 @@ namespace ui {
                     const size_t c = st ? services::AprsManager::get_station_count() : 0;
                     const char* watch = config::get().aprs_watch;
                     // Watched stations first (newest first), then nearest or farthest (services/aprs_watch.h).
-                    uint8_t order[15];
+                    uint8_t order[ROWS];
                     const size_t n = services::aprs_watch::order(
                         st, c, !sort_ascending,
                         [watch](const services::AprsStation& s) { return services::aprs_watch::matches(watch, s.callsign); },
-                        keep_type, order, 15);
+                        keep_type, order, ROWS);
                     for (size_t k = 0; k < n; k++) {
                         const services::AprsStation& s = st[order[k]];
                         const bool watched = services::aprs_watch::matches(watch, s.callsign);
@@ -169,7 +170,7 @@ namespace ui {
                         vis++;
                     }
                 }
-                for (int i = vis; i < 15; i++) lv_obj_set_hidden(rows[i].base, true);
+                for (int i = vis; i < ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
                 lv_obj_set_hidden(list_container, false);
 
                 if (lv_tabview_get_tab_active(tabview) == 0) traffic_footer(vis);
@@ -259,7 +260,7 @@ namespace ui {
 
     void draw_aprs_hub_page(lv_obj_t* parent) {
         if (!rows) {
-            rows = (AprsRow*)calloc(15, sizeof(AprsRow));
+            rows = (AprsRow*)calloc(ROWS, sizeof(AprsRow));
             if (!rows) return;
         }
 
@@ -384,7 +385,7 @@ namespace ui {
         lv_obj_set_scrollable(list_container, true);
         lv_obj_set_hidden(list_container, true);
 
-        for(int i=0; i<15; i++) {
+        for (int i = 0; i < ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
             lv_obj_set_size(r, SCREEN_W, 21);
             lv_obj_set_style_bg_color(r, (i % 2 == 0) ? theme_color(COLOR_BG_PANEL) : theme_color(COLOR_BG_APP), 0);

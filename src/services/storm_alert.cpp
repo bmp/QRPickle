@@ -21,7 +21,7 @@ namespace services {
             const auto& fc = weather_manager::get_forecast();
             const time_t now = time(nullptr);
             const uint32_t now_utc = now > 1600000000 ? (uint32_t)now : 0;  // 0 until the clock is set
-            current = storm::state(cur.valid, cur.icon, fc.valid ? fc.blocks : nullptr, fc.valid ? 8 : 0, now_utc, at);
+            current = storm::state(cur.valid, cur.icon, cur.dt, fc.valid ? fc.blocks : nullptr, fc.valid ? 8 : 0, now_utc, at);
             if (forced == 1) current = storm::State::Now;
             if (forced == 2) {
                 current = storm::State::Soon;

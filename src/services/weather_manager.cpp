@@ -48,6 +48,7 @@ namespace services {
                 filter["visibility"] = true;
                 filter["sys"]["sunrise"] = true;
                 filter["sys"]["sunset"] = true;
+                filter["dt"] = true;
                 filter["weather"][0]["description"] = true;
                 filter["weather"][0]["icon"] = true;
                 filter["name"] = true;
@@ -63,6 +64,7 @@ namespace services {
                     current_wx.visibility = doc["visibility"] | 0;
                     current_wx.sunrise = doc["sys"]["sunrise"] | 0;
                     current_wx.sunset = doc["sys"]["sunset"] | 0;
+                    current_wx.dt = doc["dt"] | 0u;
                     utf8_copy(current_wx.description, sizeof(current_wx.description), doc["weather"][0]["description"] | "Unknown");
                     strlcpy(current_wx.icon, doc["weather"][0]["icon"] | "01d", sizeof(current_wx.icon));
                     utf8_copy(current_wx.location, sizeof(current_wx.location), doc["name"] | "Local Area");

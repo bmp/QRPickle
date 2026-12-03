@@ -16,12 +16,14 @@ namespace services {
 
         inline bool is_thunderstorm(const char* icon) { return icon && strncmp(icon, "11", 2) == 0; }
 
+        // current_dt: when the current report was made (UTC, 0 = unknown); it counts for less than WINDOW_S.
         // Block: anything with `dt` (UTC start) and `icon`. at_utc: the expected start for Soon.
         template <typename Block>
-        State state(bool current_valid, const char* current_icon, const Block* blocks, size_t n, uint32_t now_utc,
-                    uint32_t& at_utc) {
+        State state(bool current_valid, const char* current_icon, uint32_t current_dt, const Block* blocks, size_t n,
+                    uint32_t now_utc, uint32_t& at_utc) {
             at_utc = 0;
-            if (current_valid && is_thunderstorm(current_icon)) return State::Now;
+            const bool recent = !now_utc || !current_dt || current_dt + WINDOW_S > now_utc;
+            if (current_valid && recent && is_thunderstorm(current_icon)) return State::Now;
             if (!now_utc) return State::None;  // no clock yet: only "now" can be told
             for (size_t i = 0; i < n; i++) {
                 const uint32_t dt = blocks[i].dt;
