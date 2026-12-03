@@ -91,6 +91,62 @@ namespace services {
                 return r;
             }
 
+            if (strncmp(cmd, "TEST ", 5) == 0) {
+                if (buf) return fail("seq");  // mid-transfer
+                const char* p = cmd + 5;
+                Result r;
+                r.act = Act::Test;
+                unsigned long n = 0;
+                if (strncmp(p, "BL ", 3) == 0) {
+                    p += 3;
+                    if (!number(p, n) || *p || n > 255) return reply("ERR command");
+                    r.test = Test::Backlight;
+                } else if (strcmp(p, "PATTERN OFF") == 0) {
+                    r.test = Test::Pattern;
+                    r.value = -1;
+                    return r;
+                } else if (strncmp(p, "PATTERN ", 8) == 0) {
+                    p += 8;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::Pattern;
+                } else if (strcmp(p, "TOUCH ON") == 0 || strcmp(p, "TOUCH OFF") == 0) {
+                    r.test = Test::Touch;
+                    n = p[7] == 'N' ? 1 : 0;
+                } else if (strncmp(p, "ORIENT ", 7) == 0) {
+                    p += 7;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::SaveOrient;
+                } else if (strcmp(p, "COLOURS OFF") == 0) {
+                    r.test = Test::Colours;
+                    r.value = -1;
+                    return r;
+                } else if (strncmp(p, "COLOURS ", 8) == 0) {
+                    p += 8;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::Colours;
+                } else if (strncmp(p, "COLOURFIX ", 10) == 0) {
+                    p += 10;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::SaveColours;
+                } else if (strncmp(p, "LED ", 4) == 0) {
+                    const char* c = p + 4;
+                    if (strcmp(c, "OFF") == 0) {
+                        r.test = Test::Led;
+                        r.value = -1;
+                        return r;
+                    }
+                    const char* rgb = "RGB";
+                    const char* at = (c[0] && !c[1]) ? strchr(rgb, c[0]) : nullptr;
+                    if (!at) return reply("ERR command");
+                    r.test = Test::Led;
+                    n = (unsigned long)(at - rgb);
+                } else {
+                    return reply("ERR command");
+                }
+                r.value = (int)n;
+                return r;
+            }
+
             if (strcmp(cmd, "APPLY") == 0) {
                 if (!buf) return fail("seq");
                 if (have != want) return fail("length");

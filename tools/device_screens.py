@@ -54,6 +54,8 @@ SHOTS = {
     "settings_touch": (None, [], 2),
     "weather_storm": (None, [], 3),  # a forced thunderstorm alert on the ONLINE tab (v0.3.3)
     "factory_reset": (None, [], 2),  # the BOOT countdown dialog over the dashboard (v0.3.3; nothing erased)
+    "board_check_pattern": (None, [], 2),  # the board check's test pattern (v0.3.4; set from the USB page)
+    "board_check_colours": (None, [], 2),  # and its colour squares
 }
 # Shots opened by debug calls after the theme is set (dashboard first, so Settings starts fresh).
 CALLS = {
@@ -62,9 +64,12 @@ CALLS = {
     "settings_touch": ["/api/debug/screen?page=3", "/api/debug/settings_touch"],
     "weather_storm": ["/api/debug/storm?state=soon", "/api/debug/screen?page=1", "/api/debug/tap?x=120&y=35"],
     "factory_reset": ["/api/debug/screen?page=0", "/api/debug/factory_reset?left=4"],
+    "board_check_pattern": ["/api/debug/screen?page=0", "/api/debug/pattern?n=0"],
+    "board_check_colours": ["/api/debug/screen?page=0", "/api/debug/colours?n=0"],
 }
 # Calls after a CALLS shot, so later shots start clean.
-CALLS_AFTER = {"weather_storm": ["/api/debug/storm?state=none"]}
+CALLS_AFTER = {"weather_storm": ["/api/debug/storm?state=none"], "board_check_pattern": ["/api/debug/pattern?n=-1"],
+               "board_check_colours": ["/api/debug/colours?n=-1"]}
 CLOSE_MENU = (310, 14)  # the menu's X
 # Pages whose tab (or state) the shots change: reset afterwards so later captures start clean.
 RESETS = [(1, (53, 35)), (5, (80, 35)), (6, (53, 35)), (9, (53, 36)), (12, (53, 36))]

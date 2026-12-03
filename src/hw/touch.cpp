@@ -7,6 +7,7 @@
 #include "display.h"
 #include "touch_gt911.h"
 #include "touch_cal.h"
+#include "board_rules.h"
 #include "../config/config.h"
 #include "../services/display_manager.h"
 #include <Arduino.h>
@@ -157,3 +158,13 @@ void touch_init() {
 }
 
 bool touch_available() { return xpt || use_gt911; }
+
+void touch_raw_to_ui(const hw::tcal::TouchCal& cal, int16_t rx, int16_t ry, int* ux, int* uy) {
+    const hw::BoardDef& b = hw::board::active();
+    int px, py;
+    hw::tcal::apply(cal, rx, ry, b.width, b.height, &px, &py);
+    if (!hw::rules::map_touch(b, px, py, ux, uy)) {
+        *ux = px - b.ui_x;
+        *uy = py - b.ui_y;
+    }
+}

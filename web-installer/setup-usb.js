@@ -47,6 +47,12 @@ function parseReply(line) {
     if (cmd === "ACK") return { type: "ack", seq: rest };
     if (cmd === "ERR") return { type: "err", code: rest };
     if (cmd === "RESTART") return { type: "restart" };
+    if (cmd === "OK") return { type: "ok", what: rest };  // v0.3.4 board check
+    if (cmd === "TOUCH") {
+        if (rest === "-") return { type: "touch", up: true };
+        const t = /^(-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(rest);
+        return t ? { type: "touch", up: false, raw: [+t[1], +t[2]], ui: [+t[3], +t[4]] } : null;
+    }
     if (cmd === "BOARD") {
         try { return { type: "board", info: JSON.parse(rest) }; } catch (e) { return null; }
     }
@@ -88,6 +94,43 @@ async function readBoard(port, { now = () => Date.now() } = {}) {
     await port.write("QRPSETUP INFO");
     const r = await nextReply(port, 3000, now);
     return { version: ready.version, info: r?.type === "board" ? r.info : null };
+}
+
+// ---- Board check (v0.3.4): one command, its OK or ERR (log and touch lines skipped). Firmware before
+// v0.3.4 doesn't know TEST and answers "ERR command"; one that doesn't answer at all: "no answer".
+async function boardTest(port, command, { now = () => Date.now(), waitMs = 3000 } = {}) {
+    await port.write(`QRPSETUP TEST ${command}`);
+    const end = now() + waitMs;
+    while (now() < end) {
+        const r = parseReply(await port.readLine(Math.min(250, end - now())));
+        if (r?.type === "ok") return { ok: true, what: r.what };
+        if (r?.type === "err") return { ok: false, code: r.code };
+    }
+    return { ok: false, code: "no answer" };
+}
+
+// The boards that could be fitted instead of `currentId`: the other selectable boards with the same screen
+// size, in inches and pixels (boards.json, from boards/boards.toml). Trying one is safe: the firmware switches off any pin that
+// would drive against a chip of the detected board (the pin-conflict table).
+function couldMatch(boards, currentId) {
+    const cur = boards.find(b => b.id === currentId);
+    if (!cur) return [];
+    return boards.filter(b => b.id !== currentId && b.selectable !== false && b.size === cur.size &&
+                              String(b.screen_px) === String(cur.screen_px));
+}
+
+const TOUCH_NAMES = { xpt2046_own: "XPT2046", xpt2046_shared: "XPT2046 (on the screen's bus)", gt911: "GT911 (capacitive)",
+                      cst816s: "CST816S (capacitive)" };
+
+// What each check tests, in words: { backlight, touch }.
+function checkPins(board) {
+    const bl = board.backlight || {};
+    const t = board.touch || { type: "none", pins: {} };
+    const pins = Object.entries(t.pins || {}).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ");
+    return {
+        backlight: bl.pin == null ? "no backlight pin" : `pin ${bl.pin}, on when ${bl.active_high === false ? "low" : "high"}`,
+        touch: t.type === "none" || !t.type ? "no touch" : `${TOUCH_NAMES[t.type] || t.type}: ${pins}`,
+    };
 }
 
 // port: { write(line), readLine(timeoutMs) -> line or null }. Resolves to
@@ -195,6 +238,7 @@ function resultText(r) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { MAX_DATA, buildSettings, chunks, parseReply, runSetup, readBoard, openLinePort, closeLinePort,
+    module.exports = { MAX_DATA, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins,
+                       openLinePort, closeLinePort,
                        resultText, escapeHtml, serialSupport };
 }

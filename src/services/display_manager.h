@@ -28,6 +28,11 @@ namespace services {
         // Expose a dynamic hook to change the backlight PWM at runtime
         void set_brightness(uint8_t level);
 
+        // The board check (Set up over USB, v0.3.4): this backlight level, 0 = off, for TEST_HOLD_MS; then the
+        // brightness setting comes back by itself (a closed page can't leave the screen dark).
+        constexpr uint32_t TEST_HOLD_MS = 20000;
+        void test_level(uint8_t level);
+
         // Trigger to immediately force an LDR sample
         // (Used so the screen doesn't take 15 seconds to update when you first click the checkbox)
         void force_ldr_sample();

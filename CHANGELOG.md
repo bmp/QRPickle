@@ -2,6 +2,22 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.4 (2026-12-04)
+
+Check your board from the website: backlight, picture, colours, touch and LED, with a fix for mirrored or miscoloured screens
+
+Update with Cloud OTA or the web console. The checks run from the website's Check your board page with the CYD
+connected by USB (Chrome or Edge). The web console's board report includes the orientation once its files
+are updated too (littlefs.bin, System Info tab).
+
+New
+- Check your board (a new page on the website, next to Set up over USB): switch the backlight off and on; show a test pattern and try
+  the four orientations until TOP reads right, then save it for the board (fixes a mirrored or upside-down
+  picture); colour squares with four colour settings (red and blue swapped, inverted), saved the same way;
+  a touch test shows where the CYD reads each tap; each LED pin lit on its own. A failed check lists the
+  boards of the same size to try. The board report includes the answers and the saved settings.
+- Factory reset clears the saved orientation and colours too.
+
 ## v0.3.3 (2026-12-03)
 
 Spots sorted by distance, nearby APRS weather, thunderstorm alerts, touch calibration, more memory and a factory reset

@@ -11,7 +11,30 @@
    "chip": "ILI9341-compatible (answers 81 81 B3)",
    "touch_note": "",
    "photo": "2432S028R-2USB-back.jpg",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "2432S028R",
@@ -23,7 +46,30 @@
    "chip": "ILI9341",
    "touch_note": "",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "E32R28T",
@@ -35,7 +81,30 @@
    "chip": "ILI9341V",
    "touch_note": "calibration taken from the 2.8\" CYD; mirrored like the screen if off: calibrate",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    22,
+    16,
+    17
+   ]
   },
   {
    "id": "2432S028R-ST7789",
@@ -47,7 +116,30 @@
    "chip": "ST7789",
    "touch_note": "",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "2432S024R",
@@ -59,7 +151,27 @@
    "chip": "ILI9341",
    "touch_note": "calibration taken from the 2.8\" board; may be off",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_shared",
+    "pins": {
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "2432S024C",
@@ -71,7 +183,29 @@
    "chip": "ILI9341",
    "touch_note": "touch not supported yet (CST816S)",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "none",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "2432S032R",
@@ -83,7 +217,27 @@
    "chip": "ST7789 (IPS)",
    "touch_note": "calibration taken from the 2.8\" board; reported working",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_shared",
+    "pins": {
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "2432S032C",
@@ -95,7 +249,29 @@
    "chip": "ST7789 (IPS)",
    "touch_note": "",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "gt911",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "3248S035R",
@@ -107,7 +283,27 @@
    "chip": "ST7796",
    "touch_note": "calibration taken from the 2.8\" board; may be off",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    480,
+    320
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_shared",
+    "pins": {
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "3248S035C",
@@ -119,7 +315,29 @@
    "chip": "ST7796",
    "touch_note": "",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    480,
+    320
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "gt911",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   },
   {
    "id": "JC2432W328C",
@@ -131,7 +349,29 @@
    "chip": "ST7789 (IPS)",
    "touch_note": "touch not supported yet (CST816S)",
    "photo": "",
-   "selectable": true
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "none",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
   }
  ]
 }

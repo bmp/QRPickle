@@ -7,6 +7,8 @@
 #include "display.h"
 #include "board.h"
 #include "display_init_seq.h"
+#include "orientation.h"
+#include <Preferences.h>
 #include "../services/display_manager.h"
 #include <Arduino.h>
 #include <SPI.h>
@@ -27,6 +29,9 @@ alignas(4) static uint8_t draw_buf[DRAW_BUF_SIZE * 2];
 // start-up instead of for every strip: each claim reconfigures the SPI unit and cost ~0.5 ms per strip
 // (24 strips per full redraw). Boards whose touch shares the bus claim it per transfer.
 static bool bus_owned = false;
+
+static uint8_t orientation = 0;  // the screen's orientation now (display_set_orientation)
+static uint8_t colours = 0;  // and its colours (display_set_colours)
 
 static void begin_write() {
     if (!bus_owned) lcd_spi.beginTransaction(LCD_SPI);
@@ -142,9 +147,11 @@ void display_init() {
     send_list(start_list(b.init));
     const uint8_t colmod = 0x55;  // 16 bits per pixel
     command(0x3A, &colmod, 1);
-    const uint8_t madctl = (b.mirror_y ? 0x80 : 0) | (b.mirror_x ? 0x40 : 0) | (b.swap_xy ? 0x20 : 0) | (b.bgr ? 0x08 : 0);
+    orientation = display_saved_orientation();  // the board check's choices for this board, else as listed
+    colours = display_saved_colours();
+    const uint8_t madctl = hw::orient::madctl(b.mirror_x, b.mirror_y, b.swap_xy, b.bgr, orientation, colours);
     command(0x36, &madctl, 1);
-    command(b.invert ? 0x21 : 0x20);
+    command(hw::orient::inverted(b.invert, colours) ? 0x21 : 0x20);
     clear_panel(b.width, b.height);
     command(0x29);  // display on
     delay(20);
@@ -174,5 +181,54 @@ void display_init() {
 }
 
 void display_wait_idle() {}
+
+// ---- Screen orientation and colours (v0.3.4 board check; hw/orientation.h) ----
+// Saved in NVS "qrp_board" (the board notice's namespace: a factory reset clears it) as "<board id> <n>",
+// keys "orient" and "colour".
+static uint8_t saved(const char* key) {
+    Preferences p;
+    if (!p.begin("qrp_board", true)) return 0;
+    const String s = p.getString(key, "");
+    p.end();
+    return hw::orient::parse(s.c_str(), hw::board::active().id);
+}
+
+static bool save(const char* key, uint8_t n) {
+    char text[32];
+    if (!hw::orient::format(hw::board::active().id, n, text, sizeof(text))) return false;
+    Preferences p;
+    if (!p.begin("qrp_board", false)) return false;
+    const bool ok = p.putString(key, text) > 0;
+    p.end();
+    return ok;
+}
+
+// Sends both settings and redraws everything.
+static void apply(uint8_t o, uint8_t c) {
+    const hw::BoardDef& b = hw::board::active();
+    const uint8_t madctl = hw::orient::madctl(b.mirror_x, b.mirror_y, b.swap_xy, b.bgr, o, c);
+    command(0x36, &madctl, 1);
+    command(hw::orient::inverted(b.invert, c) ? 0x21 : 0x20);
+    orientation = o;
+    colours = c;
+    lv_obj_invalidate(lv_screen_active());
+    lv_obj_invalidate(lv_layer_top());
+}
+
+uint8_t display_saved_orientation() { return saved("orient"); }
+uint8_t display_orientation() { return orientation; }
+bool display_save_orientation(uint8_t n) { return save("orient", n); }
+
+void display_set_orientation(uint8_t n) {
+    if (n < hw::orient::COUNT) apply(n, colours);
+}
+
+uint8_t display_saved_colours() { return saved("colour"); }
+uint8_t display_colours() { return colours; }
+bool display_save_colours(uint8_t c) { return save("colour", c); }
+
+void display_set_colours(uint8_t c) {
+    if (c < hw::orient::COUNT) apply(orientation, c);
+}
 
 SPIClass& display_spi() { return lcd_spi; }

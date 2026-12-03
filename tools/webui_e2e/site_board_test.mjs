@@ -67,15 +67,24 @@ try {
     check(!await js(`document.getElementById("board-check").open`) && await js(`window.__clicks`) === 1,
           "Continue closes it and passes the click on to the installer");
 
-    // ---- Set up over USB: the board box ------------------------------------------------------------
+    // ---- Set up over USB links to Check your board (its own page since v0.3.4) ------------------------
     await send("Page.navigate", { url: `${SITE}/setup/` });
+    await sleep(1500);
+    check(await js(`!document.getElementById("board") && !!document.querySelector('a[href="../check/"]')`),
+          "the setup page links to Check your board");
+    check(await js(`[...document.querySelectorAll("nav a")].some(a => a.textContent === "Check board")`),
+          "Check board is in the menu");
+    check(await js(`[...document.querySelectorAll("nav a")].map(a => a.textContent).join("|")`) ===
+          "Home|Install|Set up|Check board|Manual|Source|Getting On The Air|Contact", "the short menu (owner 2026-12-04)");
+
+    // ---- Check your board ----------------------------------------------------------------------------
+    await send("Page.navigate", { url: `${SITE}/check/` });
     await sleep(2000);
     const opts = await js(`[...document.getElementById("board").options].map(o => o.value)`);
     check(opts[0] === "auto" && opts.length === N_BOARDS + 1, `board choice: auto + ${N_BOARDS} boards (${opts.length})`);
-    check(await js(`!document.getElementById("setup-form").contains(document.getElementById("board"))`),
-          "the board card is separate from the setup form");
     check(await js(`!!document.getElementById("board-send") && !!document.getElementById("board-check")`),
-          "the board card has its own check and send buttons");
+          "the page has its connect and send buttons");
+    check(await js(`document.getElementById("checks").classList.contains("hidden")`), "checks hidden until a v0.3.4 board answers");
     check(await js(`document.getElementById("board-report").classList.contains("hidden")`), "report hidden until the board was read");
     check(await js(`document.querySelectorAll("#board-report select").length`) === 8 &&
           await js(`[...document.querySelectorAll("#board-report select")].every(s => s.value === "")`),
@@ -85,11 +94,11 @@ try {
              `s.dispatchEvent(new Event("change", { bubbles: true })); })`);
     check(!await js(`document.getElementById("board-report-open").disabled`), "all answered: button unlocked");
     await js(`document.getElementById("board-report").classList.remove("hidden"); document.getElementById("board-report").scrollIntoView()`);
-    await shot("6b-setup-report");
+    await shot("6b-check-report");
     await js(`document.getElementById("board-report").classList.add("hidden")`);
     await js(`document.getElementById("board-photo-link").click()`);
     check(!await js(`document.getElementById("board-photo").classList.contains("hidden")`), "where to look: photo shows");
-    await shot("6-setup-board");
+    await shot("6-check-board");
 } catch (e) {
     console.log("FAIL exception:", e.message);
     fail++;

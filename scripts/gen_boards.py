@@ -244,10 +244,17 @@ def site_json(data):
     out = []
     for b in data["board"]:
         t = b.get("touch", {})
+        s, bl, led = b["screen"], b.get("backlight", {}), b.get("led", {})
+        touch_pins = {k: t[k] for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "int", "rst") if k in t}
         out.append({"id": b["id"], "model": b["model"], "name": name(b), "size": b["size"],
-                    "recognise": b["recognise"], "status": b["status"], "chip": b["screen"]["chip"],
+                    "recognise": b["recognise"], "status": b["status"], "chip": s["chip"],
                     "touch_note": t.get("note", ""), "photo": os.path.basename(b["photo"]) if b.get("photo") else "",
-                    "selectable": complete(b)})
+                    "selectable": complete(b),
+                    # the board check (v0.3.4, Set up over USB): what each check tests
+                    "screen_px": [s["width"], s["height"]],
+                    "backlight": {"pin": bl.get("pin"), "active_high": bl.get("active_high", True)},
+                    "touch": {"type": t.get("type", "none"), "pins": touch_pins},
+                    "led": [led.get("r"), led.get("g"), led.get("b")]})
     return json.dumps({"fallback": data["fallback"], "boards": out}, indent=1, ensure_ascii=False) + "\n"
 
 

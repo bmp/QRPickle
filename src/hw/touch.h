@@ -19,6 +19,8 @@ bool touch_calibrated();  // a saved calibration is in use (else the board list'
 hw::tcal::TouchCal touch_active_cal();  // what raw readings are mapped with right now
 // The calibration screen: the raw reading while pressed (false when not pressed or not resistive).
 bool touch_read_raw(int16_t& rx, int16_t& ry);
+// A raw reading as a point of the 320 x 240 UI, mapped with `cal` (calibration check, board check).
+void touch_raw_to_ui(const hw::tcal::TouchCal& cal, int16_t rx, int16_t ry, int* ux, int* uy);
 // While on, LVGL sees no presses (taps on the targets must not press anything behind them).
 void touch_set_capture(bool on);
 // Try new values before saving them (the check step); nullptr = back to the saved or board values.

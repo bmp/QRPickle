@@ -24,7 +24,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 * **Status LED:** setup and network states, a faint pulse when data arrives, a strobe for HamAlert or APRS messages, and a purple signal before ISS SSTV and school-contact passes ([LED Colours](LEDColours.md)).
 * **Themes:** 7 themes in LVGL 9, including Tactical Field Red, Terminal Green and two E-Ink styles.
 * **Display:** sleep timeout, manual or automatic brightness (light sensor).
-* **Boards:** detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device. Untested boards ask once for a short report ([board list](BOARDS.md)).
+* **Boards:** detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device; the website's [Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page checks the backlight, the picture and its colours (and fixes a mirrored, upside-down or wrongly coloured one), touch and the LED. Untested boards ask once for a short report ([board list](BOARDS.md)).
 * **Units and clock:** metric by default, or your own choice of °F, inHg, mph, km/h or knots and miles, and a 12- or 24-hour local clock (web console); UTC always stays 24-hour. Accented names (É, ñ, ü) in park, city and event names show as they should.
 * **Privacy:** passwords and network details are masked on screen and in the serial log.
 * **Factory reset:** hold the BOOT button: a 5-second countdown on screen (release to cancel), then settings, profiles and logos are erased.
@@ -70,8 +70,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | <img src="pics/screens/board-confirm.png" alt="Board check at the first start" width="250"> | <img src="pics/screens/board-check.png" alt="Board choice doesn't match the screen" width="250"> | <img src="pics/screens/board-report-code.png" alt="QR code to report a board" width="250"> |
 | **Touch Calibration** | **Check Before Saving** | **Settings: Touch** |
 | <img src="pics/screens/touch-cal.png" alt="Touch calibration: tap the cross" width="250"> | <img src="pics/screens/touch-cal-check.png" alt="Touch calibration: check the tap, then save" width="250"> | <img src="pics/screens/settings-touch.png" alt="Settings: Touch, Calibrate" width="250"> |
-| **Factory Reset (hold BOOT)** | | |
-| <img src="pics/screens/factory-reset.png" alt="Factory reset: a countdown while BOOT is held; release to cancel" width="250"> | | |
+| **Factory Reset (hold BOOT)** | **Board Check: Picture** | **Board Check: Colours** |
+| <img src="pics/screens/factory-reset.png" alt="Factory reset: a countdown while BOOT is held; release to cancel" width="250"> | <img src="pics/screens/board-check-pattern.png" alt="Board check test pattern: TOP, an arrow and 1 to 4 in the corners" width="250"> | <img src="pics/screens/board-check-colours.png" alt="Board check colour squares: red, green, blue, white and black" width="250"> |
 
 Screenshots are taken on the device (`tools/device_screens.py`, Classic theme); network names, addresses and positions are replaced or hidden in them. **Smart sleep:** after the screen timeout the backlight turns off; a touch wakes it (the first touch only wakes).
 
