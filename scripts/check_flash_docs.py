@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pre-build guard: the flash layout in README.md and docs/RELEASING.md matches partitions.csv.
+"""Pre-build guard: the flash layout in docs/INSTALL.md and docs/RELEASING.md matches partitions.csv.
 
 The tables are generated (scripts/gen_flash_docs.py); this fails the build (or exits 1 when run
 directly) when they are out of date or a flash command in the docs uses a different address.

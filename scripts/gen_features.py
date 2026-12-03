@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The feature list, from docs/features.toml (the single source).
 
-  README.md           the "Features and Data Sources" section between the generated markers
+  docs/FEATURES.md    the full "Features and data sources" section (screens table and groups)
+  README.md           the short "What it shows" list (each feature's home_name and home line)
   website home page   home_html(), called by scripts/make_pages_site.py (fills {{FEATURES}})
 
-`--check` (also scripts/check_features.py, before every build and in CI) fails when README.md is
-out of date. Run: python3 -I scripts/gen_features.py [--check]
+`--check` (also scripts/check_features.py, before every build and in CI) fails when a generated
+section is out of date. Run: python3 -I scripts/gen_features.py [--check]
 """
 import html
 import os
@@ -16,8 +17,9 @@ import tomllib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SOURCE = "docs/features.toml"
 README = "README.md"
-BEGIN = "<!-- BEGIN generated: features (scripts/gen_features.py from docs/features.toml) -->"
-END = "<!-- END generated: features -->"
+FEATURES_DOC = "docs/FEATURES.md"
+BEGIN = "<!-- BEGIN generated: {} (scripts/gen_features.py from docs/features.toml) -->"
+END = "<!-- END generated: {} -->"
 
 
 def load(root=ROOT):
@@ -32,6 +34,27 @@ def readme_section(d):
         out += ["", f"**{g['title']}**"]
         out += [f"* **{i['name']}:** {i['text']}" if "name" in i else f"* {i['text']}" for i in g["item"]]
     return "\n".join(out)
+
+
+def relink(text, from_dir):
+    """Links in features.toml are relative to the repository root; for a file in from_dir ("docs")
+    they become relative to that folder (docs/X -> X, other files -> ../X)."""
+    if not from_dir:
+        return text
+
+    def fix(m):
+        target = m.group(2)
+        if re.match(r"[a-z]+:|#", target):
+            return m.group(0)
+        prefix = from_dir.rstrip("/") + "/"
+        target = target[len(prefix):] if target.startswith(prefix) else "../" + target
+        return f"[{m.group(1)}]({target})"
+    return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", fix, text)
+
+
+def summary_section(d):
+    items = d["screen"] + [i for g in d["group"] for i in g["item"]]
+    return "\n".join(f"- **{i['home_name']}:** {i['home']}" for i in items if "home" in i)
 
 
 def md_inline(text):
@@ -62,24 +85,34 @@ def validate(d):
     return errors
 
 
+def targets(d):
+    """(file, marker key, body) for every generated section."""
+    return [(FEATURES_DOC, "features", relink(readme_section(d), "docs")),
+            (README, "feature summary", summary_section(d))]
+
+
 def run(root=ROOT, check=False):
     d = load(root)
     errors = validate(d)
     if errors:
         return errors
-    path = os.path.join(root, README)
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    if BEGIN not in text or END not in text:
-        return [f"{README}: feature markers missing"]
-    head, rest = text.split(BEGIN, 1)
-    new = head + BEGIN + "\n" + readme_section(d) + "\n" + END + rest.split(END, 1)[1]
-    if new != text:
-        if check:
-            return [f"{README}: feature list out of date (edit {SOURCE}, run python3 -I scripts/gen_features.py)"]
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new)
-    return []
+    for name, key, body in targets(d):
+        path = os.path.join(root, name)
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        b, e = BEGIN.format(key), END.format(key)
+        if b not in text or e not in text:
+            errors.append(f"{name}: '{key}' markers missing")
+            continue
+        head, rest = text.split(b, 1)
+        new = head + b + "\n" + body + "\n" + e + rest.split(e, 1)[1]
+        if new != text:
+            if check:
+                errors.append(f"{name}: '{key}' out of date (edit {SOURCE}, run python3 -I scripts/gen_features.py)")
+            else:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new)
+    return errors
 
 
 if __name__ == "__main__":

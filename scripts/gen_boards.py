@@ -19,7 +19,6 @@ HEADER = os.path.join(ROOT, "src", "hw", "boards_gen.h")
 DOC = os.path.join(ROOT, "docs", "BOARDS.md")
 SITE_JSON = os.path.join(ROOT, "data", "www", "boards.json")
 HARDWARE_MD = os.path.join(ROOT, "docs", "HARDWARE.md")
-README = os.path.join(ROOT, "README.md")
 BEGIN = "<!-- BEGIN generated: boards (scripts/gen_boards.py from boards/boards.toml) -->"
 END = "<!-- END generated: boards -->"
 
@@ -216,7 +215,7 @@ def doc(data):
 
 
 def summary_table(data, link):
-    """The short board table for README.md and docs/HARDWARE.md (link: path to BOARDS.md from there)."""
+    """The short board table for docs/HARDWARE.md (link: path to BOARDS.md from there)."""
     status = {"tested": "**tested**", "reported": "reported working", "mapped": "untested"}
     lines = ["| Board (number on the back) | Screen | Touch | Status |", "|---|---|---|---|"]
     for b in data["board"]:
@@ -255,8 +254,7 @@ def site_json(data):
 def outputs_for(data):
     """{path: content} of every generated file."""
     return {HEADER: header(data), DOC: doc(data), SITE_JSON: site_json(data),
-            HARDWARE_MD: with_section(HARDWARE_MD, summary_table(data, "BOARDS.md")),
-            README: with_section(README, summary_table(data, "docs/BOARDS.md"))}
+            HARDWARE_MD: with_section(HARDWARE_MD, summary_table(data, "BOARDS.md"))}
 
 
 def main():

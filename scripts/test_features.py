@@ -31,11 +31,23 @@ class Features(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "docs"))
             shutil.copy(os.path.join(ROOT, "README.md"), d)
+            shutil.copy(os.path.join(ROOT, g.FEATURES_DOC), os.path.join(d, "docs"))
             with open(os.path.join(ROOT, g.SOURCE), encoding="utf-8") as f:
                 src = f.read()
             with open(os.path.join(d, g.SOURCE), "w", encoding="utf-8") as f:
                 f.write(src.replace("Live DX spots", "Live DX spots and more", 1))
             self.assertTrue(any("out of date" in e for e in g.run(d, check=True)))
+
+    def test_links_relative_to_docs(self):
+        # features.toml links from the repository root; docs/FEATURES.md links from docs/
+        self.assertEqual(g.relink("[a](docs/X.md) [b](CONTRIBUTING.md) [c](https://e.f/g) [d](#h)", "docs"),
+                         "[a](X.md) [b](../CONTRIBUTING.md) [c](https://e.f/g) [d](#h)")
+        self.assertEqual(g.relink("[a](docs/X.md)", ""), "[a](docs/X.md)")
+
+    def test_readme_summary_has_every_home_line(self):
+        d = g.load(ROOT)
+        n = sum("home" in i for i in d["screen"] + [i for gr in d["group"] for i in gr["item"]])
+        self.assertEqual(g.summary_section(d).count("\n- **") + 1, n)
 
     def test_home_without_home_name_is_an_error(self):
         d = {"intro": "", "screen": [{"name": "A", "shows": "s", "data": "d", "home": "x"}], "group": []}

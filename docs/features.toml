@@ -13,28 +13,28 @@ data = "the screens below"
 
 [[screen]]
 name = "DX Cluster"
-shows = "Live DX spots, filtered by band and mode, newest or farthest first (distance from the cluster's grid or zone for each spot)"
+shows = "Live DX spots, filtered by band and mode, newest or closest first (distance from the cluster's grid or zone for each spot)"
 data = "DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable)"
 home_name = "DX Cluster"
 home = "live spots from DX cluster servers, filtered by band and mode."
 
 [[screen]]
 name = "xOTA"
-shows = "POTA and SOTA activators on air, filtered by band, mode and QRP; POTA newest or farthest first (from each park's position); says how old the POTA list is"
+shows = "POTA and SOTA activators on air, filtered by band, mode and QRP; POTA newest or closest first (from each park's position); says how old the POTA list is"
 data = "[POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet)"
 home_name = "POTA and SOTA"
 home = "activators on air, filtered by band, mode and QRP, with the age of the list."
 
 [[screen]]
 name = "HamAlert"
-shows = "Spots matching your own triggers, newest or farthest first (distance estimated from the CQ zone)"
+shows = "Spots matching your own triggers, newest or closest first (distance estimated from the CQ zone)"
 data = "[HamAlert](https://hamalert.org) (your account, telnet)"
 home_name = "HamAlert"
 home = "spots matching your own triggers."
 
 [[screen]]
 name = "APRS"
-shows = "Stations heard (list and radar), nearest or farthest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink)"
+shows = "Stations heard (list and radar), newest or closest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink)"
 data = "[APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode)"
 home_name = "APRS"
 home = "stations heard (list and radar), messages and your position beacon, over APRS-IS."
