@@ -2,6 +2,7 @@
 #include "xota.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../privacy.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../ui.h"
@@ -279,13 +280,20 @@ namespace ui {
             }
         }
 
-        if (dirty || t == nullptr) {
+        // A POTA download rewrites the list from the top: the rows drawn stay until it ends, and its dirty flag
+        // redraws them then, with any filter tapped meanwhile (review 2026-12-03: a tap drew a partial list).
+        static bool redraw_pending = false;  // a redraw asked for during a download (a failed one sets no flag)
+        const bool pota_busy = active_tab == TAB_POTA && services::PotaManager::is_fetching();
+        if (pota_busy && t == nullptr) redraw_pending = true;
+        if ((dirty || t == nullptr || redraw_pending) && !pota_busy) {
+            redraw_pending = false;
             if (lbl_loading) lv_obj_set_hidden(lbl_loading, true);
 
             lv_obj_set_hidden(list_container, true);
             int vis = 0;
 
             if (active_tab == TAB_POTA) {
+                services::PotaManager::clear_dirty();  // before reading: news from now on marks it again
                 const auto* spots = services::PotaManager::get_spots();
                 size_t c = services::PotaManager::get_spot_count();
                 // Every match (newest first), then FAR orders them by distance.
@@ -305,7 +313,8 @@ namespace ui {
                     const size_t i = (size_t)(match[k] - spots);
                     {
                         char line[48], first[8];
-                        if (far) services::xota_dist_text(spots[i].dist_km, dist_unit, first, sizeof(first));
+                        // Screenshot builds: parks are exact places, so distances would locate the station.
+                        if (far) services::xota_dist_text(privacy::HIDE_POSITIONS ? -1 : spots[i].dist_km, dist_unit, first, sizeof(first));
                         services::xota_row_text(far ? first : spots[i].time, spots[i].reference, spots[i].freq, spots[i].mode,
                                                 spots[i].activator, line, sizeof(line));
                         lv_label_set_text(rows[vis].l_line, line);
@@ -316,8 +325,8 @@ namespace ui {
                         vis++;
                     }
                 }
-                services::PotaManager::clear_dirty();
             } else {
+                services::SotaManager::clear_dirty();
                 const auto* spots = services::SotaManager::get_spots();
                 size_t c = services::SotaManager::get_spot_count();
                 for(size_t i=0; i<c && vis < MAX_UI_ROWS; i++) {
@@ -336,7 +345,6 @@ namespace ui {
                         vis++;
                     }
                 }
-                services::SotaManager::clear_dirty();
             }
 
             for (int i = vis; i < MAX_UI_ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
@@ -365,7 +373,7 @@ namespace ui {
 
         status_dot = lv_obj_create(lv_layer_top());
         lv_obj_set_size(status_dot, 6, 6);
-        lv_obj_set_pos(status_dot, 150, 9);
+        lv_obj_set_pos(status_dot, 118, 9);  // as on DX: clear of the status-bar icons (they reach x 136)
         lv_obj_set_style_radius(status_dot, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(status_dot, 0, 0);
 

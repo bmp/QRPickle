@@ -47,6 +47,8 @@ namespace services {
     uint32_t AprsManager::last_tx_time = 0;
     static uint32_t loop_last_beacon_millis = 0;
 
+    static constexpr size_t MSG_MAX = 10;  // messages kept (AprsManager::copy_messages)
+
     // Outgoing packets (messages and acks) from any task; drained by the APRS task (review 3.7).
     static QueueHandle_t tx_queue = nullptr;
     static const size_t TX_LEN = 160;
@@ -55,7 +57,7 @@ namespace services {
         if (running || !config::get().aprs_enabled) return;
 
         if (!stations) stations = (AprsStation*)calloc(30, sizeof(AprsStation));
-        if (!messages) messages = (AprsMessage*)calloc(10, sizeof(AprsMessage));
+        if (!messages) messages = (AprsMessage*)calloc(MSG_MAX, sizeof(AprsMessage));
         if (!tx_queue) tx_queue = xQueueCreate(4, TX_LEN);
         
         if (!stations || !messages || !tx_queue) return;
@@ -92,10 +94,29 @@ namespace services {
     bool AprsManager::is_dirty() { return dirty; }
     void AprsManager::clear_dirty() { dirty = false; }
 
-    const AprsMessage* AprsManager::get_messages() { return messages; }
-    size_t AprsManager::get_message_count() { return message_count; }
     bool AprsManager::is_msg_dirty() { return msg_dirty; }
-    void AprsManager::clear_msg_dirty() { msg_dirty = false; }
+
+    void AprsManager::add_message(const char* from, const char* text, bool sent) {
+        Lock lock;
+        if (!messages) return;
+        if (message_count == MSG_MAX) {  // full: the oldest goes
+            memmove(messages, messages + 1, (MSG_MAX - 1) * sizeof(AprsMessage));
+            message_count--;
+        }
+        AprsMessage& m = messages[message_count++];
+        strlcpy(m.from, from, sizeof(m.from));
+        snprintf(m.text, sizeof(m.text), "%s%s", sent ? "[TX] " : "", text);
+        utf8_trim_partial(m.text);
+        msg_dirty = true;
+    }
+
+    size_t AprsManager::copy_messages(AprsMessage* out, size_t max) {
+        Lock lock;
+        msg_dirty = false;
+        const size_t n = message_count < max ? message_count : max;
+        if (messages && n) memcpy(out, messages, n * sizeof(AprsMessage));
+        return n;
+    }
 
     void AprsManager::trigger_manual_beacon() {
         loop_last_beacon_millis = 0;  
@@ -124,18 +145,7 @@ namespace services {
         }
         Serial.printf("[APRS-TX] Queued for network stream: %s", packet);
 
-        if (!silent) {
-            if (message_count < 10) {
-                strncpy(messages[message_count].from, target, 15);
-                snprintf(messages[message_count].text, 63, "[TX] %s", message);
-                message_count++;
-            } else {
-                for(int i=0; i<9; i++) messages[i] = messages[i+1];
-                strncpy(messages[9].from, target, 15);
-                snprintf(messages[9].text, 63, "[TX] %s", message);
-            }
-            msg_dirty = true;
-        }
+        if (!silent) add_message(target, message, true);
     }
 
     static SemaphoreHandle_t stations_mutex() {
@@ -359,18 +369,7 @@ namespace services {
 
             if (strncasecmp(msg_body, "ack", 3) == 0) return;
 
-            if (message_count < 10) {
-                strncpy(messages[message_count].from, call, 15);
-                strncpy(messages[message_count].text, msg_body, 63);
-                utf8_trim_partial(messages[message_count].text);
-                message_count++;
-            } else {
-                for(int i=0; i<9; i++) messages[i] = messages[i+1];
-                strncpy(messages[9].from, call, 15);
-                strncpy(messages[9].text, msg_body, 63);
-                utf8_trim_partial(messages[9].text);
-            }
-            msg_dirty = true;
+            add_message(call, msg_body, false);
 
             hw::led_rgb::trigger_priority_strobe();
         }

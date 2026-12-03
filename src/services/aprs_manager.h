@@ -55,12 +55,12 @@ namespace services {
         static bool is_dirty();
         static void clear_dirty();
 
-        // Message Handling Endpoints
-        static const AprsMessage* get_messages();
-        static size_t get_message_count();
+        // The messages (newest last, at most 10), copied under the lock: the APRS task, the device's compose
+        // page and the web console add them (review 2026-12-03: unlocked, the count could pass 10). Clears
+        // the dirty flag before copying, so a message added meanwhile marks the list again.
+        static size_t copy_messages(AprsMessage* out, size_t max);
         static bool is_msg_dirty();
-        static void clear_msg_dirty();
-        
+
         // Thread-safe injection into the TX socket queue
         static void send_message(const char* target_callsign, const char* message_body, bool silent = false);
 
@@ -95,6 +95,7 @@ namespace services {
         static void parse_uncompressed_position(const char* call, const char* info);
         static void parse_incoming_message(const char* call, const char* info);
         static void update_or_add_station(const char* call, float lat, float lon, const char* table_char, const char* symbol_char, const char* cmt);
+        static void add_message(const char* from, const char* text, bool sent);
 
         static void convert_decimal_to_aprs(float lat, float lon, char* out_str, char& table, char& symbol);
     };

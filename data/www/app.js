@@ -171,7 +171,7 @@ function fillForm(data) {
     setElementValue("dx_url_p", data.dx_url_p || "");
     setElementValue("dx_port_p", data.dx_port_p ?? 7300);
     setElementValue("dx_url_s", data.dx_url_s || "");
-    setElementValue("dx_port_s", data.dx_port_s ?? 7373);
+    setElementValue("dx_port_s", data.dx_port_s ?? 7300);
     setElementValue("solar_url", data.solar_url || "");
     setElementValue("cfg-latlon-set", !!data.latlon_set, true);
     const groups = data.band_groups ?? 31;
@@ -440,7 +440,7 @@ async function touchPost(path, okText) {
 async function touchCalibrate() {
     const before = JSON.stringify(boardInfo && boardInfo.touch_cal);
     await touchPost("/api/touch/calibrate", "The calibration screen is open on the CYD.");
-    // Show the new values once they are saved there (the screen gives up after 30 s without a touch).
+    // Show the new values once they are saved there (the screen gives up without a touch; touch_cal.cpp).
     for (let i = 0; i < 24; i++) {
         await new Promise(r => setTimeout(r, 5000));
         await fetchBoard();

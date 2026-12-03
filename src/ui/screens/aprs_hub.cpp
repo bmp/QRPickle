@@ -144,6 +144,7 @@ namespace ui {
                 int vis = 0;
                 {
                     services::AprsManager::Lock lock;  // the APRS task writes the list
+                    services::AprsManager::clear_dirty();  // before reading: a change from now on marks it again
                     const auto* st = services::AprsManager::get_stations();
                     const size_t c = st ? services::AprsManager::get_station_count() : 0;
                     const char* watch = config::get().aprs_watch;
@@ -174,8 +175,9 @@ namespace ui {
                 lv_obj_set_hidden(list_container, false);
 
                 if (lv_tabview_get_tab_active(tabview) == 0) traffic_footer(vis);
+            } else {
+                services::AprsManager::clear_dirty();
             }
-            services::AprsManager::clear_dirty();
         }
 
         if (services::AprsManager::is_msg_dirty() || force_msg_refresh) {
@@ -183,8 +185,8 @@ namespace ui {
 
             if (msg_container) {
                 lv_obj_clean(msg_container);
-                const auto* msgs = services::AprsManager::get_messages();
-                size_t m_count = services::AprsManager::get_message_count();
+                services::AprsMessage msgs[10];  // a copy (800 B, loop stack): the list changes in other tasks
+                const size_t m_count = services::AprsManager::copy_messages(msgs, 10);
 
                 if (m_count == 0) {
                     lv_obj_t* m_empty = lv_label_create(msg_container);
@@ -209,7 +211,6 @@ namespace ui {
                     }
                 }
             }
-            services::AprsManager::clear_msg_dirty();
         }
 
         if (lbl_b_status && tabview && lv_tabview_get_tab_active(tabview) == 2) {

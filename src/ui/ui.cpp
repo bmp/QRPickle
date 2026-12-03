@@ -208,12 +208,29 @@ namespace ui {
         });
     }
 
+    // Pages that take the whole screen (no status bar, no home button).
+    static bool full_screen(LocalPage p) { return p == PAGE_APRS_RADAR || p == PAGE_APRS_MSG || p == PAGE_TOUCH_CAL; }
+
+    // The status bar back and the page area below it.
+    static void show_shell() {
+        if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, false);
+        lv_obj_set_size(view_container, SCREEN_W, CONTENT_H);
+        lv_obj_align(view_container, LV_ALIGN_BOTTOM_MID, 0, 0);
+    }
+
     void ui_navigate_local(LocalPage page) {
         // The on-screen keyboard is a modal on the top layer: a page change (home, menu, cycling)
         // closes it, or it stays over the next page.
         keyboard_hide();
         mem_stats::note_page((uint8_t)page);
         if (page == PAGE_SETTINGS) {
+            // Settings opens below the status bar: coming from a full-screen page (touch calibration), close
+            // that page and bring the status bar back first (review 2026-12-03: the page stayed alive under
+            // Settings and the status bar stayed hidden).
+            if (full_screen(active_page) && view_container) {
+                lv_obj_clean(view_container);
+                show_shell();
+            }
             open_settings_screen();
             return;
         }
@@ -225,7 +242,7 @@ namespace ui {
 
         lv_obj_clean(view_container);
 
-        if (page == PAGE_APRS_RADAR || page == PAGE_APRS_MSG || page == PAGE_TOUCH_CAL) {
+        if (full_screen(page)) {
             if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, true);
             if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
 
@@ -238,9 +255,7 @@ namespace ui {
             return;
         }
 
-        if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, false);
-        lv_obj_set_size(view_container, SCREEN_W, CONTENT_H);
-        lv_obj_align(view_container, LV_ALIGN_BOTTOM_MID, 0, 0);
+        show_shell();
 
         if (page == PAGE_DASHBOARD) {
             if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);

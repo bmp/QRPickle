@@ -72,7 +72,6 @@ LATIN1="0x20-0x7F,0xC0-0xFF"
 # --- Atkinson Hyperlegible Generations ---
 generate_font "Atkinson Hyperlegible (10px)" 10 "assets/fonts/AtkinsonHyperlegible-Regular.ttf" "src/ui/fonts/font_atkinson_10_raw.c" "$LATIN1"
 generate_font "Atkinson Hyperlegible (14px)" 14 "assets/fonts/AtkinsonHyperlegible-Regular.ttf" "src/ui/fonts/font_atkinson_14_raw.c" "$LATIN1"
-generate_font "Atkinson Hyperlegible (18px)" 18 "assets/fonts/AtkinsonHyperlegible-Regular.ttf" "src/ui/fonts/font_atkinson_18_raw.c" "$LATIN1"
 
 # --- JetBrains Mono Generations ---
 generate_font "JetBrains Mono (10px)" 10 "assets/fonts/JetBrainsMono-Bold.ttf" "src/ui/fonts/font_jetbrains_10_raw.c" "$LATIN1"

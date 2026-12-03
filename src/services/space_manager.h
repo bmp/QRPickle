@@ -45,6 +45,9 @@ namespace services {
         // Range rate (km/s, negative while coming closer) of `sat` from the station at each UTC time in t,
         // for Doppler (owner 2026-12-03). SGP4 on the caller's task, a few ms; false if the orbit doesn't load.
         static bool range_rates(const space::Sat& sat, const uint32_t* t, size_t n, float* out);
+        // The same from the satellite's name and orbit lines (the pass detail keeps only those).
+        static bool range_rates(const char* name, const char* tle1, const char* tle2, const uint32_t* t, size_t n,
+                                float* out);
     };
 
 }  // namespace services

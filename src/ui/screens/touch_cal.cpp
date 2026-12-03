@@ -5,6 +5,9 @@
 #include "../layout.h"
 #include "../theme.h"
 #include "../fonts.h"
+#include "../msg_box.h"
+#include "../sidebar.h"
+#include "../../services/display_manager.h"
 #include "../../hw/board.h"
 #include "../../hw/board_rules.h"
 #include "../../hw/touch.h"
@@ -19,6 +22,7 @@ namespace ui {
         constexpr uint32_t kCrossTimeoutMs = 30000;  // steps 1-4
         constexpr uint32_t kCheckTimeoutMs = 20000;  // check tap and buttons
         constexpr int kGoodPx = 8;  // a check tap this close counts as good
+        constexpr int kSaveMaxPx = 24;  // further off, Save is disabled: Redo or Cancel (review 2026-12-03)
         constexpr int kMaxSamples = 24;
         constexpr int kSkipSamples = 2;  // the first readings of a press are often off
 
@@ -37,6 +41,7 @@ namespace ui {
             lv_obj_t* note = nullptr;
             lv_obj_t* result = nullptr;
             lv_obj_t* buttons = nullptr;
+            lv_obj_t* save = nullptr;
             lv_timer_t* timer = nullptr;
             int step = CROSS0;
             hw::tcal::Point target[4];  // panel pixels
@@ -45,6 +50,7 @@ namespace ui {
             int n = 0;
             int skipped = 0;
             bool down = false;
+            bool wake_press = false;  // the press that woke the screen: not a tap
             int up_reads = 0;
             uint32_t last_touch = 0;
             hw::tcal::TouchCal cal{};
@@ -99,7 +105,10 @@ namespace ui {
             if (st.leaving) return;
             st.leaving = true;
             if (st.timer) lv_timer_pause(st.timer);
-            lv_async_call(leave_async, nullptr);
+            if (lv_async_call(leave_async, nullptr) != LV_RESULT_OK) {  // no memory for it: again on a later tick
+                st.leaving = false;
+                if (st.timer) lv_timer_resume(st.timer);
+            }
         }
 
         void restart(const char* why) {
@@ -109,6 +118,7 @@ namespace ui {
             st.n = st.skipped = 0;
             st.down = false;
             st.last_touch = millis();
+            lv_display_trigger_activity(lv_display_get_default());  // the sleep timeout starts again
             lv_obj_set_hidden(st.circle, true);
             lv_obj_set_hidden(st.buttons, true);
             lv_obj_set_hidden(st.result, why == nullptr);
@@ -168,6 +178,9 @@ namespace ui {
                 lv_label_set_text(st.result, buf);
                 lv_obj_set_style_text_color(st.result, theme_color(off <= kGoodPx ? COLOR_STATUS_OK : COLOR_STATUS_WARN), 0);
                 lv_obj_set_hidden(st.result, false);
+                // Far off, a tap aimed at Redo could land on Save and store values that make touch unusable.
+                if (off > kSaveMaxPx) lv_obj_add_state(st.save, LV_STATE_DISABLED);
+                else lv_obj_remove_state(st.save, LV_STATE_DISABLED);
                 lv_obj_set_hidden(st.buttons, false);
                 st.step = CHOOSE;
                 touch_set_capture(false);  // LVGL presses again, mapped with the new values
@@ -190,6 +203,12 @@ namespace ui {
             if (touch_read_raw(rx, ry)) {
                 lv_display_trigger_activity(lv_display_get_default());  // no sleep while tapping
                 st.last_touch = now;
+                if (services::display_manager::is_sleeping()) {  // LVGL sees no presses now: wake here, and
+                    services::display_manager::wake();  // this press only wakes (it can't be aimed in the dark)
+                    st.down = true;
+                    st.wake_press = true;
+                    return;
+                }
                 st.up_reads = 0;
                 if (!st.down) {
                     st.down = true;
@@ -205,7 +224,8 @@ namespace ui {
             }
             if (st.down && ++st.up_reads >= 2) {  // released (two quiet reads)
                 st.down = false;
-                if (st.n >= 3) on_tap(median(st.sx, st.n), median(st.sy, st.n));
+                if (st.wake_press) st.wake_press = false;
+                else if (st.n >= 3) on_tap(median(st.sx, st.n), median(st.sy, st.n));
                 return;
             }
             const uint32_t limit = st.step == CHECK ? kCheckTimeoutMs : kCrossTimeoutMs;
@@ -238,6 +258,7 @@ namespace ui {
             lv_obj_set_style_border_width(btn, 1, 0);
             lv_obj_set_style_border_color(btn, theme_color(COLOR_BORDER), 0);
             lv_obj_set_style_bg_color(btn, theme_color(primary ? COLOR_ACCENT_PRIMARY : COLOR_BG_BUTTON), 0);
+            lv_obj_set_style_opa(btn, LV_OPA_40, LV_STATE_DISABLED);  // faded, label included
             lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
             lv_obj_t* l = lv_label_create(btn);
             lv_label_set_text(l, text);
@@ -248,7 +269,7 @@ namespace ui {
         }
 
         void on_save(lv_event_t*) {
-            if (st.step != CHOOSE || st.leaving) return;
+            if (st.step != CHOOSE || st.leaving || lv_obj_has_state(st.save, LV_STATE_DISABLED)) return;
             auto& c = config::mutable_get();
             if (hw::tcal::format(hw::board::active().id, st.cal, c.touch_cal, sizeof(c.touch_cal))) {
                 config::save();
@@ -266,6 +287,10 @@ namespace ui {
     }  // namespace
 
     void touch_cal_open(LocalPage back, bool first_start, void (*done)()) {
+        // Nothing may cover the crosses or the buttons: close the dialogs and the menu (the web console can
+        // start calibration with a dialog open; review 2026-12-03).
+        msg_box::close_all();
+        sidebar_hide();
         st.back = back;
         st.first_start = first_start;
         st.done = done;
@@ -284,7 +309,7 @@ namespace ui {
         lv_obj_set_style_pad_all(st.scr, 0, 0);
         lv_obj_set_scrollable(st.scr, false);
 
-        st.title = make_label(st.scr, &font_atkinson_18, theme_color(COLOR_TEXT_MAIN));
+        st.title = make_label(st.scr, &font_atkinson_14, theme_color(COLOR_TEXT_MAIN));
         lv_obj_align(st.title, LV_ALIGN_CENTER, 0, -40);
         st.hint = make_label(st.scr, &font_atkinson_14, theme_color(COLOR_TEXT_MAIN));
         lv_obj_align(st.hint, LV_ALIGN_CENTER, 0, -8);
@@ -314,7 +339,7 @@ namespace ui {
         lv_obj_align(st.buttons, LV_ALIGN_BOTTOM_MID, 0, -24);
         lv_obj_set_flex_flow(st.buttons, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(st.buttons, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        make_button(st.buttons, "Save", true, on_save);
+        st.save = make_button(st.buttons, "Save", true, on_save);
         make_button(st.buttons, "Redo", false, on_redo);
         make_button(st.buttons, "Cancel", false, on_cancel);
         lv_obj_set_hidden(st.buttons, true);
@@ -329,7 +354,7 @@ namespace ui {
                 touch_set_trial(nullptr);
                 touch_set_capture(false);
                 st.scr = st.cross_h = st.cross_v = st.circle = st.title = st.hint = st.note = st.result = st.buttons =
-                    nullptr;
+                    st.save = nullptr;
                 st.hold = false;
             },
             LV_EVENT_DELETE, nullptr);

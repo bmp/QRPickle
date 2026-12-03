@@ -3,6 +3,7 @@
 #include "layout.h"
 #include "theme.h"
 #include "fonts.h"
+#include "msg_box.h"
 #include "../services/display_manager.h" 
 #include <lvgl.h>
 #include <string.h>
@@ -26,65 +27,35 @@ namespace ui {
 
     // The icons from the right, after the clock: settings, WiFi, storm, sleep, cycling, update; hidden ones
     // take no place (v0.3.3: fixed offsets left gaps, and the storm icon had to sit next to WiFi).
+    // The title ends 4 px before the leftmost icon, in dots when longer (review 2026-12-03: "VU2XYZ @ MK82ab"
+    // ran under the update arrow with the storm, cycling and update icons showing).
     static void layout_icons() {
         lv_obj_t* order[] = {btn_settings, btn_wifi, btn_storm, btn_sleep, btn_cycle, lbl_update};
+        lv_obj_t* leftmost = nullptr;
         int x = -35;
         for (lv_obj_t* o : order) {
             if (!o || lv_obj_is_hidden(o)) continue;
             lv_obj_align(o, LV_ALIGN_RIGHT_MID, x, 0);
             x -= 24;
+            leftmost = o;
         }
+        if (!lbl_title || !leftmost) return;
+        lv_obj_update_layout(bg_panel);
+        lv_area_t title, icon;
+        lv_obj_get_coords(lbl_title, &title);
+        lv_obj_get_coords(leftmost, &icon);
+        lv_obj_set_width(lbl_title, LV_MAX(icon.x1 - 4 - title.x1, 40));
     }
     static int cycle_state = 0;
     static StatusBarCallbacks callbacks;
 
     static void show_sleep_modal() {
-        lv_obj_t * mbox = lv_msgbox_create(NULL);
-        lv_msgbox_add_title(mbox, "Power Management");
-        lv_msgbox_add_text(mbox, "Enter display sleep mode?");
-        
-        lv_obj_t * btn_ok = lv_msgbox_add_footer_button(mbox, "Sleep");
-        lv_obj_t * btn_cancel = lv_msgbox_add_footer_button(mbox, "Cancel");
-
-        // Apply active theme colors
-        lv_color_t bg_col = theme_color(COLOR_BG_PANEL);
-        lv_color_t text_col = theme_color(COLOR_TEXT_MAIN);
-        lv_color_t border_col = theme_color(COLOR_BORDER);
-        lv_color_t alert_col = theme_color(COLOR_BAND_POOR);
-
-        // Style the main modal dialog box
-        lv_obj_set_style_bg_color(mbox, bg_col, 0);
-        lv_obj_set_style_border_color(mbox, border_col, 0);
-        lv_obj_set_style_border_width(mbox, 1, 0);
-        lv_obj_set_style_text_color(mbox, text_col, 0);
-
-        // Darken the background screen overlay behind the dialog box
-        lv_obj_t * obj_bg = lv_obj_get_parent(mbox);
-        if (obj_bg) {
-            lv_obj_set_style_bg_color(obj_bg, lv_color_hex(0x000000), 0);  // dimming overlay: black in every theme
-            lv_obj_set_style_bg_opa(obj_bg, 180, 0);
-        }
-
-        // Style the action buttons
-        if (btn_ok) {
-            lv_obj_set_style_bg_color(btn_ok, alert_col, 0); // Red "Sleep" button
-            lv_obj_set_style_text_color(btn_ok, theme_color(COLOR_TEXT_ON_ALERT), 0);
-        }
-        if (btn_cancel) {
-            lv_obj_set_style_bg_color(btn_cancel, border_col, 0); // Neutral "Cancel" button
-            lv_obj_set_style_text_color(btn_cancel, text_col, 0);
-        }
-        
-        lv_obj_add_event_cb(btn_ok, [](lv_event_t * e) {
-            lv_obj_t * m = (lv_obj_t *)lv_event_get_user_data(e);
-            lv_msgbox_close(m);
+        lv_obj_t* m = msg_box::open("Power Management", "Enter display sleep mode?");
+        msg_box::button(m, "Sleep", msg_box::Button::Alert, [](lv_event_t* e) {
+            msg_box::close_cb(e);
             services::display_manager::sleep();
-        }, LV_EVENT_CLICKED, mbox);
-        
-        lv_obj_add_event_cb(btn_cancel, [](lv_event_t * e) {
-            lv_obj_t * m = (lv_obj_t *)lv_event_get_user_data(e);
-            lv_msgbox_close(m);
-        }, LV_EVENT_CLICKED, mbox);
+        });
+        msg_box::button(m, "Cancel", msg_box::Button::Neutral, msg_box::close_cb);
     }
 
     lv_obj_t* status_bar_create(lv_obj_t* parent, StatusBarCallbacks cb) {
@@ -109,6 +80,7 @@ namespace ui {
 
         lbl_title = lv_label_create(bg_panel);
         lv_obj_set_style_text_font(lbl_title, &font_atkinson_14, 0);
+        lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);  // width: layout_icons()
         lv_label_set_text(lbl_title, "Dashboard");
         lv_obj_align(lbl_title, LV_ALIGN_LEFT_MID, 20, 0);
 

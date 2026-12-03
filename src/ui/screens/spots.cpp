@@ -2,6 +2,7 @@
 #include "../screen_cycle.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../privacy.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../sort_order.h"
@@ -156,7 +157,13 @@ namespace ui {
             for (size_t i = 0; i < match_count; i++) {
                 displayed_spots[i] = matches[i];
                 char line[80];
-                services::dx_row_text(*matches[i], far, dist_unit, line, sizeof(line));
+                if (privacy::HIDE_POSITIONS && far) {  // screenshot builds: grid distances would locate the station
+                    services::DxSpot hidden = *matches[i];
+                    hidden.dist_km = -1;
+                    services::dx_row_text(hidden, far, dist_unit, line, sizeof(line));
+                } else {
+                    services::dx_row_text(*matches[i], far, dist_unit, line, sizeof(line));
+                }
                 lv_label_set_text(row_pool[i].lbl, line);
                 lv_obj_set_hidden(row_pool[i].base_row, false);
             }
@@ -220,9 +227,12 @@ namespace ui {
         lv_obj_set_style_radius(btn_freq, 3, 0);
         lv_obj_set_style_pad_all(btn_freq, 0, 0);
         lv_obj_add_event_cb(btn_freq, filter_freq_cb, LV_EVENT_CLICKED, nullptr);
-        
+
+        // The filters last between visits: the buttons show them (they always said ALL; review 2026-12-03).
+        char lbl[16];
         lv_obj_t* lbl_bf = lv_label_create(btn_freq);
-        lv_label_set_text(lbl_bf, "FREQ: ALL");
+        snprintf(lbl, sizeof(lbl), "FREQ: %s", BANDS[active_band_idx]);
+        lv_label_set_text(lbl_bf, lbl);
         lv_obj_set_style_text_font(lbl_bf, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_bf, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_bf);
@@ -238,7 +248,8 @@ namespace ui {
         lv_obj_add_event_cb(btn_mode, filter_mode_cb, LV_EVENT_CLICKED, nullptr);
 
         lv_obj_t* lbl_bm = lv_label_create(btn_mode);
-        lv_label_set_text(lbl_bm, "MODE: ALL");
+        snprintf(lbl, sizeof(lbl), "MODE: %s", MODES[active_mode_idx]);
+        lv_label_set_text(lbl_bm, lbl);
         lv_obj_set_style_text_font(lbl_bm, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_bm, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_bm);

@@ -28,12 +28,10 @@ namespace ui {
         if (!initial_draw && !resort && !services::HamAlertManager::is_dirty()) return;
         resort = false;
 
-        Serial.printf("[HamAlert-UI] Executing scene viewport draw update. Total cached logs trace targets count: %d\n", 
-                      (int)services::HamAlertManager::get_message_count());
+        services::HamAlertMessage alerts[10];  // a copy (~1 KB, loop stack): the HamAlert task changes the list
+        const size_t count = services::HamAlertManager::copy_messages(alerts, 10);
 
         lv_obj_clean(scroll_box);
-        const auto* alerts = services::HamAlertManager::get_messages();
-        size_t count = services::HamAlertManager::get_message_count();
         if (lbl_count) lv_label_set_text_fmt(lbl_count, "ALERTS (%u)", (unsigned)count);
 
         if (count == 0) {
@@ -117,8 +115,6 @@ namespace ui {
             }
             lv_obj_align(l_sub, LV_ALIGN_BOTTOM_LEFT, 4, -2);
         }
-
-        services::HamAlertManager::clear_dirty();
     }
 
     void draw_hamalert_page(lv_obj_t* parent) {

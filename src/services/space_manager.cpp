@@ -13,6 +13,7 @@
 #include "../core/metadata.h"
 #include "../hw/led_rgb.h"
 #include <Arduino.h>
+#include <new>
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <WiFiClientSecure.h>
@@ -276,7 +277,7 @@ namespace services {
         memset(geo, -128, sizeof(geo));
 
         char* buf = static_cast<char*>(malloc(OBJ_BUF));
-        Sgp4* sgp = new Sgp4();
+        Sgp4* sgp = new (std::nothrow) Sgp4();  // checked below (a plain new would throw and restart)
         File f = LittleFS.open(FEED_PATH, "r");
         if (buf && sgp && f) {
             sgp->site(lat, lon, 0);
@@ -489,15 +490,21 @@ namespace services {
     }
 
     bool SpaceManager::range_rates(const space::Sat& sat, const uint32_t* t, size_t n, float* out) {
+        return range_rates(sat.name, sat.tle1, sat.tle2, t, n, out);
+    }
+
+    bool SpaceManager::range_rates(const char* sat_name, const char* tle1, const char* tle2, const uint32_t* t, size_t n,
+                                   float* out) {
         const auto& c = config::get();
         float lat, lon;
         sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
-        Sgp4* sgp = new Sgp4();
+        // nothrow: with exceptions on, a failed plain new ends in terminate() and a restart (review 2026-12-03)
+        Sgp4* sgp = new (std::nothrow) Sgp4();
         if (!sgp) return false;
-        char name[16], l1[70], l2[70];
-        strlcpy(name, sat.name, sizeof(name));
-        strlcpy(l1, sat.tle1, sizeof(l1));
-        strlcpy(l2, sat.tle2, sizeof(l2));
+        char name[16], l1[70], l2[70];  // init() takes writable strings
+        strlcpy(name, sat_name, sizeof(name));
+        strlcpy(l1, tle1, sizeof(l1));
+        strlcpy(l2, tle2, sizeof(l2));
         bool ok = sgp->init(name, l1, l2);
         if (ok) {
             sgp->site(lat, lon, 0);

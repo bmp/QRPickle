@@ -526,7 +526,9 @@ namespace ui {
             lv_obj_set_style_text_font(plbl, &font_atkinson_14, 0);
         }
 
-        pending_auto_brightness = c.auto_brightness;
+        // Without a light sensor auto brightness can't work (display_manager ignores it): off here, so the slider
+        // works even when a profile from another board turned it on (review 2026-12-03: both were locked).
+        pending_auto_brightness = c.auto_brightness && hw::board::active().ldr_gpio >= 0;
 
         // Container row for label and checkbox
         lv_obj_t* br_row = lv_obj_create(form);

@@ -1,5 +1,6 @@
 #include "board_notice.h"
 #include "ui.h"
+#include "msg_box.h"
 #include "screens/touch_cal.h"
 #include "../hw/touch.h"
 #include "theme.h"
@@ -60,33 +61,6 @@ namespace ui {
                 config::save();
             }
 
-            // A message box in the style of the sleep dialog (status_bar.cpp).
-            lv_obj_t* box(const char* title, const char* text) {
-                lv_obj_t* m = lv_msgbox_create(NULL);
-                lv_msgbox_add_title(m, title);
-                if (text) lv_msgbox_add_text(m, text);
-                lv_obj_set_width(m, 290);
-                lv_obj_set_style_bg_color(m, theme_color(COLOR_BG_PANEL), 0);
-                lv_obj_set_style_border_color(m, theme_color(COLOR_BORDER), 0);
-                lv_obj_set_style_border_width(m, 1, 0);
-                lv_obj_set_style_text_color(m, theme_color(COLOR_TEXT_MAIN), 0);
-                if (lv_obj_t* bg = lv_obj_get_parent(m)) {
-                    lv_obj_set_style_bg_color(bg, lv_color_hex(0x000000), 0);  // dimming overlay in every theme
-                    lv_obj_set_style_bg_opa(bg, 180, 0);
-                }
-                return m;
-            }
-
-            lv_obj_t* button(lv_obj_t* m, const char* text, bool primary, lv_event_cb_t cb, void* data = nullptr) {
-                lv_obj_t* b = lv_msgbox_add_footer_button(m, text);
-                lv_obj_set_style_bg_color(b, theme_color(primary ? COLOR_ACCENT_PRIMARY : COLOR_BORDER), 0);
-                lv_obj_set_style_text_color(b, theme_color(primary ? COLOR_TEXT_ON_ACCENT : COLOR_TEXT_MAIN), 0);
-                lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data ? data : m);
-                return b;
-            }
-
-            void close_box(lv_event_t* e) { lv_msgbox_close((lv_obj_t*)lv_event_get_user_data(e)); }
-
             bool untested() {
                 const auto& s = hw::board::selection();
                 return hw::board::active().status != hw::BoardStatus::Tested ||
@@ -138,23 +112,21 @@ namespace ui {
                 const bool touch = hw::board::selection().touch_on;
                 snprintf(text, sizeof(text), "%s hasn't been tested yet. Please tell us how it works: it takes a minute.%s",
                          hw::board::active().name, touch ? "" : "\nReport it in the web console (System Info) or over USB.");
-                lv_obj_t* m = box("Untested board", text);
+                lv_obj_t* m = msg_box::open("Untested board", text);
                 if (touch) {
-                    button(m, "Show report code", true, [](lv_event_t* e) {
-                        close_box(e);
+                    msg_box::button(m, "Show report code", msg_box::Button::Primary, [](lv_event_t* e) {
+                        msg_box::close_cb(e);
                         show_report_code();
                     });
-                    button(m, "Later", false, close_box);
+                    msg_box::button(m, "Later", msg_box::Button::Neutral, msg_box::close_cb);
                 } else {  // nothing could close it by touch
-                    lv_timer_t* t = lv_timer_create([](lv_timer_t* tm) { lv_msgbox_close((lv_obj_t*)lv_timer_get_user_data(tm)); },
-                                                    NO_TOUCH_CLOSE_MS, m);
-                    lv_timer_set_repeat_count(t, 1);
+                    msg_box::close_after(m, NO_TOUCH_CLOSE_MS);
                 }
             }
 
             // ---- mockup 1, "Choose another": boards with the same screen chip ----
             void show_chooser() {
-                lv_obj_t* m = box("Choose your board", nullptr);
+                lv_obj_t* m = msg_box::open("Choose your board", nullptr);
                 lv_obj_t* content = lv_msgbox_get_content(m);
                 lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
                 const hw::BoardDef& now = hw::board::active();
@@ -177,22 +149,32 @@ namespace ui {
                         if (strcmp(b->id, hw::board::active().id) != 0) restart_soon();  // ids: see boards_gen.h
                         lv_msgbox_close(lv_obj_get_parent(lv_obj_get_parent((lv_obj_t*)lv_event_get_target(e)))); }, LV_EVENT_CLICKED, (void*)&b);
                 }
-                button(m, "Cancel", false, close_box);
+                msg_box::button(m, "Cancel", msg_box::Button::Neutral, msg_box::close_cb);
             }
 
             // ---- mockup 1: confirm the detected board ----
+            void show_confirm();
+            void show_mismatch();
+
+            void show_notices() {
+                const auto& s = hw::board::selection();
+                if (s.warn_mismatch && s.touch_on) show_mismatch();
+                else if (s.ask_confirm) show_confirm();
+                else show_untested();
+            }
+
             void show_confirm() {
                 char text[200];
                 snprintf(text, sizeof(text), "Detected: %s.\nTurn the CYD over: does the number on the back match?",
                          hw::board::active().name);
-                lv_obj_t* m = box("Board", text);
-                button(m, "Correct", true, [](lv_event_t* e) {
+                lv_obj_t* m = msg_box::open("Board", text);
+                msg_box::button(m, "Correct", msg_box::Button::Primary, [](lv_event_t* e) {
                     save_board(hw::board::active().id);
-                    close_box(e);
+                    msg_box::close_cb(e);
                     show_untested();
                 });
-                button(m, "Choose another", false, [](lv_event_t* e) {
-                    close_box(e);
+                msg_box::button(m, "Choose another", msg_box::Button::Neutral, [](lv_event_t* e) {
+                    msg_box::close_cb(e);
                     show_chooser();
                 });
             }
@@ -204,15 +186,15 @@ namespace ui {
                          "You chose %s, but the screen reports a different chip. It may not work. "
                          "Check the number on the back.",
                          hw::board::active().name);
-                lv_obj_t* m = box("Board check", text);  // no warning symbol: not in the icons font
-                button(m, "Use it anyway", false, [](lv_event_t* e) {
+                lv_obj_t* m = msg_box::open("Board check", text);  // no warning symbol: not in the icons font
+                msg_box::button(m, "Use it anyway", msg_box::Button::Neutral, [](lv_event_t* e) {
                     char v[sizeof(config::Config::board)];
                     snprintf(v, sizeof(v), "%s!", hw::board::active().id);
                     save_board(v);  // same board, same pins: no restart
-                    close_box(e);
+                    msg_box::close_cb(e);
                     show_untested();
                 });
-                button(m, "Use detected", true, [](lv_event_t*) {
+                msg_box::button(m, "Use detected", msg_box::Button::Primary, [](lv_event_t*) {
                     save_board("auto");
                     restart_soon();
                 });
@@ -220,12 +202,12 @@ namespace ui {
         }  // namespace
 
         void start() {
-            // After the dashboard has drawn once.
+            // After the dashboard has drawn once. An untested resistive board's touch may be too far off to
+            // answer the boxes: calibration is offered first (review 2026-12-03: it came only after
+            // "Correct", in a box such a board's taps might not reach).
             lv_timer_t* t = lv_timer_create([](lv_timer_t*) {
-                const auto& s = hw::board::selection();
-                if (s.warn_mismatch && s.touch_on) show_mismatch();
-                else if (s.ask_confirm) show_confirm();
-                else show_untested();
+                if (untested() && offer_calibration()) touch_cal_open(ui_active_page(), true, [] { show_notices(); });
+                else show_notices();
             },
                                             1500, nullptr);
             lv_timer_set_repeat_count(t, 1);
@@ -236,6 +218,7 @@ namespace ui {
             static char url[200];
             if (!hw::board::qr_url(url, sizeof(url))) return;
             lv_obj_t* scr = lv_obj_create(lv_layer_top());
+            msg_box::track(scr);  // touch calibration closes it when it opens
             lv_obj_remove_style_all(scr);
             lv_obj_set_size(scr, 320, 240);
             lv_obj_set_style_bg_color(scr, theme_color(COLOR_BG_APP), 0);

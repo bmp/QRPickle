@@ -54,8 +54,9 @@ fingertip (capacitive touch).
 **Settings → Touch → Calibrate** on the CYD, or **System Info → Board → Calibrate on the CYD** in the web
 console when touch is too far off to reach Settings. Tap the centre of each of the four crosses with a
 stylus or fingernail, then the circle: the CYD shows how far off the tap was. **Save** keeps the new
-values; **Cancel**, or 20 seconds without a touch, keeps the old ones. An untested R board offers this
-once at its first start. **Reset to board values** in the web console undoes it.
+values (when the tap was far off, Save is greyed: **Redo**); nothing changes unless you tap **Save**. An
+untested R board offers this once at its first start, before anything else. **Reset to board values** in
+the web console undoes it.
 
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
 board** in the web console (System Info → Board), the Board card on the Set up over USB page, or the QR code
@@ -100,7 +101,7 @@ Network screen always shows the current one, so you can't lock yourself out.
 | Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or soon: tap it to silence the LED |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
 | APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
-| DX cluster | Advanced → DX Cluster Endpoints | works with the defaults (`dxspider.co.uk`, fallback `gb7djk.dxcluster.net`); the list fills as spots arrive |
+| DX cluster | Advanced → DX Cluster Endpoints | works with the default servers (README, Features: DX Cluster); the list fills as spots arrive |
 | Band conditions | Advanced → Solar Data; Dashboard Band Tile Shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
 | Satellites | Advanced → Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |
 

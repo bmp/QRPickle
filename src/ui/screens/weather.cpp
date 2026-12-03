@@ -151,8 +151,24 @@ namespace ui {
     static lv_obj_t* img_cur_icon = nullptr;
     static lv_obj_t* lbl_cur_temp = nullptr; static lv_obj_t* lbl_cur_tunit = nullptr;
     static lv_obj_t* lbl_cur_desc = nullptr;
-    static lv_obj_t* lbl_cur_loc  = nullptr;
-    
+    static lv_obj_t* lbl_cur_loc = nullptr;
+
+    // The description and location lines end where the temperature's unit ends (+6 px), whatever its width
+    // ("9°C" or "-40°F"; review 2026-12-03: a fixed 180 px ran into it). Returns the width set.
+    static int32_t fit_text_stack() {
+        if (!lbl_cur_desc || !lbl_cur_loc || !lbl_cur_tunit) return 180;
+        lv_obj_update_layout(lbl_cur_tunit);
+        lv_area_t unit, stack;
+        lv_obj_get_coords(lbl_cur_tunit, &unit);
+        lv_obj_get_coords(lv_obj_get_parent(lbl_cur_desc), &stack);
+        const int32_t w = LV_CLAMP(60, stack.x2 - unit.x2 - 6, 180);
+        if (lv_obj_get_width(lbl_cur_desc) != w) {
+            lv_obj_set_width(lbl_cur_desc, w);
+            lv_obj_set_width(lbl_cur_loc, w);
+        }
+        return w;
+    }
+
     static lv_obj_t* lbl_cur_sr = nullptr;   static lv_obj_t* lbl_cur_ss = nullptr;
     static lv_obj_t* lbl_cur_wind = nullptr; static lv_obj_t* lbl_cur_cloud = nullptr;
     static lv_obj_t* lbl_cur_vis = nullptr;  static lv_obj_t* lbl_cur_pres = nullptr;
@@ -198,7 +214,7 @@ namespace ui {
         lbl_cur_desc = lv_label_create(text_stack);
         lv_obj_set_style_text_font(lbl_cur_desc, &font_atkinson_14, 0);
         lv_obj_set_style_text_color(lbl_cur_desc, theme_color(COLOR_ACCENT_PRIMARY), 0);
-        // Within its 180 px: long descriptions ("thunderstorm with heavy rain") used to run into the temperature.
+        // Long descriptions ("thunderstorm with heavy rain") end in dots before the temperature (fit_text_stack).
         lv_obj_set_width(lbl_cur_desc, 180);
         lv_obj_set_style_text_align(lbl_cur_desc, LV_TEXT_ALIGN_RIGHT, 0);
         lv_label_set_long_mode(lbl_cur_desc, LV_LABEL_LONG_DOT);
@@ -207,6 +223,9 @@ namespace ui {
         lbl_cur_loc = lv_label_create(text_stack);
         lv_obj_set_style_text_font(lbl_cur_loc, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_cur_loc, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_set_width(lbl_cur_loc, 180);
+        lv_obj_set_style_text_align(lbl_cur_loc, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_label_set_long_mode(lbl_cur_loc, LV_LABEL_LONG_DOT);
         lv_label_set_text(lbl_cur_loc, "---");
 
         int q_w = (SCREEN_W - 12) / 2;
@@ -495,8 +514,9 @@ namespace ui {
             lv_label_set_text(lbl_loc_alt, buf);
         }
 
-        // 2. Tab 2: Live Regional 
+        // 2. Tab 2: Live Regional
         const auto& cur = services::weather_manager::get_current();
+        int32_t desc_w = 180;  // the room right of the temperature (fit_text_stack)
         if (cur.valid) {
             if (lbl_cur_temp) {
                 // The number and its superscript unit are two labels: re-place the unit when the
@@ -510,6 +530,7 @@ namespace ui {
                     lv_obj_update_layout(lbl_cur_temp);
                     lv_obj_align_to(lbl_cur_tunit, lbl_cur_temp, LV_ALIGN_OUT_RIGHT_TOP, 2, 2);
                 }
+                desc_w = fit_text_stack();
             }
             if (lbl_cur_desc) {
                 // A thunderstorm alert replaces the description (owner 2026-12-03; the page has no free footer).
@@ -524,6 +545,11 @@ namespace ui {
                         format_local_time(services::storm_alert::expected_utc(), hhmm, sizeof(hhmm));
                         if (char* sp = strchr(hhmm, ' ')) *sp = '\0';  // no AM/PM (within 3 h; as the status bar)
                         snprintf(st, sizeof(st), "THUNDERSTORM by %s", hhmm);
+                        lv_point_t size;
+                        lv_text_get_size(&size, st, &font_atkinson_14, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                        if (size.x > desc_w) {
+                            snprintf(st, sizeof(st), "STORM by %s", hhmm);  // a wide temperature ("104°F"): keep the time
+                        }
                     }
                     lv_label_set_text(lbl_cur_desc, st);
                     lv_obj_set_style_text_color(lbl_cur_desc, theme_color(COLOR_STATUS_WARN), 0);

@@ -29,8 +29,9 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
                                     home button, ~40 x 24 px
 ```
 
-- **Status bar** (`status_bar.cpp`): menu button, page title, sleep, WiFi, settings and clock. Pages
-  set the title through `ui_navigate_local()`; they never draw in the bar.
+- **Status bar** (`status_bar.cpp`): menu button, page title, the icons (their order: "Status-bar icons"
+  below) and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
+  title ends 4 px before the leftmost icon, in dots when longer.
 - **Content area**: a page gets `view_container` (320 x 216, below the bar) as its parent. Page
   coordinates start at the top-left of this area.
 - **Home button** (`home_button.cpp`): a global button pinned 8 px from the bottom-right corner on
@@ -77,7 +78,7 @@ ui_navigate_local(PAGE_X)
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
 - Full-screen pages that hide home (APRS Radar, APRS Messages, Touch calibration) are exempt.
-- Status-bar icons all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
+- **Status-bar icons** all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
   one size; differences are the glyphs' own widths. From the right after the clock: settings, WiFi,
   thunderstorm, sleep, cycling, update; hidden ones take no place (`layout_icons()` in `status_bar.cpp`).
 - Check: enlarged crops of the corner from a capture of every page and tab (`device_screens.py`).
@@ -134,7 +135,7 @@ regenerated, or it renders as nothing. Don't use other Unicode characters (☀, 
 | `font_jetbrains_10` | dense tables and status lines (monospace: columns line up) |
 | `font_jetbrains_14` | larger table text (the tile with 3 groups or fewer) |
 | `font_jetbrains_24` | big numbers (clock) |
-| `font_atkinson_10/14/18` | prose, buttons, titles (`font_atkinson_14` is LVGL's default) |
+| `font_atkinson_10/14` | prose, buttons, titles (`font_atkinson_14` is LVGL's default) |
 
 At 10 px a JetBrains Mono character is about 6 px wide: a 320 px line holds about 50 characters.
 Count before adding text to a crowded row; the band screen's footer keeps each half under 25.
@@ -163,6 +164,12 @@ switched off, or an `LV_SYMBOL_*` the icons font lacks.
 the guard tells you which icons to add to `scripts/build_fonts.sh`. Prefer composing the
 available parts (a "switch" can be a checkbox; a "list" a flex column of buttons, as the WiFi scan does).
 
+## Dialogs
+
+Every dialog uses `src/ui/msg_box.h` (one style: theme colours, black dimming overlay, 290 px wide;
+buttons Neutral, Primary = accent, Alert = red). It remembers the open dialogs so a page that must be on
+top (touch calibration) can close them; `close_after()` closes a dialog on a board without touch.
+
 ## Board notices
 
 Shown once after the splash, when needed (`src/ui/board_notice.cpp`):
@@ -173,7 +180,7 @@ Shown once after the splash, when needed (`src/ui/board_notice.cpp`):
 | **Board check** | the chosen board doesn't match the screen | Use it anyway · Use detected |
 | **Untested board** | once per firmware version on an untested board | Show report code · Later |
 | **Report code** | from the untested-board notice or the Network screen | tap to close |
-| **Touch calibration** | first start of an untested resistive board, once (before the untested-board notice) | four crosses, then Save · Redo · Cancel |
+| **Touch calibration** | first start of an untested resistive board, once (before the board questions and the untested-board notice: their buttons may be out of reach) | four crosses, then Save · Redo · Cancel |
 
 Boards without touch get the text only. Untested boards also show a "tap to report" line on the Network screen.
 
@@ -183,18 +190,21 @@ Resistive (XPT2046) boards only; a capacitive chip reports pixels itself. `src/u
 (page `PAGE_TOUCH_CAL`, full screen), maths in `src/hw/touch_cal.cpp` (host-tested in `test/test_boards`).
 
 - Opened from Settings (Touch → Calibrate), the web console (`POST /api/touch/calibrate`) or, once, the
-  first start of an untested resistive board. It returns to the page it came from.
+  first start of an untested resistive board. It returns to the page it came from. Opening it closes any
+  dialog and the menu (`msg_box::close_all()`): nothing may cover the crosses or the buttons.
 - Four crosses, 20 px inside the UI's corners (on a bigger panel, inside the centred 320 x 240 area). Each
   tap is the median of the readings while pressed. While the crosses show, LVGL sees no presses
   (`touch_set_capture`), so a tap never presses anything behind them.
 - `solve()` finds the four raw limits and whether the raw axes are exchanged; taps too close together or
   out of line start again from the first cross.
 - Check step: the new values are tried (`touch_set_trial`) for the circle tap and the buttons; the screen
-  shows how far off the tap was (8 px or less: good). **Save** writes the setting `touch_cal` (NVS only,
-  per board: not in profiles, backups or `/api/config`); **Redo** starts again; **Cancel** keeps the old
-  values.
-- Timeouts: 30 s without a touch on a cross, 20 s in the check step: nothing is saved.
-- Screen cycling never leaves this page; the screen doesn't sleep while it is being tapped.
+  shows how far off the tap was (up to `kGoodPx`: good; beyond `kSaveMaxPx` **Save** is disabled, so a tap
+  aimed at Redo can't store unusable values). **Save** writes the setting `touch_cal` (NVS only, per board:
+  not in profiles, backups or `/api/config`); **Redo** starts again; **Cancel** keeps the old values.
+- Without a touch for `kCrossTimeoutMs` (crosses) or `kCheckTimeoutMs` (check step) it leaves: nothing is
+  saved. The texts on the screen are built from these constants (`touch_cal.cpp`), the docs don't repeat them.
+- Screen cycling never leaves this page. Opening it counts as activity, the screen doesn't sleep while it is
+  being tapped, and a tap on a sleeping screen only wakes it.
 
 ## Dashboard and tiles
 

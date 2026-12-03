@@ -485,14 +485,15 @@ void web_server_init() {
         JsonDocument doc;
         JsonArray arr = doc.to<JsonArray>();
 
-        const auto* msgs = services::AprsManager::get_messages();
-        size_t count = services::AprsManager::get_message_count();
-
-        for(size_t i = 0; i < count; i++) {
+        // A copy on the heap: 800 B on this task's 6 KB stack would eat most of its headroom.
+        auto* msgs = (services::AprsMessage*)malloc(10 * sizeof(services::AprsMessage));
+        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10) : 0;
+        for (size_t i = 0; i < count; i++) {
             JsonObject obj = arr.add<JsonObject>();
-            obj["from"] = msgs[i].from;
+            obj["from"] = msgs[i].from;  // char arrays: the document keeps copies
             obj["text"] = msgs[i].text;
         }
+        free(msgs);
 
         serializeJson(doc, *response);
         request->send(response);

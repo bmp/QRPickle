@@ -18,6 +18,8 @@
 #include <cstring>
 #include <cstdio>
 #include <atomic>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 namespace services {
 
@@ -69,9 +71,20 @@ namespace services {
     bool HamAlertManager::is_stopped() { return !task_alive || parked; }
     bool HamAlertManager::is_connected() { return connected; }
     bool HamAlertManager::is_dirty() { return dirty; }
-    void HamAlertManager::clear_dirty() { dirty = false; }
-    const HamAlertMessage* HamAlertManager::get_messages() { return messages; }
-    size_t HamAlertManager::get_message_count() { return message_count; }
+
+    static SemaphoreHandle_t list_mutex() {
+        static SemaphoreHandle_t m = xSemaphoreCreateMutex();
+        return m;
+    }
+
+    size_t HamAlertManager::copy_messages(HamAlertMessage* out, size_t max) {
+        xSemaphoreTake(list_mutex(), portMAX_DELAY);
+        dirty = false;
+        const size_t n = message_count < max ? message_count : max;
+        if (messages && n) memcpy(out, messages, n * sizeof(HamAlertMessage));
+        xSemaphoreGive(list_mutex());
+        return n;
+    }
 
     static uint16_t json_ok = 0, json_bad = 0;
     uint16_t HamAlertManager::json_spots() { return json_ok; }
@@ -79,13 +92,15 @@ namespace services {
 
     // Keeps the newest 10 alerts and signals the user (LED strobe).
     static void add_alert(HamAlertMessage* messages, size_t& count, bool& dirty, const HamAlertMessage& m) {
+        xSemaphoreTake(list_mutex(), portMAX_DELAY);
         if (count < 10) {
             messages[count++] = m;
         } else {
-            for (int i = 0; i < 9; i++) messages[i] = messages[i + 1];
+            memmove(messages, messages + 1, 9 * sizeof(HamAlertMessage));
             messages[9] = m;
         }
         dirty = true;
+        xSemaphoreGive(list_mutex());
         hw::led_rgb::trigger_priority_strobe();
     }
 
