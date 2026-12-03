@@ -36,6 +36,8 @@
 #include <esp_arduino_version.h>
 #include "../core/logo_file.h"
 #include "../core/cycle_list.h"
+#include "weather_manager.h"
+#include "../core/local_time.h"
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
 #include "../core/mem_math.h"
@@ -314,6 +316,20 @@ void web_server_init() {
         doc["fw_name"] = meta::FW_NAME;
         doc["fw_version"] = meta::FW_VERSION;
         doc["author_call"] = meta::AUTHOR_CALL;
+        {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
+            JsonObject tz = doc["tz"].to<JsonObject>();
+            tz["known"] = local_time::auto_known();
+            char tz_name[40];
+            local_time::auto_name(tz_name, sizeof(tz_name));
+            tz["name"] = (const char*)tz_name;
+            tz["offset_s"] = local_time::auto_offset_s();
+            tz["in_use_min"] = local_time::offset_min();
+            JsonObject wx = doc["wx"].to<JsonObject>();
+            wx["source"] = services::weather_manager::source_name();
+            float elev;
+            if (services::weather_manager::ground_elevation_m(elev)) wx["elevation_m"] = lroundf(elev);
+            else wx["elevation_m"] = nullptr;
+        }
         char lvgl_ver[16];
         snprintf(lvgl_ver, sizeof(lvgl_ver), "v%d.%d.%d", LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
         doc["ver_lvgl"] = lvgl_ver;
@@ -886,6 +902,8 @@ void web_server_update() {
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
     const uint32_t aprs_login_was = config::aprs_login_key(config::get());
+    // A new weather service, key or station position fetches the weather at once (not after up to 2 hours).
+    const uint32_t weather_was = config::weather_key(config::get());
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board never
     // reconnects by itself): a save or profile that changes them restarts the board.
     bool wifi_new = false, board_new = false;
@@ -917,6 +935,7 @@ void web_server_update() {
         flag_trigger_reboot = true;
         reboot_timer_mark = millis();
     }
+    if (config::weather_key(config::get()) != weather_was) services::weather_manager::force_refresh();
     if (config::get().aprs_enabled != aprs_was) {
         if (config::get().aprs_enabled) services::AprsManager::start();
         else services::AprsManager::stop();

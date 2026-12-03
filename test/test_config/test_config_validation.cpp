@@ -426,6 +426,27 @@ void test_display_units_key_changes_with_each_setting() {
 
 // The APRS-IS login carries the call, passcode, position filter and watch list: a change to any of them
 // logs in again (review 2026-12-03: a new watch list waited for the next reconnect, maybe days).
+// A new weather service, key or position fetches the weather at once; other settings don't (v0.3.5).
+void test_weather_key() {
+    Config a = base();
+    const uint32_t k = weather_key(a);
+    a.theme_id = 3;
+    a.brightness = 50;
+    TEST_ASSERT_EQUAL_UINT32(k, weather_key(a));
+    Config b = base();
+    b.wx_source = WX_OPENWEATHER;
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+    b = base();
+    strcpy(b.openweather_api_key, "abc");
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+    b = base();
+    b.latlon_set = !b.latlon_set;
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+    b = base();
+    strcpy(b.grid, "JO01");
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+}
+
 void test_aprs_login_key() {
     Config a = base();
     const uint32_t k = aprs_login_key(a);
@@ -528,6 +549,14 @@ void test_altitude_validation() {
     c.altitude_m = 8848;
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_INT16(8848, c.altitude_m);
+    // No altitude yet and an out-of-range one sent (e.g. feet): still none, not "entered, 0 m" (review 2026-12-03).
+    prev.altitude_m = 0;
+    prev.altitude_set = false;
+    c.altitude_m = 12000;
+    c.altitude_set = true;
+    sanitize(c, prev);
+    TEST_ASSERT_FALSE(c.altitude_set);
+    TEST_ASSERT_EQUAL_INT16(0, c.altitude_m);
 }
 
 void test_altitude_json() {
@@ -548,6 +577,59 @@ void test_altitude_json() {
     from_json(d, in.as<JsonObjectConst>());
     TEST_ASSERT_EQUAL_INT16(32767, d.altitude_m);
     TEST_ASSERT_FALSE(d.altitude_set);
+    JsonDocument dec;  // a profile or API call with decimals: rounded, not ignored
+    dec["alt_m"] = 914.6;
+    from_json(d, dec.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_INT16(915, d.altitude_m);
+}
+
+// Weather source and automatic time zone (v0.3.5): new installs get Open-Meteo and the automatic zone; an
+// update keeps what the device did (OpenWeather when a key was entered, the manual offset).
+void test_weather_source_and_tz_defaults_on_update() {
+    Config c = base();
+    c.openweather_api_key[0] = '\0';
+    c.wx_source = WX_OPEN_METEO;
+    c.tz_auto = true;  // the factory values (reset_to_defaults)
+    apply_update_defaults(c, false, false, false);  // first start: they stay
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, c.wx_source);
+    TEST_ASSERT_TRUE(c.tz_auto);
+    c = base();
+    strcpy(c.openweather_api_key, "test-openweather-key");
+    apply_update_defaults(c, true, false, false);  // update from v0.3.4 with a key
+    TEST_ASSERT_EQUAL_UINT8(WX_OPENWEATHER, c.wx_source);
+    TEST_ASSERT_FALSE(c.tz_auto);
+    c = base();
+    c.openweather_api_key[0] = '\0';
+    apply_update_defaults(c, true, false, false);  // update without a key: nothing worked before
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, c.wx_source);
+    TEST_ASSERT_FALSE(c.tz_auto);
+    c = base();
+    strcpy(c.openweather_api_key, "test-openweather-key");
+    c.wx_source = WX_OPEN_METEO;
+    c.tz_auto = true;
+    apply_update_defaults(c, true, true, true);  // already saved: kept
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, c.wx_source);
+    TEST_ASSERT_TRUE(c.tz_auto);
+}
+
+void test_weather_source_validation_and_json() {
+    Config prev = base(), c = base();
+    prev.wx_source = WX_OPENWEATHER;
+    c.wx_source = 7;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_UINT8(WX_OPENWEATHER, c.wx_source);
+    c.wx_source = WX_OPEN_METEO;
+    c.tz_auto = true;
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_EQUAL_INT(WX_OPEN_METEO, doc["wx_src"].as<int>());
+    TEST_ASSERT_TRUE(doc["tz_auto"].as<bool>());
+    Config d = base();
+    d.wx_source = WX_OPENWEATHER;
+    d.tz_auto = false;
+    from_json(d, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, d.wx_source);
+    TEST_ASSERT_TRUE(d.tz_auto);
 }
 
 void test_board_setting_not_in_json() {
@@ -688,10 +770,13 @@ int main(int, char**) {
     RUN_TEST(test_display_units_key_changes_with_each_setting);
     RUN_TEST(test_wifi_changed);
     RUN_TEST(test_aprs_login_key);
+    RUN_TEST(test_weather_key);
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
     RUN_TEST(test_altitude_validation);
     RUN_TEST(test_altitude_json);
+    RUN_TEST(test_weather_source_and_tz_defaults_on_update);
+    RUN_TEST(test_weather_source_validation_and_json);
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
     RUN_TEST(test_dead_dx_fallback_replaced);

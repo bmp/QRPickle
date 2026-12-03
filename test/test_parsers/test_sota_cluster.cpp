@@ -16,6 +16,7 @@
 #include "dx_tests.h"
 #include "dx_location_tests.h"
 #include "dx_show_tests.h"
+#include "open_meteo_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -201,6 +202,13 @@ int main(int, char**) {
     RUN_TEST(test_spot_time_age);
     RUN_TEST(test_show_dx_order);
     RUN_TEST(test_show_dx_date_and_recent);
+    RUN_TEST(test_open_meteo_current);
+    RUN_TEST(test_open_meteo_forecast_blocks);
+    RUN_TEST(test_open_meteo_forecast_starts_now);
+    RUN_TEST(test_open_meteo_storm_and_rain_reach_the_block);
+    RUN_TEST(test_open_meteo_rejects_an_incomplete_reply);
+    RUN_TEST(test_wmo_codes);
+    RUN_TEST(test_open_meteo_url);
     RUN_TEST(test_closest_first_keeps_unknown_last);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);

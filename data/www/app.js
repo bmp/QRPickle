@@ -27,6 +27,37 @@ function renderCycle(order, mask) {
     }).join("");
 }
 
+// Weather source (v0.3.5): the OpenWeather key only matters with OpenWeather.
+function onWxSourceChange() {
+    const ow = getElementValue("cfg-wx-ow", true);
+    const group = document.getElementById("apikey-group");
+    if (group) group.style.opacity = ow ? "" : "0.5";
+}
+
+// Automatic time zone: the manual offset is only a fallback while ticked.
+function onTzAutoToggle() {
+    const el = document.getElementById("cfg-offset");
+    if (el) el.disabled = getElementValue("cfg-tz-auto", true);
+}
+
+// What the weather service reported for the station (GET /api/status: tz, wx): the zone next to the box and the
+// ground height in the altitude hint.
+function showStationFromWeather() {
+    fetch("/api/status").then(r => r.json()).then(s => {
+        const tz = s.tz || {};
+        let text = "";
+        if (tz.known) {
+            const m = Math.round((tz.offset_s || 0) / 60), a = Math.abs(m);
+            const off = `UTC${m < 0 ? "-" : "+"}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+            text = `: ${tz.name ? tz.name + " " : ""}(${off})`;
+        }
+        const n = document.getElementById("tz-auto-name");
+        if (n) n.textContent = text;
+        const e = document.getElementById("alt-auto");
+        if (e) e.textContent = s.wx && s.wx.elevation_m != null ? ` (${s.wx.elevation_m} m here)` : "";
+    }).catch(() => {});
+}
+
 // Station altitude: an empty field means "not entered" (the CYD then estimates it); the device range-checks it.
 function altitudeValue() {
     const v = String(getElementValue("cfg-alt") ?? "").trim();
@@ -194,6 +225,11 @@ function fillForm(data) {
     setElementValue("solar_url", data.solar_url || "");
     setElementValue("cfg-latlon-set", !!data.latlon_set, true);
     setElementValue("cfg-alt", data.alt_set ? data.alt_m : "");
+    setElementValue(data.wx_src === 1 ? "cfg-wx-ow" : "cfg-wx-om", true, true);
+    onWxSourceChange();
+    setElementValue("cfg-tz-auto", !!data.tz_auto, true);
+    onTzAutoToggle();
+    showStationFromWeather();
     const groups = data.band_groups ?? 31;
     for (let i = 0; i < 5; i++) setElementValue(`bg-bit${i}`, (groups & (1 << i)) !== 0, true);
     const satCats = data.sat_categories ?? 15;
@@ -274,6 +310,8 @@ function collectForm() {
         solar_url: getElementValue("solar_url").trim(),
         latlon_set: getElementValue("cfg-latlon-set", true),
         ...altitudeValue(),
+        wx_src: getElementValue("cfg-wx-ow", true) ? 1 : 0,
+        tz_auto: getElementValue("cfg-tz-auto", true),
         band_groups: bandGroups || 31,  // the device also refuses "none"
         sat_categories: [0, 1, 2, 3, 4].reduce((m, i) => m | (getElementValue(`sat-bit${i}`, true) ? 1 << i : 0), 0) || 15,
         sat_min_el: parseInt(getElementValue("sat-min-el")) || 0,

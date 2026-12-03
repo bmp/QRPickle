@@ -6,6 +6,7 @@
 #include "../theme.h"
 #include "../privacy.h"
 #include "../fonts.h"
+#include "../../core/local_time.h"
 #include "../../config/config.h"
 #include "../../config/config_validation.h"
 #include "../../services/aprs_manager.h"
@@ -168,9 +169,18 @@ namespace ui {
 
     static void render_tz(int8_t hh) {
         char buf[12];
-        int whole = hh / 2;
-        int half  = abs(hh % 2) * 5;
-        snprintf(buf, sizeof(buf), "%+d.%d", whole, half);
+        if (config::get().tz_auto) {
+            // Automatic (web console): the offset in use, from the weather service once it has reported one
+            // (+5.5, +5.75 for Nepal); -/+ are disabled and the row says "(Auto)".
+            const int m = local_time::offset_min(), a = abs(m);
+            if (a % 60 == 0) snprintf(buf, sizeof(buf), "%c%d", m < 0 ? '-' : '+', a / 60);
+            else if (a % 30 == 0) snprintf(buf, sizeof(buf), "%c%d.5", m < 0 ? '-' : '+', a / 60);
+            else snprintf(buf, sizeof(buf), "%c%d.%02d", m < 0 ? '-' : '+', a / 60, (a % 60) * 100 / 60);
+        } else {
+            int whole = hh / 2;
+            int half = abs(hh % 2) * 5;
+            snprintf(buf, sizeof(buf), "%+d.%d", whole, half);
+        }
         if (lbl_tz) lv_label_set_text(lbl_tz, buf);
     }
 
@@ -479,7 +489,8 @@ namespace ui {
             lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
             lv_obj_set_style_border_width(row, 0, 0);
             lv_obj_set_style_pad_all(row, 0, 0);
-            make_label(row, "UTC Offset (Hours)");
+            const bool tz_auto = config::get().tz_auto;
+            make_label(row, tz_auto ? "UTC Offset (Auto)" : "UTC Offset (Hours)");
 
             btn_minus = lv_button_create(row);
             lv_obj_set_size(btn_minus, 36, 26);
@@ -499,6 +510,12 @@ namespace ui {
             lv_obj_add_event_cb(btn_plus, tz_plus, LV_EVENT_CLICKED, NULL);
             lv_obj_t* plbl = lv_label_create(btn_plus); lv_label_set_text(plbl, "+"); lv_obj_center(plbl);
             lv_obj_set_style_text_font(plbl, &font_atkinson_14, 0);
+            if (tz_auto) {  // set in the web console: the station's time zone
+                for (lv_obj_t* b : {btn_minus, btn_plus}) {
+                    lv_obj_add_state(b, LV_STATE_DISABLED);
+                    lv_obj_set_style_opa(b, LV_OPA_40, LV_STATE_DISABLED);
+                }
+            }
         }
 
         {

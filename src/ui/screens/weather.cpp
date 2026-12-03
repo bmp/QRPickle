@@ -16,6 +16,7 @@
 #include "../../services/weather_manager.h"
 #include "../../config/config.h"
 #include "../../core/units.h"
+#include "../../core/local_time.h"
 #include <lvgl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,7 +41,7 @@ namespace ui {
     static void format_local_time(uint32_t utc_ts, char* buf, size_t sz) {
         const config::Config& c = config::get();
         struct tm t{};
-        const bool ok = units::utc_to_local(utc_ts, c.tz_offset_hh, &t);
+        const bool ok = units::utc_to_local(utc_ts, local_time::offset_min(), &t);
         units::fmt_clock(buf, sz, c.clock_12h, ok ? t.tm_hour : -1, t.tm_min, 0, false);
     }
 
@@ -645,9 +646,12 @@ namespace ui {
                 }
             }
             if (lbl_cur_loc) {
-                char age[32], line[sizeof(cur.location) + sizeof(age) + 4];
+                char age[32], line[sizeof(cur.location) + sizeof(age) + 24];
                 const bool stale = fresh_text(age, sizeof(age), services::fresh::WEATHER);
-                snprintf(line, sizeof(line), "%s - %s", cur.location, age);
+                if (!cur.location[0])  // Open-Meteo: no place name; its name is the credit its licence asks for
+                    snprintf(line, sizeof(line), "%s, %s", services::weather_manager::source_name(), age);
+                else
+                    snprintf(line, sizeof(line), "%s - %s", cur.location, age);
                 lv_label_set_text(lbl_cur_loc, line);
                 lv_obj_set_style_text_color(lbl_cur_loc, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
             }

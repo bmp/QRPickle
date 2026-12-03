@@ -11,7 +11,7 @@
 // kept in, screens. One X(...) row per line (the generator reads lines).
 // clang-format off
 #define QRP_JOBS(X) \
-    X(WEATHER,   "weather",     7200000UL,  0,     "OpenWeather, HTTPS", "every 2 h; every 3 min within 45 min of sunrise or sunset", "5 min after a failure; 30 s if the network is busy", "main loop", "RAM (current, forecast)", "Weather, Dashboard") \
+    X(WEATHER,   "weather",     7200000UL,  0,     "Open-Meteo (default) or OpenWeather, HTTPS", "every 2 h; every 3 min within 45 min of sunrise or sunset", "5 min after a failure; 30 s if the network is busy", "main loop", "RAM (current, forecast)", "Weather, Dashboard") \
     X(SOLAR,     "solar",       10800000UL, 6144,  "hamqsl.com or own URL, HTTPS", "15 min after each 3-hourly update, at most hourly; not in the first minute after boot", "15 min; next tick if the network is busy", "solar_fetch", "RAM, copy kept over restarts", "Band conditions, Dashboard") \
     X(FEED,      "feed",        21600000UL, 6144,  "GitHub (raw), HTTPS", "4 min after boot, then every 6 h", "15 min; next tick if the network is busy", "space_fetch", "flash file /space.json", "Satellites") \
     X(POTA,      "pota",        300000UL,   6144,  "api.pota.app, HTTPS", "on an xOTA visit: opened by hand if older than 30 s, by cycling if older than 5 min", "next visit; waits while the network is busy", "pota_fetch", "RAM list (30), freed when no screen shows it", "xOTA (POTA tab)") \

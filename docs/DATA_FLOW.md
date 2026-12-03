@@ -27,7 +27,7 @@ the log warns, after 180 s the board restarts and `/api/status` names the task (
 <!-- BEGIN generated: sources (scripts/gen_data_flow.py) -->
 | Job | Connection | Refresh | Retry | Task | Kept in | Screens |
 |---|---|---|---|---|---|---|
-| weather | OpenWeather, HTTPS | every 2 h; every 3 min within 45 min of sunrise or sunset | 5 min after a failure; 30 s if the network is busy | main loop | RAM (current, forecast) | Weather, Dashboard |
+| weather | Open-Meteo (default) or OpenWeather, HTTPS | every 2 h; every 3 min within 45 min of sunrise or sunset | 5 min after a failure; 30 s if the network is busy | main loop | RAM (current, forecast) | Weather, Dashboard |
 | solar | hamqsl.com or own URL, HTTPS | 15 min after each 3-hourly update, at most hourly; not in the first minute after boot | 15 min; next tick if the network is busy | `solar_fetch`, 6 KB | RAM, copy kept over restarts | Band conditions, Dashboard |
 | feed | GitHub (raw), HTTPS | 4 min after boot, then every 6 h | 15 min; next tick if the network is busy | `space_fetch`, 6 KB | flash file /space.json | Satellites |
 | pota | api.pota.app, HTTPS | on an xOTA visit: opened by hand if older than 30 s, by cycling if older than 5 min | next visit; waits while the network is busy | `pota_fetch`, 6 KB | RAM list (30), freed when no screen shows it | xOTA (POTA tab) |

@@ -56,11 +56,13 @@
                 <div class="form-group">
                     <label>Station Altitude (m)</label>
                     <input type="number" id="cfg-alt" step="1" min="-500" max="9000" placeholder="not set">
-                    <p class="hint">For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitude. Empty: estimated from the pressure.</p>
+                    <p class="hint">For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitude. Empty: the ground height from Open-Meteo<span id="alt-auto"></span>, else estimated from the pressure.</p>
                 </div>
                 <div class="form-group">
                     <label>UTC Offset (Hours)</label>
+                    <label style="margin:0;"><input type="checkbox" id="cfg-tz-auto" onchange="onTzAutoToggle()"> Automatic from my location<span id="tz-auto-name"></span></label>
                     <input type="number" id="cfg-offset" step="0.5" min="-12" max="14">
+                    <p class="hint">Automatic: the time zone of the station's position from the weather service, summer time included. The offset below is used until it arrives.</p>
                 </div>
                 <div class="form-group">
                     <label>Local Clock</label>
@@ -152,6 +154,12 @@
         <section id="tab-advanced" class="tab-content">
             <div class="form-grid">
                 <div class="form-group" style="grid-column: span 2;">
+                    <label>Weather Source</label>
+                    <label style="margin:0;"><input type="radio" name="wx-src" id="cfg-wx-om" value="0" onchange="onWxSourceChange()"> Open-Meteo, no key needed</label>
+                    <label style="margin:0;"><input type="radio" name="wx-src" id="cfg-wx-ow" value="1" onchange="onWxSourceChange()"> OpenWeather (your API key below)</label>
+                    <p class="hint"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0), free for non-commercial use.</p>
+                </div>
+                <div class="form-group" style="grid-column: span 2;" id="apikey-group">
                     <label>OpenWeatherMap API Token</label>
                     <div class="password-wrapper">
                         <input type="password" id="cfg-apikey" placeholder="Paste API Key here..." maxlength="39">

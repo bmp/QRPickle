@@ -247,7 +247,11 @@ namespace config {
         if (c.aprs_ssid < 0 || c.aprs_ssid > 15) c.aprs_ssid = prev.aprs_ssid;
         if (!(c.lat >= -90.0f && c.lat <= 90.0f)) c.lat = prev.lat;  // also rejects NaN
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
-        if (c.altitude_m < ALTITUDE_MIN_M || c.altitude_m > ALTITUDE_MAX_M) c.altitude_m = prev.altitude_m;
+        if (c.altitude_m < ALTITUDE_MIN_M || c.altitude_m > ALTITUDE_MAX_M) {  // the whole setting stays as it was
+            c.altitude_m = prev.altitude_m;
+            c.altitude_set = prev.altitude_set;
+        }
+        if (c.wx_source >= WX_SOURCES) c.wx_source = prev.wx_source < WX_SOURCES ? prev.wx_source : (uint8_t)WX_OPEN_METEO;
         c.band_groups &= BAND_GROUPS_ALL;
         if (!c.band_groups) c.band_groups = prev.band_groups ? prev.band_groups : BAND_GROUPS_ALL;  // at least one
         c.cycle_screens &= cycle_list::ALL_BITS;
@@ -269,6 +273,12 @@ namespace config {
         if (c.dx_port_secondary == 0) c.dx_port_secondary = prev.dx_port_secondary;
         if (!is_valid_solar_url(c.solar_url)) memcpy(c.solar_url, prev.solar_url, sizeof(c.solar_url));
         if (!valid_admin_password(c.admin_password)) memcpy(c.admin_password, prev.admin_password, sizeof(c.admin_password));
+    }
+
+    void apply_update_defaults(Config& c, bool has_settings, bool has_wx_src, bool has_tz_auto) {
+        if (!has_settings) return;
+        if (!has_wx_src) c.wx_source = c.openweather_api_key[0] ? WX_OPENWEATHER : WX_OPEN_METEO;
+        if (!has_tz_auto) c.tz_auto = false;
     }
 
 }  // namespace config

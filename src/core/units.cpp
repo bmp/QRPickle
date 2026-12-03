@@ -103,10 +103,15 @@ namespace units {
         return finish(buf, len, snprintf(buf, len, "%d:%02d %s", h12v, m, ampm));
     }
 
-    bool utc_to_local(uint32_t utc, int8_t tz_half_hours, struct tm* out) {
+    bool utc_to_local(uint32_t utc, int16_t offset_min, struct tm* out) {
         if (utc == 0 || !out) return false;
-        const time_t local = (time_t)utc + (time_t)tz_half_hours * 1800;
+        const time_t local = (time_t)utc + (time_t)offset_min * 60;
         return gmtime_r(&local, out) != nullptr;
+    }
+
+    int16_t offset_min(bool tz_auto, bool known, int32_t auto_s, int8_t manual_half_hours) {
+        if (tz_auto && known && auto_s >= -12 * 3600 && auto_s <= 14 * 3600) return (int16_t)(auto_s / 60);
+        return (int16_t)(manual_half_hours * 30);
     }
 
 }  // namespace units

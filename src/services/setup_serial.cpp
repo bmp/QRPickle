@@ -101,7 +101,7 @@ namespace services {
         // Only these settings come over USB (the rest stays in the web console).
         const char* const KEYS[] = {"callsign", "grid", "lat", "lon", "latlon_set", "offset", "clock_12h",
                                     "unit_temp", "unit_pres", "unit_wind", "unit_dist", "ssid", "password",
-                                    "apikey", "hamalert_pass", "aprs_pass"};
+                                    "apikey", "wx_src", "hamalert_pass", "aprs_pass"};
 
         void append_key(char* list, size_t len, const char* key) {
             if (strlen(list) + strlen(key) + 2 > len) return;

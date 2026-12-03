@@ -2,6 +2,7 @@
 #include "../config/config.h" // Wire directly into our new NVS storage system
 #include "../hw/led_rgb.h"     // RGB LED controller inclusion
 #include "units.h"
+#include "local_time.h"
 #include <WiFi.h>
 #include <Arduino.h>
 #include <time.h>
@@ -40,7 +41,7 @@ void timekeeper_update() {
 
     if (ntp_synchronized) {
         const config::Config& c = config::get();
-        units::utc_to_local((uint32_t)now, c.tz_offset_hh, &local_tm);
+        units::utc_to_local((uint32_t)now, local_time::offset_min(), &local_tm);
         char clock[16];
         units::fmt_clock(clock, sizeof(clock), c.clock_12h, local_tm.tm_hour, local_tm.tm_min, local_tm.tm_sec, true);
         snprintf(local_time_str, sizeof(local_time_str), "%s LOC", clock);

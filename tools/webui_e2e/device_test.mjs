@@ -159,6 +159,31 @@ try {
     await open();
     check(await js(`getElementValue("cfg-alt")`) === "", "altitude: empty after reload");
 
+    // ---- 1d. Weather source and automatic time zone (v0.3.5) --------------------------------------------
+    const wxWas = (await apiJson("/api/config")).wx_src;
+    await js(`setElementValue("cfg-wx-ow", true, true); setElementValue("cfg-tz-auto", false, true); onTzAutoToggle();
+              saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "weather: OpenWeather and a manual offset saved");
+    await sleep(1500);
+    let wx = await apiJson("/api/config");
+    check(wx.wx_src === 1 && wx.tz_auto === false, "weather: device holds OpenWeather, manual offset");
+    await open();
+    await js(`setElementValue("cfg-wx-om", true, true); setElementValue("cfg-tz-auto", true, true); onTzAutoToggle();
+              saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "weather: Open-Meteo and the automatic time zone saved");
+    await sleep(1500);
+    wx = await apiJson("/api/config");
+    check(wx.wx_src === 0 && wx.tz_auto === true, "weather: device holds Open-Meteo, automatic time zone");
+    await open();
+    check(await js(`getElementValue("cfg-wx-om", true) && document.getElementById("cfg-offset").disabled`),
+          "weather: after reload Open-Meteo is chosen and the manual offset is greyed out");
+    if (wxWas !== 0) {  // put the device's own choice back before the profile steps
+        await js(`setElementValue("cfg-wx-ow", true, true); saveActiveConfig()`);
+        await dialog(/saved successfully/);
+        await sleep(1500);
+        await open();
+    }
+
     // ---- 2. Profiles ----------------------------------------------------------------------
     await open();
     await js(`document.getElementById("new-profile-name").value = ${JSON.stringify(TEST_PROFILE)}; saveProfile()`);

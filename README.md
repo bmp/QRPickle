@@ -19,7 +19,7 @@ This project is inspired by [cburns42/HamClockCYD](https://github.com/cburns42/H
 - **APRS:** stations heard (list and radar), messages and your position beacon, over APRS-IS.
 - **Band conditions:** 11 bands rated for day and night at your location, greyline and sunrise/sunset, from HAMQSL.com solar data.
 - **Satellites:** the next passes of popular amateur satellites over your station, ISS SSTV events and school contacts, with an LED reminder.
-- **Weather and clock:** local and UTC time, an optional sensor, OpenWeather conditions and forecast, nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock.
+- **Weather and clock:** local and UTC time with the time zone set from your location, an optional sensor, current weather and forecast (no key needed), nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock.
 - **Made for the field:** screen cycling in your order, 7 themes including red and E-Ink styles, automatic brightness, a status LED.
 - **CYD boards:** detects the board from its screen or lets you choose it; untested boards ask for a short report, filled in for you ([board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md)).
 - **Private and open:** passes and band ratings are worked out on the device, your location stays there; MIT-licensed, [source on GitHub](https://github.com/bmp/QRPickle).

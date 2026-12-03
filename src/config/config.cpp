@@ -39,6 +39,8 @@ namespace config {
         FIELD("wifi_ssid",  STR,  wifi_ssid),
         FIELD("wifi_pw",    STR,  wifi_password),
         FIELD("ow_key",     STR,  openweather_api_key),
+        FIELD("wx_src",     U8,   wx_source),
+        FIELD("tz_auto",    BOOL, tz_auto),
         FIELD("lat",        F32,  lat),
         FIELD("lon",        F32,  lon),
         FIELD("ll_set",     BOOL, latlon_set),
@@ -134,6 +136,8 @@ namespace config {
         cfg.wifi_ssid[0] = '\0';
         cfg.wifi_password[0] = '\0';
         cfg.openweather_api_key[0] = '\0';
+        cfg.wx_source = WX_OPEN_METEO;
+        cfg.tz_auto = true;
         cfg.lat = DEFAULT_LAT;
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;
@@ -187,6 +191,7 @@ namespace config {
         }
         // Upgrade from v0.2.3 (no marker yet): lat/lon other than the factory values were entered.
         if (has_settings && !p.isKey("ll_set")) cfg.latlon_set = cfg.lat != DEFAULT_LAT || cfg.lon != DEFAULT_LON;
+        apply_update_defaults(cfg, has_settings, p.isKey("wx_src"), p.isKey("tz_auto"));
         p.end();
 
         // First boot (or upgrade): generate the web/AP password and persist it on its own.

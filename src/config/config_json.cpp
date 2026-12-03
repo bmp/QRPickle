@@ -22,6 +22,8 @@ namespace config {
             FIELD("ssid",         STR,      wifi_ssid),
             SECRET("password",          wifi_password),
             SECRET("apikey",            openweather_api_key),
+            FIELD("wx_src",       U8,       wx_source),
+            FIELD("tz_auto",      BOOL,     tz_auto),
             FIELD("lat",          F32,      lat),
             FIELD("lon",          F32,      lon),
             FIELD("latlon_set",   BOOL,     latlon_set),
@@ -139,8 +141,13 @@ namespace config {
                 }
                 case Kind::U8:   if (v.is<long>()) *static_cast<uint8_t*>(dst)  = (uint8_t)clamp_int(v, 0, 255); break;
                 case Kind::I8:   if (v.is<long>()) *static_cast<int8_t*>(dst)   = (int8_t)clamp_int(v, -128, 127); break;
-                case Kind::I16:
-                    if (v.is<long>()) *static_cast<int16_t*>(dst) = (int16_t)clamp_int(v, -32768, 32767);
+                case Kind::I16:  // whole numbers; decimals (914.6 from a profile or the API) are rounded
+                    if (v.is<long>()) {
+                        *static_cast<int16_t*>(dst) = (int16_t)clamp_int(v, -32768, 32767);
+                    } else if (v.is<float>()) {
+                        const float x = roundf(v.as<float>());
+                        *static_cast<int16_t*>(dst) = (int16_t)(x < -32768.0f ? -32768 : (x > 32767.0f ? 32767 : (int)x));
+                    }
                     break;
                 case Kind::U16:  if (v.is<long>()) *static_cast<uint16_t*>(dst) = (uint16_t)clamp_int(v, 0, 65535); break;
                 case Kind::BOOL: if (v.is<bool>()) *static_cast<bool*>(dst) = v.as<bool>(); break;

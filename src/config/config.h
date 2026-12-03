@@ -36,6 +36,11 @@ namespace config {
                      DIST_MI = 1,
                      DIST_UNITS };
 
+    // Weather service (v0.3.5): Open-Meteo needs no key; OpenWeather needs the user's API key.
+    enum : uint8_t { WX_OPEN_METEO = 0,
+                     WX_OPENWEATHER = 1,
+                     WX_SOURCES };
+
     struct Config {
         char callsign[12];
         char grid[8];
@@ -54,6 +59,8 @@ namespace config {
         char wifi_ssid[33];
         char wifi_password[64];
         char openweather_api_key[40];
+        uint8_t wx_source;  // WX_*
+        bool tz_auto;  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
         float lat;
         float lon;
         bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square
@@ -123,26 +130,44 @@ namespace config {
                strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0;
     }
 
-    // What the APRS-IS login is built from (call, SSID, passcode, the position filter, the watch list's buddy
-    // filter), as one number: when it changes, APRS-IS logs in again (FNV-1a over those fields).
-    inline uint32_t aprs_login_key(const Config& c) {
+    // Some settings as one number (FNV-1a), to notice when any of them changes.
+    struct SettingsKey {
         uint32_t h = 2166136261u;
-        auto mix = [&h](const void* p, size_t n) {
+        void mix(const void* p, size_t n) {
             for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u;
-        };
-        auto mix_str = [&mix](const char* s, size_t cap) {
+        }
+        void mix_str(const char* s, size_t cap) {
             mix(s, strnlen(s, cap));
             mix("", 1);  // the end, so "AB" + "C" and "A" + "BC" differ
-        };
-        mix_str(c.callsign, sizeof(c.callsign));
-        mix_str(c.aprs_passcode, sizeof(c.aprs_passcode));
-        mix_str(c.aprs_watch, sizeof(c.aprs_watch));
-        mix_str(c.grid, sizeof(c.grid));
-        mix(&c.aprs_ssid, sizeof(c.aprs_ssid));
-        mix(&c.lat, sizeof(c.lat));
-        mix(&c.lon, sizeof(c.lon));
-        mix(&c.latlon_set, sizeof(c.latlon_set));
-        return h;
+        }
+    };
+
+    // What the APRS-IS login is built from (call, SSID, passcode, the position filter, the watch list's buddy
+    // filter): when it changes, APRS-IS logs in again.
+    inline uint32_t aprs_login_key(const Config& c) {
+        SettingsKey k;
+        k.mix_str(c.callsign, sizeof(c.callsign));
+        k.mix_str(c.aprs_passcode, sizeof(c.aprs_passcode));
+        k.mix_str(c.aprs_watch, sizeof(c.aprs_watch));
+        k.mix_str(c.grid, sizeof(c.grid));
+        k.mix(&c.aprs_ssid, sizeof(c.aprs_ssid));
+        k.mix(&c.lat, sizeof(c.lat));
+        k.mix(&c.lon, sizeof(c.lon));
+        k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        return k.h;
+    }
+
+    // What the weather request is built from (service, key, the station's position): when it changes, the
+    // weather is fetched again at once.
+    inline uint32_t weather_key(const Config& c) {
+        SettingsKey k;
+        k.mix(&c.wx_source, sizeof(c.wx_source));
+        k.mix_str(c.openweather_api_key, sizeof(c.openweather_api_key));
+        k.mix_str(c.grid, sizeof(c.grid));
+        k.mix(&c.lat, sizeof(c.lat));
+        k.mix(&c.lon, sizeof(c.lon));
+        k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        return k.h;
     }
 
     void load();

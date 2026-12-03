@@ -59,4 +59,8 @@ namespace config {
     // coordinates revert to `previous`; numeric fields are clamped; strings are terminated.
     void sanitize(Config& c, const Config& previous);
 
+    // Settings added in v0.3.5 on a device updated from an earlier version (has_settings, the key not saved
+    // yet): it keeps doing what it did, OpenWeather when a key was entered and the manual UTC offset.
+    void apply_update_defaults(Config& c, bool has_settings, bool has_wx_src, bool has_tz_auto);
+
 }  // namespace config

@@ -16,7 +16,7 @@ assert.deepEqual(s, { callsign: "vu2abc", ssid: "Home", offset: 5.5, clock_12h: 
                       unit_temp: 0, unit_pres: 0, unit_wind: 0, unit_dist: 0 });
 s = buildSettings({ lat: "12.9", lon: "77.6", metric: false, unit_temp: "1", unit_pres: "1", unit_wind: "2",
                     unit_dist: "1", clock_12h: false, apikey: "k" });
-assert.deepEqual(s, { lat: 12.9, lon: 77.6, latlon_set: true, apikey: "k", clock_12h: false,
+assert.deepEqual(s, { lat: 12.9, lon: 77.6, latlon_set: true, apikey: "k", wx_src: 1, clock_12h: false,
                       unit_temp: 1, unit_pres: 1, unit_wind: 2, unit_dist: 1 });
 
 // ---- chunks: at most 160 bytes, whole UTF-8 letters, rejoin exactly ---------------------------
