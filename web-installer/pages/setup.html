@@ -51,26 +51,67 @@
    <a href="../install/">Install</a> page).</p>
 
 <section class="board-card" aria-labelledby="board-title">
-  <h3 id="board-title">Board (optional)</h3>
-  <p class="small">Only needed if the CYD's screen stays dark or shows the wrong board (v0.3.2 or newer).
-     Setup above doesn't need it.</p>
-  <p><button id="board-check" type="button">Check which board the CYD detected</button>
-     <span class="small">reads it over USB, changes nothing</span></p>
+  <h3 id="board-title">Check your board</h3>
+  <p class="small">For a screen that stays dark, looks mirrored or upside down, or doesn't react to touch, and to
+     report how a board works. Setup above doesn't need it. QRPickle v0.3.4 or newer for the checks.</p>
+  <p><button id="board-check" type="button">Connect the CYD</button>
+     <button id="board-disconnect" type="button" class="hidden">Disconnect</button>
+     <span id="board-conn" class="small">connects over USB; nothing changes until you choose</span></p>
   <div id="board-found" class="msg msg-info hidden" role="status"></div>
-  <p><label>Change the board to <select id="board">
+  <p><label>Board in use: change it to <select id="board">
       <option value="auto">Auto-detect (recommended)</option>
     </select></label>
      <span class="small">Check the number printed on the back first
        (<a href="#" id="board-photo-link">where to look</a>).</span></p>
   <img id="board-photo" class="board-photo hidden" src="../boards/2432S028R-2USB-back.jpg"
        alt="The back of an ESP32-2432S028R: the model number is printed on the board">
-  <p><button id="board-send" type="button">Send the board choice</button>
-     <span class="small">sends only this; the CYD restarts if it changes</span></p>
+  <p><button id="board-send" type="button">Use this board</button>
+     <span class="small">the CYD restarts if it changes</span></p>
   <div id="board-msg" class="msg msg-info hidden" role="status"></div>
+
+  <div id="checks" class="hidden">
+    <h4>1 Backlight <span id="pins-bl" class="small"></span></h4>
+    <p><button type="button" data-bl="0">Off</button> <button type="button" data-bl="128">Half</button>
+       <button type="button" data-bl="255">Full</button>
+       <span class="small">it comes back by itself after 20 seconds</span></p>
+    <p class="check-q">Did the screen go dark and come back?
+      <label><input type="radio" name="ans-bl" value="works"> Yes</label>
+      <label><input type="radio" name="ans-bl" value="broken"> No</label></p>
+
+    <h4>2 Picture</h4>
+    <p><button type="button" id="pat-show">Show test pattern</button>
+       <span class="small">The CYD shows TOP, an arrow and 1 2 3 4 clockwise from the top left.</span></p>
+    <p>Can you read TOP, with 1 at the top left? If not, try:
+       <button type="button" data-orient="0">Orientation 1</button> <button type="button" data-orient="1">2</button>
+       <button type="button" data-orient="2">3</button> <button type="button" data-orient="3">4</button></p>
+    <p><button type="button" id="orient-save">Looks right</button> <button type="button" id="pat-close">Close the pattern</button>
+       <span id="orient-msg" class="small">saved for this board; part of the report</span></p>
+
+    <h4>3 Touch <span id="pins-touch" class="small"></span></h4>
+    <p><button type="button" id="touch-start">Start touch test</button> <button type="button" id="touch-stop" disabled>Stop</button>
+       <span class="small">tap the four corners of the glass; it stops by itself after a minute</span></p>
+    <div class="touch-test">
+      <div id="touch-pad" class="touch-pad" aria-label="The CYD's screen; a dot shows where the touch is read"><span id="touch-dot" class="touch-dot hidden"></span></div>
+      <p id="touch-raw" class="small" role="status">no touch yet</p>
+    </div>
+    <p class="check-q">
+      <label><input type="radio" name="ans-touch" value="works"> The dot follows my finger</label>
+      <label><input type="radio" name="ans-touch" value="wrong"> The dot is on the wrong side: calibrate on the
+        CYD (Settings, Touch, Calibrate) once the picture is right</label>
+      <label><input type="radio" name="ans-touch" value="broken"> Nothing happens</label></p>
+
+    <div id="could-match" class="hidden">
+      <h4>A check failed? Boards that could be yours</h4>
+      <p class="small">Same screen size. Trying one is safe: QRPickle never drives a pin against a chip of the board
+         it detected. Compare the number on the back.</p>
+      <ul id="could-match-list"></ul>
+    </div>
+  </div>
+
   <div id="board-report" class="hidden">
     <h4>Report how this board works</h4>
-    <p class="small">Opens GitHub's "Board report" form with the details filled in; you sign in, attach a photo
-       of the back and submit. Nothing is sent from this page.</p>
+    <p class="small">Opens GitHub's "Board report" form with the details and the checks above filled in; you sign
+       in, attach a photo of the back and submit. Nothing is sent from this page.</p>
     <label>Number printed on the back <input id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028 (an R or C at the end may be missing)"></label>
     <div class="board-works" id="board-works"><p>Touch type and what works (answer each one):</p></div>
     <label>Notes <textarea id="board-notes" rows="3" maxlength="2000"></textarea></label>
@@ -88,11 +129,12 @@
     const support = serialSupport(window);
     if (support !== "ok") { $(support).classList.remove("hidden"); $("send").disabled = true; }
 
-    // ---- the board: list, what the CYD detected, report ----
-    let boardInfo = null;
+    // ---- Check your board (v0.3.4): list, connection, checks, report ----
+    let boardInfo = null, boards = [], session = null, touchOn = false;
     const statusText = s => (s === "tested" ? "tested" : s === "reported" ? "reported working" : "untested");
     fetch("../boards.json").then(r => r.json()).then(list => {
-      for (const b of list.boards || []) {
+      boards = list.boards || [];
+      for (const b of boards) {
         if (b.selectable === false) continue;
         const o = document.createElement("option");
         o.value = b.id;
@@ -101,6 +143,12 @@
       }
     }).catch(() => {});
     $("board-photo-link").addEventListener("click", e => { e.preventDefault(); $("board-photo").classList.toggle("hidden"); });
+
+    function boardMsg(html, kind = "info") {
+      const m = $("board-msg");
+      m.className = `msg msg-${kind}`;
+      m.innerHTML = html;
+    }
 
     function showBoard(r) {
       const box = $("board-found");
@@ -114,51 +162,171 @@
       const b = r.info;
       const untested = b.status !== "tested";
       box.className = `msg msg-${b.warn_mismatch || untested ? "warn" : "info"}`;
-      box.innerHTML = `The board detected: <strong>${escapeHtml(b.name)}</strong> (${escapeHtml(statusText(b.status))}; ` +
+      box.innerHTML = `Board in use: <strong>${escapeHtml(b.name)}</strong> (${escapeHtml(statusText(b.status))}; ` +
         `${escapeHtml(b.decision)}; screen ID ${escapeHtml(b.rddid)} / ${escapeHtml(b.rdid4)} / ${escapeHtml(b.rdid4_indexed)}).` +
         (b.warn_mismatch ? "<br>Its board setting doesn't match the screen: check the number on the back." : "") +
-        (untested ? "<br>This board hasn't been tested yet: please report how it works (below)." : "");
+        (untested ? "<br>This board hasn't been tested yet: please check it and report how it works (below)." : "");
+      $("board").value = b.setting && [...$("board").options].some(o => o.value === b.setting) ? b.setting : "auto";
+      const listed = boards.find(x => x.id === b.id);
+      if (listed) {
+        const p = checkPins(listed);
+        $("pins-bl").textContent = p.backlight;
+        $("pins-touch").textContent = p.touch;
+      }
+      $("checks").classList.toggle("hidden", !b.orient && b.orient !== 0);  // the checks need v0.3.4
+      if (b.orient == null) boardMsg(`QRPickle ${escapeHtml(r.version)} has no board checks yet: update to v0.3.4 or newer.`, "warn");
       $("board-report").classList.remove("hidden");
     }
 
-    async function withPort(fn) {
+    // A failed check: the boards that could be fitted instead (same size), each with its own "Try" button.
+    function offerBoards() {
+      if (!boardInfo) return;
+      const list = couldMatch(boards, boardInfo.id);
+      $("could-match").classList.toggle("hidden", !list.length);
+      $("could-match-list").innerHTML = list.map(b => `<li>${escapeHtml(b.name)} (${escapeHtml(statusText(b.status))}): ` +
+        `backlight ${escapeHtml(checkPins(b).backlight)}; touch ${escapeHtml(checkPins(b).touch)} ` +
+        `<button type="button" data-try="${escapeHtml(b.id)}">Try this board</button></li>`).join("");
+    }
+
+    // The report's answers follow the checks (they can still be changed there).
+    function answerReport(item, value) {
+      const sel = document.querySelector(`#board-report [data-work="${item}"]`);
+      if (sel && value) { sel.value = value; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+
+    function setConnected(on) {
+      $("board-check").classList.toggle("hidden", on);
+      $("board-disconnect").classList.toggle("hidden", !on);
+      $("board-conn").textContent = on ? "connected" : "connects over USB; nothing changes until you choose";
+      $("send").disabled = on;  // the setup above opens its own connection
+    }
+
+    // One connection for the checks (opening the port may restart the CYD: up to 40 seconds the first time).
+    async function connect() {
       let port;
       try { port = await navigator.serial.requestPort(); } catch (e) { return; }  // no port picked
-      $("send").disabled = $("board-check").disabled = $("board-send").disabled = true;
-      let lp = null;
       try {
-        if (port.readable || port.writable) await closeLinePort(null, port);  // left open by an earlier run
+        if (port.readable || port.writable) await closeLinePort(null, port);
         await port.open({ baudRate: 115200 });
-        lp = openLinePort(port);
-        await fn(lp);
+        const lp = openLinePort(port);
+        session = { port, lp };
+        setConnected(true);
+        boardMsg("Connected. Waiting for the board (it may restart, up to 40 seconds)...");
+        showBoard(await readBoard(lp));
+        $("board-msg").classList.add("hidden");
       } catch (e) {
-        show(escapeHtml(e.message || e), "error");
-      } finally {
-        await closeLinePort(lp, port);
-        $("send").disabled = $("board-check").disabled = $("board-send").disabled = false;
+        boardMsg(escapeHtml(e.message || e), "error");
+        await disconnect();
       }
     }
 
-    function boardMsg(html, kind = "info") {
-      const m = $("board-msg");
-      m.className = `msg msg-${kind}`;
-      m.innerHTML = html;
+    async function disconnect() {
+      touchOn = false;
+      if (session) await closeLinePort(session.lp, session.port);
+      session = null;
+      setConnected(false);
     }
 
-    $("board-send").addEventListener("click", () => withPort(async lp => {
-      const value = $("board").value;
-      boardMsg("Connected. Waiting for the board (it may restart, up to 40 seconds)...");
-      const r = await runSetup(lp, { board: value });  // only the board: the setup fields above aren't sent
-      if (r.saved.includes("board")) boardMsg(`Saved: the CYD restarts as ${escapeHtml($("board").selectedOptions[0].textContent)}.`);
-      else if (r.kept.includes("board")) boardMsg("The board didn't accept this choice (firmware too old?).", "error");
-      else boardMsg("No change: the CYD already uses this setting.");
+    async function check(command) {
+      if (!session) return { ok: false, code: "not connected" };
+      const r = await boardTest(session.lp, command);
+      if (!r.ok) boardMsg(r.code === "command" ? "This firmware doesn't know the board checks: update to v0.3.4 or newer."
+                          : `The board said: ${escapeHtml(r.code)}`, "warn");
+      return r;
+    }
+
+    $("board-check").addEventListener("click", connect);
+    $("board-disconnect").addEventListener("click", disconnect);
+
+    // 1 Backlight
+    document.querySelectorAll("[data-bl]").forEach(btn => btn.addEventListener("click", () => check(`BL ${btn.dataset.bl}`)));
+    document.querySelectorAll('[name="ans-bl"]').forEach(r => r.addEventListener("change", () => {
+      answerReport("backlight", r.value);
+      if (r.value === "broken") offerBoards();
     }));
 
-    $("board-check").addEventListener("click", () => withPort(async lp => {
-      show("Connected. Waiting for the board (it may restart, up to 40 seconds)...");
-      showBoard(await readBoard(lp));
-      $("status").classList.add("hidden");
+    // 2 Picture
+    let orient = 0;
+    $("pat-show").addEventListener("click", () => { orient = boardInfo?.orient || 0; check(`PATTERN ${orient}`); });
+    document.querySelectorAll("[data-orient]").forEach(btn => btn.addEventListener("click", () => {
+      orient = +btn.dataset.orient;
+      check(`PATTERN ${orient}`);
     }));
+    $("orient-save").addEventListener("click", async () => {
+      const r = await check(`ORIENT ${orient}`);
+      if (!r.ok) return;
+      if (boardInfo) boardInfo.orient = orient;
+      $("orient-msg").textContent = `Saved: orientation ${orient + 1} for this board; part of the report.`;
+      answerReport("picture", "works");
+      answerReport("orientation", "works");
+    });
+    $("pat-close").addEventListener("click", () => check("PATTERN OFF"));
+
+    // 3 Touch: the CYD sends raw and screen positions while the test runs.
+    $("touch-start").addEventListener("click", async () => {
+      const r = await check("TOUCH ON");
+      if (!r.ok) {
+        if (r.code === "touch capacitive") $("touch-raw").textContent = "Capacitive touch: this test reads resistive (XPT2046) chips only.";
+        return;
+      }
+      touchOn = true;
+      $("touch-start").disabled = true;
+      $("touch-stop").disabled = false;
+      const pad = $("touch-pad"), dot = $("touch-dot");
+      while (touchOn && session) {
+        const t = parseReply(await session.lp.readLine(250));
+        if (t?.type === "ok" && t.what === "TOUCH OFF") break;  // the CYD's own minute is over
+        if (t?.type !== "touch") continue;
+        if (t.up) { $("touch-raw").textContent = "released"; continue; }
+        dot.classList.remove("hidden");
+        dot.style.left = `${Math.max(0, Math.min(1, t.ui[0] / 320)) * pad.clientWidth}px`;
+        dot.style.top = `${Math.max(0, Math.min(1, t.ui[1] / 240)) * pad.clientHeight}px`;
+        $("touch-raw").textContent = `raw x ${t.raw[0]}, y ${t.raw[1]} · screen x ${t.ui[0]}, y ${t.ui[1]}`;
+      }
+      touchOn = false;
+      $("touch-start").disabled = false;
+      $("touch-stop").disabled = true;
+    });
+    $("touch-stop").addEventListener("click", async () => { touchOn = false; await check("TOUCH OFF"); });
+    document.querySelectorAll('[name="ans-touch"]').forEach(r => r.addEventListener("change", () => {
+      answerReport("touch", r.value === "works" ? "works" : "broken");
+      if (r.value === "broken") offerBoards();
+    }));
+
+    // Choosing a board (also "Try this board"): sends only the board; the CYD restarts if it changes.
+    async function sendBoard(value) {
+      const run = async lp => {
+        boardMsg("Waiting for the board (it may restart, up to 40 seconds)...");
+        const r = await runSetup(lp, { board: value });
+        if (r.saved.includes("board")) boardMsg("Saved: the CYD restarts with this board. Connect again to check it.");
+        else if (r.kept.includes("board")) boardMsg("The board didn't accept this choice (firmware too old?).", "error");
+        else boardMsg("No change: the CYD already uses this setting.");
+        return r;
+      };
+      if (session) {
+        const r = await run(session.lp);
+        if (r.saved.includes("board")) await disconnect();  // it restarts: the connection ends
+        return;
+      }
+      let port;
+      try { port = await navigator.serial.requestPort(); } catch (e) { return; }
+      let lp = null;
+      try {
+        if (port.readable || port.writable) await closeLinePort(null, port);
+        await port.open({ baudRate: 115200 });
+        lp = openLinePort(port);
+        await run(lp);
+      } catch (e) {
+        boardMsg(escapeHtml(e.message || e), "error");
+      } finally {
+        await closeLinePort(lp, port);
+      }
+    }
+    $("board-send").addEventListener("click", () => sendBoard($("board").value));
+    $("could-match-list").addEventListener("click", e => {
+      const id = e.target?.dataset?.try;
+      if (id) sendBoard(id);
+    });
 
     // One answer per item; the report opens only when every item has one.
     $("board-works").insertAdjacentHTML("beforeend", answersHtml());
@@ -176,6 +344,25 @@
                                                        notes: $("board-notes").value }),
                   "_blank", "noopener");
     });
+
+    // The setup form: its own connection for one transfer (closed when done).
+    async function withPort(fn) {
+      let port;
+      try { port = await navigator.serial.requestPort(); } catch (e) { return; }  // no port picked
+      $("send").disabled = $("board-check").disabled = $("board-send").disabled = true;
+      let lp = null;
+      try {
+        if (port.readable || port.writable) await closeLinePort(null, port);  // left open by an earlier run
+        await port.open({ baudRate: 115200 });
+        lp = openLinePort(port);
+        await fn(lp);
+      } catch (e) {
+        show(escapeHtml(e.message || e), "error");
+      } finally {
+        await closeLinePort(lp, port);
+        $("send").disabled = $("board-check").disabled = $("board-send").disabled = false;
+      }
+    }
 
     function show(html, kind = "info") {
       const s = $("status");

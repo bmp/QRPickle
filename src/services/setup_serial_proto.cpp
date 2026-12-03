@@ -91,6 +91,38 @@ namespace services {
                 return r;
             }
 
+            if (strncmp(cmd, "TEST ", 5) == 0) {
+                if (buf) return fail("seq");  // mid-transfer
+                const char* p = cmd + 5;
+                Result r;
+                r.act = Act::Test;
+                unsigned long n = 0;
+                if (strncmp(p, "BL ", 3) == 0) {
+                    p += 3;
+                    if (!number(p, n) || *p || n > 255) return reply("ERR command");
+                    r.test = Test::Backlight;
+                } else if (strcmp(p, "PATTERN OFF") == 0) {
+                    r.test = Test::Pattern;
+                    r.value = -1;
+                    return r;
+                } else if (strncmp(p, "PATTERN ", 8) == 0) {
+                    p += 8;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::Pattern;
+                } else if (strcmp(p, "TOUCH ON") == 0 || strcmp(p, "TOUCH OFF") == 0) {
+                    r.test = Test::Touch;
+                    n = p[7] == 'N' ? 1 : 0;
+                } else if (strncmp(p, "ORIENT ", 7) == 0) {
+                    p += 7;
+                    if (!number(p, n) || *p || n > 3) return reply("ERR command");
+                    r.test = Test::SaveOrient;
+                } else {
+                    return reply("ERR command");
+                }
+                r.value = (int)n;
+                return r;
+            }
+
             if (strcmp(cmd, "APPLY") == 0) {
                 if (!buf) return fail("seq");
                 if (have != want) return fail("length");

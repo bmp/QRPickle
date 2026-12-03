@@ -106,6 +106,11 @@ body:
       label: Touch calibration (filled in)
       description: x_min . x_max . y_min . y_max . axes exchanged (0/1) after calibrating on the CYD; board = the board list's values; none = no resistive touch. Empty from the QR code.
   - type: input
+    id: orient
+    attributes:
+      label: Screen orientation (filled in)
+      description: 0 = as the board list says; 1 = mirrored left-right, 2 = up-down, 3 = both (chosen in the board check on the Set up over USB page). Empty from the QR code and before v0.3.4.
+  - type: input
     id: sensor_found
     attributes:
       label: Sensor found (filled in)

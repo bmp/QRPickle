@@ -11,6 +11,9 @@
 #include <ArduinoJson.h>
 #include <string.h>
 #include "json_copy.h"
+#include "display_manager.h"
+#include "../hw/touch.h"
+#include "../ui/board_check.h"
 
 namespace services {
 
@@ -19,6 +22,66 @@ namespace services {
         char line[200];  // the longest protocol line is "QRPSETUP DATA <seq> " + 160 B
         size_t line_len = 0;
         bool overlong = false;  // dropping the rest of a too-long line
+        // Board check touch test: raw and mapped readings, 6 a second, until TOUCH OFF or 60 s.
+        constexpr uint32_t TOUCH_STREAM_MS = 60000, TOUCH_EVERY_MS = 150;
+        uint32_t touch_until = 0, touch_last = 0;
+        bool touch_was_down = false;
+
+        void test(const setup_proto::Result& r) {
+            using setup_proto::Test;
+            switch (r.test) {
+                case Test::Backlight:
+                    display_manager::test_level((uint8_t)r.value);
+                    Serial.printf("QRPSETUP OK BL %d\n", r.value);
+                    break;
+                case Test::Pattern:
+                    ui::board_check::pattern(r.value);
+                    if (r.value < 0) Serial.println("QRPSETUP OK PATTERN OFF");
+                    else Serial.printf("QRPSETUP OK PATTERN %d\n", r.value);
+                    break;
+                case Test::Touch:
+                    if (!touch_available()) {
+                        Serial.println("QRPSETUP ERR touch");  // no touch chip answered (or touch off)
+                        break;
+                    }
+                    if (!touch_resistive()) {  // a capacitive chip reports screen points itself: no raw values
+                        Serial.println("QRPSETUP ERR touch capacitive");
+                        break;
+                    }
+                    touch_until = r.value ? (millis() + TOUCH_STREAM_MS) | 1 : 0;
+                    touch_was_down = false;
+                    Serial.printf("QRPSETUP OK TOUCH %s\n", r.value ? "ON" : "OFF");
+                    break;
+                case Test::SaveOrient:
+                    if (ui::board_check::save_orientation(r.value)) Serial.printf("QRPSETUP OK ORIENT %d\n", r.value);
+                    else Serial.println("QRPSETUP ERR orient");
+                    break;
+                default: break;
+            }
+        }
+
+        // "QRPSETUP TOUCH <raw x> <raw y> <ui x> <ui y>" while pressed, "QRPSETUP TOUCH -" once when released.
+        void touch_stream() {
+            if (!touch_until) return;
+            const uint32_t now = millis();
+            if ((int32_t)(now - touch_until) >= 0) {
+                touch_until = 0;
+                Serial.println("QRPSETUP OK TOUCH OFF");
+                return;
+            }
+            if (now - touch_last < TOUCH_EVERY_MS) return;
+            touch_last = now;
+            int16_t rx, ry;
+            if (touch_read_raw(rx, ry)) {
+                int ux = 0, uy = 0;
+                touch_raw_to_ui(touch_active_cal(), rx, ry, &ux, &uy);
+                Serial.printf("QRPSETUP TOUCH %d %d %d %d\n", rx, ry, ux, uy);
+                touch_was_down = true;
+            } else if (touch_was_down) {
+                Serial.println("QRPSETUP TOUCH -");
+                touch_was_down = false;
+            }
+        }
 
         // Only these settings come over USB (the rest stays in the web console).
         const char* const KEYS[] = {"callsign", "grid", "lat", "lon", "latlon_set", "offset", "clock_12h",
@@ -101,6 +164,8 @@ namespace services {
                 Serial.print("QRPSETUP BOARD ");
                 serializeJson(doc, Serial);
                 Serial.println();
+            } else if (r.act == setup_proto::Act::Test) {
+                test(r);
             } else if (r.act == setup_proto::Act::Apply) {
                 apply(r.json, r.json_len);
                 proto.done();
@@ -110,6 +175,8 @@ namespace services {
 
     void setup_serial_update() {
         handle(proto.tick(millis()));
+        touch_stream();
+        ui::board_check::update();
         while (Serial.available()) {
             const char c = (char)Serial.read();
             if (c == '\r') continue;

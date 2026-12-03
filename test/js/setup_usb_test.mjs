@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { buildSettings, chunks, parseReply, runSetup, MAX_DATA, openLinePort, closeLinePort, resultText } =
     require("../../web-installer/setup-usb.js");
-const { serialSupport, readBoard } = require("../../web-installer/setup-usb.js");
+const { serialSupport, readBoard, boardTest, couldMatch, checkPins } = require("../../web-installer/setup-usb.js");
 
 const bytes = s => new TextEncoder().encode(s).length;
 
@@ -167,5 +167,49 @@ assert.match(resultText({ version: "v0.3.1", saved: ["grid"], kept: ["offset"], 
 assert.equal(serialSupport({ isSecureContext: true, navigator: { serial: {} } }), "ok");
 assert.equal(serialSupport({ isSecureContext: false, navigator: {} }), "insecure");
 assert.equal(serialSupport({ isSecureContext: true, navigator: {} }), "unsupported");
+
+// ---- v0.3.4 board check -------------------------------------------------------------------------
+assert.deepEqual(parseReply("QRPSETUP OK BL 128"), { type: "ok", what: "BL 128" });
+assert.deepEqual(parseReply("QRPSETUP TOUCH 412 3720 18 220"), { type: "touch", up: false, raw: [412, 3720], ui: [18, 220] });
+assert.deepEqual(parseReply("QRPSETUP TOUCH -"), { type: "touch", up: true });
+assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
+
+// boardTest: sends "QRPSETUP TEST <cmd>", skips log and touch lines, answers {ok, what} or {ok: false, code}
+{
+    let clock = 0;
+    const out = ["[Check] Test pattern, orientation 1", "QRPSETUP TOUCH -", "QRPSETUP OK PATTERN 1"], sent = [];
+    const port = { async write(l) { sent.push(l); }, async readLine(t) { if (out.length) return out.shift(); clock += t; return null; } };
+    assert.deepEqual(await boardTest(port, "PATTERN 1", { now: () => clock }), { ok: true, what: "PATTERN 1" });
+    assert.deepEqual(sent, ["QRPSETUP TEST PATTERN 1"]);
+    out.push("QRPSETUP ERR touch capacitive");
+    assert.deepEqual(await boardTest(port, "TOUCH ON", { now: () => clock }), { ok: false, code: "touch capacitive" });
+    assert.deepEqual(await boardTest(port, "BL 0", { now: () => clock }), { ok: false, code: "no answer" });  // old firmware
+}
+
+// couldMatch: the other selectable boards with the same screen size; checkPins: the pins each check tests
+{
+    const boards = [
+        { id: "A", name: "A", size: '2.8"', selectable: true, screen_px: [320, 240], backlight: { pin: 21, active_high: true },
+          touch: { type: "xpt2046_own", pins: { sclk: 25, mosi: 32, miso: 39, cs: 33, irq: 36 } }, led: [4, 16, 17] },
+        { id: "B", name: "B", size: '2.8"', selectable: true, screen_px: [320, 240], backlight: { pin: 27, active_high: true },
+          touch: { type: "xpt2046_shared", pins: { cs: 33, irq: 36 } }, led: [4, 16, 17] },
+        { id: "C", name: "C", size: '3.5"', selectable: true, screen_px: [480, 320], backlight: { pin: 27, active_high: true },
+          touch: { type: "gt911", pins: { sda: 33, scl: 32 } }, led: [4, 16, 17] },
+        { id: "D", name: "D", size: '2.8"', selectable: false, screen_px: [320, 240], backlight: { pin: 21 }, touch: { type: "none", pins: {} } },
+    ];
+    assert.deepEqual(couldMatch(boards, "A").map(b => b.id), ["B"]);
+    assert.deepEqual(couldMatch(boards, "nope").map(b => b.id), []);
+    boards.push({ id: "E", name: "E", size: '2.4"', selectable: true, screen_px: [320, 240] });
+    assert.deepEqual(couldMatch(boards, "A").map(b => b.id), ["B"]);  // 2.4" has the same pixels, not the same size
+    // the real list: #31's board offers the other 2.8" boards
+    const real = JSON.parse(require("node:fs").readFileSync(new URL("../../data/www/boards.json", import.meta.url))).boards;
+    assert.deepEqual(couldMatch(real, "E32R28T").map(b => b.id).sort(),
+                     ["2432S028R", "2432S028R-2USB", "2432S028R-ST7789", "JC2432W328C"]);
+    const p = checkPins(boards[0]);
+    assert.equal(p.backlight, "pin 21, on when high");
+    assert.equal(p.touch, "XPT2046: SCLK 25 · MOSI 32 · MISO 39 · CS 33 · IRQ 36");
+    assert.equal(checkPins(boards[2]).touch, "GT911 (capacitive): SDA 33 · SCL 32");
+    assert.equal(checkPins(boards[3]).touch, "no touch");
+}
 
 console.log("setup_usb_test: all passed");

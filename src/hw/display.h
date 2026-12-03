@@ -21,3 +21,10 @@ void display_bench_start();
 #endif
 
 #endif // DISPLAY_H
+
+// Screen orientation (v0.3.4 board check, hw/orientation.h): 0 as the board list says, 1 mirrored left-right,
+// 2 up-down, 3 both. set() changes it now (main loop, LVGL redraws); save() keeps it for this board.
+uint8_t display_saved_orientation();
+uint8_t display_orientation();
+void display_set_orientation(uint8_t n);
+bool display_save_orientation(uint8_t n);

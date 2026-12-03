@@ -189,6 +189,15 @@ class CheckBoardReport(unittest.TestCase):
             self.assertEqual(len(problems), 1, bad)
             self.assertIn("don't change", problems[0])
 
+    def test_orientation_fact(self):
+        # v0.3.4 board check: 0 = as the board list says, 1-3 = mirrored; empty from QR links and older firmware
+        for ok in ["0", "1", "2", "3", ""]:
+            self.assertEqual(c.check(body(dict(GOOD, **{c.ORIENT: ok}))), (True, []), ok)
+        for bad in ["4", "-1", "mirrored", "01"]:
+            _, problems = c.check(body(dict(GOOD, **{c.ORIENT: bad})))
+            self.assertEqual(len(problems), 1, bad)
+            self.assertIn("don't change", problems[0])
+
     def test_link_carries_the_calibration(self):
         b = body_from_link(link_from_page({"works": {}}, touch_cal={"resistive": True, "code": "3800.300.200.3790.1"}))
         self.assertIn(f"### {c.CAL}\n\n3800.300.200.3790.1", b)

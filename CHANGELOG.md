@@ -2,6 +2,21 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.4 (2026-12-04)
+
+Check your board from the website: backlight, picture orientation and touch, with a fix for mirrored screens
+
+Update with Cloud OTA or the web console. The checks run from the website's Set up over USB page with the CYD
+connected by USB (Chrome or Edge). The web console's board report includes the orientation once its files
+are updated too (littlefs.bin, System Info tab).
+
+New
+- Check your board (Set up over USB page): switch the backlight off and on; show a test pattern and try
+  the four orientations until TOP reads right, then save it for the board (fixes a mirrored or upside-down
+  picture); a touch test shows where the CYD reads each tap. A failed check lists the boards of the same
+  size to try. The board report includes the answers and the saved orientation.
+- Factory reset clears the saved orientation too.
+
 ## v0.3.3 (2026-12-03)
 
 Spots sorted by distance, nearby APRS weather, thunderstorm alerts, touch calibration, more memory and a factory reset

@@ -60,7 +60,22 @@ namespace services {
             last_ldr_read_ms = 0; // Forces update() to sample immediately
         }
 
+        static uint32_t test_until = 0;  // board check: a test level holds until then (0 = none)
+
+        void test_level(uint8_t level) {
+            if (sleeping) wake();
+            lv_display_trigger_activity(lv_display_get_default());
+            test_until = (millis() + TEST_HOLD_MS) | 1;
+            write_bl(level);
+            Serial.printf("[Display] Board check: backlight %u\n", level);
+        }
+
         void update() {
+            if (test_until) {  // the board check's level stays, then the setting comes back by itself
+                if ((int32_t)(millis() - test_until) < 0) return;
+                test_until = 0;
+                write_bl(config::get().brightness);  // auto brightness takes over again below
+            }
             if (sleeping) return;
 
             // Sleep after the configured idle time. 0 = manual sleep only. Without a working touch chip

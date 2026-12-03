@@ -88,7 +88,7 @@ text = "sleep timeout, manual or automatic brightness (light sensor)."
 
 [[group.item]]
 name = "Boards"
-text = "detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device. Untested boards ask once for a short report ([board list](docs/BOARDS.md))."
+text = "detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device; the website's Set up over USB page checks the backlight, the picture (and fixes a mirrored or upside-down one) and touch. Untested boards ask once for a short report ([board list](docs/BOARDS.md))."
 home_name = "CYD boards"
 home = "detects the board from its screen or lets you choose it; untested boards ask for a short report, filled in for you ([board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md))."
 

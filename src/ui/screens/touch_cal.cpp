@@ -164,13 +164,8 @@ namespace ui {
                 return;
             }
             if (st.step == CHECK) {
-                const hw::BoardDef& b = hw::board::active();
-                int px, py, ux = 0, uy = 0;
-                hw::tcal::apply(st.cal, rx, ry, b.width, b.height, &px, &py);
-                if (!hw::rules::map_touch(b, px, py, &ux, &uy)) {
-                    ux = px - b.ui_x;
-                    uy = py - b.ui_y;
-                }
+                int ux = 0, uy = 0;
+                touch_raw_to_ui(st.cal, rx, ry, &ux, &uy);
                 const int dx = ux - SCREEN_W / 2, dy = uy - SCREEN_H / 2;
                 const int off = (int)lroundf(sqrtf((float)(dx * dx + dy * dy)));
                 char buf[48];
