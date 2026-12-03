@@ -95,6 +95,7 @@ def main():
     time.sleep(3)
     wait_up(dev)
     low = {"heap_free": 1 << 30, "largest_block": 1 << 30}
+    by_page = {}  # ui_page -> lowest heap_free / largest_block seen while it was open
     try:
         # cycling stops while the screen sleeps: no sleep during the run (timeout 0 = manual sleep only)
         dev.post("/api/config/save", {"cycle_en": True, "cycle_screens": 127, "cycle_s": 10, "timeout": 0})
@@ -109,6 +110,12 @@ def main():
                 for k in low:
                     if k in m:
                         low[k] = min(low[k], m[k])
+                page = by_page.setdefault(str(st.get("ui_page")), {"samples": 0, "heap_free": 1 << 30,
+                                                                  "largest_block": 1 << 30})
+                page["samples"] += 1
+                for k in ("heap_free", "largest_block"):
+                    if k in m:
+                        page[k] = min(page[k], m[k])
                 if n % 3 == 0:
                     dev.get("/api/config")
                     dev.get("/api/about")
@@ -143,6 +150,7 @@ def main():
         "minutes": a.minutes,
         "jobs": jobs,
         "polled_low": low,
+        "by_page": by_page,  # ui::LocalPage numbers (src/ui/ui.h)
         "heap_min_free": mem.get("heap_min_free"),
         "largest_block_min": mem.get("largest_block_min"),
         "lvgl_max_used": mem.get("lvgl_max_used"),

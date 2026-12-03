@@ -195,6 +195,10 @@ namespace services {
                     if (code == HTTP_CODE_OK) {
                         File f = LittleFS.open(TMP_PATH, "w");
                         if (f) {
+                            // The file's stdio buffer is 4 KB by default, taken from the heap while the TLS
+                            // session is open: the feed's lowest point was ~2 KB largest block (stress tool,
+                            // 2026-12-03). copy_body writes 256 B at a time anyway.
+                            f.setBufferSize(512);
                             crashlog::mark(crashlog::SLOT_SPACE, 4);
                             written = copy_body(http, f);
                             f.close();
