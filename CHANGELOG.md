@@ -2,6 +2,55 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.3 (2026-12-03)
+
+Spots sorted by distance, nearby APRS weather, thunderstorm alerts, touch calibration, more memory and a factory reset
+
+Update with Cloud OTA or the web console; your settings, profiles and logos
+stay. The web console's new cycling list and touch calibration card also need
+the web console files (littlefs.bin, System Info tab).
+
+New
+- DX, POTA, HamAlert and APRS lists sort NEW (newest first) or CLOSE
+  (closest first). POTA lists the 30 newest spots.
+- SOTA fills its list with the spots of the last 2 hours as soon as it
+  connects, instead of waiting for new ones.
+- APRS watch list: callsigns you follow are listed first, heard from
+  anywhere, and the LED blinks green when one is heard.
+- Weather NEARBY tab: the nearest APRS weather stations next to your sensor
+  and the online weather.
+- Thunderstorm alert: a lightning icon in the status bar and an amber LED
+  blink when a storm is reported or expected soon; tap the icon to silence it.
+- Band Conditions VHF tab (aurora, E-skip), with whether HAMQSL covers your
+  area.
+- Doppler in the satellite pass details: what to tune at rise, overhead and
+  set, and now during a pass.
+- Touch calibration for resistive boards: Settings, Touch, Calibrate, or the
+  web console; untested boards offer it at their first start.
+- Screen cycling can show every screen and tab (HamAlert, APRS stations,
+  Satellites, each Weather and Band Conditions tab).
+- Factory reset: hold the BOOT button; a 5-second countdown on screen
+  (release to cancel), then settings, profiles and logos are erased.
+- The start screen lists the hardware it found, and the screens adapt to it
+  (no sensor, no light sensor).
+- The LCDWIKI E32R28T (ESP32-32E 2.8") is in the board list; choose it on the
+  Set up over USB page (it reads like the ESP32-2432S028R).
+- The menu has three columns; Propagation is now Bands.
+
+Fixes
+- Opening Settings, or switching Weather tabs, could restart the board (out
+  of display memory).
+- More free memory during downloads (IPv6 off, TLS buffers allocated as
+  needed, smaller file buffers), so downloads fail less on a busy CYD.
+- APRS: a long station list could crash the board; positions set by grid
+  square only were ignored for distances and the range filter; 9-character
+  calls were cut; the RADIOS filter never matched.
+- The fallback DX cluster (dxc.w6bgr.com) no longer exists: devices still
+  using it switch to gb7djk.dxcluster.net.
+- A watch list or location change reaches APRS-IS at once.
+- The APRS beacon no longer sends empty sensor values without a sensor.
+- Compass directions between 341 and 348 degrees were wrong.
+
 ## v0.3.2 (2026-11-25)
 
 QRPickle knows which CYD it runs on: one board list, detection at start-up or your choice, reports for untested boards

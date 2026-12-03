@@ -11,7 +11,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # Deliberate gaps: the APRS macros have their own NVS keys; the admin password is never in JSON; the
 # board setting describes the hardware, so it stays out of profiles and backups (/api/board, v0.3.2).
 NOT_IN_NVS_TABLE = {"aprs_macros"}
-NOT_IN_JSON = {"admin_password", "board"}
+NOT_IN_JSON = {"admin_password", "board", "touch_cal"}  # touch_cal: per board, NVS only (v0.3.3)
 
 
 def read(path):
