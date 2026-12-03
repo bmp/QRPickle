@@ -6,20 +6,35 @@ function esc(v) {
 
 // Secrets are never sent to the browser (review 1.3). Show that one is stored; leaving the
 // field blank keeps it.
-// Screen cycling order: the list's rows carry the screen ids (0..6); the device checks the order.
-function renderCycleOrder(order) {
+// Screen cycling: what can cycle comes from the CYD (GET /api/cycle_list, from core/cycle_list.h: the one
+// list), [{id, name}] in its default order. A saved order lists ids; the entries it doesn't list follow in
+// that default order (as config::parse_cycle_order on the device). Bit i of cycle_screens = id i.
+let cycleList = [];
+const cycleListReady = fetch("/api/cycle_list").then(r => r.json()).then(l => { cycleList = l; })
+    .catch(err => console.error("Could not fetch the cycle list:", err));
+
+function renderCycle(order, mask) {
     const ol = document.getElementById("cyc-order");
     if (!ol) return;
-    const ids = /^[0-6](,[0-6]){6}$/.test(order || "") ? order.split(",") : ["0", "1", "2", "3", "4", "5", "6"];
-    for (const id of ids) {
-        const li = ol.querySelector(`li[data-id="${id}"]`);
-        if (li) ol.appendChild(li);
-    }
+    const known = new Set(cycleList.map(e => e.id));
+    const listed = String(order || "").split(",").filter(x => x !== "").map(Number).filter(id => known.has(id));
+    const ids = [...new Set(listed), ...cycleList.map(e => e.id).filter(id => !listed.includes(id))];
+    ol.innerHTML = ids.map(id => {
+        const e = cycleList.find(x => x.id === id);
+        return `<li data-id="${id}"><label><input type="checkbox"${mask & (1 << id) ? " checked" : ""}> ${esc(e.name)}</label>` +
+            `<button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button>` +
+            `<button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>`;
+    }).join("");
 }
 
 function cycleOrderValue() {
     const ol = document.getElementById("cyc-order");
-    return ol ? [...ol.children].map(li => li.dataset.id).join(",") : "0,1,2,3,4,5,6";
+    return ol ? [...ol.children].map(li => li.dataset.id).join(",") : "";
+}
+
+function cycleMaskValue() {
+    const ol = document.getElementById("cyc-order");
+    return ol ? [...ol.children].reduce((m, li) => m | (li.querySelector("input").checked ? 1 << +li.dataset.id : 0), 0) : 0;
 }
 
 function moveCycle(btn, dir) {
@@ -143,9 +158,7 @@ function fillForm(data) {
     setElementValue("cfg-timeout", data.timeout ?? 5);
     setElementValue("cfg-cycle-en", !!data.cycle_en, true);
     setElementValue("cfg-cycle-s", data.cycle_s ?? 10);
-    const cycleMask = data.cycle_screens ?? 127;
-    for (let i = 0; i < 7; i++) setElementValue(`cyc-bit${i}`, (cycleMask & (1 << i)) !== 0, true);
-    renderCycleOrder(data.cycle_order);
+    cycleListReady.then(() => renderCycle(data.cycle_order, data.cycle_screens ?? 127));
     setElementValue("cfg-theme", data.theme_id ?? 0);
 
     // Secrets are never sent to the browser (review 1.3): blank fields keep the stored value.
@@ -244,7 +257,7 @@ function collectForm() {
         timeout: parseInt(getElementValue("cfg-timeout")),
         cycle_en: getElementValue("cfg-cycle-en", true),
         cycle_s: parseInt(getElementValue("cfg-cycle-s")) || 10,
-        cycle_screens: [0, 1, 2, 3, 4, 5, 6].reduce((m, i) => m | (getElementValue(`cyc-bit${i}`, true) ? 1 << i : 0), 0) || 127,
+        cycle_screens: cycleMaskValue() || 127,
         cycle_order: cycleOrderValue(),
         fc_slots: forecastMask,
         dx_url_p: getElementValue("dx_url_p"),

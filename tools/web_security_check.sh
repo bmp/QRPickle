@@ -26,6 +26,7 @@ check "POST /api/logos/upload requires auth"     "$(code -X POST -F 'f=@/dev/nul
 check "POST /api/logos/delete requires auth"     "$(code -X POST "$B/api/logos/delete?side=left")" 401
 check "POST /api/splash/preview requires auth"   "$(code -X POST "$B/api/splash/preview")" 401
 check "GET /api/board requires auth"             "$(code "$B/api/board")" 401
+check "GET /api/cycle_list requires auth"        "$(code "$B/api/cycle_list")" 401
 check "POST /api/board requires auth"            "$(code -X POST -H 'Content-Type: application/json' -d '{"board":"auto"}' "$B/api/board")" 401
 check "POST /api/touch/calibrate requires auth"  "$(code -X POST "$B/api/touch/calibrate")" 401
 check "POST /api/touch/reset requires auth"      "$(code -X POST "$B/api/touch/reset")" 401

@@ -235,8 +235,10 @@ Tile rules:
 
 ## Screen cycling
 
-`src/ui/screen_cycle.cpp` shows the screens chosen in the settings (`cycle_enabled`,
-`cycle_screens`, `cycle_seconds`; default off, all seven screens, 10 s) one after another.
+`src/ui/screen_cycle.cpp` shows the screens and tabs chosen in the settings (`cycle_enabled`,
+`cycle_screens`, `cycle_order`, `cycle_seconds`; default off, the seven screens cycling had before v0.3.3,
+10 s) one after another. **What can cycle is one list, `src/core/cycle_list.h`**: the settings, cycling
+and the web console (`GET /api/cycle_list`) all use it.
 
 - It pauses while LVGL has seen a touch in the last 2 minutes (`lv_display_get_inactive_time()`;
   at boot this also means it starts 2 minutes after the UI), while the backlight sleeps, and while
@@ -249,9 +251,10 @@ Tile rules:
   (`cycle::keeps_dx_connected()`). Test both a visit by hand and a cycling visit: v0.2.8 shipped a
   bug only the visit by hand had. When, how and how often each screen's data refreshes:
   `docs/DATA_FLOW.md`.
-- **Adding a screen to the cycle:** a value in `cycle::Screen` (keep the order: it is the bit in
-  `config::cycle_screens`), raise `CYCLE_SCREENS_ALL`, a case in `show()`, a tick box in the web
-  console, and a passive visit if the screen fetches or connects when opened.
+- **A new screen or tab: ask the owner whether it cycles** (owner 2026-12-03). If so, add one entry to
+  `cycle_list.h` with the next free id (ids are stored: never renumber), a `Target` case in `show()` if it
+  is a new page, and a passive visit if the screen fetches or connects when opened. Nothing else lists the
+  screens: the web console and the settings follow the table.
 
 ## Satellites screen
 

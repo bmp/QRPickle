@@ -15,6 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WWW = os.path.join(ROOT, "data", "www")
 with open(os.path.join(ROOT, "src", "core", "metadata.h"), encoding="utf-8") as f:
     FW_VERSION = re.search(r'FW_VERSION\s*=\s*"([^"]+)"', f.read()).group(1)
+# What cycling can show: read from the firmware's one list (src/core/cycle_list.h), not copied here.
+with open(os.path.join(ROOT, "src", "core", "cycle_list.h"), encoding="utf-8") as f:
+    CYCLE_LIST = [{"id": int(i), "name": n}
+                  for i, n in re.findall(r'\{(\d+), Target::\w+, -?\d+, "([^"]+)"\}', f.read())]
 with open(os.path.join(ROOT, "data", "about.txt"), encoding="utf-8") as f:
     ABOUT = f.read()
 
@@ -83,6 +87,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/aprs/messages": lambda: APRS_MESSAGES,
             "/api/logos": lambda: LOGOS,
             "/api/board": lambda: BOARD,
+            "/api/cycle_list": lambda: CYCLE_LIST,
         }
         if url.path in routes:
             return self.send(routes[url.path]())

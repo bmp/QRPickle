@@ -442,6 +442,10 @@ namespace ui {
         }
     }  // namespace
 
+    void band_cond_open_tab(int tab) {
+        if (tab >= 0 && tab < TAB_COUNT) active_tab = (Tab)tab;
+    }
+
     void draw_band_cond_page(lv_obj_t* parent) {
         s = Screen{};
         s.root = lv_obj_create(parent);

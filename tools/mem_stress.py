@@ -82,6 +82,8 @@ def main():
     ap.add_argument("--minutes", type=float, default=5)
     ap.add_argument("--json")
     ap.add_argument("--log", help="the whole serial log")
+    ap.add_argument("--mask", type=lambda v: int(v, 0), default=127,
+                    help="cycle_screens for the run (bit i = cycle_list id i; default the 7 older screens)")
     a = ap.parse_args()
     pw = os.environ.get("QRP_ADMIN_PW")
     if not pw:
@@ -98,7 +100,7 @@ def main():
     by_page = {}  # ui_page -> lowest heap_free / largest_block seen while it was open
     try:
         # cycling stops while the screen sleeps: no sleep during the run (timeout 0 = manual sleep only)
-        dev.post("/api/config/save", {"cycle_en": True, "cycle_screens": 127, "cycle_s": 10, "timeout": 0})
+        dev.post("/api/config/save", {"cycle_en": True, "cycle_screens": a.mask, "cycle_s": 10, "timeout": 0})
         start = time.time()
         end = start + a.minutes * 60
         n = 0

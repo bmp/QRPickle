@@ -115,8 +115,8 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 - **Menu** (top-left): every screen. The **home** button (bottom-right) returns to the dashboard.
 - **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), touch calibration (R
   boards), theme, screen sleep, and APRS, screen cycling and satellite pass alerts on or off.
-- **Screen cycling** (web console, Basic Settings): chosen screens in turn, in the order of the list
-  (move them with the arrows); a touch pauses it.
+- **Screen cycling** (web console, Basic Settings): chosen screens and tabs in turn, in the order of the
+  list (move them with the arrows); a touch pauses it.
 - The clock shows `--:--` until the CYD has set its time from the internet; UTC is always right.
 
 ## 7. Save your setup

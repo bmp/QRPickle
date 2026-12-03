@@ -20,7 +20,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org` |
 
 **On the device**
-* **Screen cycling:** chosen screens in turn, in your order (10 s each by default); a touch pauses it, a status-bar icon shows and toggles it.
+* **Screen cycling:** chosen screens and tabs in turn, in your order (10 s each by default); a touch pauses it, a status-bar icon shows and toggles it.
 * **Status LED:** setup and network states, a faint pulse when data arrives, a strobe for HamAlert or APRS messages, and a purple signal before ISS SSTV and school-contact passes ([LED Colours](LEDColours.md)).
 * **Themes:** 7 themes in LVGL 9, including Tactical Field Red, Terminal Green and two E-Ink styles.
 * **Display:** sleep timeout, manual or automatic brightness (light sensor).

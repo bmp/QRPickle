@@ -70,7 +70,7 @@ title = "On the device"
 
 [[group.item]]
 name = "Screen cycling"
-text = "chosen screens in turn, in your order (10 s each by default); a touch pauses it, a status-bar icon shows and toggles it."
+text = "chosen screens and tabs in turn, in your order (10 s each by default); a touch pauses it, a status-bar icon shows and toggles it."
 home_name = "Made for the field"
 home = "screen cycling in your order, 7 themes including red and E-Ink styles, automatic brightness, a status LED."
 

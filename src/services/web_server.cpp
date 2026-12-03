@@ -35,6 +35,7 @@
 #include <Update.h>  
 #include <esp_arduino_version.h>
 #include "../core/logo_file.h"
+#include "../core/cycle_list.h"
 #include "../core/mem_math.h"
 #include <esp_heap_caps.h>
 
@@ -577,6 +578,21 @@ void web_server_init() {
         request->send(request->beginResponse(200, "application/octet-stream", data, screen_tools::BAND_BYTES));
     });
 #endif
+
+    // What screen cycling can show (core/cycle_list.h): the web console builds its list from this.
+    server.on("/api/cycle_list", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        JsonDocument doc;
+        JsonArray arr = doc.to<JsonArray>();
+        for (const auto& e : cycle_list::ENTRIES) {
+            JsonObject o = arr.add<JsonObject>();
+            o["id"] = e.id;
+            o["name"] = e.name;  // string literals: stored by pointer
+        }
+        serializeJson(doc, *response);
+        request->send(response);
+    });
 
     server.on("/api/about", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);

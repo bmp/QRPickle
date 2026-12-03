@@ -9,14 +9,7 @@
 namespace ui {
     namespace cycle {
 
-        enum Screen : uint8_t { DASHBOARD,
-                                BAND,
-                                WEATHER,
-                                DX,
-                                POTA,
-                                SOTA,
-                                APRS_RADAR,
-                                SCREEN_COUNT };
+        // What can cycle: core/cycle_list.h (the one list; the settings and the web console use it too).
         constexpr uint32_t RESUME_AFTER_MS = 120000;
 
         enum class State : uint8_t { OFF,

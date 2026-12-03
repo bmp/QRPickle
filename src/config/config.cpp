@@ -133,7 +133,7 @@ namespace config {
         cfg.latlon_set = false;
         cfg.band_groups = BAND_GROUPS_ALL;
         cfg.cycle_enabled = false;
-        cfg.cycle_screens = CYCLE_SCREENS_ALL;
+        cfg.cycle_screens = CYCLE_SCREENS_DEFAULT;
         cfg.cycle_seconds = CYCLE_SECONDS_DEFAULT;
         strcpy(cfg.cycle_order, CYCLE_ORDER_DEFAULT);
         cfg.sat_categories = SAT_CATEGORIES_DEFAULT;

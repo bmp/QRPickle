@@ -197,7 +197,7 @@ void test_location_marker_and_band_groups() {
 void test_screen_cycling_settings() {
     Config prev = base(), c = base();
     prev.cycle_screens = 0x15;
-    c.cycle_screens = 0x80;  // no valid bit -> previous choice
+    c.cycle_screens = 0x8000;  // no entry has id 15 -> previous choice
     c.cycle_seconds = 3;  // below the minimum
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_HEX16(0x15, c.cycle_screens);
@@ -205,7 +205,7 @@ void test_screen_cycling_settings() {
     c.cycle_screens = 0xFFFF;
     c.cycle_seconds = 5000;
     sanitize(c, prev);
-    TEST_ASSERT_EQUAL_HEX16(CYCLE_SCREENS_ALL, c.cycle_screens);
+    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS, c.cycle_screens);
     TEST_ASSERT_EQUAL_UINT16(CYCLE_SECONDS_MAX, c.cycle_seconds);
 
     Config src = base(), dst{};
@@ -253,16 +253,19 @@ void test_satellite_settings() {
     TEST_ASSERT_EQUAL_UINT8(45, dst.pass_alert_min);
 }
 
+// The cycle list is one table (core/cycle_list.h, owner 2026-12-03). The order lists ids; entries it doesn't
+// list follow in the table's order, so an order saved before v0.3.3 ("0,1,2,3,4,5,6") gets the new ones.
 void test_cycle_order() {
-    uint8_t o[7];
+    uint8_t o[cycle_list::COUNT];
     TEST_ASSERT_TRUE(parse_cycle_order("0,1,2,3,4,5,6", o));
-    TEST_ASSERT_EQUAL_UINT8(0, o[0]);
-    TEST_ASSERT_EQUAL_UINT8(6, o[6]);
-    TEST_ASSERT_TRUE(parse_cycle_order("6,5,4,3,2,1,0", o));
-    TEST_ASSERT_EQUAL_UINT8(6, o[0]);
-    TEST_ASSERT_EQUAL_UINT8(0, o[6]);
-    const char* bad[] = {"0,0,1,2,3,4,5", "7,1,2,3,4,5,6", "0,1,2", "", "0, 1,2,3,4,5,6", "0,1,2,3,4,5,6,",
-                         "0123456", "a,1,2,3,4,5,6", "0,1,2,3,4,5,6,0"};
+    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(old_order, o, cycle_list::COUNT);
+    TEST_ASSERT_TRUE(parse_cycle_order("", o));  // the table's order
+    for (size_t i = 0; i < cycle_list::COUNT; i++) TEST_ASSERT_EQUAL_UINT8(cycle_list::ENTRIES[i].id, o[i]);
+    TEST_ASSERT_TRUE(parse_cycle_order("14,6,12", o));
+    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(moved, o, cycle_list::COUNT);
+    const char* bad[] = {"0,0,1", "15,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
     for (const char* b : bad) TEST_ASSERT_FALSE_MESSAGE(parse_cycle_order(b, o), b);
     TEST_ASSERT_FALSE(parse_cycle_order(nullptr, o));
 
@@ -272,23 +275,42 @@ void test_cycle_order() {
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("2,0,1,3,4,5,6", c.cycle_order);  // invalid: keep the previous
     strcpy(prev.cycle_order, "also bad");
-    strcpy(c.cycle_order, "9");
+    strcpy(c.cycle_order, "15");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING(CYCLE_ORDER_DEFAULT, c.cycle_order);  // both invalid: the default
 
     Config src = base(), dst = base();
-    strcpy(src.cycle_order, "6,5,4,3,2,1,0");
+    strcpy(src.cycle_order, "14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Mask);
     from_json(dst, doc.as<JsonObjectConst>());
-    TEST_ASSERT_EQUAL_STRING("6,5,4,3,2,1,0", dst.cycle_order);
+    TEST_ASSERT_EQUAL_STRING("14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
+    // every entry can be chosen: the mask keeps all table bits
+    c = base();
+    c.cycle_screens = 0xFFFF;
+    sanitize(c, base());
+    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS, c.cycle_screens);
+}
+
+// The table itself: ids unique and below 16, every id from 0 to COUNT-1 present.
+void test_cycle_list_table() {
+    uint32_t seen = 0;
+    for (const auto& e : cycle_list::ENTRIES) {
+        TEST_ASSERT_TRUE(e.id < 16);
+        TEST_ASSERT_FALSE(seen & (1u << e.id));
+        seen |= 1u << e.id;
+        TEST_ASSERT_NOT_NULL(e.name);
+    }
+    TEST_ASSERT_EQUAL_HEX32(cycle_list::ALL_BITS, seen);
+    TEST_ASSERT_EQUAL_HEX16(1u << 3, cycle_list::bit_of(cycle_list::Target::Dx));
 }
 
 void test_cycle_next_follows_the_order() {
-    const uint8_t order[7] = {2, 0, 1, 3, 4, 5, 6};
+    uint8_t order[cycle_list::COUNT];
+    TEST_ASSERT_TRUE(parse_cycle_order("2,0,1", order));
     TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x7F, -1));  // first: position 0 (screen 2)
     TEST_ASSERT_EQUAL_INT(1, cycle_next(order, 0x7F, 0));
-    TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x7F, 6));  // wraps
+    TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x7F, (int)cycle_list::COUNT - 1));  // wraps
     // Only screens 0 and 2 chosen: positions 0 (screen 2) and 1 (screen 0) alternate.
     TEST_ASSERT_EQUAL_INT(1, cycle_next(order, 0x05, 0));
     TEST_ASSERT_EQUAL_INT(0, cycle_next(order, 0x05, 1));
@@ -617,6 +639,7 @@ int main(int, char**) {
     RUN_TEST(test_screen_cycling_settings);
     RUN_TEST(test_satellite_settings);
     RUN_TEST(test_cycle_order);
+    RUN_TEST(test_cycle_list_table);
     RUN_TEST(test_cycle_next_follows_the_order);
     RUN_TEST(test_secret_tails_and_clear);
     RUN_TEST(test_units_round_trip_json);

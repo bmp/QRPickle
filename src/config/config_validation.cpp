@@ -85,23 +85,33 @@ namespace config {
         return true;
     }
 
-    bool parse_cycle_order(const char* s, uint8_t out[7]) {
+    bool parse_cycle_order(const char* s, uint8_t out[cycle_list::COUNT]) {
         if (!s) return false;
-        uint8_t seen = 0;
-        for (int i = 0; i < 7; i++) {
-            const char ch = s[i * 2];
-            if (ch < '0' || ch > '6' || (seen & (1u << (ch - '0')))) return false;
-            seen |= 1u << (ch - '0');
-            out[i] = (uint8_t)(ch - '0');
-            const char sep = s[i * 2 + 1];
-            if (i < 6 ? sep != ',' : sep != '\0') return false;
+        uint32_t seen = 0;
+        size_t n = 0;
+        for (const char* p = s; *p;) {
+            if (!isdigit((unsigned char)*p)) return false;  // also ",0", "1,,2", " 1"
+            int id = 0, digits = 0;
+            while (isdigit((unsigned char)*p) && digits < 3) id = id * 10 + (*p++ - '0'), digits++;
+            if (isdigit((unsigned char)*p) || id > 15 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
+                return false;
+            seen |= 1u << id;
+            out[n++] = (uint8_t)id;
+            if (*p == ',') {
+                if (!*++p) return false;  // "0,1,"
+            } else if (*p) {
+                return false;
+            }
         }
+        for (const auto& e : cycle_list::ENTRIES)  // the rest in the table's order
+            if (!(seen & (1u << e.id))) out[n++] = e.id;
         return true;
     }
 
-    int cycle_next(const uint8_t order[7], uint16_t mask, int pos) {
-        for (int step = 1; step <= 7; step++) {
-            const int p = ((pos < 0 ? -1 : pos) + step) % 7;
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos) {
+        const int count = (int)cycle_list::COUNT;
+        for (int step = 1; step <= count; step++) {
+            const int p = ((pos < 0 ? -1 : pos) + step) % count;
             if (mask & (1u << order[p])) return p;
         }
         return -1;
@@ -239,11 +249,11 @@ namespace config {
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
         c.band_groups &= BAND_GROUPS_ALL;
         if (!c.band_groups) c.band_groups = prev.band_groups ? prev.band_groups : BAND_GROUPS_ALL;  // at least one
-        c.cycle_screens &= CYCLE_SCREENS_ALL;
-        if (!c.cycle_screens) c.cycle_screens = prev.cycle_screens ? prev.cycle_screens : CYCLE_SCREENS_ALL;
+        c.cycle_screens &= cycle_list::ALL_BITS;
+        if (!c.cycle_screens) c.cycle_screens = prev.cycle_screens ? prev.cycle_screens : CYCLE_SCREENS_DEFAULT;
         if (c.cycle_seconds < CYCLE_SECONDS_MIN) c.cycle_seconds = CYCLE_SECONDS_MIN;
         if (c.cycle_seconds > CYCLE_SECONDS_MAX) c.cycle_seconds = CYCLE_SECONDS_MAX;
-        uint8_t order[7];
+        uint8_t order[cycle_list::COUNT];
         if (!parse_cycle_order(c.cycle_order, order)) {
             if (parse_cycle_order(prev.cycle_order, order)) memcpy(c.cycle_order, prev.cycle_order, sizeof(c.cycle_order));
             else strcpy(c.cycle_order, CYCLE_ORDER_DEFAULT);
