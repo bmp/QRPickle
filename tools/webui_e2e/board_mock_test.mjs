@@ -125,7 +125,9 @@ try {
     check(await text("board-ids") === "8181B3 / FFFFFF / FFFFFF", "screen ID answers");
     check(!await visible("board-note"), "no notice for a tested, detected board");
     const opts = await js(`[...document.getElementById("board-select").options].map(o => o.value)`);
-    check(opts[0] === "auto" && opts.length === 11, `picker: auto + 10 boards (${opts.length})`);
+    const listed = JSON.parse(await readFile(path.join(ROOT, "boards.json"), "utf8"));  // generated from boards.toml
+    const n = (Array.isArray(listed) ? listed : listed.boards).length;
+    check(opts[0] === "auto" && opts.length === n + 1, `picker: auto + ${n} boards (${opts.length})`);
     check(await js(`document.getElementById("board-select").value`) === "auto", "picker shows the setting (auto)");
     check(await js(`document.querySelector('#board-select option[value="3248S035R"]').textContent.includes("(untested)")`),
           "untested boards are marked in the picker");
