@@ -10,7 +10,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | Screen | What it shows | Data from |
 | :--- | :--- | :--- |
 | **Dashboard** | Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups | the screens below |
-| **DX Cluster** | Live DX spots, filtered by band and mode, newest or closest first (distance from the cluster's grid or zone for each spot) | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
+| **DX Cluster** | Live DX spots (the latest from the last 2 hours as soon as it connects), filtered by band and mode, newest or closest first (distance from the cluster's grid or zone for each spot) | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
 | **xOTA** | POTA and SOTA activators on air, filtered by band, mode and QRP; POTA newest or closest first (from each park's position); says how old the POTA list is | [POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet) |
 | **HamAlert** | Spots matching your own triggers, newest or closest first (distance estimated from the CQ zone) | [HamAlert](https://hamalert.org) (your account, telnet) |
 | **APRS** | Stations heard (list and radar), newest or closest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink) | [APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode) |

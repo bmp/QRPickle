@@ -15,6 +15,7 @@
 #include "logo_tests.h"
 #include "dx_tests.h"
 #include "dx_location_tests.h"
+#include "dx_show_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -192,6 +193,13 @@ int main(int, char**) {
     RUN_TEST(test_dx_row_text_has_fixed_columns);
     RUN_TEST(test_dx_cluster_detected_from_greeting);
     RUN_TEST(test_dx_location_from_the_field_before_the_time);
+    RUN_TEST(test_show_dx_dxspider);
+    RUN_TEST(test_show_dx_ar_cluster);
+    RUN_TEST(test_show_dx_cc_cluster);
+    RUN_TEST(test_show_dx_rejects_other_lines);
+    RUN_TEST(test_show_dx_long_fields_are_cut);
+    RUN_TEST(test_spot_time_age);
+    RUN_TEST(test_show_dx_order);
     RUN_TEST(test_closest_first_keeps_unknown_last);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);
