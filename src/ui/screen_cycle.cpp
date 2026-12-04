@@ -1,4 +1,5 @@
 #include "../services/psk_manager.h"
+#include "../services/net_lock.h"
 #include "screen_cycle.h"
 #include "screens/splash.h"
 #include "sidebar.h"
@@ -80,6 +81,10 @@ namespace ui {
             if (s != State::RUNNING) return;
             const auto& cfg = config::get();
             if (millis() - last_switch_ms < (uint32_t)cfg.cycle_seconds * 1000) return;
+            // Hold the screen while a download has the network: opening PSK or DX takes 14-16 KB of heap (their
+            // task, list and connection), which a TLS session in progress needs (the satellite feed fell to a
+            // 2 KB block, stress runs 2026-12-04). The next screen follows when the download ends.
+            if (services::net_lock_busy()) return;
             uint8_t order[cycle_list::COUNT];  // the web console's order (sanitised; the table's as a fallback)
             if (!config::parse_cycle_order(cfg.cycle_order, order)) config::parse_cycle_order("", order);
             const int pos = config::cycle_next(order, cfg.cycle_screens, index);

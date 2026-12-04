@@ -38,7 +38,9 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
   coordinates start at the top-left of this area.
 - **Home button** (`home_button.cpp`): a global button pinned 8 px from the bottom-right corner on
   every page, the dashboard and the full-screen pages included (not touch calibration). A tap goes home;
-  holding it 2 s saves a screenshot to the SD card (`ui/screenshot.cpp`, v0.3.6). Leave the bottom-right
+  holding it 2 s saves a screenshot to the SD card (`ui/screenshot.cpp`, v0.3.6). A release starts a 250 ms
+  grace: a resistive panel loses contact for a moment during a firm press, so a new press within it continues
+  the hold, and a tap goes home only after the grace (`ui/home_hold.h`, host-tested; touch area +5 px). Leave the bottom-right
   ~40 x 24 px empty; put page buttons left of it (the xOTA and band-conditions refresh buttons sit 40 px or
   more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
@@ -260,6 +262,9 @@ Tile rules:
   height (the band tile uses taller rows and the 14 px font for three groups or fewer).
 
 ## Screen cycling
+
+Cycling holds the current screen while a download has the network (`net_lock_busy()`): opening PSK or DX takes
+14-16 KB of heap (their task, list and connection), which a TLS session in progress needs (2026-12-05).
 
 `src/ui/screen_cycle.cpp` shows the screens and tabs chosen in the settings (`cycle_enabled`,
 `cycle_screens`, `cycle_order`, `cycle_seconds`; default off, the seven screens cycling had before v0.3.3,
