@@ -47,7 +47,7 @@ Not listed? It may still work: install, then report it.
 
 ## ESP32-2432S028R (2.8", USB-C only)
 
-- **Id:** `2432S028R-USBC` · **Status:** reported (issue #31, v0.3.4: picture, colours, touch and backlight work with the 2432S028R's settings mirrored up-down and red and blue swapped (found with the board check); LED and sensor not reported)
+- **Id:** `2432S028R-USBC` · **Status:** reported (issue #31, v0.3.4: picture, colours, touch and backlight work with the 2432S028R's settings mirrored up-down and red and blue swapped (found with the board check); LED: green and blue light, red (GPIO4) doesn't, so red and amber states show green or not at all; sensor not reported)
 - **Screen:** ILI9341-compatible (doesn't answer the ID read), start-up `ili9341`, 320 x 240; SPI SCLK 14, MOSI 13, MISO 12, CS 15, DC 2; screen ID none (none: the screen's data out isn't connected (issue #31))
 - **Backlight:** GPIO21
 - **Touch:** XPT2046 (resistive, own SPI bus), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
