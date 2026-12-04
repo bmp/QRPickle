@@ -14,6 +14,7 @@ namespace hw {
 
         struct Info {
             const char* board_id;
+            const char* panel;  // the controller the board list says it drives: "ILI9341", "ST7789", "ST7796"
             bool board_detected;  // chosen from the screen's answer (else by the setting)
             uint32_t screen_id;  // RDDID, 24 bits; 0 or 0xFFFFFF = no answer
             Touch touch;
@@ -32,8 +33,8 @@ namespace hw {
             bool missing;  // shown in amber
         };
 
-        // The splash rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT], [FILES, HEAP], [STATION, WIFI, WEATHER].
-        constexpr size_t CELLS = 10;
+        // The splash rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT, PANEL], [FILES, HEAP], [STATION, WIFI, WEATHER].
+        constexpr size_t CELLS = 11;
         inline size_t cells(const Info& i, Cell out[CELLS]) {
             size_t n = 0;
             auto add = [&](const char* key, bool missing, const char* fmt, auto... args) {
@@ -54,6 +55,9 @@ namespace hw {
             else add("SENSOR", true, "%s", "not found");
             if (i.ldr_gpio >= 0) add("LIGHT", false, "sensor GPIO%d", i.ldr_gpio);
             else add("LIGHT", true, "%s", "none");
+            // The controller driven (v0.3.5, issues #30/#31): with no answer from the screen it is only what the
+            // chosen board assumes, so "?" in amber (a wrong board shows as the wrong picture, not as an error).
+            add("PANEL", !answered, answered ? "%s" : "%s?", i.panel ? i.panel : "?");
             if (i.fs_total_kb) add("FILES", false, "%lu/%lu KB", (unsigned long)i.fs_used_kb, (unsigned long)i.fs_total_kb);
             else add("FILES", true, "%s", "not mounted");
             add("HEAP", false, "%lu KB", (unsigned long)i.heap_free_kb);

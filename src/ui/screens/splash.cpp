@@ -127,7 +127,7 @@ namespace ui {
             uint8_t row;
             uint8_t key_x, value_x;
         } place[hw::inventory::CELLS] = {
-            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 96, 126}, {4, 174, 222}};  // "not set" values end 6 px before the next key
+            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {2, 144, 186}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 96, 126}, {4, 174, 222}};  // "not set" values end 6 px before the next key
         for (size_t i = 0; i < n_cells; i++) {
             const int y = place[i].row * 21;
             lv_obj_t* k = lv_label_create(diag_box);

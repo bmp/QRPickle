@@ -65,7 +65,8 @@
     <p class="check-q">
       <label><input type="radio" name="ans-touch" value="works"> The dot follows my finger</label>
       <label><input type="radio" name="ans-touch" value="wrong"> The dot is on the wrong side: calibrate on the
-        CYD (Settings, Touch, Calibrate) once the picture is right</label>
+        CYD (Settings, Touch, Calibrate) once the picture is right; with capacitive touch (no calibration), send the
+        report below</label>
       <label><input type="radio" name="ans-touch" value="broken"> Nothing happens</label></p>
 
     <h4>5 LED <span id="pins-led" class="small"></span></h4>
@@ -278,7 +279,7 @@
     $("touch-start").addEventListener("click", async () => {
       const r = await check("TOUCH ON");
       if (!r.ok) {
-        if (r.code === "touch capacitive") $("touch-raw").textContent = "Capacitive touch: this test reads resistive (XPT2046) chips only.";
+        if (r.code === "touch capacitive") $("touch-raw").textContent = "Capacitive touch: update the CYD to v0.3.5 or later for this test.";
         return;
       }
       touchOn = true;

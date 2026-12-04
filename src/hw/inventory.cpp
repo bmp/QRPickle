@@ -20,6 +20,12 @@ namespace hw {
             i.touch_calibrated = touch_calibrated();
             i.bme280_addr = sensor_address();
             i.ldr_gpio = b.ldr_gpio;
+            switch (b.init) {
+                case PanelInit::ILI9341_2:
+                case PanelInit::ILI9341:   i.panel = "ILI9341"; break;
+                case PanelInit::ST7789:    i.panel = "ST7789"; break;
+                case PanelInit::ST7796:    i.panel = "ST7796"; break;
+            }
             const size_t total = LittleFS.totalBytes();
             if (total) {
                 i.fs_total_kb = total / 1024;

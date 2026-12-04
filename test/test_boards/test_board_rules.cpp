@@ -12,6 +12,7 @@ void run_touch_cal_tests();  // test_touch_cal.cpp
 void run_inventory_tests();  // test_inventory.cpp
 void run_boot_hold_tests();  // test_boot_hold.cpp
 void run_orientation_tests();  // test_orientation.cpp
+void run_gt911_map_tests();  // test_gt911_map.cpp
 
 void setUp() {}
 void tearDown() {}
@@ -328,5 +329,6 @@ int main(int, char**) {
     run_inventory_tests();
     run_boot_hold_tests();
     run_orientation_tests();
+    run_gt911_map_tests();
     return UNITY_END();
 }

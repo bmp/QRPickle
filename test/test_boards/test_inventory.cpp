@@ -8,6 +8,7 @@ using namespace hw::inventory;
 static Info owners_cyd() {
     Info i{};
     i.board_id = "2432S028R-2USB";
+    i.panel = "ILI9341";
     i.board_detected = true;
     i.screen_id = 0x8181B3;
     i.touch = Touch::Xpt2046;
@@ -23,17 +24,19 @@ static Info owners_cyd() {
 
 static void test_inventory_cells_all_found() {
     Cell c[CELLS];
-    TEST_ASSERT_EQUAL(10, cells(owners_cyd(), c));
+    TEST_ASSERT_EQUAL(11, cells(owners_cyd(), c));
     TEST_ASSERT_EQUAL_STRING("BOARD", c[0].key);
     TEST_ASSERT_EQUAL_STRING("2432S028R-2USB", c[0].value);
     TEST_ASSERT_EQUAL_STRING("XPT2046", c[1].value);
     TEST_ASSERT_EQUAL_STRING("8181B3 (auto)", c[2].value);
     TEST_ASSERT_EQUAL_STRING("BME280 76", c[3].value);
     TEST_ASSERT_EQUAL_STRING("sensor GPIO34", c[4].value);
-    TEST_ASSERT_EQUAL_STRING("212/448 KB", c[5].value);
-    TEST_ASSERT_EQUAL_STRING("82 KB", c[6].value);
-    TEST_ASSERT_EQUAL_STRING("Open-Meteo", c[9].value);  // v0.3.5: no key needed
-    for (size_t k = 0; k < 10; k++) TEST_ASSERT_FALSE_MESSAGE(c[k].missing, c[k].key);
+    TEST_ASSERT_EQUAL_STRING("212/448 KB", c[6].value);
+    TEST_ASSERT_EQUAL_STRING("82 KB", c[7].value);
+    TEST_ASSERT_EQUAL_STRING("PANEL", c[5].key);
+    TEST_ASSERT_EQUAL_STRING("ILI9341", c[5].value);  // v0.3.5: the controller it drives (the board list)
+    TEST_ASSERT_EQUAL_STRING("Open-Meteo", c[10].value);  // v0.3.5: no key needed
+    for (size_t k = 0; k < 11; k++) TEST_ASSERT_FALSE_MESSAGE(c[k].missing, c[k].key);
 }
 
 static void test_inventory_weather_cell() {
@@ -41,12 +44,12 @@ static void test_inventory_weather_cell() {
     Cell c[CELLS];
     i.weather_openweather = true;
     cells(i, c);
-    TEST_ASSERT_EQUAL_STRING("OpenWeather", c[9].value);
-    TEST_ASSERT_FALSE(c[9].missing);
+    TEST_ASSERT_EQUAL_STRING("OpenWeather", c[10].value);
+    TEST_ASSERT_FALSE(c[10].missing);
     i.weather_key_set = false;
     cells(i, c);
-    TEST_ASSERT_EQUAL_STRING("no key", c[9].value);
-    TEST_ASSERT_FALSE(c[9].missing);  // optional, not amber (as before v0.3.5)
+    TEST_ASSERT_EQUAL_STRING("no key", c[10].value);
+    TEST_ASSERT_FALSE(c[10].missing);  // optional, not amber (as before v0.3.5)
 }
 
 static void test_inventory_cells_missing_parts() {
@@ -68,10 +71,13 @@ static void test_inventory_cells_missing_parts() {
     TEST_ASSERT_EQUAL_STRING("not found", c[3].value);
     TEST_ASSERT_TRUE(c[3].missing);
     TEST_ASSERT_TRUE(c[4].missing);
-    TEST_ASSERT_EQUAL_STRING("not mounted", c[5].value);
+    TEST_ASSERT_EQUAL_STRING("not mounted", c[6].value);
+    TEST_ASSERT_TRUE(c[6].missing);
+    TEST_ASSERT_TRUE(c[8].missing);  // station not set
+    TEST_ASSERT_FALSE(c[10].missing);  // no weather key: optional, not amber
+    // The screen didn't answer (#30, #31): the panel is only what the chosen board assumes, in amber with "?".
+    TEST_ASSERT_EQUAL_STRING("ILI9341?", c[5].value);
     TEST_ASSERT_TRUE(c[5].missing);
-    TEST_ASSERT_TRUE(c[7].missing);  // station not set
-    TEST_ASSERT_FALSE(c[9].missing);  // no weather key: optional, not amber
     i.touch = Touch::Xpt2046;
     i.touch_calibrated = true;
     i.screen_id = 0x858552;

@@ -45,10 +45,6 @@ namespace services {
                         Serial.println("QRPSETUP ERR touch");  // no touch chip answered (or touch off)
                         break;
                     }
-                    if (!touch_resistive()) {  // a capacitive chip reports screen points itself: no raw values
-                        Serial.println("QRPSETUP ERR touch capacitive");
-                        break;
-                    }
                     touch_until = r.value ? (millis() + TOUCH_STREAM_MS) | 1 : 0;
                     touch_was_down = false;
                     Serial.printf("QRPSETUP OK TOUCH %s\n", r.value ? "ON" : "OFF");
