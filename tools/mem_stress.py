@@ -82,8 +82,8 @@ def main():
     ap.add_argument("--minutes", type=float, default=5)
     ap.add_argument("--json")
     ap.add_argument("--log", help="the whole serial log")
-    ap.add_argument("--mask", type=lambda v: int(v, 0), default=127,
-                    help="cycle_screens for the run (bit i = cycle_list id i; default the 7 older screens)")
+    ap.add_argument("--mask", type=lambda v: int(v, 0), default=0xFFFF,
+                    help="cycle_screens for the run (bit i = cycle_list id i; default every screen and tab)")
     a = ap.parse_args()
     pw = os.environ.get("QRP_ADMIN_PW")
     if not pw:

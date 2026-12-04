@@ -193,10 +193,11 @@ void web_server_init() {
     }
 
     // Before every route: with too little memory, close the request without building a response
-    // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06).
+    // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06). More room is needed
+    // while a download holds the network: its TLS session grows after the request was let in.
     server.addMiddleware([](AsyncWebServerRequest* request, ArMiddlewareNext next) {
         if (!mem::web_can_serve(heap_caps_get_free_size(MALLOC_CAP_8BIT),
-                                heap_caps_get_largest_free_block(MALLOC_CAP_8BIT))) {
+                                heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), services::net_lock_busy())) {
             web_refused++;
             request->abort();
             return;
