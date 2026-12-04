@@ -13,6 +13,7 @@ namespace mem_stats {
         uint32_t low_at_s;
         uint8_t low_page;
         char low_job[16];
+        uint8_t low_step;  // the job's step then (job_step(); 0 = none)
         uint32_t largest_block;  // now
         uint32_t largest_block_min;  // lowest since boot
         uint32_t lvgl_total;  // LVGL's pool (LV_MEM_SIZE)
@@ -55,6 +56,8 @@ namespace mem_stats {
     constexpr int JOBS = 8;
     void job_begin(const char* name);  // one job at a time (they are serialised by NetLock)
     void job_end();
+    // Where the running job is (1, 2, ...: its own steps), kept with a new heap low (Stats::low_step).
+    void job_step(uint8_t step);
     int job_count();  // records held (<= JOBS), newest last
     const JobRecord& job(int i);
 

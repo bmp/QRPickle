@@ -30,6 +30,7 @@ namespace mem_stats {
     static JobRecord running = {};
     static uint32_t job_start_ms = 0;
     static volatile bool job_active = false;  // a job runs (update() names it at a new heap low)
+    static volatile uint8_t job_step_now = 0;
     static TimerHandle_t job_timer = nullptr;
     static uint8_t active_page = 0;
     static uint32_t page_peak[PAGES] = {};
@@ -44,6 +45,7 @@ namespace mem_stats {
     void job_begin(const char* name) {
         running = {};
         strncpy(running.name, name, sizeof(running.name) - 1);
+        job_step_now = 0;
         job_active = true;
         running.free_before = running.free_min = heap_caps_get_free_size(MALLOC_CAP_8BIT);
         running.largest_before = running.largest_min = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
@@ -51,6 +53,8 @@ namespace mem_stats {
         if (!job_timer) job_timer = xTimerCreate("job_mem", pdMS_TO_TICKS(50), pdTRUE, nullptr, job_sample);
         if (job_timer) xTimerStart(job_timer, 0);
     }
+
+    void job_step(uint8_t step) { job_step_now = step; }
 
     void job_end() {
         if (job_timer) xTimerStop(job_timer, 0);
@@ -83,6 +87,7 @@ namespace mem_stats {
             stats.low_at_s = now / 1000 ? now / 1000 : 1;
             stats.low_page = active_page;
             strncpy(stats.low_job, job_active ? running.name : "", sizeof(stats.low_job) - 1);
+            stats.low_step = job_active ? job_step_now : 0;
             stats.low_job[sizeof(stats.low_job) - 1] = '\0';
         }
         if (last_ms && now - last_ms < 5000) return;

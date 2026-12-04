@@ -285,6 +285,7 @@ void web_server_init() {
         low["at_s"] = m.low_at_s;
         low["page"] = m.low_page;
         low["job"] = (const char*)m.low_job;
+        low["step"] = m.low_step;
         mem["largest_block"] = m.largest_block;
         mem["largest_block_min"] = m.largest_block_min;
         mem["lvgl_total"] = m.lvgl_total;

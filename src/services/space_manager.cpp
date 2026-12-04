@@ -167,6 +167,7 @@ namespace services {
 
         int code = 0, written = 0;
         crashlog::mark(crashlog::SLOT_SPACE, 1);
+        mem_stats::job_step(1);  // mem.low: 1 start, 2 connect, 3 request, 4 write, 5 closed, 6 parse
         {
             NetLock lock;
             if (lock.held() && (!https || tls_heap_ready("Space feed"))) {
@@ -176,6 +177,7 @@ namespace services {
                 HTTPClient http;
                 http.useHTTP10(true);
                 crashlog::mark(crashlog::SLOT_SPACE, 2);
+                mem_stats::job_step(2);
                 if (https ? http.begin(tls, url) : http.begin(plain, url)) {
                     char ua[40];
                     snprintf(ua, sizeof(ua), "%s/%s", meta::FW_NAME, meta::FW_VERSION);
@@ -183,6 +185,7 @@ namespace services {
                     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
                     http.setTimeout(15000);
                     crashlog::mark(crashlog::SLOT_SPACE, 3);
+                    mem_stats::job_step(3);
                     code = http.GET();
                     if (code < 0 && https) {
                         // The feed's connect fails now and then with plenty of memory free (TASKS.md):
@@ -200,6 +203,7 @@ namespace services {
                             // 2026-12-03). copy_body writes 256 B at a time anyway.
                             f.setBufferSize(512);
                             crashlog::mark(crashlog::SLOT_SPACE, 4);
+                            mem_stats::job_step(4);
                             written = copy_body(http, f);
                             f.close();
                         }
@@ -209,9 +213,11 @@ namespace services {
             }
         }
         crashlog::mark(crashlog::SLOT_SPACE, 5);
+        mem_stats::job_step(5);
 
         int n_sats = 0;
         if (written > 0) {
+            mem_stats::job_step(6);
             char* buf = static_cast<char*>(malloc(OBJ_BUF));
             File f = LittleFS.open(TMP_PATH, "r");
             if (buf && f) n_sats = each_sat(f, buf, nullptr, [](int, const Sat&) { return true; });
