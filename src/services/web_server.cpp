@@ -196,6 +196,13 @@ void web_server_init() {
     // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06). More room is needed
     // while a download holds the network: its TLS session grows after the request was let in.
     server.addMiddleware([](AsyncWebServerRequest* request, ArMiddlewareNext next) {
+        // Uploads (firmware, filesystem) have written their data by the time this runs (the library checks after
+        // the body): refusing now would leave a written image without the trial-boot guard or the restart
+        // (review 2026-12-04). Their reply is small.
+        if (request->url() == "/api/system/update") {
+            next();
+            return;
+        }
         if (!mem::web_can_serve(heap_caps_get_free_size(MALLOC_CAP_8BIT),
                                 heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), services::net_lock_busy())) {
             web_refused++;
@@ -270,10 +277,14 @@ void web_server_init() {
         }
         doc["ui_page"] = static_cast<int>(ui::ui_active_page());  // ui::LocalPage (tests, screen cycling)
         doc["heap"] = ESP.getFreeHeap();
-        const auto& m = mem_stats::get();  // sampled on the main loop every 5 s
+        const auto& m = mem_stats::get();  // main loop: every 5 s (heap_min_free and low: every pass)
         JsonObject mem = doc["mem"].to<JsonObject>();
         mem["heap_free"] = m.heap_free;  // 8-bit (byte-addressable); "heap" above also counts IRAM
         mem["heap_min_free"] = m.heap_min_free;
+        JsonObject low = mem["low"].to<JsonObject>();  // when the lowest free heap happened (v0.3.5)
+        low["at_s"] = m.low_at_s;
+        low["page"] = m.low_page;
+        low["job"] = (const char*)m.low_job;
         mem["largest_block"] = m.largest_block;
         mem["largest_block_min"] = m.largest_block_min;
         mem["lvgl_total"] = m.lvgl_total;

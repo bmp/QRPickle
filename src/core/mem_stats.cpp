@@ -29,6 +29,7 @@ namespace mem_stats {
     static int job_n = 0, job_next = 0;
     static JobRecord running = {};
     static uint32_t job_start_ms = 0;
+    static volatile bool job_active = false;  // a job runs (update() names it at a new heap low)
     static TimerHandle_t job_timer = nullptr;
     static uint8_t active_page = 0;
     static uint32_t page_peak[PAGES] = {};
@@ -43,6 +44,7 @@ namespace mem_stats {
     void job_begin(const char* name) {
         running = {};
         strncpy(running.name, name, sizeof(running.name) - 1);
+        job_active = true;
         running.free_before = running.free_min = heap_caps_get_free_size(MALLOC_CAP_8BIT);
         running.largest_before = running.largest_min = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         job_start_ms = millis();
@@ -56,6 +58,7 @@ namespace mem_stats {
         running.free_after = heap_caps_get_free_size(MALLOC_CAP_8BIT);
         running.largest_after = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         running.ms = millis() - job_start_ms;
+        job_active = false;
         jobs[job_next] = running;
         job_next = (job_next + 1) % JOBS;
         if (job_n < JOBS) job_n++;
@@ -73,11 +76,19 @@ namespace mem_stats {
 
     void update() {
         const uint32_t now = millis();
+        // The allocator keeps the lowest free heap itself; on each pass, note what ran when it fell further.
+        const uint32_t low = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+        if (!stats.low_at_s || low < stats.heap_min_free) {
+            stats.heap_min_free = low;
+            stats.low_at_s = now / 1000 ? now / 1000 : 1;
+            stats.low_page = active_page;
+            strncpy(stats.low_job, job_active ? running.name : "", sizeof(stats.low_job) - 1);
+            stats.low_job[sizeof(stats.low_job) - 1] = '\0';
+        }
         if (last_ms && now - last_ms < 5000) return;
         last_ms = now;
 
         stats.heap_free = heap_caps_get_free_size(MALLOC_CAP_8BIT);
-        stats.heap_min_free = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
         stats.largest_block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         if (!stats.largest_block_min || stats.largest_block < stats.largest_block_min)
             stats.largest_block_min = stats.largest_block;
