@@ -34,6 +34,19 @@ namespace ui {
         msg_box::button(m, "Cancel", msg_box::Button::Neutral, msg_box::close_cb);
     }
 
+    static parts::Footer footer;
+
+    static void update_footer(lv_timer_t*) {
+        if (!footer.left) return;
+        char left[48];
+        const uint32_t age = services::cloud_ota::last_check_age_s();
+        if (age == 0 && !services::cloud_ota::last_check_ok()) strlcpy(left, "not checked yet", sizeof(left));  // 0: never
+        else if (age < 120) strlcpy(left, "checked just now", sizeof(left));
+        else if (age < 7200) snprintf(left, sizeof(left), "checked %lu min ago", (unsigned long)(age / 60));
+        else snprintf(left, sizeof(left), "checked %lu h ago", (unsigned long)(age / 3600));
+        parts::footer_set(footer, left, "", !services::cloud_ota::last_check_ok());
+    }
+
     void draw_cloud_ota_page(lv_obj_t* parent) {
         page_container = lv_obj_create(parent);
         lv_obj_set_size(page_container, SCREEN_W, CONTENT_H);
@@ -112,15 +125,17 @@ namespace ui {
 
         lv_obj_add_event_cb(flash_btn, flash_confirm_cb, LV_EVENT_CLICKED, NULL);
 
-        // Footer: when GitHub was last asked (page_parts.h).
-        parts::Footer f = parts::footer_create(page_container, true);
-        char left[48];
-        const uint32_t age = services::cloud_ota::last_check_age_s();
-        if (age == 0 && !services::cloud_ota::last_check_ok()) strlcpy(left, "not checked yet", sizeof(left));  // 0: never
-        else if (age < 120) strlcpy(left, "checked just now", sizeof(left));
-        else if (age < 7200) snprintf(left, sizeof(left), "checked %lu min ago", (unsigned long)(age / 60));
-        else snprintf(left, sizeof(left), "checked %lu h ago", (unsigned long)(age / 3600));
-        parts::footer_set(f, left, "", !services::cloud_ota::last_check_ok());
+        // Footer: when GitHub was last asked (page_parts.h), kept current (a refresh tap checks in the background).
+        footer = parts::footer_create(page_container, true);
+        update_footer(nullptr);
+        lv_timer_t* t = lv_timer_create(update_footer, 2000, nullptr);
+        lv_obj_add_event_cb(
+            page_container,
+            [](lv_event_t* e) {
+                lv_timer_delete(static_cast<lv_timer_t*>(lv_event_get_user_data(e)));
+                footer = {};
+            },
+            LV_EVENT_DELETE, t);
     }
 
 } // namespace ui

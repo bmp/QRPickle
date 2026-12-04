@@ -116,7 +116,7 @@ namespace ui {
         }
 
         if (lbl_comment) {
-            lv_label_set_text(lbl_comment, "COMMENT: Tap a row to read.");
+            lv_label_set_text(lbl_comment, "");  // the footer's own line follows (page_parts.h: no hints there)
             footer_default = true;
             footer_last[0] = '\0';
         }

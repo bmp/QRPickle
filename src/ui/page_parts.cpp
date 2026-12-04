@@ -15,35 +15,55 @@ namespace ui {
             lv_obj_set_style_border_width(btn, selected ? 2 : 0, 0);
         }
 
+        namespace {
+            // Shared styles for tabview tabs (review 2026-12-04: local properties in nine states cost ~0.8 KB of
+            // LVGL's pool per tab). Rebuilt with the current theme each time a page builds its tabs.
+            lv_style_t tab_off, tab_on;
+            bool tab_styles_init = false;
+
+            void tab_styles() {
+                if (!tab_styles_init) {
+                    lv_style_init(&tab_off);
+                    lv_style_init(&tab_on);
+                    tab_styles_init = true;
+                }
+                lv_style_reset(&tab_off);
+                lv_style_reset(&tab_on);
+                for (lv_style_t* st : {&tab_off, &tab_on}) {
+                    const bool on = st == &tab_on;
+                    lv_style_set_bg_opa(st, LV_OPA_TRANSP);
+                    lv_style_set_shadow_width(st, 0);
+                    lv_style_set_outline_width(st, 0);
+                    lv_style_set_radius(st, 0);
+                    lv_style_set_translate_y(st, 0);  // the default theme nudges a pressed button
+                    lv_style_set_pad_ver(st, 0);
+                    lv_style_set_text_color(st, theme_color(on ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED));
+                    lv_style_set_border_side(st, LV_BORDER_SIDE_BOTTOM);
+                    lv_style_set_border_color(st, theme_color(COLOR_ACCENT_PRIMARY));
+                    lv_style_set_border_width(st, on ? 2 : 0);
+                }
+            }
+        }  // namespace
+
         void tabview_style(lv_obj_t* tabview) {
             lv_obj_t* bar = lv_tabview_get_tab_bar(tabview);
             lv_obj_set_style_bg_color(bar, theme_color(COLOR_BG_PANEL), 0);
             lv_obj_set_style_text_font(bar, &font_atkinson_14, 0);
+            tab_styles();
             // In LVGL 9 the bar's tabs are buttons (its children): LV_PART_ITEMS styles don't reach them, and the
-            // default theme fills the checked one in blue. Same look as tab_style() in every state.
+            // default theme fills the checked one in blue. Every state a tab passes through after a tap (focused,
+            // pressed) gets the same look, also together with CHECKED (LVGL picks the most specific state).
             const uint32_t n = lv_obj_get_child_count(bar);
             for (uint32_t i = 0; i < n; i++) {
                 lv_obj_t* b = lv_obj_get_child(bar, (int32_t)i);
-                // Every state a tab passes through after a tap (focused, pressed) also with CHECKED, so the selected
-                // tab keeps its look (LVGL picks the most specific matching state).
-                for (lv_state_t st :
-                     {(lv_state_t)LV_STATE_DEFAULT, (lv_state_t)LV_STATE_PRESSED, (lv_state_t)LV_STATE_FOCUSED,
-                      (lv_state_t)LV_STATE_FOCUS_KEY, (lv_state_t)LV_STATE_CHECKED,
-                      (lv_state_t)(LV_STATE_CHECKED | LV_STATE_PRESSED), (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUSED),
-                      (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUS_KEY),
-                      (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUSED | LV_STATE_PRESSED)}) {
-                    const bool on = st & LV_STATE_CHECKED;
-                    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, st);
-                    lv_obj_set_style_shadow_width(b, 0, st);
-                    lv_obj_set_style_outline_width(b, 0, st);
-                    lv_obj_set_style_radius(b, 0, st);
-                    lv_obj_set_style_translate_y(b, 0, st);  // the default theme nudges a pressed button
-                    lv_obj_set_style_pad_ver(b, 0, st);
-                    lv_obj_set_style_text_color(b, theme_color(on ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED), st);
-                    lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, st);
-                    lv_obj_set_style_border_color(b, theme_color(COLOR_ACCENT_PRIMARY), st);
-                    lv_obj_set_style_border_width(b, on ? 2 : 0, st);
-                }
+                for (lv_state_t st : {(lv_state_t)LV_STATE_DEFAULT, (lv_state_t)LV_STATE_PRESSED,
+                                      (lv_state_t)LV_STATE_FOCUSED, (lv_state_t)LV_STATE_FOCUS_KEY})
+                    lv_obj_add_style(b, &tab_off, st);
+                for (lv_state_t st : {(lv_state_t)LV_STATE_CHECKED, (lv_state_t)(LV_STATE_CHECKED | LV_STATE_PRESSED),
+                                      (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUSED),
+                                      (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUS_KEY),
+                                      (lv_state_t)(LV_STATE_CHECKED | LV_STATE_FOCUSED | LV_STATE_PRESSED)})
+                    lv_obj_add_style(b, &tab_on, st);
             }
         }
 
@@ -115,9 +135,9 @@ namespace ui {
             lv_obj_set_style_border_width(line, 0, 0);
             lv_obj_set_style_radius(line, 0, 0);
             lv_obj_set_style_pad_all(line, 0, 0);
-            // The right text ends before the refresh button, else before the corner (corner.h).
-            constexpr int AGE_W = 102;  // "updated just now", "updated 59 min ago"
-            const int right_end = has_refresh ? REFRESH_X - 6 : CONTENT_RIGHT;
+            // Both texts end before the corner box (corner.h), refresh button or not (review 2026-12-04).
+            (void)has_refresh;
+            const int right_end = CONTENT_RIGHT;
             Footer f{};
             f.right_end = (int16_t)right_end;
             for (lv_obj_t** p : {&f.left, &f.right}) {
@@ -127,10 +147,10 @@ namespace ui {
                 lv_label_set_long_mode(*p, LV_LABEL_LONG_DOT);
                 lv_label_set_text(*p, "");
             }
-            lv_obj_set_size(f.left, right_end - AGE_W - 4 - 6, 13);
+            lv_obj_set_size(f.left, right_end - 6, 13);
             lv_obj_set_pos(f.left, 6, y + 4);
-            lv_obj_set_size(f.right, AGE_W, 13);
-            lv_obj_set_pos(f.right, right_end - AGE_W, y + 4);
+            lv_obj_set_size(f.right, 0, 13);  // sized to its text by footer_set()
+            lv_obj_set_pos(f.right, right_end, y + 4);
             lv_obj_set_style_text_align(f.right, LV_TEXT_ALIGN_RIGHT, 0);
             return f;
         }
@@ -138,9 +158,14 @@ namespace ui {
         void footer_set(const Footer& f, const char* left, const char* right, bool warn) {
             if (f.left && left) lv_label_set_text(f.left, left);
             if (f.right && right) {
+                // The right text takes what it needs; the left gets the rest (a tapped DX comment, review 2026-12-04).
                 lv_label_set_text(f.right, right);
-                // No age: the left text may use the whole strip.
-                lv_obj_set_width(f.left, right[0] ? f.right_end - lv_obj_get_width(f.right) - 4 - 6 : f.right_end - 6);
+                lv_point_t sz;
+                lv_text_get_size(&sz, right, &font_jetbrains_10, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                const int w = right[0] ? sz.x + 1 : 0;
+                lv_obj_set_width(f.right, w);
+                lv_obj_set_x(f.right, f.right_end - w);
+                lv_obj_set_width(f.left, f.right_end - 6 - (w ? w + 8 : 0));
             }
             if (f.left) lv_obj_set_style_text_color(f.left, theme_color(warn ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
         }

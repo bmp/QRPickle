@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <strings.h>
 #include <time.h>
+#include <stdlib.h>
 
 namespace ui {
     namespace screenshot {
@@ -79,6 +80,35 @@ namespace ui {
                 if (!isalnum(c) && c != '-' && c != '.' && c != '_') return false;
             }
             return true;
+        }
+
+        namespace detail {
+            // (group, seconds or yyyymmddhhmmss, duplicate) from a name; group 0 = no clock, 1 = dated.
+            inline void order_key(const char* name, int* group, unsigned long long* when, int* dup) {
+                const char* base = strrchr(name, '/');
+                base = base ? base + 1 : name;
+                const char* p = base + 9;  // after "qrpickle-"
+                *group = strncasecmp(p, "noclock-", 8) == 0 ? 0 : 1;
+                if (*group == 0) p += 8;
+                *when = 0;
+                for (; isdigit((unsigned char)*p) || ((*p == 'T' || *p == 't') && *group == 1); p++)
+                    if (isdigit((unsigned char)*p)) *when = *when * 10 + (unsigned)(*p - '0');
+                if (*group == 0 && (*p == 's' || *p == 'S')) p++;
+                *dup = 0;
+                if (p[0] == '-' && isdigit((unsigned char)p[1]) && (p[2] == '-' || isdigit((unsigned char)p[2])))
+                    *dup = atoi(p + 1);
+            }
+        }  // namespace detail
+
+        // Whether screenshot a was taken before b, from their names (the list and "newest" in the web console).
+        inline bool older(const char* a, const char* b) {
+            int ga, gb, da, db;
+            unsigned long long wa, wb;
+            detail::order_key(a, &ga, &wa, &da);
+            detail::order_key(b, &gb, &wb, &db);
+            if (ga != gb) return ga < gb;
+            if (wa != wb) return wa < wb;
+            return da < db;
         }
 
     }  // namespace screenshot

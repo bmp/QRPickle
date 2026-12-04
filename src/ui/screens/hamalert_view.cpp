@@ -16,8 +16,8 @@
 namespace ui {
 
     static lv_obj_t* scroll_box = nullptr;
-    static lv_obj_t* lbl_count = nullptr;
-    static parts::Footer footer;  // "ALERTS (n)" in the header bar
+    static lv_obj_t* lbl_count = nullptr;  // "ALERTS (n)" in the header bar
+    static parts::Footer footer;  // page_parts.h
     static lv_obj_t* btn_sort = nullptr;
     static lv_timer_t* refresh_timer = nullptr;
     static SortOrder sort_order = SortOrder::Newest;  // kept while the CYD runs

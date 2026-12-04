@@ -49,6 +49,7 @@ namespace ui {
             lv_obj_t* hdr;  // the passes header; its time column follows the clock setting
             lv_obj_t* status;
             lv_obj_t* age;
+            parts::Footer foot;  // page_parts.h: the age goes through footer_set
             lv_obj_t* refresh_btn;
             uint32_t drawn_version;
             uint32_t drawn_minute;
@@ -417,7 +418,7 @@ namespace ui {
             } else {
                 buf[0] = '\0';
             }
-            lv_label_set_text(s.age, buf);
+            parts::footer_set(s.foot, nullptr, buf);
             lv_obj_set_style_text_color(s.age, theme_color(warn ? COLOR_BAND_FAIR : COLOR_TEXT_MUTED), 0);
         }
 
@@ -507,14 +508,9 @@ namespace ui {
 
         s.body = rect(s.root, 0, BODY_Y, SCREEN_W, BODY_H, COLOR_BG_APP);
 
-        rect(s.root, 0, FOOTER_Y, SCREEN_W, 1, COLOR_BORDER);
-        s.status = text(s.root, COLOR_TEXT_MAIN, 6, FOOTER_Y + 5);
-        lv_obj_set_width(s.status, 150);
-        lv_label_set_long_mode(s.status, LV_LABEL_LONG_CLIP);
-        s.age = text(s.root, COLOR_TEXT_MUTED, CONTENT_RIGHT - 84, FOOTER_Y + 5);
-        lv_obj_set_width(s.age, 84);
-        lv_label_set_long_mode(s.age, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(s.age, LV_TEXT_ALIGN_RIGHT, 0);
+        s.foot = parts::footer_create(s.root, true);  // page_parts.h
+        s.status = s.foot.left;
+        s.age = s.foot.right;
         s.refresh_btn = refresh_button_create(s.root, [](lv_event_t*) {
             s.busy_tap = !SpaceManager::refresh_now();
             refresh(true);

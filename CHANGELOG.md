@@ -5,8 +5,8 @@ User-facing changes per release, newest first. Each section is also the release 
 ## v0.3.6 (unreleased)
 
 New
-- Screenshots to the SD card: hold the home button for 2 seconds on any page (it now shows on the dashboard
-  and the APRS radar too), or use the web console's System Info tab (Take screenshot, Download latest, List).
+- Screenshots to the SD card: hold the home button for 2 seconds on any page (it now shows on the dashboard,
+  the APRS radar and APRS messages too), or use the web console's System Info tab (Take screenshot, Download latest, List).
   They are saved as /qrpickle/screenshots/qrpickle-20261204T200923-v0.3.6.bmp (local time) on the card
   (FAT32).
 - World map (menu Map): night and twilight, the sun and your station (GREYLINE), the ISS's track for the

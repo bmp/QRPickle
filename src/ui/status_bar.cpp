@@ -164,6 +164,7 @@ namespace ui {
             lv_obj_set_style_border_width(bar, 0, 0);
             lv_obj_set_style_bg_color(bar, theme_color(COLOR_BG_PANEL), 0);  // as status_bar_refresh_theme()
             lv_obj_set_scrollable(bar, false);
+            lv_obj_set_clickable(bar, false);  // taps go through to the page (review 2026-12-04)
             lv_obj_t* l = lv_label_create(bar);
             lv_obj_set_style_text_font(l, &font_atkinson_14, 0);
             lv_obj_set_style_text_color(l, theme_color(COLOR_TEXT_MAIN), 0);

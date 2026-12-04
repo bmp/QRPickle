@@ -57,10 +57,22 @@ void test_is_screenshot() {
     TEST_ASSERT_FALSE(is_screenshot(nullptr));
 }
 
+void test_order() {
+    // Oldest first: no-clock names (before the clock was set) first, by seconds; then by time; a "-2" after its
+    // plain name (review 2026-12-04: plain strcasecmp put noclock last and "-2" first).
+    TEST_ASSERT_TRUE(older("qrpickle-noclock-99s-v0.3.6.bmp", "qrpickle-noclock-754s-v0.3.6.bmp"));
+    TEST_ASSERT_TRUE(older("qrpickle-noclock-754s-v0.3.6.bmp", "qrpickle-20261204T200923-v0.3.6.bmp"));
+    TEST_ASSERT_TRUE(older("qrpickle-20261204T200923-v0.3.6.bmp", "qrpickle-20261204T200923-2-v0.3.6.bmp"));
+    TEST_ASSERT_TRUE(older("qrpickle-20261204T200923-2-v0.3.6.bmp", "qrpickle-20261204T200924-v0.3.6.bmp"));
+    TEST_ASSERT_FALSE(older("qrpickle-20261204T200924-v0.3.6.bmp", "qrpickle-20261204T200923-v0.3.6.bmp"));
+    TEST_ASSERT_FALSE(older("qrpickle-20261204T200923-v0.3.6.bmp", "qrpickle-20261204T200923-v0.3.6.bmp"));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_bmp_header);
     RUN_TEST(test_file_name);
     RUN_TEST(test_is_screenshot);
+    RUN_TEST(test_order);
     return UNITY_END();
 }

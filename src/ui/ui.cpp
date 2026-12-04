@@ -180,6 +180,7 @@ namespace ui {
             global_timer = lv_timer_create(global_ui_timer_cb, 500, nullptr);
 
             global_home_btn = home_button_create(lv_screen_active(), []() {
+                if (active_page == PAGE_DASHBOARD) return;  // already home: don't rebuild the page
                 if (active_page == PAGE_SETTINGS) settings_destroy();
                 ui_navigate_local(PAGE_DASHBOARD);
             });

@@ -81,7 +81,8 @@ ui_navigate_local(PAGE_X)
   x 262). The same place on every page: Band Conditions, Satellites, xOTA, Cloud OTA.
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
-- Full-screen pages that hide home (APRS Radar, APRS Messages, Touch calibration) are exempt.
+- Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
+  only Touch calibration hides it.
 - **Status-bar icons** all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
   one size; differences are the glyphs' own widths. From the right after the clock: settings, WiFi,
   thunderstorm, sleep, cycling, update; hidden ones take no place (`layout_icons()` in `status_bar.cpp`).
@@ -159,7 +160,7 @@ mockups, 2026-12-04), so all screens look the same in every theme. Pages never r
 | Tabs | 24 px bar in `COLOR_BG_PANEL`, Atkinson 14 in muted text; the selected tab in accent text with a 2 px accent underline, never filled | `parts::tab_style()`, `parts::tabview_style()` (LVGL's tabview otherwise fills it blue) |
 | Table header | 20 px row, column names in JetBrains 10 muted; sort and filter buttons 18 px with a 1 px border over their column; filters say what they filter (`FREQ: ALL`, `MODE: ALL` where the column is wide enough), the sort button says `NEW` or `CLOSE` (`sort_label()`, short so it fits every list) | `parts::header_button()` |
 | Rows | 20 px each in JetBrains 10, no gaps; every second row `COLOR_BG_PANEL` (`COLOR_BG_SUNKEN` is too close to the page in the dark themes) | `parts::row_bg()`, `parts::ROW_H` |
-| Footer | 20 px strip with a 1 px line above: left, what and where (source, count, state; amber when stale or failing); right, the age; then the corner (refresh if the page fetches, home) | `parts::footer_create()`, `parts::footer_set()` |
+| Footer | 20 px strip with a 1 px line above: left, what and where (source, count, state; amber when stale or failing); right, the age, as wide as its text (the left text gets the rest); both end at `CONTENT_RIGHT`, before the corner (refresh if the page fetches, home). Every page's footer, Band Conditions, Satellites, Map and Weather included, comes from here | `parts::footer_create()`, `parts::footer_set()` (set the age through it: it sizes the right text) |
 | Home | the same button in the same corner on every page, full-screen ones included (not touch calibration); hold 2 s for a screenshot | `home_button_create()` |
 | Hints | "tap a row ..." belongs in the empty-list text or the GUIDE tab, not the footer | |
 | Wording | plain words in empty states and buttons ("No alerts yet", "Up to date", "Install update") | |

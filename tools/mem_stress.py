@@ -62,8 +62,13 @@ class Device:
 
 
 def read_serial(port, lines, stop):
-    s = serial.Serial(port, 115200, timeout=0.3)
+    # DTR/RTS low BEFORE opening: on the CYD they drive EN and IO0 (BOOT), and BOOT held 5 s at start is
+    # QRPickle's factory reset (a capture with DTR left on erased the owner's settings, 2026-12-04).
+    s = serial.Serial()
+    s.port, s.baudrate, s.timeout = port, 115200, 0.3
     s.dtr = False
+    s.rts = False
+    s.open()
     s.rts = True  # reset: EN low
     time.sleep(0.1)
     s.rts = False

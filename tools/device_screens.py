@@ -123,6 +123,8 @@ class Device:
             try:
                 status, body = self._call(path, method)
             except (ConnectionResetError, http.client.RemoteDisconnected):
+                if method != "GET":  # a POST (a tap, a screenshot) may have run: never send it twice
+                    raise
                 status, body = 503, b""
             if status != 503 or attempt == 9:
                 return status, body

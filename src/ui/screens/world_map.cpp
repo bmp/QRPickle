@@ -5,6 +5,7 @@
 #include "../layout.h"
 #include "../privacy.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../band_badge.h"
 #include "../world_map_data.h"
 #include "psk_view.h"
@@ -396,16 +397,11 @@ namespace ui {
             lv_obj_set_style_text_font(s.legend[i], &font_jetbrains_10, 0);
             lv_obj_set_style_text_color(s.legend[i], theme_color(GROUP_COLOR[i]), 0);
             lv_label_set_text(s.legend[i], GROUP_NAME[i]);
-            lv_obj_set_pos(s.legend[i], x, FOOTER_Y + 2);
+            lv_obj_set_pos(s.legend[i], x, FOOTER_Y - 1);  // between the map and the footer line
             x += (int)strlen(GROUP_NAME[i]) * 6 + 10;  // JetBrains 10: 6 px a character
         }
-        s.footer = lv_label_create(s.root);
-        lv_obj_set_style_text_font(s.footer, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(s.footer, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_set_size(s.footer, CONTENT_RIGHT - 6, 13);  // one line: LONG_DOT needs the height
-        lv_label_set_long_mode(s.footer, LV_LABEL_LONG_DOT);
-        lv_label_set_text(s.footer, "");
-        lv_obj_set_pos(s.footer, 6, CONTENT_H - 16);
+        s.footer = parts::footer_create(s.root, false).left;  // page_parts.h; no age: the whole strip
+        lv_obj_set_width(s.footer, CONTENT_RIGHT - 12);
 
         if (!s.m) {
             lv_label_set_text(s.footer, "Not enough memory for the map");

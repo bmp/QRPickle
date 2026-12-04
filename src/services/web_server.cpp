@@ -219,8 +219,8 @@ namespace {
         if (slot < 0) {  // full: replace the oldest kept name
             int lo = 0;
             for (int i = 1; i < SD_LIST_MAX; i++)
-                if (strcasecmp(c.names[i], c.names[lo]) < 0) lo = i;
-            if (strcasecmp(c.names[lo], name) < 0) slot = lo;
+                if (ui::screenshot::older(c.names[i], c.names[lo])) lo = i;
+            if (ui::screenshot::older(c.names[lo], name)) slot = lo;
         }
         if (slot >= 0) strlcpy(c.names[slot], name, SD_NAME_MAX);
     }
@@ -856,8 +856,11 @@ void web_server_init() {
             delete ctx;
             return sd_web_refuse(request, o);
         }
-        qsort(ctx->names, ctx->n, SD_NAME_MAX,
-              [](const void* a, const void* b) { return strcasecmp((const char*)a, (const char*)b); });
+        qsort(ctx->names, ctx->n, SD_NAME_MAX, [](const void* a, const void* b) {
+            const char *x = (const char*)a, *y = (const char*)b;  // by when they were taken (screenshot_bmp.h)
+            return ui::screenshot::older(x, y) ? -1 : ui::screenshot::older(y, x) ? 1
+                                                                                  : 0;
+        });
         JsonDocument doc;
         JsonArray files = doc["files"].to<JsonArray>();
         for (int i = 0; i < ctx->n; i++) files.add((const char*)ctx->names[i]);

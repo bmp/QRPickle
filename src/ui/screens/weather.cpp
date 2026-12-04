@@ -137,7 +137,7 @@ namespace ui {
         // Footer (page_parts.h): the sensor and the altitude in use, at the tab page's bottom.
         lv_obj_update_layout(parent);  // the tab page's own height (the tabview's content area)
         lbl_loc_alt = parts::footer_create(parent, false, lv_obj_get_content_height(parent) - parts::FOOTER_H).left;
-        lv_label_set_text(lbl_loc_alt, "Sensor BME280");
+        lv_label_set_text(lbl_loc_alt, "BME280");
         lv_obj_set_width(lbl_loc_alt, CONTENT_RIGHT - 12);  // no age on this footer: the whole strip
     }
 
@@ -363,14 +363,9 @@ namespace ui {
             lv_obj_align(nb_row_lbl[i], LV_ALIGN_LEFT_MID, 6, 0);
         }
 
-        lv_obj_t* foot = nb_bar(tab, 24, LV_BORDER_SIDE_TOP);
-        lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, 0);
-        lbl_nb_note = lv_label_create(foot);  // ends before the corner (corner.h)
-        lv_obj_set_style_text_font(lbl_nb_note, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_nb_note, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_set_size(lbl_nb_note, CONTENT_RIGHT - 8, 12);
-        lv_label_set_long_mode(lbl_nb_note, LV_LABEL_LONG_DOT);
-        lv_obj_align(lbl_nb_note, LV_ALIGN_LEFT_MID, 8, 0);
+        lv_obj_update_layout(tab);  // the footer at the tab page's bottom (page_parts.h)
+        lbl_nb_note = parts::footer_create(tab, false, lv_obj_get_content_height(tab) - parts::FOOTER_H).left;
+        lv_obj_set_width(lbl_nb_note, CONTENT_RIGHT - 12);  // no age: the whole strip
         lv_label_set_text(lbl_nb_note, "Pressure at sea level");
         lbl_nb_rows = nb_row_lbl[0];  // "built" marker for update_nearby()
     }
@@ -553,9 +548,11 @@ namespace ui {
         const bool online = sensor_is_online();  // review 5.1: show "--" instead of a fake 0
         if (lbl_no_sensor && lv_obj_is_hidden(lbl_no_sensor) == !online) {  // the tiles or the message
             lv_obj_set_hidden(lbl_no_sensor, online);
-            for (lv_obj_t* l : {lbl_loc_temp, lbl_loc_hum, lbl_loc_pres, lbl_loc_dew, lbl_loc_alt}) {
+            // The tiles (each label's card); the footer stays (its label's parent is the tab page itself).
+            for (lv_obj_t* l : {lbl_loc_temp, lbl_loc_hum, lbl_loc_pres, lbl_loc_dew}) {
                 if (l) lv_obj_set_hidden(lv_obj_get_parent(l), !online);
             }
+            if (lbl_loc_alt) lv_obj_set_hidden(lbl_loc_alt, !online);
         }
         if (lbl_loc_temp) {
             units::fmt_temp(buf, sizeof(buf), cfg.unit_temp, online ? t : NAN, 1);
@@ -581,11 +578,11 @@ namespace ui {
         if (lbl_loc_alt) {
             float alt_m;
             if (services::weather_manager::station_altitude_m(alt_m)) {  // the Altitude setting
-                snprintf(buf, sizeof(buf), "Sensor BME280, altitude %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
+                snprintf(buf, sizeof(buf), "BME280, altitude %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
                 lv_label_set_text(lbl_loc_alt, buf);
             } else if (p > 100.0f) {  // estimated from the pressure against the standard 1013.25 hPa
                 alt_m = 44330.0f * (1.0f - powf((p / 1013.25f), 0.1903f));
-                snprintf(buf, sizeof(buf), "Sensor BME280, altitude about %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
+                snprintf(buf, sizeof(buf), "BME280, altitude ~%.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
                 lv_label_set_text(lbl_loc_alt, buf);
             }
         }

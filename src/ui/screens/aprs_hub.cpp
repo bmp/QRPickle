@@ -329,7 +329,7 @@ namespace ui {
         lv_obj_set_scrollable(t3, false);
 
         lv_obj_t* head = lv_obj_create(t1);
-        lv_obj_set_size(head, SCREEN_W, 22);
+        lv_obj_set_size(head, SCREEN_W, 20);  // page_parts.h
         lv_obj_align(head, LV_ALIGN_TOP_MID, 0, 0);
         lv_obj_set_style_bg_color(head, theme_color(COLOR_BG_PANEL), 0);
         lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
@@ -369,13 +369,14 @@ namespace ui {
         lv_obj_set_style_border_width(list_container, 0, 0);
         lv_obj_set_style_pad_all(list_container, 0, 0);
         lv_obj_set_flex_flow(list_container, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(list_container, 0, 0);  // rows touch (page_parts.h)
         lv_obj_set_scrollable(list_container, true);
         lv_obj_set_hidden(list_container, true);
 
         for (int i = 0; i < ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
-            lv_obj_set_size(r, SCREEN_W, 21);
-            lv_obj_set_style_bg_color(r, (i % 2 == 0) ? theme_color(COLOR_BG_PANEL) : theme_color(COLOR_BG_APP), 0);
+            lv_obj_set_size(r, SCREEN_W, parts::ROW_H);
+            lv_obj_set_style_bg_color(r, parts::row_bg(i), 0);
             lv_obj_set_style_border_width(r, 0, 0);
             lv_obj_set_style_radius(r, 0, 0);
             lv_obj_set_style_pad_all(r, 0, 0);
