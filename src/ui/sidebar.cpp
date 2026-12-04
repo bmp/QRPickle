@@ -21,7 +21,8 @@ namespace ui {
         {"Bands", DEST_PROP},  // the screen is "Band Conditions" (was "Propagation" before v0.3.3)
         {"HamAlert", DEST_HAMALERT},
         {"Cloud OTA", DEST_CLOUD_OTA},
-        {"Satellites", DEST_SATELLITES}};
+        {"Satellites", DEST_SATELLITES},
+        {"PSK", DEST_PSK}};  // PSKReporter: who hears me (v0.3.5)
     static constexpr int ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
     static void item_clicked(lv_event_t* e) {

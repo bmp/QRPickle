@@ -12,7 +12,7 @@ need free accounts, listed first so you can get them ready.
 | A USB **data** cable and Chrome or Edge on a computer | installing | some cables only charge |
 | A 2.4 GHz WiFi network (name and password) | everything online | the CYD can't use 5 GHz networks |
 | Your callsign and Maidenhead grid square (e.g. `MK82tw`) | spots, band conditions, satellites | |
-| *Optional:* an OpenWeather API key | weather and forecast | free account at [openweathermap.org](https://openweathermap.org); a new key can take a while (up to a couple of hours) to start working |
+| *Optional:* an OpenWeather API key | only to use OpenWeather instead of Open-Meteo, which needs no key | free account at [openweathermap.org](https://openweathermap.org); a new key can take a while (up to a couple of hours) to start working |
 | *Optional:* a HamAlert account and telnet password | your own spot alerts | [hamalert.org](https://hamalert.org): set a telnet password in your account, and give your triggers the *Telnet* action |
 | *Optional:* your APRS-IS passcode | APRS (beacon, messages) | a 5-digit number computed from your callsign; APRS apps and passcode generators give it |
 
@@ -95,10 +95,11 @@ In the web console's **Basic Settings** tab:
 | Operator Callsign | your callsign (replaces `N0CALL`) |
 | Grid Square | your 4- or 6-character locator |
 | Station Latitude / Longitude | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; tick "Use latitude/longitude for band conditions" |
-| UTC Offset (Hours) | your time zone, e.g. `5.5` for India (half-hour steps; no automatic daylight saving: change it twice a year where clocks change) |
+| Station Altitude (m) | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
+| UTC Offset (Hours) | tick **Automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your offset, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
 | Local Clock | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
 | Metric units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
-| Local Network SSID / WPA Passphrase | your 2.4 GHz WiFi |
+| WiFi Networks | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club) with **+ Add network**, in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
 Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. Its new address is on the
 **Network** screen; open it in your browser (from your normal network) and log in again as `admin`.
@@ -110,16 +111,19 @@ Network screen always shows the current one, so you can't lock yourself out.
 
 | Service | In the web console | Notes |
 | :--- | :--- | :--- |
-| Weather | Advanced → OpenWeatherMap API Token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or soon: tap it to silence the LED |
+| Weather | Advanced → Weather Source: Open-Meteo (no key, the default) or OpenWeather with your API token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or soon: tap it to silence the LED |
+| PSKReporter | Advanced → PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
 | APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
 | DX cluster | Advanced → DX Cluster Endpoints | works with the default servers (README, Features: DX Cluster); the list fills as spots arrive |
 | Band conditions | Advanced → Solar Data; Dashboard Band Tile Shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
 | Satellites | Advanced → Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |
 
-Secrets you save (WiFi password, keys, passcodes) are never shown again in the console: a saved one
-shows "saved, ends in ••xy" (its last 2 characters, for 6 or more), so you can tell which one is
-stored. Leave a field empty to keep the saved value; "Clear saved value" removes it on the next save.
+Secrets you save (WiFi passwords, keys, passcodes) are never shown again in the console. A saved key or
+passcode shows "saved, ends in ••xy" (its last 2 characters, for 6 or more), so you can tell which one is
+stored; a saved WiFi password shows "saved". Leave a field empty to keep the saved value. "Clear saved
+value" removes a key or passcode on the next save; for a WiFi network without a password, remove it and
+add it again.
 
 ## 6. On the device
 
@@ -156,7 +160,7 @@ stored. Leave a field empty to keep the saved value; "Clear saved value" removes
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
 | Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
-| No weather | check the key; new OpenWeather keys can take a couple of hours to work |
+| No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |
 | Start again from scratch (forgotten settings, giving the CYD away) | **factory reset:** hold the **BOOT** button for 6 seconds. After 1 second the screen counts down from 5 ("Release BOOT to cancel"); then the settings, saved profiles (with their WiFi passwords and keys) and uploaded logos are erased and the CYD restarts as new. Firmware and web console stay. Download a backup first if you may want it back (Profiles) |
 | Lost everything after a full install | restore your backup (Profiles), then enter the passwords and keys again (Profiles → Restore from Backup) |

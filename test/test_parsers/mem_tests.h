@@ -16,4 +16,10 @@ inline void test_mem_web_can_serve() {
     TEST_ASSERT_FALSE(mem::web_can_serve(12287, 6144));  // too little free in total
     TEST_ASSERT_FALSE(mem::web_can_serve(60000, 6143));  // no block for a response
     TEST_ASSERT_FALSE(mem::web_can_serve(536, 276));  // the 2026-11-06 crash level
+    // While a download holds the network (its TLS session grows after the request was let in), twice the room
+    // (v0.3.5 stress run: the heap fell to 2 KB with the web console busy during POTA and update checks).
+    TEST_ASSERT_TRUE(mem::web_can_serve(74000, 34804, true));
+    TEST_ASSERT_FALSE(mem::web_can_serve(20000, 10000, true));
+    TEST_ASSERT_TRUE(mem::web_can_serve(20000, 10000, false));
+    TEST_ASSERT_TRUE(mem::web_can_serve(24576, 12288, true));
 }

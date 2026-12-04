@@ -26,6 +26,8 @@ META = {"fw_name": "QRPickle", "fw_version": FW_VERSION, "author_call": "VU3GLJ"
 CONFIG = {
     **META,
     "callsign": "VU3GLJ", "grid": "MK82tw", "ssid": "Shack-WiFi",
+    "wifi_list": [{"ssid": "Shack-WiFi", "password": "", "password_set": True},
+                  {"ssid": "Phone-Hotspot", "password": "", "password_set": True}],
     # Demo tails ("xy"): the screenshots never show a real secret's ending.
     "password": "", "password_set": True, "password_tail": "xy", "apikey": "", "apikey_set": True, "apikey_tail": "xy",
     "lat": 12.92, "lon": 77.60, "offset": 5.5, "brightness": 180, "auto_bright": False,
@@ -36,7 +38,8 @@ CONFIG = {
     "aprs_macros": ["QRT. Packing up gear.", "CQ POTA, spotting active now.", "All OK, monitoring frequency.",
                     "Changing bands shortly.", "Testing APRS-IS link."],
     "hamalert_pass": "", "hamalert_pass_set": True, "hamalert_pass_tail": "xy",
-    "latlon_set": True, "band_groups": 31, "solar_url": "",
+    "latlon_set": True, "alt_m": 920, "alt_set": True, "wx_src": 0, "tz_auto": True, "psk_en": True, "psk_win": 60,
+    "band_groups": 31, "solar_url": "",
     "cycle_en": True, "cycle_screens": 0x4B, "cycle_s": 15, "cycle_order": "2,0,1,3,4,5,6",
     "space_url": "", "sat_categories": 15, "sat_min_el": 10, "pass_alert_en": True, "pass_alert_min": 30,
 }
@@ -46,7 +49,10 @@ PROFILES = {
     "Field_Day": {"ssid": "Phone-Hotspot", "aprs_ssid": 9, "aprs_icn": "\\F", "theme_id": 1, "timeout": 2},
     "SOTA_Portable": {"ssid": "Phone-Hotspot", "aprs_ssid": 7, "aprs_icn": "/;", "theme_id": 5, "brightness": 255},
 }
-STATUS = {**META, "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "sensor_online": True,
+STATUS = {**META, "web_files": FW_VERSION,
+          "tz": {"known": True, "name": "Asia/Kolkata", "offset_s": 19800, "in_use_min": 330},
+          "wx": {"source": "Open-Meteo", "elevation_m": 914},
+          "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "sensor_online": True,
           "temp": 28.5, "humidity": 51.7, "pressure": 913.6,
           "ver_lvgl": "v9.6.0", "ver_json": "v7.4.3", "ver_core": "v3.3.12", "ver_idf": "v5.5"}
 BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB)",

@@ -12,7 +12,7 @@ namespace services {
             static_assert(same(jobs::WEATHER, WEATHER) && same(jobs::SOLAR, SOLAR) && same(jobs::FEED, FEED) &&
                               same(jobs::POTA, POTA) && same(jobs::SOTA, SOTA) && same(jobs::DX, DX) &&
                               same(jobs::HAMALERT, HAMALERT) && same(jobs::APRS, APRS) &&
-                              same(jobs::OTA_CHECK, OTA_CHECK),
+                              same(jobs::OTA_CHECK, OTA_CHECK) && same(jobs::PSK, PSK),
                           "fresh::Source must follow the order of QRP_JOBS");
             const char* name_of(uint8_t i) { return jobs::job_name(static_cast<jobs::Job>(i)); }
             uint32_t interval_of(uint8_t i) { return jobs::job_interval_ms(static_cast<jobs::Job>(i)); }

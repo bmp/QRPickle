@@ -46,6 +46,7 @@ bool touch_resistive() { return xpt != nullptr; }
 bool touch_calibrated() { return has_saved; }
 
 bool touch_read_raw(int16_t& rx, int16_t& ry) {
+    if (use_gt911) return hw::gt911::read_raw(rx, ry);  // capacitive: the board check's touch test (v0.3.5)
     if (!xpt || !xpt->touched()) return false;
     TS_Point p = xpt->getPoint();
     rx = p.x;
@@ -162,7 +163,14 @@ bool touch_available() { return xpt || use_gt911; }
 void touch_raw_to_ui(const hw::tcal::TouchCal& cal, int16_t rx, int16_t ry, int* ux, int* uy) {
     const hw::BoardDef& b = hw::board::active();
     int px, py;
-    hw::tcal::apply(cal, rx, ry, b.width, b.height, &px, &py);
+    if (use_gt911) {  // capacitive: the chip's mapping (gt911_map.h), no calibration
+        int16_t gx, gy;
+        hw::gt911::to_panel(rx, ry, gx, gy);
+        px = gx;
+        py = gy;
+    } else {
+        hw::tcal::apply(cal, rx, ry, b.width, b.height, &px, &py);
+    }
     if (!hw::rules::map_touch(b, px, py, ux, uy)) {
         *ux = px - b.ui_x;
         *uy = py - b.ui_y;

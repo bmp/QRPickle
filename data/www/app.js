@@ -27,6 +27,129 @@ function renderCycle(order, mask) {
     }).join("");
 }
 
+// WiFi networks (v0.3.5): up to 5 in the order the CYD tries them. Passwords are write-only: an empty one keeps
+// the password the CYD has saved for the same network name.
+const WIFI_MAX = 5;
+let wifiRows = [];
+
+function renderWifiList(list) {
+    wifiRows = list.map(n => ({ ssid: n.ssid || "", password: "", set: !!n.password_set }));
+    if (!wifiRows.length) wifiRows.push({ ssid: "", password: "", set: false });
+    drawWifiRows();
+}
+
+function drawWifiRows() {
+    const box = document.getElementById("wifi-list");
+    if (!box) return;
+    box.replaceChildren();
+    wifiRows.forEach((r, i) => {
+        const row = document.createElement("div");
+        row.className = "wifi-row";
+        const ssid = document.createElement("input");
+        ssid.type = "text"; ssid.maxLength = 32; ssid.placeholder = `Network ${i + 1} name (SSID)`; ssid.value = r.ssid;
+        ssid.oninput = () => { r.ssid = ssid.value; };
+        const pw = document.createElement("input");
+        pw.type = "password"; pw.maxLength = 63; pw.value = r.password;
+        pw.placeholder = r.set ? "saved (leave blank to keep)" : "password";
+        pw.oninput = () => { r.password = pw.value; };
+        const button = (text, title, fn, off) => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "btn btn-secondary"; b.textContent = text; b.title = title;
+            b.disabled = !!off; b.onclick = fn;
+            return b;
+        };
+        row.append(ssid, pw,
+            button("↑", "Try earlier", () => moveWifiRow(i, -1), i === 0),
+            button("↓", "Try later", () => moveWifiRow(i, 1), i === wifiRows.length - 1),
+            button("Remove", "Remove this network", () => { wifiRows.splice(i, 1); drawWifiRows(); }, wifiRows.length === 1));
+        box.append(row);
+    });
+    const add = document.getElementById("wifi-add");
+    if (add) add.disabled = wifiRows.length >= WIFI_MAX;
+}
+
+function moveWifiRow(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= wifiRows.length) return;
+    [wifiRows[i], wifiRows[j]] = [wifiRows[j], wifiRows[i]];
+    drawWifiRows();
+}
+
+function addWifiRow() {
+    if (wifiRows.length >= WIFI_MAX) return;
+    wifiRows.push({ ssid: "", password: "", set: false });
+    drawWifiRows();
+}
+
+function wifiFirstValue() {
+    const first = wifiRows.find(r => r.ssid.trim());
+    return first ? { ssid: first.ssid, password: first.password } : {};
+}
+
+function wifiListValue() {
+    // Names as typed (an SSID may start or end with a space); empty rows are left out.
+    return wifiRows.filter(r => r.ssid.trim()).map(r => ({ ssid: r.ssid, password: r.password }));
+}
+
+// Weather source (v0.3.5): the OpenWeather key only matters with OpenWeather.
+function onWxSourceChange() {
+    const ow = getElementValue("cfg-wx-ow", true);
+    const group = document.getElementById("apikey-group");
+    if (group) group.style.opacity = ow ? "" : "0.5";
+}
+
+// Automatic time zone: the manual offset is only a fallback while ticked.
+function onTzAutoToggle() {
+    const el = document.getElementById("cfg-offset");
+    if (el) el.disabled = getElementValue("cfg-tz-auto", true);
+}
+
+// The web console files against the firmware (v0.3.5): the filesystem build stamps the files with the firmware
+// version (/api/status web_files; "" = files from before v0.3.5). Same rule as the CYD (core/web_files_rule.h).
+function webFilesText(files, fw) {
+    if (files == null || files === fw) return "";
+    if (files === "") return `Web console files are from before v0.3.5, the firmware is ${fw}. Update littlefs.bin (System Info → Update).`;
+    const [a, b] = [files, fw].map(v => v.replace(/^v/, "").split(".").map(Number));
+    const newer = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+    return newer > 0 ? `Web console files are from ${files}, newer than the firmware ${fw}. Update the firmware (System Info → Update).`
+                     : `Web console files are from ${files}, the firmware is ${fw}. Update littlefs.bin (System Info → Update).`;
+}
+
+function openSystemTab() {
+    const b = document.querySelector('.tab-btn[data-tab="system"]');
+    if (b) b.click();
+}
+
+// What the device reports once per page load (GET /api/status): the web files banner and System Info card, the
+// weather service's time zone next to its box and the ground height in the altitude hint.
+function showDeviceStatus() {
+    fetch("/api/status").then(r => r.json()).then(s => {
+        const warn = webFilesText(s.web_files, s.fw_version || "");
+        document.getElementById("web-files-banner")?.classList.toggle("hidden", !warn);
+        const wt = document.getElementById("web-files-text");
+        if (wt) wt.textContent = warn ? "⚠ " + warn : "";
+        const wc = document.getElementById("sys-web-files");
+        if (wc) wc.textContent = s.web_files == null ? "--" : (s.web_files || "before v0.3.5") + (warn ? " (doesn't match the firmware)" : "");
+        const tz = s.tz || {};
+        let text = "";
+        if (tz.known) {
+            const m = Math.round((tz.offset_s || 0) / 60), a = Math.abs(m);
+            const off = `UTC${m < 0 ? "-" : "+"}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+            text = `: ${tz.name ? tz.name + " " : ""}(${off})`;
+        }
+        const n = document.getElementById("tz-auto-name");
+        if (n) n.textContent = text;
+        const e = document.getElementById("alt-auto");
+        if (e) e.textContent = s.wx && s.wx.elevation_m != null ? ` (${s.wx.elevation_m} m here)` : "";
+    }).catch(() => {});
+}
+
+// Station altitude: an empty field means "not entered" (the CYD then estimates it); the device range-checks it.
+function altitudeValue() {
+    const v = String(getElementValue("cfg-alt") ?? "").trim();
+    return v === "" ? { alt_set: false } : { alt_set: true, alt_m: Math.round(Number(v)) };
+}
+
 function cycleOrderValue() {
     const ol = document.getElementById("cyc-order");
     return ol ? [...ol.children].map(li => li.dataset.id).join(",") : "";
@@ -45,7 +168,7 @@ function moveCycle(btn, dir) {
 
 // Secrets are write-only (review 1.3): the device says whether one is saved and, for 6+
 // characters, its last 2 ("<key>_tail"); Clear sends "<key>_clear".
-const SECRET_FIELDS = [["cfg-password", "password"], ["cfg-apikey", "apikey"],
+const SECRET_FIELDS = [["cfg-apikey", "apikey"],
                        ["cfg-hamalert-pass", "hamalert_pass"], ["cfg-aprs-pass", "aprs_pass"]];
 const pendingClear = {};
 
@@ -149,7 +272,8 @@ let editingProfile = null;
 function fillForm(data) {
     setElementValue("cfg-callsign", data.callsign || "");
     setElementValue("cfg-grid", data.grid || "");
-    setElementValue("cfg-ssid", data.ssid || "");
+    // Several WiFi networks (v0.3.5): the list in order; older firmware sends network 1 only.
+    renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set }] : []));
     setElementValue("cfg-lat", data.lat ?? 12.97);
     setElementValue("cfg-lon", data.lon ?? 77.59);
     setElementValue("cfg-offset", data.offset ?? 5.5);
@@ -170,6 +294,8 @@ function fillForm(data) {
     setElementValue("cfg-admin-pw2", "");
 
     setElementValue("cfg-aprs-en", data.aprs_en ? "1" : "0");
+    setElementValue("cfg-psk-en", data.psk_en === false ? "0" : "1");
+    setElementValue("cfg-psk-win", String(data.psk_win ?? 60));
     setElementValue("cfg-aprs-ssid", data.aprs_ssid ?? 0);
     setElementValue("cfg-aprs-icon", data.aprs_icn || "/[");
     setElementValue("cfg-aprs-cmt", data.aprs_cmt || "");
@@ -187,6 +313,12 @@ function fillForm(data) {
     setElementValue("dx_port_s", data.dx_port_s ?? 7300);
     setElementValue("solar_url", data.solar_url || "");
     setElementValue("cfg-latlon-set", !!data.latlon_set, true);
+    setElementValue("cfg-alt", data.alt_set ? data.alt_m : "");
+    setElementValue(data.wx_src === 1 ? "cfg-wx-ow" : "cfg-wx-om", true, true);
+    onWxSourceChange();
+    setElementValue("cfg-tz-auto", !!data.tz_auto, true);
+    onTzAutoToggle();
+    showDeviceStatus();
     const groups = data.band_groups ?? 31;
     for (let i = 0; i < 5; i++) setElementValue(`bg-bit${i}`, (groups & (1 << i)) !== 0, true);
     const satCats = data.sat_categories ?? 15;
@@ -245,8 +377,8 @@ function collectForm() {
     const form = {
         callsign: getElementValue("cfg-callsign"),
         grid: getElementValue("cfg-grid"),
-        ssid: getElementValue("cfg-ssid"),
-        password: getElementValue("cfg-password"),
+        wifi_list: wifiListValue(),
+        ...wifiFirstValue(),  // older firmware knows only network 1 (new web files first); wifi_list wins on v0.3.5
         apikey: getElementValue("cfg-apikey"),
         lat: parseFloat(getElementValue("cfg-lat")),
         lon: parseFloat(getElementValue("cfg-lon")),
@@ -266,6 +398,9 @@ function collectForm() {
         dx_port_s: parseInt(getElementValue("dx_port_s")),
         solar_url: getElementValue("solar_url").trim(),
         latlon_set: getElementValue("cfg-latlon-set", true),
+        ...altitudeValue(),
+        wx_src: getElementValue("cfg-wx-ow", true) ? 1 : 0,
+        tz_auto: getElementValue("cfg-tz-auto", true),
         band_groups: bandGroups || 31,  // the device also refuses "none"
         sat_categories: [0, 1, 2, 3, 4].reduce((m, i) => m | (getElementValue(`sat-bit${i}`, true) ? 1 << i : 0), 0) || 15,
         sat_min_el: parseInt(getElementValue("sat-min-el")) || 0,
@@ -273,6 +408,8 @@ function collectForm() {
         pass_alert_min: parseInt(getElementValue("pass-alert-min")) || 30,
         space_url: getElementValue("space_url").trim(),
         aprs_en: getElementValue("cfg-aprs-en") === "1",
+        psk_en: getElementValue("cfg-psk-en") === "1",
+        psk_win: parseInt(getElementValue("cfg-psk-win")) || 60,
         aprs_pass: getElementValue("cfg-aprs-pass"),
         aprs_ssid: parseInt(getElementValue("cfg-aprs-ssid")),
         aprs_icn: getElementValue("cfg-aprs-icon"),

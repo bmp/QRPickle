@@ -22,3 +22,31 @@ static void test_wifi_sta_retry_when_station_gave_up() {
     TEST_ASSERT_FALSE(sta_retry_due(false, true, 1500, 0xFFFFFC18u));  // millis() wrapped: 2.5 s ago
     TEST_ASSERT_TRUE(sta_retry_due(false, true, 2000, 0xFFFFFC18u));  // 3 s ago across the wrap
 }
+
+#include "../../src/services/wifi_pick.h"
+
+// Several saved networks (v0.3.5): the first saved one in range, in the owner's order; else each in turn.
+inline void test_wifi_pick_saved_network() {
+    using namespace services::wifi_pick;
+    const char* saved[] = {"Home", "", "Phone", "Club", ""};
+    const char* seen_phone_club[] = {"Neighbour", "Club", "Phone"};
+    TEST_ASSERT_EQUAL_INT(2, pick(saved, 5, SeenArray{seen_phone_club}, 3));  // Phone is above Club in the list
+    const char* seen_home[] = {"Home"};
+    TEST_ASSERT_EQUAL_INT(0, pick(saved, 5, SeenArray{seen_home}, 1));
+    const char* seen_none[] = {"Neighbour", "home"};  // SSIDs are case-sensitive
+    TEST_ASSERT_EQUAL_INT(-1, pick(saved, 5, SeenArray{seen_none}, 2));
+    TEST_ASSERT_EQUAL_INT(-1, pick(saved, 5, SeenArray{nullptr}, 0));
+    TEST_ASSERT_EQUAL_INT(0, next_in_turn(-1, saved, 5));
+    TEST_ASSERT_EQUAL_INT(2, next_in_turn(0, saved, 5));
+    TEST_ASSERT_EQUAL_INT(3, next_in_turn(2, saved, 5));
+    TEST_ASSERT_EQUAL_INT(0, next_in_turn(3, saved, 5));  // wraps, skipping the empty slots
+    // After a failed attempt the next one in range, not the same again (review 2026-12-03: network 1 in range
+    // but with a changed password blocked network 2 for good).
+    const char* seen_home_club[] = {"Club", "Home"};
+    TEST_ASSERT_EQUAL_INT(3, pick_after(saved, 5, SeenArray{seen_home_club}, 2, 0));
+    TEST_ASSERT_EQUAL_INT(0, pick_after(saved, 5, SeenArray{seen_home_club}, 2, 3));  // wraps
+    TEST_ASSERT_EQUAL_INT(0, pick_after(saved, 5, SeenArray{seen_home}, 1, 0));  // the only one: again
+    TEST_ASSERT_EQUAL_INT(0, pick_after(saved, 5, SeenArray{seen_home_club}, 2, -1));  // first attempt: in order
+    const char* none[] = {"", "", ""};
+    TEST_ASSERT_EQUAL_INT(-1, next_in_turn(-1, none, 3));
+}

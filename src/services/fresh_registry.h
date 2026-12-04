@@ -16,6 +16,7 @@ namespace services {
                                 HAMALERT,
                                 APRS,
                                 OTA_CHECK,
+                                PSK,
                                 COUNT };
 
         void ok(Source s);  // any task

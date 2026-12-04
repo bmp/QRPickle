@@ -14,6 +14,7 @@
 #include "config/config.h"
 #include "core/timekeeper.h"
 #include "core/lvgl_fs.h"
+#include "core/web_files.h"
 #include "services/wifi_manager.h"
 #include "services/web_server.h"
 #include "services/display_manager.h"
@@ -78,6 +79,7 @@ void setup() {
     heap_step("display");
 
     core::lvgl_fs_init();
+    web_files::init();  // the web console files' version (Cloud OTA screen, /api/status)
     heap_step("fs");
 
     Serial.println("[Boot Check] Display Driver OK.");

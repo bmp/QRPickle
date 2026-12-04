@@ -15,7 +15,9 @@ namespace config {
 
     // One table drives NVS load and save (review 1.9). NVS keys are unchanged so existing
     // devices keep their settings. Add a field here once instead of in two lists.
-    enum class Kind : uint8_t { STR, U8, I8, U16, BOOL, F32 };
+    // clang-format off
+    enum class Kind : uint8_t { STR, U8, I8, I16, U16, BOOL, F32 };
+    // clang-format on
     struct Field { const char* key; Kind kind; size_t offset; size_t size; };
     #define FIELD(key, kind, member) { key, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
     #define FIELD_STR_AT(key, member, idx) { key, Kind::STR, offsetof(Config, member) + (idx) * sizeof(Config::member[0]), sizeof(Config::member[0]) }
@@ -36,10 +38,24 @@ namespace config {
         FIELD("clk12",      BOOL, clock_12h),
         FIELD("wifi_ssid",  STR,  wifi_ssid),
         FIELD("wifi_pw",    STR,  wifi_password),
+        FIELD_STR_AT("wifi_ssid1", wifi_more_ssid, 0),
+        FIELD_STR_AT("wifi_ssid2", wifi_more_ssid, 1),
+        FIELD_STR_AT("wifi_ssid3", wifi_more_ssid, 2),
+        FIELD_STR_AT("wifi_ssid4", wifi_more_ssid, 3),
+        FIELD_STR_AT("wifi_pw1",   wifi_more_password, 0),
+        FIELD_STR_AT("wifi_pw2",   wifi_more_password, 1),
+        FIELD_STR_AT("wifi_pw3",   wifi_more_password, 2),
+        FIELD_STR_AT("wifi_pw4",   wifi_more_password, 3),
         FIELD("ow_key",     STR,  openweather_api_key),
+        FIELD("wx_src",     U8,   wx_source),
+        FIELD("tz_auto",    BOOL, tz_auto),
+        FIELD("psk_en",     BOOL, psk_enabled),
+        FIELD("psk_win",    U8,   psk_window),
         FIELD("lat",        F32,  lat),
         FIELD("lon",        F32,  lon),
         FIELD("ll_set",     BOOL, latlon_set),
+        FIELD("alt_m",      I16,  altitude_m),
+        FIELD("alt_set",    BOOL, altitude_set),
         FIELD("band_grp",   U8,   band_groups),
         FIELD("cyc_en",     BOOL, cycle_enabled),
         FIELD("cyc_scr",    U16,  cycle_screens),
@@ -81,6 +97,7 @@ namespace config {
             case Kind::STR:  p.getString(f.key, static_cast<char*>(dst), f.size); static_cast<char*>(dst)[f.size - 1] = '\0'; break;
             case Kind::U8:   *static_cast<uint8_t*>(dst)  = p.getUChar(f.key, *static_cast<uint8_t*>(dst)); break;
             case Kind::I8:   *static_cast<int8_t*>(dst)   = p.getChar(f.key, *static_cast<int8_t*>(dst)); break;
+            case Kind::I16:  *static_cast<int16_t*>(dst) = p.getShort(f.key, *static_cast<int16_t*>(dst)); break;
             case Kind::U16:  *static_cast<uint16_t*>(dst) = (uint16_t)p.getUInt(f.key, *static_cast<uint16_t*>(dst)); break;
             case Kind::BOOL: *static_cast<bool*>(dst)     = p.getBool(f.key, *static_cast<bool*>(dst)); break;
             case Kind::F32:  *static_cast<float*>(dst)    = p.getFloat(f.key, *static_cast<float*>(dst)); break;
@@ -93,6 +110,7 @@ namespace config {
             case Kind::STR:  p.putString(f.key, static_cast<const char*>(src)); break;
             case Kind::U8:   p.putUChar(f.key, *static_cast<const uint8_t*>(src)); break;
             case Kind::I8:   p.putChar(f.key, *static_cast<const int8_t*>(src)); break;
+            case Kind::I16:  p.putShort(f.key, *static_cast<const int16_t*>(src)); break;
             case Kind::U16:  p.putUInt(f.key, *static_cast<const uint16_t*>(src)); break;
             case Kind::BOOL: p.putBool(f.key, *static_cast<const bool*>(src)); break;
             case Kind::F32:  p.putFloat(f.key, *static_cast<const float*>(src)); break;
@@ -127,10 +145,18 @@ namespace config {
         cfg.clock_12h = false;
         cfg.wifi_ssid[0] = '\0';
         cfg.wifi_password[0] = '\0';
+        memset(cfg.wifi_more_ssid, 0, sizeof(cfg.wifi_more_ssid));
+        memset(cfg.wifi_more_password, 0, sizeof(cfg.wifi_more_password));
         cfg.openweather_api_key[0] = '\0';
+        cfg.wx_source = WX_OPEN_METEO;
+        cfg.tz_auto = true;
+        cfg.psk_enabled = true;
+        cfg.psk_window = PSK_WINDOW_DEFAULT;
         cfg.lat = DEFAULT_LAT;
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;
+        cfg.altitude_m = 0;
+        cfg.altitude_set = false;
         cfg.band_groups = BAND_GROUPS_ALL;
         cfg.cycle_enabled = false;
         cfg.cycle_screens = CYCLE_SCREENS_DEFAULT;
@@ -179,6 +205,7 @@ namespace config {
         }
         // Upgrade from v0.2.3 (no marker yet): lat/lon other than the factory values were entered.
         if (has_settings && !p.isKey("ll_set")) cfg.latlon_set = cfg.lat != DEFAULT_LAT || cfg.lon != DEFAULT_LON;
+        apply_update_defaults(cfg, has_settings, p.isKey("wx_src"), p.isKey("tz_auto"));
         p.end();
 
         // First boot (or upgrade): generate the web/AP password and persist it on its own.

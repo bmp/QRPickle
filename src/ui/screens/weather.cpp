@@ -16,6 +16,7 @@
 #include "../../services/weather_manager.h"
 #include "../../config/config.h"
 #include "../../core/units.h"
+#include "../../core/local_time.h"
 #include <lvgl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,7 +41,7 @@ namespace ui {
     static void format_local_time(uint32_t utc_ts, char* buf, size_t sz) {
         const config::Config& c = config::get();
         struct tm t{};
-        const bool ok = units::utc_to_local(utc_ts, c.tz_offset_hh, &t);
+        const bool ok = units::utc_to_local(utc_ts, local_time::offset_min(), &t);
         units::fmt_clock(buf, sz, c.clock_12h, ok ? t.tm_hour : -1, t.tm_min, 0, false);
     }
 
@@ -405,7 +406,12 @@ namespace ui {
             s.has_temp = s.has_hum = true;
             s.temp_c = sensor_get_temp();
             s.humidity = (int)lroundf(sensor_get_humidity());
-            // Sea-level pressure needs the station's altitude: shown once the owner picks its source.
+            // Sea-level pressure from the station's altitude (Altitude setting), like the APRS and online reports.
+            float alt_m;
+            if (services::weather_manager::station_altitude_m(alt_m)) {
+                s.press_hpa = units::sea_level_hpa(sensor_get_pressure(), alt_m, s.temp_c);
+                s.has_press = !isnan(s.press_hpa) && s.press_hpa > 100.0f;
+            }
             services::wx_nearby_row("Sensor", s, "now", -1, c.unit_temp, c.unit_pres, c.unit_wind, c.unit_dist, row, sizeof(row));
             add(row);
         }
@@ -586,11 +592,16 @@ namespace ui {
             lv_label_set_text(lbl_loc_dew, buf);
         }
 
-        if (lbl_loc_alt && p > 100.0f) {
-            float alt_m = 44330.0f * (1.0f - powf((p / 1013.25f), 0.1903f));
-            float alt_ft = alt_m * 3.28084f;
-            snprintf(buf, sizeof(buf), "EST. ALTITUDE: %.0f m / %.0f ft", alt_m, alt_ft);
-            lv_label_set_text(lbl_loc_alt, buf);
+        if (lbl_loc_alt) {
+            float alt_m;
+            if (services::weather_manager::station_altitude_m(alt_m)) {  // the Altitude setting
+                snprintf(buf, sizeof(buf), "ALTITUDE: %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
+                lv_label_set_text(lbl_loc_alt, buf);
+            } else if (p > 100.0f) {  // estimated from the pressure against the standard 1013.25 hPa
+                alt_m = 44330.0f * (1.0f - powf((p / 1013.25f), 0.1903f));
+                snprintf(buf, sizeof(buf), "EST. ALTITUDE: %.0f m / %.0f ft", alt_m, alt_m * 3.28084f);
+                lv_label_set_text(lbl_loc_alt, buf);
+            }
         }
 
         // 2. Tab 2: Live Regional
@@ -635,9 +646,12 @@ namespace ui {
                 }
             }
             if (lbl_cur_loc) {
-                char age[32], line[sizeof(cur.location) + sizeof(age) + 4];
+                char age[32], line[sizeof(cur.location) + sizeof(age) + 24];
                 const bool stale = fresh_text(age, sizeof(age), services::fresh::WEATHER);
-                snprintf(line, sizeof(line), "%s - %s", cur.location, age);
+                if (!cur.location[0])  // Open-Meteo: no place name; its name is the credit its licence asks for
+                    snprintf(line, sizeof(line), "%s, %s", services::weather_manager::source_name(), age);
+                else
+                    snprintf(line, sizeof(line), "%s - %s", cur.location, age);
                 lv_label_set_text(lbl_cur_loc, line);
                 lv_obj_set_style_text_color(lbl_cur_loc, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
             }

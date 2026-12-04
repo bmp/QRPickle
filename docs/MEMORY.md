@@ -94,8 +94,10 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
    checks don't fit together and mbedTLS reports a failed signature, not "out of memory"
    (`services::TwoStepTlsClient`, Cloud OTA, 2026-11-04).
 12. **The web server refuses rather than crashes when memory is low:** a middleware answers nothing
-   (connection closed) when the 8-bit heap has less than 12 KB free or no 6 KB block
-   (`mem::web_can_serve`, counted in `mem.web_refused`). An allocation failure inside the web
+   (connection closed) when the 8-bit heap has less than 12 KB free or no 6 KB block, twice that while a
+   download holds NetLock (its TLS session grows after a request was let in; v0.3.5 stress runs: download
+   lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Firmware and filesystem
+   uploads pass: the check runs after their data is written. An allocation failure inside the web
    library's Digest login aborted the device (xOTA, 2026-11-06).
 13. **Measure downloads under cycling.** An HTTPS download takes ~52-57 KB while it runs (TLS,
    parsing, its task's stack). Cycling holds ~14 KB more than the dashboard alone: the POTA, SOTA

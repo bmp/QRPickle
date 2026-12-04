@@ -53,6 +53,11 @@ namespace units {
 
     float temp_in(uint8_t unit, float c) { return unit == TEMP_F ? c * 9.0f / 5.0f + 32.0f : c; }
     float pres_in(uint8_t unit, float hpa) { return unit == PRES_INHG ? hpa * 0.029530f : hpa; }
+
+    float sea_level_hpa(float station_hpa, float alt_m, float temp_c) {
+        const float lapse = 0.0065f * alt_m;  // K over the height
+        return station_hpa * powf(1.0f - lapse / (temp_c + lapse + 273.15f), -5.257f);
+    }
     float wind_in(uint8_t unit, float mps) {
         switch (unit) {
             case WIND_KMH: return mps * 3.6f;
@@ -98,10 +103,15 @@ namespace units {
         return finish(buf, len, snprintf(buf, len, "%d:%02d %s", h12v, m, ampm));
     }
 
-    bool utc_to_local(uint32_t utc, int8_t tz_half_hours, struct tm* out) {
+    bool utc_to_local(uint32_t utc, int16_t offset_min, struct tm* out) {
         if (utc == 0 || !out) return false;
-        const time_t local = (time_t)utc + (time_t)tz_half_hours * 1800;
+        const time_t local = (time_t)utc + (time_t)offset_min * 60;
         return gmtime_r(&local, out) != nullptr;
+    }
+
+    int16_t offset_min(bool tz_auto, bool known, int32_t auto_s, int8_t manual_half_hours) {
+        if (tz_auto && known && auto_s >= -12 * 3600 && auto_s <= 14 * 3600) return (int16_t)(auto_s / 60);
+        return (int16_t)(manual_half_hours * 30);
     }
 
 }  // namespace units

@@ -6,6 +6,9 @@ namespace config {
 
     constexpr float DEFAULT_LAT = 12.97f, DEFAULT_LON = 77.59f;  // factory lat/lon (Bengaluru)
     constexpr uint8_t BAND_GROUPS_ALL = 0x1F;
+    constexpr uint8_t PSK_WINDOW_DEFAULT = 60;  // PSKReporter: reports of the last 15, 30 or 60 minutes
+    constexpr size_t WIFI_MORE = 4;  // saved WiFi networks besides network 1 (5 in all)
+    constexpr int16_t ALTITUDE_MIN_M = -500, ALTITUDE_MAX_M = 9000;  // station altitude setting
     // Screen cycling: bit i = the entry with id i in core/cycle_list.h (the one list of what can cycle).
     // A new device cycles the seven screens cycling had before v0.3.3.
     constexpr uint16_t CYCLE_SCREENS_DEFAULT = 0x7F;
@@ -35,6 +38,11 @@ namespace config {
                      DIST_MI = 1,
                      DIST_UNITS };
 
+    // Weather service (v0.3.5): Open-Meteo needs no key; OpenWeather needs the user's API key.
+    enum : uint8_t { WX_OPEN_METEO = 0,
+                     WX_OPENWEATHER = 1,
+                     WX_SOURCES };
+
     struct Config {
         char callsign[12];
         char grid[8];
@@ -52,15 +60,24 @@ namespace config {
 
         char wifi_ssid[33];
         char wifi_password[64];
+        // Networks 2-5 (v0.3.5), in the owner's order after network 1 (wifi_ssid): the CYD joins the first in range.
+        char wifi_more_ssid[WIFI_MORE][33];
+        char wifi_more_password[WIFI_MORE][64];
         char openweather_api_key[40];
+        uint8_t wx_source;  // WX_*
+        bool tz_auto;  // UTC offset from the weather service (the station's time zone), else tz_offset_hh
+        bool psk_enabled;  // PSKReporter "who hears me" (only while its screen shows; only the callsign is sent)
+        uint8_t psk_window;  // minutes: 15, 30 or 60
         float lat;
         float lon;
         bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square
+        int16_t altitude_m;  // station altitude above sea level, ALTITUDE_MIN_M..MAX_M
+        bool altitude_set;  // altitude entered by the user; else it is unknown (estimated from pressure)
         uint8_t band_groups;  // groups on the dashboard band tile, bit 0 = 160-60 m ... bit 4 = 6 m
         bool cycle_enabled;  // show the chosen screens one after another (off by default)
         uint16_t cycle_screens;  // bit i = cycle_list entry id i
         uint16_t cycle_seconds;  // per screen, CYCLE_SECONDS_MIN..MAX
-        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (15 ids) is 35 characters
+        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (16 ids) is 38 characters
 
         // Satellites and ARISS events (services/space_manager.h).
         char space_url[96];  // own feed in the same format; "" = the project's space-feed branch
@@ -116,30 +133,54 @@ namespace config {
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board
     // never reconnects by itself), so every save that changes them restarts the board.
     inline bool wifi_changed(const Config& a, const Config& b) {
-        return strncmp(a.wifi_ssid, b.wifi_ssid, sizeof(a.wifi_ssid)) != 0 ||
-               strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0;
+        if (strncmp(a.wifi_ssid, b.wifi_ssid, sizeof(a.wifi_ssid)) != 0 ||
+            strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0)
+            return true;
+        for (size_t i = 0; i < WIFI_MORE; i++)
+            if (strncmp(a.wifi_more_ssid[i], b.wifi_more_ssid[i], sizeof(a.wifi_more_ssid[i])) != 0 ||
+                strncmp(a.wifi_more_password[i], b.wifi_more_password[i], sizeof(a.wifi_more_password[i])) != 0)
+                return true;
+        return false;
     }
 
-    // What the APRS-IS login is built from (call, SSID, passcode, the position filter, the watch list's buddy
-    // filter), as one number: when it changes, APRS-IS logs in again (FNV-1a over those fields).
-    inline uint32_t aprs_login_key(const Config& c) {
+    // Some settings as one number (FNV-1a), to notice when any of them changes.
+    struct SettingsKey {
         uint32_t h = 2166136261u;
-        auto mix = [&h](const void* p, size_t n) {
+        void mix(const void* p, size_t n) {
             for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u;
-        };
-        auto mix_str = [&mix](const char* s, size_t cap) {
+        }
+        void mix_str(const char* s, size_t cap) {
             mix(s, strnlen(s, cap));
             mix("", 1);  // the end, so "AB" + "C" and "A" + "BC" differ
-        };
-        mix_str(c.callsign, sizeof(c.callsign));
-        mix_str(c.aprs_passcode, sizeof(c.aprs_passcode));
-        mix_str(c.aprs_watch, sizeof(c.aprs_watch));
-        mix_str(c.grid, sizeof(c.grid));
-        mix(&c.aprs_ssid, sizeof(c.aprs_ssid));
-        mix(&c.lat, sizeof(c.lat));
-        mix(&c.lon, sizeof(c.lon));
-        mix(&c.latlon_set, sizeof(c.latlon_set));
-        return h;
+        }
+    };
+
+    // What the APRS-IS login is built from (call, SSID, passcode, the position filter, the watch list's buddy
+    // filter): when it changes, APRS-IS logs in again.
+    inline uint32_t aprs_login_key(const Config& c) {
+        SettingsKey k;
+        k.mix_str(c.callsign, sizeof(c.callsign));
+        k.mix_str(c.aprs_passcode, sizeof(c.aprs_passcode));
+        k.mix_str(c.aprs_watch, sizeof(c.aprs_watch));
+        k.mix_str(c.grid, sizeof(c.grid));
+        k.mix(&c.aprs_ssid, sizeof(c.aprs_ssid));
+        k.mix(&c.lat, sizeof(c.lat));
+        k.mix(&c.lon, sizeof(c.lon));
+        k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        return k.h;
+    }
+
+    // What the weather request is built from (service, key, the station's position): when it changes, the
+    // weather manager drops what it showed and fetches again at once.
+    inline uint32_t weather_key(const Config& c) {
+        SettingsKey k;
+        k.mix(&c.wx_source, sizeof(c.wx_source));
+        k.mix_str(c.openweather_api_key, sizeof(c.openweather_api_key));
+        k.mix_str(c.grid, sizeof(c.grid));
+        k.mix(&c.lat, sizeof(c.lat));
+        k.mix(&c.lon, sizeof(c.lon));
+        k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        return k.h;
     }
 
     void load();

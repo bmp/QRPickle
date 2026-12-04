@@ -98,7 +98,7 @@ namespace ui {
             if (dsc_web.data)    lv_obj_set_style_image_opa(img_owm, LV_OPA_COVER, 0);
             if (dsc_sensor.data) lv_obj_set_style_image_opa(img_sensor, LV_OPA_30, 0);
 
-            if (strlen(config::get().openweather_api_key) == 0) {
+            if (config::get().wx_source == config::WX_OPENWEATHER && strlen(config::get().openweather_api_key) == 0) {
                 lv_obj_set_style_text_font(lbl_data, &font_atkinson_10, 0);
                 snprintf(buf, sizeof(buf), "API KEY MISSING\n\nConfigure OpenWeather\ntoken in Web UI.");
             } else {

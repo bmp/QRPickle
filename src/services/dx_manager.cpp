@@ -8,6 +8,9 @@
 #include "net_connect.h"
 #include "dx_manager.h"
 #include "dx_location.h"
+#include "dx_show.h"
+#include "../core/spot_time.h"
+#include "../core/top_n.h"
 #include "sun_calc.h"
 #include "../core/geo.h"
 #include "../config/config.h"
@@ -41,6 +44,11 @@ namespace services {
     static dxloc::Cluster cluster = dxloc::Cluster::Unknown;
     static bool location_cmd_sent = false;
     static uint16_t spots_since_login = 0, located_since_login = 0;
+    // The list filled on connect (dx_show.h): "sh/dx 30" once per connection, after the location command
+    // (or 5 s after login on a program QRPickle doesn't know).
+    static bool show_sent = false;
+    static uint32_t connected_at = 0;
+    constexpr uint32_t SHOW_UNKNOWN_DELAY_MS = 5000;
 
     static void note_cluster(const char* text) {
         if (cluster == dxloc::Cluster::Unknown) cluster = dxloc::detect(text);
@@ -65,6 +73,7 @@ namespace services {
         using_secondary = false;
         cluster = dxloc::Cluster::Unknown;
         location_cmd_sent = false;
+        show_sent = false;
         spots_since_login = located_since_login = 0;
         buffer_dirty = true;
         stop_requested = false;
@@ -189,6 +198,7 @@ namespace services {
                 if (c == '>' || strcasestr(line_buffer, "welcome") || strcasestr(line_buffer, "cluster")) {
                     status = DX_STATUS_CONNECTED;
                     last_rx = millis();
+                    connected_at = last_rx;
                     Serial.println("[DX Engine] Full pipeline established.");
                     line_idx = 0;
                     line_buffer[0] = '\0';
@@ -217,6 +227,13 @@ namespace services {
             client.print("\r\n");
             Serial.printf("[DX Engine] Cluster type %d: asked for locations\n", (int)cluster);
         }
+        // Only with the clock set: without it no replayed spot can be told recent (dxshow::recent).
+        if (status == DX_STATUS_CONNECTED && !show_sent && spot_time::utc_now_min() >= 0 &&
+            (location_cmd_sent || millis() - connected_at > SHOW_UNKNOWN_DELAY_MS)) {
+            show_sent = true;
+            client.print(dxshow::COMMAND);
+            client.print("\r\n");
+        }
 
         if (status == DX_STATUS_CONNECTED && link_silent(last_rx, millis(), LINK_SILENT_DX_MS)) {
             Serial.printf("[DX Engine] Link silent %u min; dropping it\n", (unsigned)(LINK_SILENT_DX_MS / 60000));
@@ -232,9 +249,43 @@ namespace services {
         fresh::ok(fresh::DX);
         if (strncmp(line, "DX de ", 6) == 0) {
             parse_dx_line(line);
+        } else if (show_sent) {
+            add_replayed(line);  // ignores anything that isn't a row of the sh/dx reply
+            note_cluster(line);
         } else {
             note_cluster(line);
         }
+    }
+
+    // A row of the sh/dx reply: placed by its time (the programs send newest or oldest first), left out when
+    // older than spot_time::REPLAY_MAX_AGE_MIN by date and time, or already in the list (a reconnect replays what we
+    // have).
+    void DxManager::add_replayed(const char* line) {
+        dxshow::ShowDxRow r;
+        if (!spots || !dxshow::parse(line, r)) return;
+        if (!dxshow::recent(r.utc, (uint32_t)time(nullptr))) return;  // by date and time: not yesterday's
+        const int now = spot_time::utc_now_min();
+        for (size_t i = 0; i < spot_count; i++) {
+            // The same call and frequency within DUP_MIN (a live spot's time is when it arrived here, the
+            // replayed one's the cluster's: their clocks may differ a little).
+            constexpr int DUP_MIN = 5;
+            const int d = spots[i].utc_min < 0 ? 0 : abs(r.utc_min - spots[i].utc_min);
+            if (strcmp(spots[i].dx_call, r.call) == 0 && fabsf(spots[i].freq - r.freq_khz) < 1.0f &&
+                (d <= DUP_MIN || d >= 1440 - DUP_MIN))
+                return;
+        }
+        DxSpot s{};
+        snprintf(s.dx_call, sizeof(s.dx_call), "%s", r.call);
+        snprintf(s.spotter, sizeof(s.spotter), "%s", r.spotter);
+        snprintf(s.comment, sizeof(s.comment), "%s", r.comment);
+        s.freq = r.freq_khz;
+        s.utc_min = (int16_t)r.utc_min;
+        s.dist_km = -1;  // sh/dx rows carry no location
+        deduce_mode(s.freq, s.comment, s.mode, sizeof(s.mode));
+        // Newest first: a spot goes before every older one (without a clock: after the ones there).
+        spot_count = top_n::insert(spots, spot_count, 50, s,
+                                   [now](const DxSpot& a, const DxSpot& b) { return dxshow::newer(a.utc_min, b.utc_min, now); });
+        buffer_dirty = true;
     }
 
     void DxManager::parse_dx_line(const char* line) {
@@ -259,6 +310,7 @@ namespace services {
         for (int i = strlen(spot.comment) - 1; i >= 0 && spot.comment[i] == ' '; i--) spot.comment[i] = '\0';
 
         deduce_mode(spot.freq, spot.comment, spot.mode, sizeof(spot.mode));
+        spot.utc_min = (int16_t)spot_time::utc_now_min();  // a live spot is from now
 
         spot.dist_km = -1;
         float lat, lon;

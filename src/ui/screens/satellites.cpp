@@ -7,6 +7,7 @@
 #include "../../config/config.h"
 #include "../../services/space_manager.h"
 #include "../../core/units.h"
+#include "../../core/local_time.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -84,7 +85,7 @@ namespace ui {
                                                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
             const config::Config& c = config::get();
             struct tm tm{};
-            if (!units::utc_to_local(utc, c.tz_offset_hh, &tm)) {
+            if (!units::utc_to_local(utc, local_time::offset_min(), &tm)) {
                 snprintf(out, len, "--");
                 return;
             }

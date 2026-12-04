@@ -8,6 +8,11 @@ namespace mem_stats {
     struct Stats {
         uint32_t heap_free;  // now (8-bit)
         uint32_t heap_min_free;  // lowest since boot
+        // When it fell to that (v0.3.5 stress run: a dip outside every download): seconds since boot, the page
+        // shown and the job running then ("" = none). Checked on every main-loop pass.
+        uint32_t low_at_s;
+        uint8_t low_page;
+        char low_job[16];
         uint32_t largest_block;  // now
         uint32_t largest_block_min;  // lowest since boot
         uint32_t lvgl_total;  // LVGL's pool (LV_MEM_SIZE)
@@ -25,6 +30,7 @@ namespace mem_stats {
         STK_OTA_CHECK,
         STK_SOLAR,
         STK_POTA,
+        STK_PSK,
         STK_ASYNC_TCP,  // the web server's network task (AsyncTCP)
         STK_LOOP,  // Arduino's loopTask (LVGL, UI)
         STK_SPACE,  // space feed download

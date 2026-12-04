@@ -10,13 +10,14 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | Screen | What it shows | Data from |
 | :--- | :--- | :--- |
 | **Dashboard** | Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups | the screens below |
-| **DX Cluster** | Live DX spots, filtered by band and mode, newest or closest first (distance from the cluster's grid or zone for each spot) | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
+| **DX Cluster** | Live DX spots (the latest from the last 2 hours as soon as it connects), filtered by band and mode, newest or closest first (distance from the cluster's grid or zone for each spot) | DX cluster over telnet (default `dxspider.co.uk:7300`, fallback `gb7djk.dxcluster.net:7300`; both configurable) |
 | **xOTA** | POTA and SOTA activators on air, filtered by band, mode and QRP; POTA newest or closest first (from each park's position); says how old the POTA list is | [POTA](https://pota.app) (`api.pota.app`); [SOTA cluster](https://www.sota.org.uk) (`cluster.sota.org.uk`, telnet) |
 | **HamAlert** | Spots matching your own triggers, newest or closest first (distance estimated from the CQ zone) | [HamAlert](https://hamalert.org) (your account, telnet) |
 | **APRS** | Stations heard (list and radar), newest or closest first, messages, your position beacon; a watch list of callsigns you follow (listed first, LED blink) | [APRS-IS](https://www.aprs-is.net) (`rotate.aprs.net`; your callsign and passcode) |
 | **Band Conditions** | 11 bands (160 m to 6 m) rated for day and night at your location, greyline, next sunrise/sunset, solar indicators explained, VHF conditions (aurora, E-skip; Europe and North America, with whether they cover your location) ([how bands are rated](BAND_RATING.md)) | [HAMQSL.com](https://www.hamqsl.com/solar.html) solar data, courtesy of N0NBH (every 3 hours, hourly in storms), or your own source |
 | **Satellites** | The next passes over your station of popular amateur satellites (FM, linear, SSTV, voice beacons, optionally APRS) with times, directions and frequencies, and the Doppler shift to tune for (at rise, overhead, set and during the pass); ISS SSTV events and ARISS school contacts | A feed built every 6 hours from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), [CelesTrak](https://celestrak.org) orbits and [ARISS](https://www.ariss.org) ([about the feed](https://quixotic.bharathpalavalli.com/QRPickle/space/)); passes computed on the device, your location is never sent |
-| **Weather** | Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours | BME280 sensor (optional, [wiring](HARDWARE.md)); [OpenWeather](https://openweathermap.org) (your free API key); nearby stations from APRS-IS (needs APRS on) |
+| **PSK** | Who heard your signal in the last 15, 30 or 60 minutes: their call, band, mode, signal report, distance and how long ago, newest or closest first, with the number of reports and countries | [PSKReporter](https://pskreporter.info) (Philip Gladstone, N1DQ): only your callsign is sent, at most every 5 minutes while the screen shows |
+| **Weather** | Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours | BME280 sensor (optional, [wiring](HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0) or [OpenWeather](https://openweathermap.org) (your free API key); nearby stations from APRS-IS (needs APRS on) |
 | **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org` |
 
 **On the device**
@@ -31,7 +32,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 * **Splash logos:** your own logos left and right of the title on the start screen (uploaded in the web console, scaled into 60 x 60; kept across updates and in backups; "Preview on the device" shows the start screen for 10 seconds without a restart).
 
 **Web console and updates**
-* **Web console:** every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved secrets show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
+* **Web console:** every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
 * **Set up over USB:** right after installing, the website's [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/) page sends your callsign, location, units, WiFi and keys to the board over the USB cable (Chrome or Edge), without joining its hotspot.
 * **Updates:** firmware upload in the web console, or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/).
 
@@ -50,8 +51,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | <img src="pics/screens/dx-cluster.png" alt="DX Cluster" width="250"> | <img src="pics/screens/pota.png" alt="POTA Spots" width="250"> | <img src="pics/screens/sota.png" alt="SOTA Spots" width="250"> |
 | **Band Conditions** | **Solar Indicators** | **Reading the Indicators** |
 | <img src="pics/screens/band-conditions.png" alt="Band Conditions" width="250"> | <img src="pics/screens/band-solar.png" alt="Solar Indicators" width="250"> | <img src="pics/screens/band-guide.png" alt="Reading the Indicators" width="250"> |
-| **VHF Conditions** | | |
-| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | | |
+| **VHF Conditions** | **PSK: Who Hears Me** | |
+| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | <img src="pics/screens/psk.png" alt="PSK: who heard your signal on PSKReporter (made-up stations in screenshots)" width="250"> | |
 | **Satellite Passes** | **A Pass** | **SSTV & School Contacts** |
 | <img src="pics/screens/satellites.png" alt="Satellite Passes" width="250"> | <img src="pics/screens/satellites-pass.png" alt="A Satellite Pass" width="250"> | <img src="pics/screens/satellites-events.png" alt="SSTV Events and School Contacts" width="250"> |
 | **APRS Traffic** | **APRS Radar** | **APRS Messages** |
@@ -68,8 +69,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | <img src="pics/screens/settings.png" alt="On-Device Settings" width="250"> | <img src="pics/screens/keyboard.png" alt="On-Screen Keyboard" width="250"> |   |
 | **Board Check (first start)** | **Board Doesn't Match the Screen** | **Report an Untested Board** |
 | <img src="pics/screens/board-confirm.png" alt="Board check at the first start" width="250"> | <img src="pics/screens/board-check.png" alt="Board choice doesn't match the screen" width="250"> | <img src="pics/screens/board-report-code.png" alt="QR code to report a board" width="250"> |
-| **Touch Calibration** | **Check Before Saving** | **Settings: Touch** |
-| <img src="pics/screens/touch-cal.png" alt="Touch calibration: tap the cross" width="250"> | <img src="pics/screens/touch-cal-check.png" alt="Touch calibration: check the tap, then save" width="250"> | <img src="pics/screens/settings-touch.png" alt="Settings: Touch, Calibrate" width="250"> |
+| **Touch Calibration** | **Check Before Saving** | **Settings: Time Zone and Touch** |
+| <img src="pics/screens/touch-cal.png" alt="Touch calibration: tap the cross" width="250"> | <img src="pics/screens/touch-cal-check.png" alt="Touch calibration: check the tap, then save" width="250"> | <img src="pics/screens/settings-touch.png" alt="Settings: the automatic time zone and Touch, Calibrate" width="250"> |
 | **Factory Reset (hold BOOT)** | **Board Check: Picture** | **Board Check: Colours** |
 | <img src="pics/screens/factory-reset.png" alt="Factory reset: a countdown while BOOT is held; release to cancel" width="250"> | <img src="pics/screens/board-check-pattern.png" alt="Board check test pattern: TOP, an arrow and 1 to 4 in the corners" width="250"> | <img src="pics/screens/board-check-colours.png" alt="Board check colour squares: red, green, blue, white and black" width="250"> |
 
@@ -103,4 +104,4 @@ Saved secrets (WiFi password, API keys, passcodes) are never shown again in the 
 
 ## Time Zone Note
 
-QRPickle uses a fixed UTC offset (in half-hour steps), with no automatic daylight saving. In regions that observe DST, change the offset in Settings twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.
+With **Automatic from my location** ticked (web console, Basic Settings; on for new installs), QRPickle takes the UTC offset of your station's position from the weather service, summer time included. Unticked, it uses the offset you type (half-hour steps): where clocks change, change it twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.

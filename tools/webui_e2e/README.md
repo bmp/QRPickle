@@ -4,6 +4,10 @@
 - **Admin password:** mismatched or short inputs are rejected; a valid change applies, the old password is refused, and it's changed back through the UI.
 - **Profiles:** save a new profile; edit it in the settings form (banner, "Save to Profile", admin fields hidden); the device settings stay unchanged; apply it, and WiFi stays up.
 - **Display units:** untick Metric, choose °F/inHg/mph/miles/12-hour, save, reload (kept, box unticked); tick Metric, save, reload (four units metric, clock unchanged, box ticked).
+- **Station altitude:** -430 m saved and shown after reload; 12000 m refused by the device; an empty field means not entered.
+- **Weather source and time zone:** OpenWeather with a manual offset, then Open-Meteo with the automatic time zone (manual offset greyed out after reload); the device's own choice is put back.
+- **Web console files:** stamped with the firmware's version (no banner); the banner's texts for older, unstamped and newer files.
+- **WiFi networks:** the list editor shows the device's networks without passwords; saving an unchanged list doesn't restart the CYD.
 - **Backup and restore:** the backup contains no secrets; delete, then restore.
 
 At the end it restores the device's settings and admin password exactly, and deletes its test profile (`E2E_Test`). It changes the theme on the device for a few seconds while it runs.
@@ -16,4 +20,4 @@ QRP_ADMIN_PW=<admin password> node tools/webui_e2e/device_test.mjs <device-ip> 9
 kill %1
 ```
 
-(Flatpak Ungoogled Chromium: see `tools/webui_screenshots/README.md`.) The password comes only from the environment. Expect `RESULT pass=40 fail=0`.
+(Flatpak Ungoogled Chromium: see `tools/webui_screenshots/README.md`.) The password comes only from the environment. Expect `RESULT pass=57 fail=0`.

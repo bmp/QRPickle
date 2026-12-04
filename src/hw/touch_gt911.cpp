@@ -1,6 +1,8 @@
 #include "touch_gt911.h"
 #include <Arduino.h>
 #include <Wire.h>
+#include "gt911_map.h"
+#include "display.h"
 
 namespace hw {
     namespace gt911 {
@@ -10,6 +12,8 @@ namespace hw {
             constexpr uint16_t REG_POINT1 = 0x8150;  // x low, x high, y low, y high, size low, size high
             uint8_t addr = 0x5D;
             const BoardDef* board = nullptr;
+            constexpr uint16_t REG_CONFIG_RES = 0x8048;  // configured x range low/high, y range low/high
+            uint16_t res_x = 0, res_y = 0;  // 0 = unknown: readings taken as pixels
 
             bool write_reg(uint16_t reg, const uint8_t* data, size_t n) {
                 Wire1.beginTransmission(addr);
@@ -45,6 +49,16 @@ namespace hw {
                 Wire1.beginTransmission(a);
                 if (Wire1.endTransmission() == 0) {
                     addr = a;
+                    // The range the chip reports over (issue #30: touch "wrongly mapped"); kept only if plausible.
+                    uint8_t r[4] = {0, 0, 0, 0};
+                    if (read_reg(REG_CONFIG_RES, r, 4)) {
+                        const uint16_t x = (uint16_t)(r[0] | r[1] << 8), y = (uint16_t)(r[2] | r[3] << 8);
+                        if (x >= 100 && x <= 4096 && y >= 100 && y <= 4096) {
+                            res_x = x;
+                            res_y = y;
+                        }
+                    }
+                    Serial.printf("[Touch] GT911 at 0x%02X, range %u x %u\n", a, (unsigned)res_x, (unsigned)res_y);
                     return true;
                 }
             }
@@ -52,26 +66,51 @@ namespace hw {
             return false;
         }
 
-        bool read(int16_t& px, int16_t& py) {
+        // The last report, kept between the chip's reports: LVGL and the board check's touch test both read, and
+        // each read clears the chip's "new report" flag, so "no new report" means "as before", not "released"
+        // (review 2026-12-04: false releases and taps while the touch test ran).
+        int16_t last_x = 0, last_y = 0;
+        bool last_down = false;
+        uint32_t last_ms = 0;
+        constexpr uint32_t HOLD_MS = 80;  // the chip reports every 10-20 ms while touched
+
+        bool read_raw(int16_t& rx, int16_t& ry) {
             uint8_t status = 0;
-            if (!board || !read_reg(REG_STATUS, &status, 1) || !(status & 0x80)) return false;
-            const uint8_t points = status & 0x0F;
-            uint8_t p[4] = {0, 0, 0, 0};
-            const bool ok = points > 0 && read_reg(REG_POINT1, p, 4);
-            const uint8_t clear = 0;
-            write_reg(REG_STATUS, &clear, 1);  // ready for the next report
-            if (!ok) return false;
-            // The chip reports in the panel's native portrait orientation; turn it like the screen.
-            int16_t x = (int16_t)(p[0] | p[1] << 8), y = (int16_t)(p[2] | p[3] << 8);
-            if (board->swap_xy) {
-                int16_t t = x;
-                x = y;
-                y = t;
+            if (!board || !read_reg(REG_STATUS, &status, 1)) return false;
+            if (status & 0x80) {
+                const uint8_t points = status & 0x0F;
+                uint8_t p[4] = {0, 0, 0, 0};
+                const bool ok = points > 0 && read_reg(REG_POINT1, p, 4);
+                const uint8_t clear = 0;
+                write_reg(REG_STATUS, &clear, 1);  // ready for the next report
+                last_down = ok;
+                if (ok) {
+                    last_x = (int16_t)(p[0] | p[1] << 8);
+                    last_y = (int16_t)(p[2] | p[3] << 8);
+                }
+                last_ms = millis();
+            } else if (last_down && millis() - last_ms > HOLD_MS) {
+                last_down = false;  // no report for a while: lifted
             }
-            if (board->mirror_x) x = (int16_t)(board->width - 1 - x);
-            if (board->mirror_y) y = (int16_t)(board->height - 1 - y);
-            px = x;
-            py = y;
+            if (!last_down) return false;
+            rx = last_x;
+            ry = last_y;
+            return true;
+        }
+
+        void to_panel(int16_t rx, int16_t ry, int16_t& px, int16_t& py) {
+            int x = 0, y = 0;
+            if (board)
+                gt911map::map(rx, ry, res_x, res_y, board->swap_xy, board->mirror_x, board->mirror_y,
+                              display_orientation(), board->width, board->height, &x, &y);
+            px = (int16_t)x;
+            py = (int16_t)y;
+        }
+
+        bool read(int16_t& px, int16_t& py) {
+            int16_t rx, ry;
+            if (!read_raw(rx, ry)) return false;
+            to_panel(rx, ry, px, py);
             return true;
         }
 

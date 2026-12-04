@@ -120,23 +120,47 @@ void test_small_buffer_is_terminated() {
     TEST_ASSERT_EQUAL_size_t(0, fmt_temp(nullptr, 0, 0, 1.0f, 1));
 }
 
+// Sea-level pressure from the sensor's station pressure, the station altitude and the temperature
+// (the barometric formula WMO stations use; reference values from the same formula).
+void test_sea_level_pressure() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1000.0f, sea_level_hpa(1000.0f, 0.0f, 15.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1012.49f, sea_level_hpa(912.6f, 900.0f, 20.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1014.86f, sea_level_hpa(1065.5f, -430.0f, 30.0f));
+    TEST_ASSERT_TRUE(isnan(sea_level_hpa(NAN, 900.0f, 20.0f)));
+    TEST_ASSERT_TRUE(isnan(sea_level_hpa(912.6f, 900.0f, NAN)));
+}
+
 void test_utc_to_local() {
     struct tm t;
     const uint32_t new_year = 1767225600;  // 2026-01-01 00:00 UTC
-    TEST_ASSERT_TRUE(utc_to_local(new_year, 11, &t));  // +5:30
+    TEST_ASSERT_TRUE(utc_to_local(new_year, 330, &t));  // +5:30
     TEST_ASSERT_EQUAL_INT(5, t.tm_hour);
     TEST_ASSERT_EQUAL_INT(30, t.tm_min);
     TEST_ASSERT_EQUAL_INT(1, t.tm_mday);
     TEST_ASSERT_EQUAL_INT(0, t.tm_mon);
-    TEST_ASSERT_TRUE(utc_to_local(new_year, -7, &t));  // -3:30: the day before
+    TEST_ASSERT_TRUE(utc_to_local(new_year, -210, &t));  // -3:30: the day before
     TEST_ASSERT_EQUAL_INT(20, t.tm_hour);
     TEST_ASSERT_EQUAL_INT(30, t.tm_min);
     TEST_ASSERT_EQUAL_INT(31, t.tm_mday);
     TEST_ASSERT_EQUAL_INT(11, t.tm_mon);
     TEST_ASSERT_EQUAL_INT(125, t.tm_year);
-    TEST_ASSERT_TRUE(utc_to_local(new_year, 28, &t));  // +14:00 (Kiribati)
+    TEST_ASSERT_TRUE(utc_to_local(new_year, 840, &t));  // +14:00 (Kiribati)
     TEST_ASSERT_EQUAL_INT(14, t.tm_hour);
-    TEST_ASSERT_FALSE(utc_to_local(0, 11, &t));  // no time yet
+    TEST_ASSERT_TRUE(utc_to_local(new_year, 345, &t));  // +5:45 (Nepal, from the automatic time zone)
+    TEST_ASSERT_EQUAL_INT(5, t.tm_hour);
+    TEST_ASSERT_EQUAL_INT(45, t.tm_min);
+    TEST_ASSERT_FALSE(utc_to_local(0, 330, &t));  // no time yet
+}
+
+// The offset in use (v0.3.5): the weather service's when "automatic" is on and one has arrived, else the
+// manual setting in half-hours.
+void test_offset_in_use() {
+    TEST_ASSERT_EQUAL_INT(330, offset_min(true, true, 19800, -10));  // automatic, known: +5:30
+    TEST_ASSERT_EQUAL_INT(-300, offset_min(false, true, 19800, -10));  // manual: -5:00
+    TEST_ASSERT_EQUAL_INT(-300, offset_min(true, false, 0, -10));  // automatic, nothing yet: manual
+    TEST_ASSERT_EQUAL_INT(345, offset_min(true, true, 20700, 0));  // +5:45
+    TEST_ASSERT_EQUAL_INT(-570, offset_min(true, true, -34200, 0));  // -9:30 (Marquesas)
+    TEST_ASSERT_EQUAL_INT(0, offset_min(true, true, 100000, 0));  // nonsense from the service: manual
 }
 
 
@@ -267,5 +291,7 @@ int main(int, char**) {
     RUN_TEST(test_clock_12h);
     RUN_TEST(test_small_buffer_is_terminated);
     RUN_TEST(test_utc_to_local);
+    RUN_TEST(test_offset_in_use);
+    RUN_TEST(test_sea_level_pressure);
     return UNITY_END();
 }

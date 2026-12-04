@@ -1,3 +1,4 @@
+#include "../../services/wifi_manager.h"
 #include "../board_notice.h"
 #include "network.h"
 #include "../layout.h"
@@ -22,9 +23,12 @@ namespace ui {
 
         char buf[256];
         if (WiFi.isConnected()) {
-            snprintf(buf, sizeof(buf), "Status: CONNECTED\nSSID: %s\nIP: %s\nRSSI: %d dBm\nMAC: %s",
-                     privacy::ssid(WiFi.SSID().c_str()), privacy::ip(WiFi.localIP().toString().c_str()), WiFi.RSSI(),
-                     privacy::mac(WiFi.macAddress().c_str()));
+            char which[24] = "";  // several saved networks (v0.3.5): which one this is
+            if (wifi_manager_saved_networks() > 1)
+                snprintf(which, sizeof(which), " (%d of %d saved)", wifi_manager_network_number(), wifi_manager_saved_networks());
+            snprintf(buf, sizeof(buf), "Status: CONNECTED\nSSID: %s%s\nIP: %s\nRSSI: %d dBm\nMAC: %s",
+                     privacy::ssid(WiFi.SSID().c_str()), which, privacy::ip(WiFi.localIP().toString().c_str()),
+                     WiFi.RSSI(), privacy::mac(WiFi.macAddress().c_str()));
         } else {
             snprintf(buf, sizeof(buf), "Status: DISCONNECTED\nSSID: --\nIP: --\nRSSI: -- dBm\nMAC: --");
         }
@@ -105,9 +109,9 @@ namespace ui {
         lv_obj_set_style_border_color(list, theme_color(COLOR_BORDER), 0);
         lv_obj_set_style_border_width(list, 1, 0);
 
-        if (n == 0) {
+        if (n <= 0) {
             lv_obj_t* txt = lv_label_create(list);
-            lv_label_set_text(txt, "No Access Points Found");
+            lv_label_set_text(txt, n < 0 ? "Busy scanning: try again in a few seconds" : "No Access Points Found");
             lv_obj_set_style_text_color(txt, theme_color(COLOR_TEXT_MUTED), 0); // THEMED
         } else {
             for (int i = 0; i < n; ++i) {

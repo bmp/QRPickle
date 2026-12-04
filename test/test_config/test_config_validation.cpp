@@ -197,7 +197,7 @@ void test_location_marker_and_band_groups() {
 void test_screen_cycling_settings() {
     Config prev = base(), c = base();
     prev.cycle_screens = 0x15;
-    c.cycle_screens = 0x8000;  // no entry has id 15 -> previous choice
+    c.cycle_screens = 0;  // nothing chosen -> the previous choice (all 16 ids exist since v0.3.5's PSK)
     c.cycle_seconds = 3;  // below the minimum
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_HEX16(0x15, c.cycle_screens);
@@ -258,14 +258,14 @@ void test_satellite_settings() {
 void test_cycle_order() {
     uint8_t o[cycle_list::COUNT];
     TEST_ASSERT_TRUE(parse_cycle_order("0,1,2,3,4,5,6", o));
-    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(old_order, o, cycle_list::COUNT);
     TEST_ASSERT_TRUE(parse_cycle_order("", o));  // the table's order
     for (size_t i = 0; i < cycle_list::COUNT; i++) TEST_ASSERT_EQUAL_UINT8(cycle_list::ENTRIES[i].id, o[i]);
     TEST_ASSERT_TRUE(parse_cycle_order("14,6,12", o));
-    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13};
+    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13, 15};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(moved, o, cycle_list::COUNT);
-    const char* bad[] = {"0,0,1", "15,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
+    const char* bad[] = {"0,0,1", "16,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
     for (const char* b : bad) TEST_ASSERT_FALSE_MESSAGE(parse_cycle_order(b, o), b);
     TEST_ASSERT_FALSE(parse_cycle_order(nullptr, o));
 
@@ -275,16 +275,16 @@ void test_cycle_order() {
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("2,0,1,3,4,5,6", c.cycle_order);  // invalid: keep the previous
     strcpy(prev.cycle_order, "also bad");
-    strcpy(c.cycle_order, "15");
+    strcpy(c.cycle_order, "16");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING(CYCLE_ORDER_DEFAULT, c.cycle_order);  // both invalid: the default
 
     Config src = base(), dst = base();
-    strcpy(src.cycle_order, "14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
+    strcpy(src.cycle_order, "15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Mask);
     from_json(dst, doc.as<JsonObjectConst>());
-    TEST_ASSERT_EQUAL_STRING("14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
+    TEST_ASSERT_EQUAL_STRING("15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
     // every entry can be chosen: the mask keeps all table bits
     c = base();
     c.cycle_screens = 0xFFFF;
@@ -426,6 +426,27 @@ void test_display_units_key_changes_with_each_setting() {
 
 // The APRS-IS login carries the call, passcode, position filter and watch list: a change to any of them
 // logs in again (review 2026-12-03: a new watch list waited for the next reconnect, maybe days).
+// A new weather service, key or position fetches the weather at once; other settings don't (v0.3.5).
+void test_weather_key() {
+    Config a = base();
+    const uint32_t k = weather_key(a);
+    a.theme_id = 3;
+    a.brightness = 50;
+    TEST_ASSERT_EQUAL_UINT32(k, weather_key(a));
+    Config b = base();
+    b.wx_source = WX_OPENWEATHER;
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+    b = base();
+    strcpy(b.openweather_api_key, "abc");
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+    b = base();
+    b.latlon_set = !b.latlon_set;
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+    b = base();
+    strcpy(b.grid, "JO01");
+    TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
+}
+
 void test_aprs_login_key() {
     Config a = base();
     const uint32_t k = aprs_login_key(a);
@@ -508,6 +529,271 @@ void test_board_setting_unknown_becomes_auto() {
     memset(c.board, 'x', sizeof(c.board));
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("auto", c.board);
+}
+
+// Station altitude (v0.3.5): whole metres, entered or not; out-of-range values keep the previous one.
+void test_altitude_validation() {
+    Config prev = base(), c = base();
+    prev.altitude_m = 920;
+    prev.altitude_set = true;
+    c.altitude_m = 9500;
+    c.altitude_set = true;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(920, c.altitude_m);
+    c.altitude_m = -501;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(920, c.altitude_m);
+    c.altitude_m = -430;  // the Dead Sea shore
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(-430, c.altitude_m);
+    c.altitude_m = 8848;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_INT16(8848, c.altitude_m);
+    // No altitude yet and an out-of-range one sent (e.g. feet): still none, not "entered, 0 m" (review 2026-12-03).
+    prev.altitude_m = 0;
+    prev.altitude_set = false;
+    c.altitude_m = 12000;
+    c.altitude_set = true;
+    sanitize(c, prev);
+    TEST_ASSERT_FALSE(c.altitude_set);
+    TEST_ASSERT_EQUAL_INT16(0, c.altitude_m);
+}
+
+void test_altitude_json() {
+    Config c = base();
+    c.altitude_m = -12;
+    c.altitude_set = true;
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_EQUAL_INT(-12, doc["alt_m"].as<int>());
+    TEST_ASSERT_TRUE(doc["alt_set"].as<bool>());
+    Config d = base();
+    from_json(d, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_INT16(-12, d.altitude_m);
+    TEST_ASSERT_TRUE(d.altitude_set);
+    JsonDocument in;
+    in["alt_m"] = 40000;  // clamped to int16 by the table, then sanitize() rejects it
+    in["alt_set"] = false;
+    from_json(d, in.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_INT16(32767, d.altitude_m);
+    TEST_ASSERT_FALSE(d.altitude_set);
+    JsonDocument dec;  // a profile or API call with decimals: rounded, not ignored
+    dec["alt_m"] = 914.6;
+    from_json(d, dec.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_INT16(915, d.altitude_m);
+}
+
+// Weather source and automatic time zone (v0.3.5): new installs get Open-Meteo and the automatic zone; an
+// update keeps what the device did (OpenWeather when a key was entered, the manual offset).
+void test_weather_source_and_tz_defaults_on_update() {
+    Config c = base();
+    c.openweather_api_key[0] = '\0';
+    c.wx_source = WX_OPEN_METEO;
+    c.tz_auto = true;  // the factory values (reset_to_defaults)
+    apply_update_defaults(c, false, false, false);  // first start: they stay
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, c.wx_source);
+    TEST_ASSERT_TRUE(c.tz_auto);
+    c = base();
+    strcpy(c.openweather_api_key, "test-openweather-key");
+    apply_update_defaults(c, true, false, false);  // update from v0.3.4 with a key
+    TEST_ASSERT_EQUAL_UINT8(WX_OPENWEATHER, c.wx_source);
+    TEST_ASSERT_FALSE(c.tz_auto);
+    c = base();
+    c.openweather_api_key[0] = '\0';
+    apply_update_defaults(c, true, false, false);  // update without a key: nothing worked before
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, c.wx_source);
+    TEST_ASSERT_FALSE(c.tz_auto);
+    c = base();
+    strcpy(c.openweather_api_key, "test-openweather-key");
+    c.wx_source = WX_OPEN_METEO;
+    c.tz_auto = true;
+    apply_update_defaults(c, true, true, true);  // already saved: kept
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, c.wx_source);
+    TEST_ASSERT_TRUE(c.tz_auto);
+}
+
+void test_weather_source_validation_and_json() {
+    Config prev = base(), c = base();
+    prev.wx_source = WX_OPENWEATHER;
+    c.wx_source = 7;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_UINT8(WX_OPENWEATHER, c.wx_source);
+    c.wx_source = WX_OPEN_METEO;
+    c.tz_auto = true;
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_EQUAL_INT(WX_OPEN_METEO, doc["wx_src"].as<int>());
+    TEST_ASSERT_TRUE(doc["tz_auto"].as<bool>());
+    Config d = base();
+    d.wx_source = WX_OPENWEATHER;
+    d.tz_auto = false;
+    from_json(d, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, d.wx_source);
+    TEST_ASSERT_TRUE(d.tz_auto);
+}
+
+// Several WiFi networks (v0.3.5): network 1 stays ssid/password (USB setup, older profiles); wifi_list holds
+// all of them in order. A password left empty keeps the one saved in the slot the entry came from.
+void test_wifi_list_json() {
+    Config c = base();
+    strcpy(c.wifi_ssid, "Home");
+    strcpy(c.wifi_password, "homepass1");
+    strcpy(c.wifi_more_ssid[0], "Phone");
+    strcpy(c.wifi_more_password[0], "phonepass");
+    JsonDocument out;
+    to_json(c, out.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_EQUAL_size_t(2, out["wifi_list"].size());
+    TEST_ASSERT_EQUAL_STRING("Phone", out["wifi_list"][1]["ssid"]);
+    TEST_ASSERT_EQUAL_STRING("", out["wifi_list"][1]["password"]);  // masked
+    TEST_ASSERT_TRUE(out["wifi_list"][1]["password_set"].as<bool>());
+    // Reordered (Phone first), Club added, passwords not retyped.
+    JsonDocument in;
+    JsonArray l = in["wifi_list"].to<JsonArray>();
+    JsonObject a = l.add<JsonObject>();
+    a["ssid"] = "Phone";
+    a["password"] = "";
+    a["from"] = 1;
+    JsonObject b = l.add<JsonObject>();
+    b["ssid"] = "Home";
+    b["password"] = "";
+    b["from"] = 0;
+    JsonObject d = l.add<JsonObject>();
+    d["ssid"] = "Club";
+    d["password"] = "clubpass";
+    from_json(c, in.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("phonepass", c.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("Home", c.wifi_more_ssid[0]);
+    TEST_ASSERT_EQUAL_STRING("homepass1", c.wifi_more_password[0]);
+    TEST_ASSERT_EQUAL_STRING("Club", c.wifi_more_ssid[1]);
+    TEST_ASSERT_EQUAL_STRING("clubpass", c.wifi_more_password[1]);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_ssid[2]);
+    // Removing one: the list is what remains.
+    JsonDocument in2;
+    JsonObject only = in2["wifi_list"].to<JsonArray>().add<JsonObject>();
+    only["ssid"] = "Club";
+    only["password"] = "";
+    only["from"] = 2;
+    from_json(c, in2.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Club", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("clubpass", c.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_ssid[0]);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[0]);
+    // An older client sends network 1 only: the others stay.
+    strcpy(c.wifi_more_ssid[0], "Phone");
+    strcpy(c.wifi_more_password[0], "phonepass");
+    JsonDocument old;
+    old["ssid"] = "Home2";
+    old["password"] = "newpass12";
+    from_json(c, old.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Home2", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_more_ssid[0]);
+    // A backup or profile from another device (its "from" slots mean nothing here): passwords by SSID, an
+    // unknown network stays open-or-empty (review 2026-12-03: Phone got Home's password).
+    Config other = base();
+    strcpy(other.wifi_ssid, "Home");
+    strcpy(other.wifi_password, "homepass1");
+    JsonDocument rb;
+    JsonArray rl = rb["wifi_list"].to<JsonArray>();
+    JsonObject r1 = rl.add<JsonObject>();
+    r1["ssid"] = "Phone";
+    r1["password"] = "";
+    r1["from"] = 0;
+    JsonObject r2 = rl.add<JsonObject>();
+    r2["ssid"] = "Home";
+    r2["password"] = "";
+    r2["from"] = 1;
+    from_json(other, rb.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Phone", other.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("", other.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("Home", other.wifi_more_ssid[0]);
+    TEST_ASSERT_EQUAL_STRING("homepass1", other.wifi_more_password[0]);
+    // The web console also sends network 1 as ssid/password (for older firmware); with wifi_list they are
+    // ignored, or a reorder would pair the new first name with the old first password.
+    Config both = base();
+    strcpy(both.wifi_ssid, "Home");
+    strcpy(both.wifi_password, "homepass1");
+    strcpy(both.wifi_more_ssid[0], "Phone");
+    strcpy(both.wifi_more_password[0], "phonepass");
+    JsonDocument bd;
+    bd["ssid"] = "Phone";
+    bd["password"] = "";
+    JsonArray bl = bd["wifi_list"].to<JsonArray>();
+    JsonObject b1 = bl.add<JsonObject>();
+    b1["ssid"] = "Phone";
+    b1["password"] = "";
+    JsonObject b2 = bl.add<JsonObject>();
+    b2["ssid"] = "Home";
+    b2["password"] = "";
+    from_json(both, bd.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("Phone", both.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("phonepass", both.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("homepass1", both.wifi_more_password[0]);
+    // The same name twice (two routers): each keeps its own password while it stays in place.
+    Config dup = base();
+    strcpy(dup.wifi_ssid, "Home");
+    strcpy(dup.wifi_password, "oldrouter1");
+    strcpy(dup.wifi_more_ssid[0], "Home");
+    strcpy(dup.wifi_more_password[0], "newrouter1");
+    JsonDocument dd;
+    JsonArray dl = dd["wifi_list"].to<JsonArray>();
+    JsonObject d1 = dl.add<JsonObject>();
+    d1["ssid"] = "Home";
+    d1["password"] = "";
+    JsonObject d2 = dl.add<JsonObject>();
+    d2["ssid"] = "Home";
+    d2["password"] = "";
+    from_json(dup, dd.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("oldrouter1", dup.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("newrouter1", dup.wifi_more_password[0]);
+    // A backup never holds the passwords.
+    clear_secrets(c);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[0]);
+    TEST_ASSERT_EQUAL_STRING("Phone", c.wifi_more_ssid[0]);
+}
+
+// Gaps close (network 1 cleared on the CYD or over USB while others are saved): the CYD would otherwise open its
+// setup hotspot with networks saved (review 2026-12-03).
+void test_wifi_list_has_no_gaps() {
+    Config prev = base(), c = base();
+    c.wifi_ssid[0] = '\0';
+    c.wifi_password[0] = '\0';
+    strcpy(c.wifi_more_ssid[1], "Club");
+    strcpy(c.wifi_more_password[1], "clubpass");
+    memset(c.wifi_more_ssid[3], 'x', sizeof(c.wifi_more_ssid[3]));  // unterminated
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("Club", c.wifi_ssid);
+    TEST_ASSERT_EQUAL_STRING("clubpass", c.wifi_password);
+    TEST_ASSERT_EQUAL_size_t(sizeof(c.wifi_more_ssid[3]) - 1, strlen(c.wifi_more_ssid[0]));  // moved up, cut
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_ssid[1]);
+    TEST_ASSERT_EQUAL_STRING("", c.wifi_more_password[1]);
+}
+
+void test_wifi_changed_covers_every_network() {
+    Config a = base(), b = base();
+    TEST_ASSERT_FALSE(wifi_changed(a, b));
+    strcpy(b.wifi_more_ssid[3], "Club");
+    TEST_ASSERT_TRUE(wifi_changed(a, b));
+    b = base();
+    strcpy(b.wifi_more_password[0], "x");
+    TEST_ASSERT_TRUE(wifi_changed(a, b));
+}
+
+// PSKReporter (v0.3.5): the window is 15, 30 or 60 minutes.
+void test_psk_settings() {
+    Config prev = base(), c = base();
+    prev.psk_window = 30;
+    c.psk_window = 45;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_UINT8(30, c.psk_window);
+    c.psk_window = 15;
+    c.psk_enabled = false;
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_UINT8(15, c.psk_window);
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Mask);
+    TEST_ASSERT_FALSE(doc["psk_en"].as<bool>());
+    TEST_ASSERT_EQUAL_INT(15, doc["psk_win"].as<int>());
 }
 
 void test_board_setting_not_in_json() {
@@ -648,8 +934,17 @@ int main(int, char**) {
     RUN_TEST(test_display_units_key_changes_with_each_setting);
     RUN_TEST(test_wifi_changed);
     RUN_TEST(test_aprs_login_key);
+    RUN_TEST(test_weather_key);
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
+    RUN_TEST(test_altitude_validation);
+    RUN_TEST(test_altitude_json);
+    RUN_TEST(test_weather_source_and_tz_defaults_on_update);
+    RUN_TEST(test_weather_source_validation_and_json);
+    RUN_TEST(test_wifi_list_json);
+    RUN_TEST(test_wifi_list_has_no_gaps);
+    RUN_TEST(test_wifi_changed_covers_every_network);
+    RUN_TEST(test_psk_settings);
     RUN_TEST(test_board_setting_not_in_json);
     RUN_TEST(test_touch_cal_not_in_json);
     RUN_TEST(test_dead_dx_fallback_replaced);

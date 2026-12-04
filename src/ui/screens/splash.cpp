@@ -109,7 +109,7 @@ namespace ui {
         lv_obj_align(lbl_meta, LV_ALIGN_TOP_MID, 0, 58);
 
         // 6. What this CYD has (hw/inventory.h; owner 2026-12-03): real checks in two columns, missing parts
-        // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT], [FILES, HEAP], then STATION/WIFI/WEATHER.
+        // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT, PANEL], [FILES, HEAP], then STATION/WIFI/WEATHER.
         lv_obj_t* diag_box = lv_obj_create(page);
         lv_obj_set_size(diag_box, 300, 125);  // 47 characters of JetBrains 10 inside
         lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, 26);
@@ -127,7 +127,7 @@ namespace ui {
             uint8_t row;
             uint8_t key_x, value_x;
         } place[hw::inventory::CELLS] = {
-            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 96, 126}, {4, 174, 222}};  // "not set" values end 6 px before the next key
+            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {2, 144, 186}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 96, 126}, {4, 174, 222}};  // "not set" values end 6 px before the next key
         for (size_t i = 0; i < n_cells; i++) {
             const int y = place[i].row * 21;
             lv_obj_t* k = lv_label_create(diag_box);

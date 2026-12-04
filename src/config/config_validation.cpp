@@ -247,6 +247,33 @@ namespace config {
         if (c.aprs_ssid < 0 || c.aprs_ssid > 15) c.aprs_ssid = prev.aprs_ssid;
         if (!(c.lat >= -90.0f && c.lat <= 90.0f)) c.lat = prev.lat;  // also rejects NaN
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
+        // WiFi networks: terminated, and no gaps (network 1 is the one the CYD's Settings and USB setup show).
+        // In place: this runs on the web server's small task stack too.
+        {
+            auto ssid = [&c](size_t i) { return i ? c.wifi_more_ssid[i - 1] : c.wifi_ssid; };
+            auto pass = [&c](size_t i) { return i ? c.wifi_more_password[i - 1] : c.wifi_password; };
+            size_t w = 0;
+            for (size_t i = 0; i <= WIFI_MORE; i++) {
+                ssid(i)[sizeof(c.wifi_ssid) - 1] = '\0';
+                pass(i)[sizeof(c.wifi_password) - 1] = '\0';
+                if (!ssid(i)[0]) continue;
+                if (i != w) {  // w < i: move it up and empty its old slot
+                    memcpy(ssid(w), ssid(i), sizeof(c.wifi_ssid));
+                    memcpy(pass(w), pass(i), sizeof(c.wifi_password));
+                    ssid(i)[0] = '\0';
+                    pass(i)[0] = '\0';
+                }
+                w++;
+            }
+            for (size_t i = w; i <= WIFI_MORE; i++) pass(i)[0] = '\0';  // no password without a network
+        }
+        if (c.altitude_m < ALTITUDE_MIN_M || c.altitude_m > ALTITUDE_MAX_M) {  // the whole setting stays as it was
+            c.altitude_m = prev.altitude_m;
+            c.altitude_set = prev.altitude_set;
+        }
+        if (c.psk_window != 15 && c.psk_window != 30 && c.psk_window != 60)
+            c.psk_window = (prev.psk_window == 15 || prev.psk_window == 30 || prev.psk_window == 60) ? prev.psk_window : PSK_WINDOW_DEFAULT;
+        if (c.wx_source >= WX_SOURCES) c.wx_source = prev.wx_source < WX_SOURCES ? prev.wx_source : (uint8_t)WX_OPEN_METEO;
         c.band_groups &= BAND_GROUPS_ALL;
         if (!c.band_groups) c.band_groups = prev.band_groups ? prev.band_groups : BAND_GROUPS_ALL;  // at least one
         c.cycle_screens &= cycle_list::ALL_BITS;
@@ -268,6 +295,12 @@ namespace config {
         if (c.dx_port_secondary == 0) c.dx_port_secondary = prev.dx_port_secondary;
         if (!is_valid_solar_url(c.solar_url)) memcpy(c.solar_url, prev.solar_url, sizeof(c.solar_url));
         if (!valid_admin_password(c.admin_password)) memcpy(c.admin_password, prev.admin_password, sizeof(c.admin_password));
+    }
+
+    void apply_update_defaults(Config& c, bool has_settings, bool has_wx_src, bool has_tz_auto) {
+        if (!has_settings) return;
+        if (!has_wx_src) c.wx_source = c.openweather_api_key[0] ? WX_OPENWEATHER : WX_OPEN_METEO;
+        if (!has_tz_auto) c.tz_auto = false;
     }
 
 }  // namespace config

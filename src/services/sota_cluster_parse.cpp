@@ -1,5 +1,6 @@
 #include "sota_cluster_parse.h"
 #include "../core/utf8_trim.h"
+#include "../core/spot_time.h"
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -109,13 +110,10 @@ namespace sota_cluster {
     }
 
     bool spot_recent(const char* hhmm, int now_min, int max_age_min) {
-        if (!hhmm || strlen(hhmm) < 5 || !isdigit((unsigned char)hhmm[0]) || !isdigit((unsigned char)hhmm[1]) ||
-            hhmm[2] != ':' || !isdigit((unsigned char)hhmm[3]) || !isdigit((unsigned char)hhmm[4]))
-            return false;
+        const int t = spot_time::parse_hhmm(hhmm);
+        if (t < 0 || hhmm[2] != ':') return false;  // the parser's "HH:MM"
         if (now_min < 0) return true;
-        const int t = ((hhmm[0] - '0') * 10 + (hhmm[1] - '0')) * 60 + (hhmm[3] - '0') * 10 + (hhmm[4] - '0');
-        const int age = ((now_min - t) % 1440 + 1440) % 1440;  // minutes since the spot, 0..1439
-        return age <= max_age_min || age >= 1440 - 15;  // up to 15 min "ahead": clock skew, counts as now
+        return spot_time::age_min(t, now_min) <= max_age_min;
     }
 
 }  // namespace sota_cluster

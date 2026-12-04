@@ -18,6 +18,10 @@
             <span>Editing profile <strong id="profile-edit-name"></strong>: saving writes to the profile, not the device.</span>
             <button class="btn btn-secondary" onclick="stopEditingProfile()">Stop Editing</button>
         </div>
+        <div id="web-files-banner" class="edit-banner warn-banner hidden">
+            <span id="web-files-text"></span>
+            <button class="btn btn-secondary" onclick="openSystemTab()">How</button>
+        </div>
         <nav class="tabs">
             <button class="tab-btn active" data-tab="basic">Basic Settings</button>
             <button class="tab-btn" data-tab="advanced">Advanced</button>
@@ -54,8 +58,15 @@
                     <p class="hint">Unticked: the centre of the grid square is used. Typing a latitude or longitude ticks this. <span id="latlon-grid-warn" style="color: var(--warn, #e0a030);"></span></p>
                 </div>
                 <div class="form-group">
+                    <label>Station Altitude (m)</label>
+                    <input type="number" id="cfg-alt" step="1" min="-500" max="9000" placeholder="not set">
+                    <p class="hint">For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitude. Empty: the ground height from Open-Meteo<span id="alt-auto"></span>, else estimated from the pressure.</p>
+                </div>
+                <div class="form-group">
                     <label>UTC Offset (Hours)</label>
+                    <label style="margin:0;"><input type="checkbox" id="cfg-tz-auto" onchange="onTzAutoToggle()"> Automatic from my location<span id="tz-auto-name"></span></label>
                     <input type="number" id="cfg-offset" step="0.5" min="-12" max="14">
+                    <p class="hint">Automatic: the time zone of the station's position from the weather service, summer time included. The offset below is used until it arrives.</p>
                 </div>
                 <div class="form-group">
                     <label>Local Clock</label>
@@ -87,17 +98,11 @@
                         </div>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>Local Network SSID</label>
-                    <input type="text" id="cfg-ssid" maxlength="32">
-                </div>
-                <div class="form-group">
-                    <label>Network Encryption WPA Passphrase</label>
-                    <div class="password-wrapper">
-                        <input type="password" id="cfg-password" placeholder="••••••••••••" maxlength="63">
-                        <button class="eye-toggle" type="button" onclick="togglePass('cfg-password')">👁️</button>
-                    </div>
-                    <button type="button" class="btn btn-secondary secret-clear" onclick="clearSecret('cfg-password')">Clear saved value</button>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label>WiFi Networks (2.4 GHz)</label>
+                    <div id="wifi-list"></div>
+                    <button type="button" class="btn btn-secondary" id="wifi-add" onclick="addWifiRow()">+ Add network</button>
+                    <p class="hint">Up to 5 (home, phone hotspot, club...). The CYD joins the first one in this order that is in range. A changed list restarts the CYD.</p>
                 </div>
                 <div class="form-group">
                     <label>TFT Display Backlight PWM</label>
@@ -147,6 +152,12 @@
         <section id="tab-advanced" class="tab-content">
             <div class="form-grid">
                 <div class="form-group" style="grid-column: span 2;">
+                    <label>Weather Source</label>
+                    <label style="margin:0;"><input type="radio" name="wx-src" id="cfg-wx-om" value="0" onchange="onWxSourceChange()"> Open-Meteo, no key needed</label>
+                    <label style="margin:0;"><input type="radio" name="wx-src" id="cfg-wx-ow" value="1" onchange="onWxSourceChange()"> OpenWeather (your API key below)</label>
+                    <p class="hint"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0), free for non-commercial use.</p>
+                </div>
+                <div class="form-group" style="grid-column: span 2;" id="apikey-group">
                     <label>OpenWeatherMap API Token</label>
                     <div class="password-wrapper">
                         <input type="password" id="cfg-apikey" placeholder="Paste API Key here..." maxlength="39">
@@ -177,6 +188,24 @@
                     </div>
                     <button type="button" class="btn btn-secondary secret-clear" onclick="clearSecret('cfg-hamalert-pass')">Clear saved value</button>
                 </div>
+
+                <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">PSKReporter (who hears me)</label>
+                <div class="form-group">
+                    <label>PSK Screen</label>
+                    <select id="cfg-psk-en">
+                        <option value="1">On (asks PSKReporter while the screen shows)</option>
+                        <option value="0">Off</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Reports of the Last</label>
+                    <select id="cfg-psk-win">
+                        <option value="15">15 minutes</option>
+                        <option value="30">30 minutes</option>
+                        <option value="60">60 minutes</option>
+                    </select>
+                </div>
+                <p class="hint" style="grid-column: span 2;">Only your callsign is sent, at most once every 5 minutes (PSKReporter's request). Data: <a href="https://pskreporter.info/" target="_blank" rel="noopener">pskreporter.info</a> (Philip Gladstone, N1DQ).</p>
 
                 <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">APRS-IS Global Network Parameters</label>
                 
@@ -354,6 +383,7 @@
                 <div class="sys-card"><label>Serialization Parser</label><div id="sys-lib-json" class="val">--</div></div>
                 <div class="sys-card"><label>ESP32 Arduino Core</label><div id="sys-lib-core" class="val">--</div></div>
                 <div class="sys-card"><label>Native Espressif IDF</label><div id="sys-lib-idf" class="val">--</div></div>
+                <div class="sys-card"><label>Web Console Files</label><div id="sys-web-files" class="val">--</div></div>
             </div>
 
             <div class="sys-section-title" style="margin-top: 25px;">Board</div>

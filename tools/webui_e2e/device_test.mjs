@@ -137,6 +137,73 @@ try {
     check(await js(`getElementValue("cfg-metric", true) && document.getElementById("units-custom").classList.contains("hidden")`),
           "units: after reload the Metric box is ticked");
 
+    // ---- 1c. Station altitude (v0.3.5): empty = not entered; out of range keeps the last value ----------
+    await js(`setElementValue("cfg-alt", "-430"); saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "altitude: -430 m saved");
+    await sleep(1500);
+    let alt = await apiJson("/api/config");
+    check(alt.alt_set === true && alt.alt_m === -430, "altitude: device holds -430 m, entered");
+    await open();
+    check(await js(`getElementValue("cfg-alt")`) === "-430", "altitude: shown after reload");
+    await js(`setElementValue("cfg-alt", "12000"); saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "altitude: 12000 m sent");
+    await sleep(1500);
+    alt = await apiJson("/api/config");
+    check(alt.alt_m === -430, "altitude: out of range refused by the device (keeps -430)");
+    await open();
+    await js(`setElementValue("cfg-alt", ""); saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "altitude: cleared");
+    await sleep(1500);
+    alt = await apiJson("/api/config");
+    check(alt.alt_set === false, "altitude: empty field = not entered");
+    await open();
+    check(await js(`getElementValue("cfg-alt")`) === "", "altitude: empty after reload");
+
+    // ---- 1d. Weather source and automatic time zone (v0.3.5) --------------------------------------------
+    const wxWas = (await apiJson("/api/config")).wx_src;
+    await js(`setElementValue("cfg-wx-ow", true, true); setElementValue("cfg-tz-auto", false, true); onTzAutoToggle();
+              saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "weather: OpenWeather and a manual offset saved");
+    await sleep(1500);
+    let wx = await apiJson("/api/config");
+    check(wx.wx_src === 1 && wx.tz_auto === false, "weather: device holds OpenWeather, manual offset");
+    await open();
+    await js(`setElementValue("cfg-wx-om", true, true); setElementValue("cfg-tz-auto", true, true); onTzAutoToggle();
+              saveActiveConfig()`);
+    check(!!await dialog(/saved successfully/), "weather: Open-Meteo and the automatic time zone saved");
+    await sleep(1500);
+    wx = await apiJson("/api/config");
+    check(wx.wx_src === 0 && wx.tz_auto === true, "weather: device holds Open-Meteo, automatic time zone");
+    await open();
+    check(await js(`getElementValue("cfg-wx-om", true) && document.getElementById("cfg-offset").disabled`),
+          "weather: after reload Open-Meteo is chosen and the manual offset is greyed out");
+    if (wxWas !== 0) {  // put the device's own choice back before the profile steps
+        await js(`setElementValue("cfg-wx-ow", true, true); saveActiveConfig()`);
+        await dialog(/saved successfully/);
+        await sleep(1500);
+        await open();
+    }
+
+    // ---- 1f. WiFi networks (v0.3.5): the list editor holds the device's networks, passwords never sent back --
+    const wl = (await apiJson("/api/config")).wifi_list || [];
+    check(JSON.stringify(await js(`wifiListValue().map(r => r.ssid)`)) === JSON.stringify(wl.map(n => n.ssid))
+          && wl.every(n => n.password === "" && n.password_set === true),
+          "wifi: the list editor shows the device's networks; passwords stay on the device");
+    const upBefore = (await apiJson("/api/status")).uptime;
+    await js(`saveActiveConfig()`);
+    await dialog(/saved successfully/);
+    await sleep(4000);
+    check((await apiJson("/api/status")).uptime >= upBefore, "wifi: saving an unchanged list doesn't restart the CYD");
+
+    // ---- 1e. Web console files against the firmware (v0.3.5) ------------------------------------------
+    const st = await apiJson("/api/status");
+    check(st.web_files === st.fw_version && await js(`document.getElementById("web-files-banner").classList.contains("hidden")`),
+          "web files: stamped with the firmware version, no banner");
+    check(/^Web console files are from v0\.3\.2, the firmware is v0\.3\.5\. Update littlefs\.bin/.test(await js(`webFilesText("v0.3.2", "v0.3.5")`))
+          && /from before v0\.3\.5/.test(await js(`webFilesText("", "v0.3.5")`))
+          && /Update the firmware/.test(await js(`webFilesText("v0.3.6", "v0.3.5")`)),
+          "web files: banner texts for older, unstamped and newer files");
+
     // ---- 2. Profiles ----------------------------------------------------------------------
     await open();
     await js(`document.getElementById("new-profile-name").value = ${JSON.stringify(TEST_PROFILE)}; saveProfile()`);

@@ -3,6 +3,7 @@
 #include "theme.h"
 #include "../config/config.h"
 #include "../core/units.h"
+#include "../core/local_time.h"
 #include <cstdio>
 #include <time.h>
 
@@ -109,7 +110,7 @@ namespace ui {
     void band_local_hhmm(char* out, size_t len, uint32_t utc) {
         const config::Config& c = config::get();
         struct tm tm_l{};
-        const bool ok = units::utc_to_local(utc, c.tz_offset_hh, &tm_l);
+        const bool ok = units::utc_to_local(utc, local_time::offset_min(), &tm_l);
         units::fmt_clock(out, len, c.clock_12h, ok ? tm_l.tm_hour : -1, tm_l.tm_min, 0, false);
     }
 

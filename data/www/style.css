@@ -258,12 +258,16 @@ footer a:hover { text-decoration: underline; }
 
 .hidden { display: none !important; }
 .hint { font-size: 12px; opacity: 0.8; margin: 0 0 12px; }
+.hint a { color: var(--accent); }  /* data credits (Open-Meteo's licence asks for a visible one) */
 .edit-banner {
     display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
     padding: 10px 14px; margin-bottom: 12px;
     border: 1px solid var(--accent); background: rgba(0,0,0,0.3);
 }
 .edit-banner .btn { margin-left: auto; }
+.wifi-row { display: grid; grid-template-columns: 1fr 1fr auto auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.wifi-row .btn { padding: 6px 10px; }
+.warn-banner { border-color: var(--warn, #e0a030); color: var(--warn, #e0a030); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .logo-previews { display: flex; gap: 8px; margin: 8px 0; }

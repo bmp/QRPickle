@@ -2,6 +2,43 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.5 (2026-12-04)
+
+Weather without a key (Open-Meteo), automatic time zone, PSK "who hears me", several WiFi networks, DX spots at once
+
+Update with Cloud OTA or the web console; your settings stay. The web console's new settings (weather source,
+time zone, WiFi networks, PSK) also need the web console files (littlefs.bin, System Info tab): the Cloud
+Updates screen now says when those files are older than the firmware.
+
+New
+- Weather from Open-Meteo, no API key needed (the default for new installs; a CYD that already uses an
+  OpenWeather key keeps it). The forecast starts at the current hour.
+- Time zone from your location, summer time included (web console: Automatic from my location; on for new
+  installs). Offsets like +5:45 work.
+- Station altitude (web console, Station): your sensor's sea-level pressure on Weather NEARBY and the altitude
+  on LOCAL; when empty, the ground height from Open-Meteo.
+- PSK screen (menu): who heard your signal on PSKReporter in the last 15, 30 or 60 minutes, with band, mode,
+  signal report, distance and age. Only your callsign is sent, at most every 5 minutes.
+- Up to 5 WiFi networks (home, phone hotspot, club): the CYD joins the first one in range, in your order, and
+  moves on when one refuses the password.
+- The DX list fills with the cluster's latest spots (up to 2 hours old) as soon as it connects.
+- The web console warns when its files don't match the firmware.
+- Board list: the ESP32-2432S028R with only a USB-C port, e.g. Elegoo's (issues #31, #34; it reads like the
+  original, so choose it on the Check your board page).
+- The start screen shows the screen controller QRPickle drives (PANEL), with "?" when the screen doesn't
+  answer, so a wrong board choice is easier to spot.
+
+Fixed
+- Weather for a station set up with a grid square only used the factory position (Bengaluru).
+- A thunderstorm forecast 2 hours ahead could raise the alert as "now".
+- The start screen said "SCREEN no answer" for ILI9341 screens, which answer only one of the three ID reads.
+- Capacitive touch (GT911 boards): the touch test on the Check your board page works now, and touch follows the
+  chip's own range and the orientation saved for the picture (issue #30; not yet tried on such a board: please
+  report how it behaves).
+
+Changed
+- About 42 KB smaller firmware (C++ exceptions off), leaving room for the new features.
+
 ## v0.3.4 (2026-12-04)
 
 Check your board from the website: backlight, picture, colours, touch and LED, with a fix for mirrored or miscoloured screens

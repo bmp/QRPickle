@@ -27,15 +27,16 @@ the log warns, after 180 s the board restarts and `/api/status` names the task (
 <!-- BEGIN generated: sources (scripts/gen_data_flow.py) -->
 | Job | Connection | Refresh | Retry | Task | Kept in | Screens |
 |---|---|---|---|---|---|---|
-| weather | OpenWeather, HTTPS | every 2 h; every 3 min within 45 min of sunrise or sunset | 5 min after a failure; 30 s if the network is busy | main loop | RAM (current, forecast) | Weather, Dashboard |
+| weather | Open-Meteo (default) or OpenWeather, HTTPS | every 2 h; every 3 min within 45 min of sunrise or sunset | 5 min after a failure; 30 s if the network is busy | main loop | RAM (current, forecast) | Weather, Dashboard |
 | solar | hamqsl.com or own URL, HTTPS | 15 min after each 3-hourly update, at most hourly; not in the first minute after boot | 15 min; next tick if the network is busy | `solar_fetch`, 6 KB | RAM, copy kept over restarts | Band conditions, Dashboard |
 | feed | GitHub (raw), HTTPS | 4 min after boot, then every 6 h | 15 min; next tick if the network is busy | `space_fetch`, 6 KB | flash file /space.json | Satellites |
 | pota | api.pota.app, HTTPS | on an xOTA visit: opened by hand if older than 30 s, by cycling if older than 5 min | next visit; waits while the network is busy | `pota_fetch`, 6 KB | RAM list (30), freed when no screen shows it | xOTA (POTA tab) |
 | sota | SOTA cluster, telnet | live while the SOTA tab is open; a cycling visit reconnects if older than 10 min | 30 s; silence 4 h; TCP keepalive | `sota_cluster`, 4 KB | RAM list (30), freed when no screen shows it | xOTA (SOTA tab) |
-| dx | DX cluster, telnet | live while the Spots page is open or DX is cycled; read on the main loop; asks the cluster for spot locations at login | 30 s while the Spots page is open; silence 15 min; TCP keepalive | `dx_dial`, 4 KB | RAM list (50), freed when no screen shows it | Spots |
+| dx | DX cluster, telnet | live while the Spots page is open or DX is cycled; read on the main loop; asks the cluster for spot locations and its last 30 spots (sh/dx, up to 2 h old) at login | 30 s while the Spots page is open; silence 15 min; TCP keepalive | `dx_dial`, 4 KB | RAM list (50), freed when no screen shows it | Spots |
 | hamalert | hamalert.org, telnet | always connected | 30 s; silence 4 h; TCP keepalive | `hamalert_task`, 4 KB | RAM (10 alerts) | HamAlert |
 | aprs | APRS-IS, TCP | always connected when switched on; range 50 km plus the watch list | 5 s; silence 3 min; TCP keepalive | `aprs_task`, 4.5 KB | RAM (30 stations, 10 messages) | APRS screens |
 | ota_check | GitHub Pages, HTTPS (certificate checked) | 2 min after boot, then every 10 min until one succeeds; a manual check at once | 30 s if the network is busy | `gh_ota_check`, 9 KB | RAM (version, notes) | Cloud OTA |
+| psk | retrieve.pskreporter.info, HTTPS (only the callsign sent) | while the PSK screen is open or cycled, at most every 5 min (PSKReporter asks for no more) | next visit; 30 min after a refusal (HTTP 429) | `psk_fetch`, 6 KB | RAM list (30), freed when no screen shows it | PSK |
 | passes | none (SGP4 from the feed) | every 30 min, and when the feed or the location changes | next tick if the network is busy | `space_passes`, 6 KB | RAM | Satellites, Dashboard |
 | ota_install | GitHub Pages, HTTPS (certificate checked) | on request (Cloud OTA screen or web console) | none (the trial boot rolls back a bad image) | `ota_flash_worker`, 12 KB | the other app slot | Cloud OTA |
 <!-- END generated: sources -->

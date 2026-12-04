@@ -36,6 +36,9 @@
 #include <esp_arduino_version.h>
 #include "../core/logo_file.h"
 #include "../core/cycle_list.h"
+#include "weather_manager.h"
+#include "../core/local_time.h"
+#include "../core/web_files.h"
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
 #include "../core/mem_math.h"
@@ -190,10 +193,18 @@ void web_server_init() {
     }
 
     // Before every route: with too little memory, close the request without building a response
-    // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06).
+    // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06). More room is needed
+    // while a download holds the network: its TLS session grows after the request was let in.
     server.addMiddleware([](AsyncWebServerRequest* request, ArMiddlewareNext next) {
+        // Uploads (firmware, filesystem) have written their data by the time this runs (the library checks after
+        // the body): refusing now would leave a written image without the trial-boot guard or the restart
+        // (review 2026-12-04). Their reply is small.
+        if (request->url() == "/api/system/update") {
+            next();
+            return;
+        }
         if (!mem::web_can_serve(heap_caps_get_free_size(MALLOC_CAP_8BIT),
-                                heap_caps_get_largest_free_block(MALLOC_CAP_8BIT))) {
+                                heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), services::net_lock_busy())) {
             web_refused++;
             request->abort();
             return;
@@ -266,10 +277,14 @@ void web_server_init() {
         }
         doc["ui_page"] = static_cast<int>(ui::ui_active_page());  // ui::LocalPage (tests, screen cycling)
         doc["heap"] = ESP.getFreeHeap();
-        const auto& m = mem_stats::get();  // sampled on the main loop every 5 s
+        const auto& m = mem_stats::get();  // main loop: every 5 s (heap_min_free and low: every pass)
         JsonObject mem = doc["mem"].to<JsonObject>();
         mem["heap_free"] = m.heap_free;  // 8-bit (byte-addressable); "heap" above also counts IRAM
         mem["heap_min_free"] = m.heap_min_free;
+        JsonObject low = mem["low"].to<JsonObject>();  // when the lowest free heap happened (v0.3.5)
+        low["at_s"] = m.low_at_s;
+        low["page"] = m.low_page;
+        low["job"] = (const char*)m.low_job;
         mem["largest_block"] = m.largest_block;
         mem["largest_block_min"] = m.largest_block_min;
         mem["lvgl_total"] = m.lvgl_total;
@@ -314,6 +329,22 @@ void web_server_init() {
         doc["fw_name"] = meta::FW_NAME;
         doc["fw_version"] = meta::FW_VERSION;
         doc["author_call"] = meta::AUTHOR_CALL;
+        if (const char* wf = web_files::version()) doc["web_files"] = wf;  // "" = before v0.3.5 (core/web_files.h)
+        else doc["web_files"] = nullptr;
+        {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
+            JsonObject tz = doc["tz"].to<JsonObject>();
+            tz["known"] = local_time::auto_known();
+            char tz_name[40];
+            local_time::auto_name(tz_name, sizeof(tz_name));
+            tz["name"] = (const char*)tz_name;
+            tz["offset_s"] = local_time::auto_offset_s();
+            tz["in_use_min"] = local_time::offset_min();
+            JsonObject wx = doc["wx"].to<JsonObject>();
+            wx["source"] = services::weather_manager::source_name();
+            float elev;
+            if (services::weather_manager::ground_elevation_m(elev)) wx["elevation_m"] = lroundf(elev);
+            else wx["elevation_m"] = nullptr;
+        }
         char lvgl_ver[16];
         snprintf(lvgl_ver, sizeof(lvgl_ver), "v%d.%d.%d", LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
         doc["ver_lvgl"] = lvgl_ver;
@@ -515,7 +546,7 @@ void web_server_init() {
         }
         int page = request->getParam("page")->value().toInt();
         int theme = request->hasParam("theme") ? request->getParam("theme")->value().toInt() : -1;
-        if (page < 0 || page > ui::PAGE_SATELLITES || theme > config::THEME_ID_MAX) {
+        if (page < 0 || page > ui::PAGE_PSK || theme > config::THEME_ID_MAX) {
             request->send(400);
             return;
         }

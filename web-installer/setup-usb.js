@@ -14,6 +14,7 @@ function buildSettings(f) {
         const v = (f[k] ?? "").toString().trim();
         if (v) out[k] = v;
     }
+    if (out.apikey) out.wx_src = 1;  // a key means OpenWeather (v0.3.5: Open-Meteo, the default, needs none)
     const lat = parseFloat(f.lat), lon = parseFloat(f.lon);
     if (Number.isFinite(lat) && Number.isFinite(lon)) Object.assign(out, { lat, lon, latlon_set: true });
     const offset = parseFloat(f.offset);

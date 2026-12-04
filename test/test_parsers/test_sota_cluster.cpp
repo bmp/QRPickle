@@ -15,6 +15,10 @@
 #include "logo_tests.h"
 #include "dx_tests.h"
 #include "dx_location_tests.h"
+#include "dx_show_tests.h"
+#include "open_meteo_tests.h"
+#include "web_files_tests.h"
+#include "psk_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -192,6 +196,25 @@ int main(int, char**) {
     RUN_TEST(test_dx_row_text_has_fixed_columns);
     RUN_TEST(test_dx_cluster_detected_from_greeting);
     RUN_TEST(test_dx_location_from_the_field_before_the_time);
+    RUN_TEST(test_show_dx_dxspider);
+    RUN_TEST(test_show_dx_ar_cluster);
+    RUN_TEST(test_show_dx_cc_cluster);
+    RUN_TEST(test_show_dx_rejects_other_lines);
+    RUN_TEST(test_show_dx_long_fields_are_cut);
+    RUN_TEST(test_spot_time_age);
+    RUN_TEST(test_show_dx_order);
+    RUN_TEST(test_show_dx_date_and_recent);
+    RUN_TEST(test_open_meteo_current);
+    RUN_TEST(test_open_meteo_forecast_blocks);
+    RUN_TEST(test_open_meteo_forecast_starts_now);
+    RUN_TEST(test_open_meteo_storm_and_rain_reach_the_block);
+    RUN_TEST(test_open_meteo_rejects_an_incomplete_reply);
+    RUN_TEST(test_wmo_codes);
+    RUN_TEST(test_open_meteo_url);
+    RUN_TEST(test_web_files_state_and_text);
+    RUN_TEST(test_psk_report_line);
+    RUN_TEST(test_psk_other_lines_and_missing_fields);
+    RUN_TEST(test_psk_countries);
     RUN_TEST(test_closest_first_keeps_unknown_last);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);
@@ -215,6 +238,7 @@ int main(int, char**) {
     RUN_TEST(test_link_silent_after_limit);
     RUN_TEST(test_wifi_retry_fast_then_slow);
     RUN_TEST(test_wifi_sta_retry_when_station_gave_up);
+    RUN_TEST(test_wifi_pick_saved_network);
     RUN_TEST(test_connect_any_tries_addresses_in_order);
     return UNITY_END();
 }
