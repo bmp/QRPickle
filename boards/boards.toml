@@ -155,6 +155,59 @@ gpio = 34
 cs = 5
 
 [[board]]
+id = "2432S028R-USBC"
+model = "ESP32-2432S028R"
+size = '2.8"'
+feature = "USB-C only"
+recognise = "Yellow board, 2.8\" screen, one USB-C port and no micro-USB; ESP32-2432S028 printed on the back. Its screen doesn't answer the ID read, so choose it by hand (Check your board page, Set up over USB or the web console)."
+status = "reported"
+status_note = "issue #31, v0.3.4: picture, colours, touch and backlight work with the 2432S028R's settings mirrored up-down and red and blue swapped (found with the board check); LED and sensor not reported"
+addons_v04 = false
+sources = ["issue #31 (the reporter's board check settings, read from their flash backup 2026-12-04)"]
+reports = [31]
+chip_outputs = [12, 19, 36, 39]
+[board.screen]
+chip = "ILI9341-compatible (doesn't answer the ID read)"
+init = "ili9341"
+width = 320
+height = 240
+swap_xy = true
+mirror_x = false
+mirror_y = true
+bgr = false
+invert = false
+sclk = 14
+mosi = 13
+miso = 12
+cs = 15
+dc = 2
+id_source = "none: the screen's data out isn't connected (issue #31)"
+[board.backlight]
+pin = 21
+active_high = true
+[board.led]
+r = 4
+g = 16
+b = 17
+active_low = true
+[board.touch]
+type = "xpt2046_own"
+sclk = 25
+mosi = 32
+miso = 39
+cs = 33
+irq = 36
+cal = [300, 3800, 200, 3800]
+[board.i2c]
+sda = 27
+scl = 22
+connector = "CN1"
+[board.ldr]
+gpio = 34
+[board.sd]
+cs = 5
+
+[[board]]
 id = "E32R28T"
 model = "E32R28T"
 size = '2.8"'

@@ -10,6 +10,7 @@ Status: **tested** = run by the developer for a release; **reported** = a user c
 |---|---|---|---|---|---|
 | ESP32-2432S028R (2.8", USB-C + micro-USB) | 2.8" | Yellow board, 2.8" screen, a USB-C and a micro-USB port; ESP32-2432S028 printed on the back. | tested | ILI9341-compatible (answers 81 81 B3), 320 x 240 | resistive (XPT2046) |
 | ESP32-2432S028R (2.8", micro-USB only) | 2.8" | Yellow board, 2.8" screen, one micro-USB port; ESP32-2432S028 printed on the back. The original CYD. | mapped | ILI9341, 320 x 240 | resistive (XPT2046) |
+| ESP32-2432S028R (2.8", USB-C only) | 2.8" | Yellow board, 2.8" screen, one USB-C port and no micro-USB; ESP32-2432S028 printed on the back. Its screen doesn't answer the ID read, so choose it by hand (Check your board page, Set up over USB or the web console). | reported | ILI9341-compatible (doesn't answer the ID read), 320 x 240 | resistive (XPT2046) |
 | E32R28T (2.8", LCDWIKI, ESP32-32E module) | 2.8" | LCDWIKI 2.8" board with an ESP32-32E module (printed on its metal cover), one USB-C port, a speaker and a battery connector; E32R28T on the back. Its screen reads like the 2432S028R's, so it is chosen by hand (Set up over USB or the web console). | mapped | ILI9341V, 320 x 240 | resistive (XPT2046); calibration taken from the 2.8" CYD; mirrored like the screen if off: calibrate |
 | ESP32-2432S028R (2.8", USB-C + micro-USB, ST7789 screen) | 2.8" | Like the USB-C + micro-USB 2.8" board, but with an ST7789 screen (the screen doesn't answer the ID read, so choose it by hand). | mapped | ST7789, 320 x 240 | resistive (XPT2046) |
 | ESP32-2432S024R (2.4") | 2.4" | 2.4" screen with resistive touch (reacts to a fingernail or the back of a pen); ESP32-2432S024 printed on the back (the R at the end may be missing). | mapped | ILI9341, 320 x 240 | resistive (XPT2046); calibration taken from the 2.8" board; may be off |
@@ -43,6 +44,18 @@ Not listed? It may still work: install, then report it.
 - **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S028R.json; https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/cyd.md (colours not inverted on the one-USB board); docs/HARDWARE.md (CN1 = IO22, IO27)
+
+## ESP32-2432S028R (2.8", USB-C only)
+
+- **Id:** `2432S028R-USBC` · **Status:** reported (issue #31, v0.3.4: picture, colours, touch and backlight work with the 2432S028R's settings mirrored up-down and red and blue swapped (found with the board check); LED and sensor not reported)
+- **Screen:** ILI9341-compatible (doesn't answer the ID read), start-up `ili9341`, 320 x 240; SPI SCLK 14, MOSI 13, MISO 12, CS 15, DC 2; screen ID none (none: the screen's data out isn't connected (issue #31))
+- **Backlight:** GPIO21
+- **Touch:** XPT2046 (resistive, own SPI bus), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
+- **Module connector (BME280):** CN1 SDA GPIO27, SCL GPIO22
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **v0.4 add-ons:** not tested on this board
+- **Sources:** issue #31 (the reporter's board check settings, read from their flash backup 2026-12-04)
+- **Reports:** #31
 
 ## E32R28T (2.8", LCDWIKI, ESP32-32E module)
 

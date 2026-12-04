@@ -204,7 +204,7 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
     // the real list: #31's board offers the other 2.8" boards
     const real = JSON.parse(require("node:fs").readFileSync(new URL("../../data/www/boards.json", import.meta.url))).boards;
     assert.deepEqual(couldMatch(real, "E32R28T").map(b => b.id).sort(),
-                     ["2432S028R", "2432S028R-2USB", "2432S028R-ST7789", "JC2432W328C"]);
+                     ["2432S028R", "2432S028R-2USB", "2432S028R-ST7789", "2432S028R-USBC", "JC2432W328C"]);
     const p = checkPins(boards[0]);
     assert.equal(p.backlight, "pin 21, on when high");
     assert.equal(p.touch, "XPT2046: SCLK 25 · MOSI 32 · MISO 39 · CS 33 · IRQ 36");

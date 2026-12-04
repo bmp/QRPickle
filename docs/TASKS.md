@@ -151,6 +151,7 @@ The website and GitHub's report form update when this merges to `main`; the CYD'
 - [ ] **Release:** CHANGELOG section, `FW_VERSION`, `docs/features.toml` and `docs/SETUP.md` for the new features, screenshots of the changed report form and the new or changed screens, screen tour (`docs/RELEASING.md` step 1b); flash stays under 95 % (1,645,152 of 1,835,008 B on 2026-12-02).
 
 ## v0.3.4 (owner 2026-12-03): board check, released on its own
+- [x] (2026-12-04) #31: the reporter's board is a USB-C-only 2432S028 (ILI9341, screen doesn't answer the ID read); the board check fixed it (mirrored up-down, red and blue swapped, read from their flash backup). Board `2432S028R-USBC` added (reported) in v0.3.5. Reply draft: docs/private/notes/issue-31-reply.md.
 - [ ] After the release: the #31 reply (owner 2026-12-04: after v0.3.4; the reporter's board may be a USB-C-only Sunton 2432S028R or the LCDWIKI E32R28T: ask for the number on the back, point to Check board).
 Owner 2026-12-03: the next small release, before anything else (v0.3.3 is out; the plan below moved one number).
 - [x] (2026-12-04: its own website page "Check board"; colours and LED checks added after comparing with LCD Wizard's CYD diagnostic; tested by the owner on the CYD) **Check your board** card on the Set up over USB page (mockup approved 2026-12-03; replaces the Board card):

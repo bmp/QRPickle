@@ -72,6 +72,41 @@
    ]
   },
   {
+   "id": "2432S028R-USBC",
+   "model": "ESP32-2432S028R",
+   "name": "ESP32-2432S028R (2.8\", USB-C only)",
+   "size": "2.8\"",
+   "recognise": "Yellow board, 2.8\" screen, one USB-C port and no micro-USB; ESP32-2432S028 printed on the back. Its screen doesn't answer the ID read, so choose it by hand (Check your board page, Set up over USB or the web console).",
+   "status": "reported",
+   "chip": "ILI9341-compatible (doesn't answer the ID read)",
+   "touch_note": "",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ]
+  },
+  {
    "id": "E32R28T",
    "model": "E32R28T",
    "name": "E32R28T (2.8\", LCDWIKI, ESP32-32E module)",
