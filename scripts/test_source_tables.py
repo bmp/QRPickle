@@ -10,8 +10,11 @@ import unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # Deliberate gaps: the APRS macros have their own NVS keys; the admin password is never in JSON; the
 # board setting describes the hardware, so it stays out of profiles and backups (/api/board, v0.3.2).
+# Arrays stored one element per NVS key (FIELD_STR_AT) count as in the NVS table. WiFi networks 2-5
+# (v0.3.5): one JSON entry, "wifi_list", holds their names and passwords (and network 1's).
 NOT_IN_NVS_TABLE = {"aprs_macros"}
-NOT_IN_JSON = {"admin_password", "board", "touch_cal"}  # touch_cal: per board, NVS only (v0.3.3)
+NOT_IN_JSON = {"admin_password", "board", "touch_cal",  # touch_cal: per board, NVS only (v0.3.3)
+               "wifi_more_password"}  # inside "wifi_list" with wifi_more_ssid
 
 
 def read(path):
@@ -22,9 +25,10 @@ def read(path):
 def config_problems(header, nvs_src, json_src):
     struct = header[header.index("struct Config {"):]
     struct = struct[:struct.index("};")]
-    types = r"(?:char|bool|uint8_t|int8_t|uint16_t|float|int)"
+    types = r"(?:char|bool|uint8_t|int8_t|uint16_t|int16_t|float|int)"
     members = re.findall(r"^\s*" + types + r"\s+(\w+)\s*(?:\[[^\]]*\])*\s*;", struct, re.M)
     nvs = re.findall(r'FIELD\("([^"]+)",\s*\w+,\s*(\w+)\)', nvs_src)
+    nvs += re.findall(r'FIELD_STR_AT\("([^"]+)",\s*(\w+),', nvs_src)  # one array element per key
     js = re.findall(r'(?:FIELD|SECRET)\("([^"]+)",\s*(?:\w+,\s*)?(\w+)\)', json_src)
     problems = [f"{m}: not in the NVS table (config.cpp)" for m in members
                 if m not in {x[1] for x in nvs} and m not in NOT_IN_NVS_TABLE]
