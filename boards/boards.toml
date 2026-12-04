@@ -159,29 +159,29 @@ id = "2432S028R-USBC"
 model = "ESP32-2432S028R"
 size = '2.8"'
 feature = "USB-C only"
-recognise = "Yellow board, 2.8\" screen, one USB-C port and no micro-USB; ESP32-2432S028 printed on the back. Its screen doesn't answer the ID read, so choose it by hand (Check your board page, Set up over USB or the web console)."
+recognise = "Yellow board, 2.8\" screen, one USB-C port and no micro-USB; ESP32-2432S028R printed on the back (sold by Elegoo, among others). Its screen answers like the original 2432S028R's, so it is detected as that one (picture upside down): choose it by hand (Check your board page, Set up over USB or the web console)."
 status = "reported"
-status_note = "issue #31, v0.3.4: picture, colours, touch and backlight work with the 2432S028R's settings mirrored up-down and red and blue swapped (found with the board check); LED: green and blue light, red (GPIO4) doesn't, so red and amber states show green or not at all; sensor not reported"
+status_note = "issues #31 and #34 (board report), v0.3.4: picture, colours, right way up (the 2432S028R's settings mirrored up-down), touch with the board's values and backlight work; LED: green and blue light, red (GPIO4) doesn't, so red and amber states show green or not at all; sensor not tried"
 addons_v04 = false
-sources = ["issue #31 (the reporter's board check settings, read from their flash backup 2026-12-04)"]
-reports = [31]
+sources = ["issue #34 (board report: screen ID 009341 through the index, touch XPT2046 on its own pins, orientation 2, colours 0)", "issue #31 (photo, flash backup)"]
+reports = [31, 34]
 chip_outputs = [12, 19, 36, 39]
 [board.screen]
-chip = "ILI9341-compatible (doesn't answer the ID read)"
+chip = "ILI9341 (answers 009341 like the 2432S028R)"
 init = "ili9341"
 width = 320
 height = 240
 swap_xy = true
 mirror_x = false
 mirror_y = true
-bgr = false
+bgr = true
 invert = false
 sclk = 14
 mosi = 13
 miso = 12
 cs = 15
 dc = 2
-id_source = "none: the screen's data out isn't connected (issue #31)"
+id_source = "none: reads like the 2432S028R (009341 through the 0xD9 index, issue #34), so it is never detected, only chosen"
 [board.backlight]
 pin = 21
 active_high = true
@@ -413,11 +413,13 @@ id = "2432S032R"
 model = "ESP32-2432S032R"
 size = '3.2"'
 recognise = "3.2\" IPS screen with resistive touch (reacts to a fingernail or the back of a pen); ESP32-2432S032 printed on the back (the R at the end may be missing)."
-status = "reported"
-status_note = "issue #30, v0.3.2: picture, colours, touch, backlight and LED work; sensor not tried"
+status = "mapped"
 addons_v04 = false
-sources = ["https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S032R.json"]
-reports = [30]
+sources = [
+  "https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S032R.json",
+  "issue #30 (v0.3.2 report as this board, but the reporter's v0.3.4 start screen shows a GT911 found, so the board may be the 2432S032C: back to mapped until they say R or C, owner 2026-12-04)",
+]
+reports = []
 chip_outputs = [12, 19, 36]
 [board.screen]
 chip = "ST7789 (IPS)"

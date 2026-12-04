@@ -39,6 +39,21 @@ static void test_inventory_cells_all_found() {
     for (size_t k = 0; k < 11; k++) TEST_ASSERT_FALSE_MESSAGE(c[k].missing, c[k].key);
 }
 
+// The screen's answer is any of the three ID reads (issue #34: 000000-000000-009341 showed "no answer").
+static void test_inventory_screen_answer() {
+    TEST_ASSERT_EQUAL_HEX32(0x8181B3, screen_answer(0x8181B3, 0xFFFFFF, 0xFFFFFF));  // the developer's board
+    TEST_ASSERT_EQUAL_HEX32(0x009341, screen_answer(0x000000, 0x000000, 0x009341));  // #34 (ILI9341, indexed)
+    TEST_ASSERT_EQUAL_HEX32(0x007796, screen_answer(0xFFFFFF, 0x007796, 0x000000));  // ST7796 (direct)
+    TEST_ASSERT_EQUAL_HEX32(0, screen_answer(0, 0xFFFFFF, 0));  // no answer at all (#30)
+    Info i = owners_cyd();
+    i.screen_id = screen_answer(0, 0, 0x009341);
+    i.board_detected = true;
+    Cell c[CELLS];
+    cells(i, c);
+    TEST_ASSERT_EQUAL_STRING("009341 (auto)", c[2].value);
+    TEST_ASSERT_EQUAL_STRING("ILI9341", c[5].value);  // answered: no "?"
+}
+
 static void test_inventory_weather_cell() {
     Info i = owners_cyd();
     Cell c[CELLS];
@@ -90,4 +105,5 @@ void run_inventory_tests() {
     RUN_TEST(test_inventory_cells_all_found);
     RUN_TEST(test_inventory_cells_missing_parts);
     RUN_TEST(test_inventory_weather_cell);
+    RUN_TEST(test_inventory_screen_answer);
 }

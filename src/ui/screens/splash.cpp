@@ -109,7 +109,7 @@ namespace ui {
         lv_obj_align(lbl_meta, LV_ALIGN_TOP_MID, 0, 58);
 
         // 6. What this CYD has (hw/inventory.h; owner 2026-12-03): real checks in two columns, missing parts
-        // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT], [FILES, HEAP], then STATION/WIFI/WEATHER.
+        // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT, PANEL], [FILES, HEAP], then STATION/WIFI/WEATHER.
         lv_obj_t* diag_box = lv_obj_create(page);
         lv_obj_set_size(diag_box, 300, 125);  // 47 characters of JetBrains 10 inside
         lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, 26);

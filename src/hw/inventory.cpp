@@ -14,7 +14,7 @@ namespace hw {
             const BoardDef& b = board::active();
             i.board_id = b.id;
             i.board_detected = board::selection().decision == rules::Decision::Detected;
-            i.screen_id = board::ids().rddid & 0xFFFFFF;
+            i.screen_id = screen_answer(board::ids().rddid, board::ids().rdid4_direct, board::ids().rdid4_indexed);
             i.touch = touch_resistive() ? Touch::Xpt2046 : touch_available() ? Touch::Gt911
                                                                              : Touch::None;
             i.touch_calibrated = touch_calibrated();

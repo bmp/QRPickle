@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <initializer_list>
 
 namespace hw {
     namespace inventory {
@@ -16,7 +17,7 @@ namespace hw {
             const char* board_id;
             const char* panel;  // the controller the board list says it drives: "ILI9341", "ST7789", "ST7796"
             bool board_detected;  // chosen from the screen's answer (else by the setting)
-            uint32_t screen_id;  // RDDID, 24 bits; 0 or 0xFFFFFF = no answer
+            uint32_t screen_id;  // the screen's answer (screen_answer()), 24 bits; 0 or 0xFFFFFF = no answer
             Touch touch;
             bool touch_calibrated;
             uint8_t bme280_addr;  // 0 = not found
@@ -26,6 +27,16 @@ namespace hw {
             bool station_set, wifi_set, weather_key_set;
             bool weather_openweather;  // OpenWeather chosen (else Open-Meteo, no key needed)
         };
+
+        // The screen's answer: the first of the three ID reads that answered (0x04 RDDID, 0xD3 direct for ST7796, 0xD3
+        // through the 0xD9 index for ILI9341); 0 when none did. An ILI9341 answers only the last (issue #34).
+        inline uint32_t screen_answer(uint32_t rddid, uint32_t d3_direct, uint32_t d3_indexed) {
+            for (uint32_t v : {rddid, d3_direct, d3_indexed}) {
+                v &= 0xFFFFFF;
+                if (v != 0 && v != 0xFFFFFF) return v;
+            }
+            return 0;
+        }
 
         struct Cell {
             const char* key;
