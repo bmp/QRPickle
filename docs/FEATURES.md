@@ -51,8 +51,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | <img src="pics/screens/dx-cluster.png" alt="DX Cluster" width="250"> | <img src="pics/screens/pota.png" alt="POTA Spots" width="250"> | <img src="pics/screens/sota.png" alt="SOTA Spots" width="250"> |
 | **Band Conditions** | **Solar Indicators** | **Reading the Indicators** |
 | <img src="pics/screens/band-conditions.png" alt="Band Conditions" width="250"> | <img src="pics/screens/band-solar.png" alt="Solar Indicators" width="250"> | <img src="pics/screens/band-guide.png" alt="Reading the Indicators" width="250"> |
-| **VHF Conditions** | | |
-| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | | |
+| **VHF Conditions** | **PSK: Who Hears Me** | |
+| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | <img src="pics/screens/psk.png" alt="PSK: who heard your signal on PSKReporter (made-up stations in screenshots)" width="250"> | |
 | **Satellite Passes** | **A Pass** | **SSTV & School Contacts** |
 | <img src="pics/screens/satellites.png" alt="Satellite Passes" width="250"> | <img src="pics/screens/satellites-pass.png" alt="A Satellite Pass" width="250"> | <img src="pics/screens/satellites-events.png" alt="SSTV Events and School Contacts" width="250"> |
 | **APRS Traffic** | **APRS Radar** | **APRS Messages** |
@@ -69,8 +69,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | <img src="pics/screens/settings.png" alt="On-Device Settings" width="250"> | <img src="pics/screens/keyboard.png" alt="On-Screen Keyboard" width="250"> |   |
 | **Board Check (first start)** | **Board Doesn't Match the Screen** | **Report an Untested Board** |
 | <img src="pics/screens/board-confirm.png" alt="Board check at the first start" width="250"> | <img src="pics/screens/board-check.png" alt="Board choice doesn't match the screen" width="250"> | <img src="pics/screens/board-report-code.png" alt="QR code to report a board" width="250"> |
-| **Touch Calibration** | **Check Before Saving** | **Settings: Touch** |
-| <img src="pics/screens/touch-cal.png" alt="Touch calibration: tap the cross" width="250"> | <img src="pics/screens/touch-cal-check.png" alt="Touch calibration: check the tap, then save" width="250"> | <img src="pics/screens/settings-touch.png" alt="Settings: Touch, Calibrate" width="250"> |
+| **Touch Calibration** | **Check Before Saving** | **Settings: Time Zone and Touch** |
+| <img src="pics/screens/touch-cal.png" alt="Touch calibration: tap the cross" width="250"> | <img src="pics/screens/touch-cal-check.png" alt="Touch calibration: check the tap, then save" width="250"> | <img src="pics/screens/settings-touch.png" alt="Settings: the automatic time zone and Touch, Calibrate" width="250"> |
 | **Factory Reset (hold BOOT)** | **Board Check: Picture** | **Board Check: Colours** |
 | <img src="pics/screens/factory-reset.png" alt="Factory reset: a countdown while BOOT is held; release to cancel" width="250"> | <img src="pics/screens/board-check-pattern.png" alt="Board check test pattern: TOP, an arrow and 1 to 4 in the corners" width="250"> | <img src="pics/screens/board-check-colours.png" alt="Board check colour squares: red, green, blue, white and black" width="250"> |
 

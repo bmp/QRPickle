@@ -258,6 +258,7 @@ footer a:hover { text-decoration: underline; }
 
 .hidden { display: none !important; }
 .hint { font-size: 12px; opacity: 0.8; margin: 0 0 12px; }
+.hint a { color: var(--accent); }  /* data credits (Open-Meteo's licence asks for a visible one) */
 .edit-banner {
     display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
     padding: 10px 14px; margin-bottom: 12px;
