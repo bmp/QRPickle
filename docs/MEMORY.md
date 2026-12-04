@@ -183,6 +183,40 @@ Headroom to the 95 % limit: 162 KB. Nothing large is removable on this platform 
 candidates for the platform spike are the TLS server code, the duplicate printf and the error texts
 (together ~30-40 KB).
 
+## Planning: what is left for new features (2026-12-04)
+
+Measured on v0.3.5 unless marked *estimate*. Flash is the image's share of the 1,835,008 B app slot (the build
+fails at 95 %; new work stays under 94 %). Heap: free 8-bit heap on the dashboard, and the lowest free / largest
+block during downloads in a 10-minute cycling run (`tools/mem_stress.py`); these swing by several KB between
+runs, so compare runs, not single numbers.
+
+| Item | Flash | Static DRAM | Heap | Source |
+|---|---|---|---|---|
+| v0.3.5 as released | 1,630,096 B (88.8 %) | 63,284 B | dashboard 60.0 KB; POTA low 15.7 / 13.8 KB; PSK 18.7 / 17.4 KB; lowest since start 7.3 KB | measured |
+| mDNS (`qrpickle.local`), not kept | +35.2 KB (90.8 %) | +2.1 KB | dashboard -4.4 KB; largest block -13 KB; POTA and PSK lows -7 to -8 KB; lowest since start 1.3 KB | measured (the owner decides after v0.3.6) |
+| SD card (v0.3.6) | +30-50 KB | small | +5-8 KB while mounted (FAT work area, file buffers) | *estimate*, measured before building |
+| World map (v0.3.6) | +10 KB code | small | small (the map image on the SD card) | *estimate* |
+| GPS NEO-M8N (v0.4): UART, no task, small parser | +10 KB | small | +1-2 KB | *estimate* (memory audit 2026-11-05) |
+| RTC DS3231 (v0.4): I2C, shared with the BME280 | +2 KB | small | < 0.2 KB | *estimate* |
+| Battery INA219 + level on screen (v0.4) | +3-5 KB | small | < 0.3 KB | *estimate* |
+| v0.4 screens: hardware check, time source, offline state | +15-25 KB | small | inside the LVGL pool | *estimate* |
+| **v0.3.6 + v0.4 together** | **+70-100 KB (93-94 %)** | | **-7 to -11 KB** | *estimate* |
+
+So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left; mDNS on top passes 95 %.
+
+**Ways to save memory or make room**
+
+| Option | Gain | Cost | State |
+|---|---|---|---|
+| C++ exceptions off | -42.5 KB flash | none (`new (std::nothrow)` replaced) | done in v0.3.5 |
+| Web console waits while a download holds the network | download lows +7-13 KB (stress build) | the browser retries a second later | done in v0.3.5 |
+| The satellite feed download's low (1.28 KB at boot) | the lowest point of the day | find the cause first | v0.3.6 |
+| Task stacks to measured use + ~1.5 KB | 0.5-1 KB each | needs `mem.stack_free` per task | per release |
+| LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | the heaviest page may run out: measure every page | to try |
+| TLS client only | -9 KB flash | the update check's heap dips got worse | tried, not kept |
+| Flash layout: files partition 448 -> 256 KB (192 KB used) | +96 KB per firmware slot (no heap) | every device reinstalls over USB once; profiles and logos backed up and restored | decide at the start of v0.4 (only at v0.4.0, if the projection passes 92 %) |
+| Leave out always-running extras (mDNS) | the mDNS row above | no `qrpickle.local` (it also fails in sandboxed browsers and often on Android) | owner's decision |
+
 ## Next
 
 A memory and network coordinator is planned for v0.2.5 (`docs/TASKS.md`): fixed stacks for the

@@ -183,7 +183,8 @@ Owner 2026-12-03 (branch `release/v0.3.5`): size and heap work first, then the f
 
 ## v0.3.6 (owner 2026-12-03; was v0.3.5): SD card and world map
 - [ ] **Feed download heap low** (2026-12-04): `mem.low` named it: 1.28 KB free during the satellite feed download (4 min after boot). Find what takes it (GitHub TLS, the file write, the JSON), fix, measure 1 h before and after on the stress build over WiFi (`mem.low`, no USB).
-- [ ] **mDNS measured again** (owner 2026-12-04): flash, static DRAM and download heap lows with and without on today's firmware; the owner decides (the v0.4 hardware needs the memory: estimates in docs/MEMORY.md).
+- [x] **mDNS measured again** (2026-12-04, v0.3.5): +35.2 KB flash, +2.1 KB static DRAM, dashboard -4.4 KB, largest block -13 KB, download lows -7 to -8 KB (table in docs/MEMORY.md, "Planning"); `qrpickle.local` fails in Flatpak browsers and often on Android. Code removed.
+- [ ] **mDNS once more at the end of v0.3.6** (owner 2026-12-04): after every other item, add it back, measure with and without on the finished firmware, show both tables; the owner decides.
 - [ ] **Board suggestion** (owner 2026-12-04): when the screen doesn't answer, suggest the boards whose screens can't be read: a splash line (mockup first), the Check your board page and the board report.
 - [ ] **Contest calendar, on hold** (moved from v0.3.5, owner 2026-12-03; still waiting for WA7BNM 2026-12-04): WA7BNM's terms forbid automated access without written permission (a JSON/XML feed is offered to contest-software authors after a signed agreement). Owner sends the request (draft in docs/private/notes/wa7bnm-request.md); build only after a written yes.
 Before the v0.4 hardware: the owner's CYD already has an SD card. SD support (mount, detect, the board report's SD item) comes with it.
@@ -250,6 +251,7 @@ These lean on the TLS library, memory or flash, so they are built once, on the p
 - [x] **Feature video (owner 2026-11-06; made 2026-11-08, see v0.3.1 "Videos"):** a short video of the features and each screen. Script approved 2026-11-06 (docs/private/video-script.md): about 2:30 for TilVids, captions as an SRT next to a clean video, no filming (made from device and browser captures); the owner adds the narration and overlays, uploads it and sends the embed link; it then replaces the screen tour GIF in the README and on the microsite.
 
 ## Planned for v0.4.0: portable station (owner 2026-11-04; after the v0.3.0 refactor)
+- [ ] **Flash layout decision at the start of v0.4** (owner 2026-12-04: not in v0.3.6): with v0.3.6 built and the first v0.4 feature measured; change the layout only at v0.4.0 and only if the projection passes 92 % (files 448 -> 256 KB gives +96 KB per slot; every device reinstalls over USB once; Cloud OTA message for old devices; profiles backed up). Estimates: docs/MEMORY.md, "Planning".
 Hardware additions, so the CYD runs in the field without mains power and finds its own position.
 - [ ] **Rechargeable battery (Li-ion or LiPo):** the CYD runs directly from it. To settle: cell and capacity, a charger/protection board (the CYD has none), power switch, battery level on the screen (an ADC pin through a divider), runtime measured with the backlight levels and sleep.
 - [ ] **GPS module for auto positioning:** lat/lon and the grid square from the GPS (instead of typing them in Settings), and time from it when there is no NTP. To settle: module (UART), which free CYD pins/connector, power draw and a GPS off switch, privacy (position stays on the device, as today).
