@@ -311,3 +311,9 @@ footer a:hover { text-decoration: underline; }
     color: var(--text-main); font-size: 14px;
 }
 .board-report textarea:focus { border-color: var(--accent); outline: none; }
+
+/* SD card screenshots (v0.3.6): as many columns as fit, scrolling past ~8 rows */
+.sd-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px 16px;
+           grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 220px; overflow-y: auto; }
+.sd-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.sd-list .hint { margin: 0; }

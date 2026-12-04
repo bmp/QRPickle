@@ -1,9 +1,12 @@
 #pragma once
-// The host-testable parts of ui/screenshot.h: the BMP header and the file numbering.
+// The host-testable parts of ui/screenshot.h: the BMP header and the file names.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdio.h>
+#include <strings.h>
+#include <time.h>
 
 namespace ui {
     namespace screenshot {
@@ -46,32 +49,36 @@ namespace ui {
             le32(out + 62, 0x001F);
         }
 
-        // "SCR0012.BMP" -> 12 (case-insensitive); -1 for other names.
-        inline int file_number(const char* name) {
-            if (!name) return -1;
-            const char* base = strrchr(name, '/');
-            base = base ? base + 1 : name;
-            if (strlen(base) != 11 || toupper((unsigned char)base[0]) != 'S' || toupper((unsigned char)base[1]) != 'C' ||
-                toupper((unsigned char)base[2]) != 'R')
-                return -1;
-            int n = 0;
-            for (int i = 3; i < 7; i++) {
-                if (!isdigit((unsigned char)base[i])) return -1;
-                n = n * 10 + (base[i] - '0');
-            }
-            if (base[7] != '.' || toupper((unsigned char)base[8]) != 'B' || toupper((unsigned char)base[9]) != 'M' ||
-                toupper((unsigned char)base[10]) != 'P')
-                return -1;
-            return n;
+        // qrpickle-20261204T200923-v0.3.6.bmp (owner 2026-12-04): local time without a zone, ISO 8601 basic
+        // format (FAT names can't hold ':'); "-2", "-3" ... when several land in the same second (dup >= 2).
+        // Without the clock: qrpickle-noclock-<seconds since start>s-<version>.bmp. False if it doesn't fit.
+        inline bool file_name(char* out, size_t n, const struct tm* local, const char* version, int dup,
+                              unsigned long uptime_s) {
+            char when[40], extra[8] = "";
+            if (local)
+                snprintf(when, sizeof(when), "%04d%02d%02dT%02d%02d%02d", local->tm_year + 1900, local->tm_mon + 1,
+                         local->tm_mday, local->tm_hour, local->tm_min, local->tm_sec);
+            else
+                snprintf(when, sizeof(when), "noclock-%lus", uptime_s);
+            if (dup >= 2) snprintf(extra, sizeof(extra), "-%d", dup);
+            const int len = snprintf(out, n, "qrpickle-%s%s-%s.bmp", when, extra, version);
+            return len > 0 && (size_t)len < n;
         }
 
-        inline int next_number(const char* const* names, size_t n) {
-            int high = 0;
-            for (size_t i = 0; i < n; i++) {
-                const int v = file_number(names[i]);
-                if (v > high) high = v;
+        // A screenshot's name (the last path part): "qrpickle-" + letters, digits, '-', '.', '_' + ".bmp",
+        // either case. The web console sends only such names back.
+        inline bool is_screenshot(const char* path) {
+            if (!path) return false;
+            const char* base = strrchr(path, '/');
+            base = base ? base + 1 : path;
+            const size_t len = strlen(base);
+            if (len <= 13 || strncasecmp(base, "qrpickle-", 9) != 0 || strcasecmp(base + len - 4, ".bmp") != 0)
+                return false;
+            for (size_t i = 9; i < len - 4; i++) {
+                const unsigned char c = (unsigned char)base[i];
+                if (!isalnum(c) && c != '-' && c != '.' && c != '_') return false;
             }
-            return high < 9999 ? high + 1 : -1;  // -1: the card is full of numbers
+            return true;
         }
 
     }  // namespace screenshot

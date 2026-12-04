@@ -31,17 +31,19 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
 
 - **Status bar** (`status_bar.cpp`): menu button, page title, the icons (their order: "Status-bar icons"
   below) and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
-  title ends 4 px before the leftmost icon, in dots when longer. Holding the title for 2 s saves a screenshot
-  to the SD card (`ui/screenshot.cpp`); the result ("Saved SCR0012.BMP", "No SD card", ...) replaces the title
-  for 3 s (`status_bar_flash()`).
+  title ends 4 px before the leftmost icon, in dots when longer. The result of a screenshot ("Screenshot saved",
+  "No SD card", ...) replaces the title for 3 s (`status_bar_flash()`; on a full-screen page a bar of the same
+  style shows it). Screenshots: hold the home button 2 s (below).
 - **Content area**: a page gets `view_container` (320 x 216, below the bar) as its parent. Page
   coordinates start at the top-left of this area.
 - **Home button** (`home_button.cpp`): a global button pinned 8 px from the bottom-right corner on
-  every page except the dashboard. Leave the bottom-right ~40 x 24 px empty; put page buttons left of
-  it (the xOTA and band-conditions refresh buttons sit 40 px or more from the right edge).
+  every page, the dashboard and the full-screen pages included (not touch calibration). A tap goes home;
+  holding it 2 s saves a screenshot to the SD card (`ui/screenshot.cpp`, v0.3.6). Leave the bottom-right
+  ~40 x 24 px empty; put page buttons left of it (the xOTA and band-conditions refresh buttons sit 40 px or
+  more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
-- **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and the home button and get
-  320 x 240; they must offer their own way back.
+- **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and get 320 x 240;
+  the home button stays in its corner (touch calibration hides it); they must offer their own way back.
 
 ## The shell and navigation
 

@@ -5,8 +5,10 @@ User-facing changes per release, newest first. Each section is also the release 
 ## v0.3.6 (unreleased)
 
 New
-- Screenshots to the SD card: hold the page title for 2 seconds, or use the web console's System Info tab
-  (Take screenshot, Download latest, List). They are saved as BMP files in /qrpickle on the card (FAT32).
+- Screenshots to the SD card: hold the home button for 2 seconds on any page (it now shows on the dashboard
+  and the APRS radar too), or use the web console's System Info tab (Take screenshot, Download latest, List).
+  They are saved as /qrpickle/screenshots/qrpickle-20261204T200923-v0.3.6.bmp (local time) on the card
+  (FAT32).
 - World map (menu Map): night and twilight, the sun and your station (GREYLINE), the ISS's track for the
   next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter by band (PSK).
   The land outlines come from Natural Earth and are built in: no card needed.

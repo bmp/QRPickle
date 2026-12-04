@@ -254,7 +254,8 @@ namespace ui {
 
         if (full_screen(page)) {
             if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, true);
-            if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
+            // Full-screen pages keep the home corner (and its screenshot hold); touch calibration has none.
+            if (global_home_btn) lv_obj_set_hidden(global_home_btn, page == PAGE_TOUCH_CAL);
 
             lv_obj_set_size(view_container, SCREEN_W, SCREEN_H);
             lv_obj_align(view_container, LV_ALIGN_TOP_MID, 0, 0);
@@ -262,13 +263,17 @@ namespace ui {
             if (page == PAGE_APRS_RADAR) draw_aprs_radar_page(view_container);
             if (page == PAGE_APRS_MSG) draw_aprs_msg_page(view_container);
             if (page == PAGE_TOUCH_CAL) draw_touch_cal_page(view_container);
+            if (global_home_btn) lv_obj_move_foreground(global_home_btn);
             return;
         }
 
         show_shell();
 
+        if (global_home_btn) {  // every page, the dashboard too: holding it takes a screenshot (v0.3.6)
+            lv_obj_set_hidden(global_home_btn, false);
+            lv_obj_move_foreground(global_home_btn);
+        }
         if (page == PAGE_DASHBOARD) {
-            if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
 
             char buf[32];
             snprintf(buf, sizeof(buf), "%s @ %s", config::get().callsign, config::get().grid);
@@ -277,11 +282,6 @@ namespace ui {
             lv_obj_set_style_bg_color(view_container, theme_color(COLOR_BG_APP), 0);
             draw_dashboard_page(view_container);
         } else {
-            if (global_home_btn) {
-                lv_obj_set_hidden(global_home_btn, false);
-                lv_obj_move_foreground(global_home_btn); 
-            }
-
             if (page == PAGE_WEATHER) {
                 status_bar_set_title("Weather");
                 draw_weather_page(view_container);

@@ -562,9 +562,14 @@ async function sdList() {
     const r = await fetch("/api/sd/list").catch(() => null);
     if (!r || !r.ok) { msg.textContent = r && r.status === 503 ? "The card is busy or memory is short: try again in a minute." : "The card couldn't be read."; return; }
     const d = await r.json();
+    // Newest first; each link shows the time from the name (qrpickle-20261204T200923-v0.3.6.bmp).
+    const label = f => {
+        const m = /^qrpickle-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(-\d+)?-(.+)\.bmp$/i.exec(f);
+        return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}${m[7] || ""} <span class="hint">${esc(m[8])}</span>` : esc(f);
+    };
     ul.innerHTML = d.files.length ? d.files.slice().reverse().map(f => `<li><a href="/api/sd/file?name=${encodeURIComponent(f)}" ` +
-        `download="${esc(f)}">${esc(f)}</a></li>`).join("") : "<li>No screenshots yet</li>";
-    if (d.total > d.files.length) ul.innerHTML += `<li>${d.total - d.files.length} older ones are on the card</li>`;
+        `download="${esc(f)}" title="${esc(f)}">${label(f)}</a></li>`).join("") : "<li>No screenshots yet</li>";
+    if (d.total > d.files.length) ul.innerHTML += `<li class="hint">${d.total - d.files.length} older ones are on the card</li>`;
     ul.classList.remove("hidden");
     msg.textContent = "";
 }

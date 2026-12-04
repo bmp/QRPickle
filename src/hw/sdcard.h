@@ -18,7 +18,7 @@ namespace hw {
             bool present = false;  // a card answered and mounted
             const char* fat = "";  // "FAT12", "FAT16", "FAT32", "exFAT" or "" (unknown)
             uint32_t total_mb = 0, free_mb = 0;
-            uint16_t screenshots = 0;  // SCRnnnn.BMP files in /qrpickle
+            uint16_t screenshots = 0;  // qrpickle-*.bmp files in SHOTS_DIR
         };
 
         enum class Open : uint8_t {
@@ -49,11 +49,12 @@ namespace hw {
         // The details from the last refresh() (any task: a copy).
         Info info();
 
-        constexpr const char* DIR = "/qrpickle";
+        constexpr const char* DIR = "/qrpickle";  // everything QRPickle keeps on the card
+        constexpr const char* SHOTS_DIR = "/qrpickle/screenshots";
 
-        // The SCRnnnn.BMP files in DIR: calls fn(number) for each (directory entries only, no file opened).
-        // Returns false when DIR doesn't exist.
-        bool each_screenshot(fs::FS& card, void (*fn)(int number, void* ctx), void* ctx);
+        // The screenshots in SHOTS_DIR (ui::screenshot::is_screenshot): calls fn(name) for each, the name
+        // without the folder (directory entries only, no file opened). False when the folder doesn't exist.
+        bool each_screenshot(fs::FS& card, void (*fn)(const char* name, void* ctx), void* ctx);
 
     }  // namespace sdcard
 }  // namespace hw

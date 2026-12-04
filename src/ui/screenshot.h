@@ -1,6 +1,6 @@
 #pragma once
 // Screenshots to the SD card (v0.3.6, mockup approved 2026-12-03): the screen is redrawn once and each strip is
-// written to /qrpickle/SCRnnnn.BMP as it goes out to the panel (16-bit RGB565 BMP, top-down), so no frame
+// written to /qrpickle/screenshots/qrpickle-<local time>-<version>.bmp as it goes out to the panel (16-bit RGB565 BMP, top-down), so no frame
 // buffer is needed. Started from a long press on the status-bar title or the web console; runs on the main loop
 // outside LVGL's own refresh (update()).
 #include <stddef.h>

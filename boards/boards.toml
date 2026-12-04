@@ -16,7 +16,8 @@
 #   size        screen size, e.g. '2.8"'
 #   feature     optional: what tells it apart when the model number isn't enough (shown in brackets)
 #   recognise   how a user recognises it (ports, colour, printing)
-#   status, status_note (required for tested/reported), sources (required for mapped), reports
+#   status, status_note (required for tested/reported), sources (required for mapped), reports,
+#   reported_by (with reports: the GitHub user name of the first report, credited in BOARDS.md)
 #   addons_v04  true only where the v0.4 add-ons (battery, GPS, RTC, INA219) were tested
 #   [board.screen]   chip (free text), init (start-up list: ili9341_2 | ili9341 | st7789 | st7796),
 #                    width/height (landscape), swap_xy/mirror_x/mirror_y/bgr/invert (landscape address
@@ -171,6 +172,7 @@ status_note = "issues #31 and #34 (board report), v0.3.4: picture, colours, righ
 addons_v04 = false
 sources = ["issue #34 (board report: screen ID 009341 through the index, touch XPT2046 on its own pins, orientation 2, colours 0)", "issue #31 (photo, flash backup)"]
 reports = [31, 34]
+reported_by = "drexjj"
 chip_outputs = [12, 19, 36, 39]
 [board.screen]
 chip = "ILI9341 (answers 009341 like the 2432S028R)"

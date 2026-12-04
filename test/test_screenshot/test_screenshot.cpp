@@ -1,4 +1,4 @@
-// Screenshots to the SD card (src/ui/screenshot_bmp.h): the BMP header and the file numbering.
+// Screenshots to the SD card (src/ui/screenshot_bmp.h): the BMP header and the file names.
 #include <unity.h>
 #include <string.h>
 #include "../../src/ui/screenshot_bmp.h"
@@ -27,21 +27,40 @@ void test_bmp_header() {
     TEST_ASSERT_EQUAL_HEX32(0x001F, u32(h + 62));
 }
 
-void test_next_number() {
-    const char* none[] = {"notes.txt"};
-    TEST_ASSERT_EQUAL_INT(1, next_number(none, 1));
-    TEST_ASSERT_EQUAL_INT(1, next_number(nullptr, 0));
-    const char* some[] = {"SCR0003.BMP", "/qrpickle/scr0012.bmp", "SCR12.BMP", "SCR0007.BMPX", "IMG0099.BMP"};
-    TEST_ASSERT_EQUAL_INT(13, next_number(some, 5));
-    const char* full[] = {"SCR9999.BMP"};
-    TEST_ASSERT_EQUAL_INT(-1, next_number(full, 1));
-    TEST_ASSERT_EQUAL_INT(12, file_number("SCR0012.BMP"));
-    TEST_ASSERT_EQUAL_INT(-1, file_number("SCR001A.BMP"));
+void test_file_name() {
+    char n[48];
+    struct tm t = {};
+    t.tm_year = 2026 - 1900;
+    t.tm_mon = 11;
+    t.tm_mday = 4;
+    t.tm_hour = 20;
+    t.tm_min = 9;
+    t.tm_sec = 23;
+    TEST_ASSERT_TRUE(file_name(n, sizeof(n), &t, "v0.3.6", 0, 0));
+    TEST_ASSERT_EQUAL_STRING("qrpickle-20261204T200923-v0.3.6.bmp", n);
+    TEST_ASSERT_TRUE(file_name(n, sizeof(n), &t, "v0.3.6", 2, 0));  // a second one in the same second
+    TEST_ASSERT_EQUAL_STRING("qrpickle-20261204T200923-2-v0.3.6.bmp", n);
+    // No clock yet: seconds since start instead of the date.
+    TEST_ASSERT_TRUE(file_name(n, sizeof(n), nullptr, "v0.3.6", 0, 754));
+    TEST_ASSERT_EQUAL_STRING("qrpickle-noclock-754s-v0.3.6.bmp", n);
+    TEST_ASSERT_FALSE(file_name(n, 20, &t, "v0.3.6", 0, 0));  // doesn't fit
+}
+
+void test_is_screenshot() {
+    TEST_ASSERT_TRUE(is_screenshot("qrpickle-20261204T200923-v0.3.6.bmp"));
+    TEST_ASSERT_TRUE(is_screenshot("/qrpickle/screenshots/qrpickle-noclock-754s-v0.3.6.bmp"));
+    TEST_ASSERT_TRUE(is_screenshot("QRPICKLE-20261204T200923-2-V0.3.6.BMP"));  // FAT may report upper case
+    TEST_ASSERT_FALSE(is_screenshot("notes.txt"));
+    TEST_ASSERT_FALSE(is_screenshot("qrpickle-.bmp"));
+    TEST_ASSERT_FALSE(is_screenshot("qrpickle-a b.bmp"));  // web names: letters, digits, '-', '.', '_' only
+    TEST_ASSERT_FALSE(is_screenshot("qrpickle-x/../y.bmp"));
+    TEST_ASSERT_FALSE(is_screenshot(nullptr));
 }
 
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_bmp_header);
-    RUN_TEST(test_next_number);
+    RUN_TEST(test_file_name);
+    RUN_TEST(test_is_screenshot);
     return UNITY_END();
 }

@@ -202,25 +202,27 @@ namespace {
         request->send(o == Open::Busy || o == Open::LowMem ? 503 : 404, "application/json", body);
     }
 
-    // /api/sd/list: the newest SD_LIST_MAX screenshot numbers and how many there are.
+    // /api/sd/list: the newest SD_LIST_MAX screenshot names (they sort by time) and how many there are.
     constexpr int SD_LIST_MAX = 50;
+    constexpr size_t SD_NAME_MAX = 48;
     struct SdList {
-        int16_t numbers[SD_LIST_MAX];
+        char names[SD_LIST_MAX][SD_NAME_MAX];
         int n = 0;
         uint16_t total = 0;
     };
 
-    void sd_list_add(int num, void* p) {
+    void sd_list_add(const char* name, void* p) {
         SdList& c = *static_cast<SdList*>(p);
         if (c.total < UINT16_MAX) c.total++;
-        if (c.n < SD_LIST_MAX) {
-            c.numbers[c.n++] = (int16_t)num;
-            return;
+        if (strlen(name) >= SD_NAME_MAX) return;
+        int slot = c.n < SD_LIST_MAX ? c.n++ : -1;
+        if (slot < 0) {  // full: replace the oldest kept name
+            int lo = 0;
+            for (int i = 1; i < SD_LIST_MAX; i++)
+                if (strcasecmp(c.names[i], c.names[lo]) < 0) lo = i;
+            if (strcasecmp(c.names[lo], name) < 0) slot = lo;
         }
-        int lo = 0;  // full: replace the lowest kept number
-        for (int i = 1; i < SD_LIST_MAX; i++)
-            if (c.numbers[i] < c.numbers[lo]) lo = i;
-        if (c.numbers[lo] < num) c.numbers[lo] = (int16_t)num;
+        if (slot >= 0) strlcpy(c.names[slot], name, SD_NAME_MAX);
     }
 
     void sd_list_scan(fs::FS& card, void* p) { hw::sdcard::each_screenshot(card, sd_list_add, p); }
@@ -236,7 +238,7 @@ namespace {
             _code = 200;
             _contentType = "image/bmp";
             _contentLength = file ? file.size() : 0;
-            char disp[48];
+            char disp[96];
             snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", name);
             addHeader("Content-Disposition", disp);
         }
@@ -843,7 +845,7 @@ void web_server_init() {
         request->send(202, "application/json", "{\"status\":\"queued\"}");
     });
 
-    // The screenshots on the card (v0.3.6): the newest SD_LIST_MAX numbers, oldest first, and how many there are.
+    // The screenshots on the card (v0.3.6): the newest SD_LIST_MAX names, oldest first, and how many there are.
     server.on("/api/sd/list", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         SdList* ctx = new (std::nothrow) SdList;  // off async_tcp's stack (FatFs and the VFS use it meanwhile)
@@ -854,14 +856,11 @@ void web_server_init() {
             delete ctx;
             return sd_web_refuse(request, o);
         }
-        std::sort(ctx->numbers, ctx->numbers + ctx->n);
+        qsort(ctx->names, ctx->n, SD_NAME_MAX,
+              [](const void* a, const void* b) { return strcasecmp((const char*)a, (const char*)b); });
         JsonDocument doc;
         JsonArray files = doc["files"].to<JsonArray>();
-        for (int i = 0; i < ctx->n; i++) {
-            char name[16];
-            snprintf(name, sizeof(name), "SCR%04d.BMP", ctx->numbers[i]);
-            files.add(name);
-        }
+        for (int i = 0; i < ctx->n; i++) files.add((const char*)ctx->names[i]);
         doc["total"] = ctx->total;
         delete ctx;
         String out;
@@ -869,17 +868,18 @@ void web_server_init() {
         request->send(200, "application/json", out);
     });
 
-    // One screenshot (?name=SCRnnnn.BMP), streamed from the card; the card stays mounted (and the touch off)
+    // One screenshot (?name=qrpickle-....bmp), streamed from the card; the card stays mounted (and the touch off)
     // until the reply is sent or the connection drops (SdFileResponse).
     server.on("/api/sd/file", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         const AsyncWebParameter* p = request->getParam("name");
-        if (!p || ui::screenshot::file_number(p->value().c_str()) < 0 || strchr(p->value().c_str(), '/'))
+        if (!p || p->value().length() >= SD_NAME_MAX || !ui::screenshot::is_screenshot(p->value().c_str()) ||
+            strchr(p->value().c_str(), '/'))
             return request->send(400, "application/json", "{\"error\":\"name\"}");
         const hw::sdcard::Open o = sd_web_open() ? hw::sdcard::begin() : hw::sdcard::Open::Busy;
         if (o != hw::sdcard::Open::Ok) return sd_web_refuse(request, o);
-        char path[40];
-        snprintf(path, sizeof(path), "%s/%s", hw::sdcard::DIR, p->value().c_str());
+        char path[96];
+        snprintf(path, sizeof(path), "%s/%s", hw::sdcard::SHOTS_DIR, p->value().c_str());
         auto* r = new (std::nothrow) SdFileResponse(path, p->value().c_str());  // ends the session when deleted
         if (!r) {
             hw::sdcard::end();

@@ -211,7 +211,9 @@ def doc(data):
             "- **Sources:** " + "; ".join(b.get("sources", [])),
         ]
         if b.get("reports"):
-            lines.append("- **Reports:** " + ", ".join(f"#{n}" for n in b["reports"]))
+            who = b.get("reported_by")
+            first = f"First reported by [{who}](https://github.com/{who}) (#{min(b['reports'])}); " if who else ""
+            lines.append(f"- **Reports:** {first}" + ", ".join(f"#{n}" for n in sorted(b["reports"])))
         lines.append("")
     return "\n".join(lines)
 
@@ -258,7 +260,9 @@ def site_json(data):
                     "touch": {"type": t.get("type", "none"), "pins": touch_pins},
                     "led": [led.get("r"), led.get("g"), led.get("b")],
                     # board suggestion (v0.3.6): whether its screen answers an ID read (else never detected)
-                    "reads_id": "rddid" in s or "rdid4" in s})
+                    "reads_id": "rddid" in s or "rdid4" in s,
+                    # credit (owner 2026-12-04): the GitHub user whose report came first
+                    "reported_by": b.get("reported_by", "")})
     return json.dumps({"fallback": data["fallback"], "boards": out}, indent=1, ensure_ascii=False) + "\n"
 
 

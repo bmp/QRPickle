@@ -3,6 +3,7 @@
 boards (not the real list). Run:  python3 -I scripts/test_check_boards.py  (exit 1 on failure; CI)."""
 import copy
 import os
+import json
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -91,6 +92,23 @@ def test_shared_touch_miso_allowed():
 @case
 def test_tested_needs_note():
     has(data(board(status="tested")), "needs a status_note")
+
+
+@case
+def test_reports_need_reported_by():
+    # Owner 2026-12-04: each board with reports credits who reported it first (their GitHub name).
+    has(data(board(status="reported", status_note="x", reports=[31])), "no reported_by")
+    has(data(board(status="reported", status_note="x", reports=[31], reported_by="no spaces")), "GitHub user name")
+    has(data(board(reported_by="drexjj")), "reported_by without reports")
+    assert errs(data(board(status="reported", status_note="x", reports=[31], reported_by="drexjj"))) == []
+
+
+@case
+def test_reported_by_in_docs_and_json():
+    d = data(board(status="reported", status_note="x", reports=[34, 31], reported_by="drexjj"))
+    md = gen_boards.doc(d)
+    assert "First reported by [drexjj](https://github.com/drexjj) (#31)" in md, md
+    assert json.loads(gen_boards.site_json(d))["boards"][0]["reported_by"] == "drexjj"
 
 
 @case

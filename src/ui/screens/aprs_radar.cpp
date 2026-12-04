@@ -186,17 +186,7 @@ namespace ui {
         }, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_kb = lv_label_create(btn_back); lv_label_set_text(lbl_kb, LV_SYMBOL_LEFT); lv_obj_set_style_text_font(lbl_kb, &font_jetbrains_10, 0); lv_obj_center(lbl_kb);
 
-        lv_obj_t* btn_home = lv_button_create(r_card);
-        lv_obj_set_size(btn_home, 38, 20);
-        lv_obj_align(btn_home, LV_ALIGN_BOTTOM_RIGHT, 0, -2);
-        lv_obj_set_style_bg_color(btn_home, theme_color(COLOR_BG_APP), 0);
-        lv_obj_set_style_border_color(btn_home, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(btn_home, 1, 0);
-        lv_obj_set_style_radius(btn_home, 3, 0);
-        lv_obj_add_event_cb(btn_home, [](lv_event_t*){
-            ui_navigate_local(PAGE_DASHBOARD); 
-        }, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* lbl_kh = lv_label_create(btn_home); lv_label_set_text(lbl_kh, "HM"); lv_obj_set_style_text_font(lbl_kh, &font_jetbrains_10, 0); lv_obj_center(lbl_kh);
+        // Home: the shell's home button in the corner, as on every page (v0.3.6).
 
         lv_obj_add_event_cb(scr, [](lv_event_t*){
             if (ui_timer) { lv_timer_delete(ui_timer); ui_timer = nullptr; }

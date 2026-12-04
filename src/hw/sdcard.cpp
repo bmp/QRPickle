@@ -97,7 +97,7 @@ namespace hw {
                         }
                         each_screenshot(
                             card,
-                            [](int, void* p) {
+                            [](const char*, void* p) {
                                 uint16_t& n = *static_cast<uint16_t*>(p);
                                 if (n < UINT16_MAX) n++;
                             },
@@ -109,19 +109,20 @@ namespace hw {
             portENTER_CRITICAL(&mux);
             cached = i;
             portEXIT_CRITICAL(&mux);
-            Serial.printf("[SD] %s%s %s %lu MB, %lu MB free, %u files in %s\n", i.slot ? "" : "no slot",
+            Serial.printf("[SD] %s%s %s %lu MB, %lu MB free, %u screenshots in %s\n", i.slot ? "" : "no slot",
                           i.slot && !i.present ? "no card" : "", i.fat, (unsigned long)i.total_mb,
-                          (unsigned long)i.free_mb, (unsigned)i.screenshots, DIR);
+                          (unsigned long)i.free_mb, (unsigned)i.screenshots, SHOTS_DIR);
         }
 
-        bool each_screenshot(fs::FS& card, void (*fn)(int number, void* ctx), void* ctx) {
-            File dir = card.open(DIR);
+        bool each_screenshot(fs::FS& card, void (*fn)(const char* name, void* ctx), void* ctx) {
+            File dir = card.open(SHOTS_DIR);
             if (!dir || !dir.isDirectory()) return false;
             // getNextFileName reads the directory only: openNextFile would open each file (slow, 4 KB each).
             bool is_dir = false;
             for (String name = dir.getNextFileName(&is_dir); name.length(); name = dir.getNextFileName(&is_dir)) {
-                const int n = is_dir ? -1 : ui::screenshot::file_number(name.c_str());
-                if (n >= 0) fn(n, ctx);
+                if (is_dir || !ui::screenshot::is_screenshot(name.c_str())) continue;
+                const char* base = strrchr(name.c_str(), '/');
+                fn(base ? base + 1 : name.c_str(), ctx);
             }
             return true;
         }

@@ -108,9 +108,9 @@ home = "detects the board from its screen or lets you choose it; untested boards
 
 [[group.item]]
 name = "Screenshots"
-text = "hold the page title for 2 seconds, or use the web console's System Info tab, and the screen is saved as a BMP in /qrpickle on the SD card (FAT32); the web console lists and downloads them."
+text = "hold the home button for 2 seconds on any page, or use the web console's System Info tab, and the screen is saved on the SD card (FAT32) as /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
 home_name = "Screenshots to the SD card"
-home = "hold the page title and the screen is saved on the card; download it from the web console."
+home = "hold the home button and the screen is saved on the card; download it from the web console."
 
 [[group.item]]
 name = "Units and clock"

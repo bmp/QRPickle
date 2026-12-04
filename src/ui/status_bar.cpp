@@ -1,4 +1,3 @@
-#include "screenshot.h"
 #include "status_bar.h"
 #include "screen_cycle.h"
 #include "layout.h"
@@ -16,8 +15,6 @@ namespace ui {
     static lv_obj_t* lbl_title = nullptr;
     static char page_title[48] = "Dashboard";  // the page's title (a flashed message gives way to it)
     static lv_timer_t* flash_timer = nullptr;
-    static uint32_t press_ms = 0;  // when the title was pressed (screenshot after 2 s, v0.3.6)
-    static bool press_fired = false;
     static lv_obj_t* btn_wifi = nullptr;
     static lv_obj_t* lbl_wifi = nullptr;
     static lv_obj_t* btn_sleep = nullptr; 
@@ -88,21 +85,6 @@ namespace ui {
         lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);  // width: layout_icons()
         lv_label_set_text(lbl_title, "Dashboard");
         lv_obj_align(lbl_title, LV_ALIGN_LEFT_MID, 20, 0);
-        // Hold the title for 2 s: a screenshot to the SD card (v0.3.6, mockup approved 2026-12-03).
-        lv_obj_set_clickable(lbl_title, true);
-        lv_obj_add_event_cb(
-            lbl_title,
-            [](lv_event_t* e) {
-                const lv_event_code_t code = lv_event_get_code(e);
-                if (code == LV_EVENT_PRESSED) {
-                    press_ms = lv_tick_get();
-                    press_fired = false;
-                } else if (code == LV_EVENT_PRESSING && !press_fired && lv_tick_elaps(press_ms) >= 2000) {
-                    press_fired = true;
-                    screenshot::request();
-                }
-            },
-            LV_EVENT_ALL, nullptr);
 
         lbl_clock = lv_label_create(bg_panel);
         lv_obj_set_style_text_font(lbl_clock, &font_jetbrains_14, 0);
@@ -173,6 +155,23 @@ namespace ui {
 
     void status_bar_flash(const char* text, uint32_t ms) {
         if (!lbl_title) return;
+        if (bg_panel && lv_obj_is_hidden(bg_panel)) {
+            // A full-screen page (radar, APRS messages): the same bar, briefly, on the top layer.
+            lv_obj_t* bar = lv_obj_create(lv_layer_top());
+            lv_obj_set_size(bar, SCREEN_W, STATUS_BAR_H);
+            lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
+            lv_obj_set_style_radius(bar, 0, 0);
+            lv_obj_set_style_border_width(bar, 0, 0);
+            lv_obj_set_style_bg_color(bar, theme_color(COLOR_BG_PANEL), 0);  // as status_bar_refresh_theme()
+            lv_obj_set_scrollable(bar, false);
+            lv_obj_t* l = lv_label_create(bar);
+            lv_obj_set_style_text_font(l, &font_atkinson_14, 0);
+            lv_obj_set_style_text_color(l, theme_color(COLOR_TEXT_MAIN), 0);
+            lv_label_set_text(l, text);
+            lv_obj_align(l, LV_ALIGN_LEFT_MID, 20, 0);
+            lv_obj_delete_delayed(bar, ms);
+            return;
+        }
         lv_label_set_text(lbl_title, text);
         if (flash_timer) lv_timer_delete(flash_timer);
         flash_timer = lv_timer_create(

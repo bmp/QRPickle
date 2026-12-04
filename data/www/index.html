@@ -389,12 +389,12 @@
             <div class="sys-section-title" style="margin-top: 25px;">SD Card</div>
             <div class="sys-card" style="max-width: 100%; box-sizing: border-box;">
                 <div id="sd-summary" class="val">--</div>
-                <p class="hint">Screenshots go to /qrpickle on the card. On the CYD, hold the page title for 2 seconds.</p>
+                <p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). On the CYD, hold the home button (bottom right) for 2 seconds.</p>
                 <p><button class="btn" id="sd-shot" onclick="sdScreenshot()">Take screenshot</button>
                    <button class="btn" id="sd-latest" onclick="sdDownloadLatest()" disabled>Download latest</button>
                    <button class="btn" id="sd-list-btn" onclick="sdList()">List</button>
                    <span id="sd-msg" class="hint" role="status"></span></p>
-                <ul id="sd-list" class="hidden"></ul>
+                <ul id="sd-list" class="sd-list hidden"></ul>
             </div>
 
             <div class="sys-section-title" style="margin-top: 25px;">Board</div>

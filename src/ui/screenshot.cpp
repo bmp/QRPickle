@@ -1,6 +1,8 @@
 #include "screenshot.h"
 #include "../hw/sdcard.h"
 #include "status_bar.h"
+#include "../core/metadata.h"
+#include <time.h>
 #include <Arduino.h>
 #include <FS.h>
 #include <lvgl.h>
@@ -13,7 +15,7 @@ namespace ui {
         namespace {
             std::atomic<bool> pending{false};
             portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;  // last_name / last_ok, read from the web server
-            char last_name[16] = "";
+            char last_name[48] = "";
             bool last_ok = false;
 
             // While a capture runs (main loop only): the open file; on_flush writes into it.
@@ -22,7 +24,7 @@ namespace ui {
             constexpr int W = 320, H = 240;
 
             struct Job {
-                char name[16];
+                char name[48];
                 bool ok;
                 const char* why;  // the failed step, for the log
             };
@@ -32,20 +34,20 @@ namespace ui {
                 job.ok = false;
                 job.why = "folder";
                 if (!card.exists(hw::sdcard::DIR) && !card.mkdir(hw::sdcard::DIR)) return;
-                // The next number after the highest SCRnnnn.BMP in the folder.
-                int next = 1;
-                hw::sdcard::each_screenshot(
-                    card,
-                    [](int v, void* p) {
-                        int& n = *static_cast<int*>(p);
-                        if (v + 1 > n) n = v + 1;
-                    },
-                    &next);
-                job.why = "numbers used up";
-                if (next < 1 || next > 9999) return;
-                snprintf(job.name, sizeof(job.name), "SCR%04d.BMP", next);
-                char path[40];
-                snprintf(path, sizeof(path), "%s/%s", hw::sdcard::DIR, job.name);
+                if (!card.exists(hw::sdcard::SHOTS_DIR) && !card.mkdir(hw::sdcard::SHOTS_DIR)) return;
+                // qrpickle-<local time>-<version>.bmp; "-2" ... when one with that second exists.
+                const time_t now = time(nullptr);
+                struct tm local;
+                const bool clock = now > 1700000000 && localtime_r(&now, &local);
+                char path[96];
+                job.why = "name";
+                for (int dup = 0;; dup = dup ? dup + 1 : 2) {
+                    if (dup > 9 || !file_name(job.name, sizeof(job.name), clock ? &local : nullptr, meta::FW_VERSION,
+                                              dup, millis() / 1000))
+                        return;
+                    snprintf(path, sizeof(path), "%s/%s", hw::sdcard::SHOTS_DIR, job.name);
+                    if (!card.exists(path)) break;
+                }
                 job.why = "open";
                 fs::File f = card.open(path, FILE_WRITE);
                 if (!f) return;
@@ -101,8 +103,7 @@ namespace ui {
             Serial.printf("[SD] Screenshot %s%s%s (%lu ms)\n", ok ? job.name : why, !ok && job.why ? ": " : "",
                           !ok && job.why ? job.why : "", (unsigned long)(millis() - t0));
             char msg[32];
-            if (ok) snprintf(msg, sizeof(msg), "Saved %s", job.name);
-            else strlcpy(msg, why, sizeof(msg));
+            strlcpy(msg, ok ? "Screenshot saved" : why, sizeof(msg));  // the name is too long for the title
             status_bar_flash(msg, 3000);  // in the title's place (mockup)
             if (ok) hw::sdcard::refresh();  // the file count for the web console and System Info
         }

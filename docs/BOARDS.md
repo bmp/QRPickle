@@ -55,7 +55,7 @@ Not listed? It may still work: install, then report it.
 - **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** issue #34 (board report: screen ID 009341 through the index, touch XPT2046 on its own pins, orientation 2, colours 0); issue #31 (photo, flash backup)
-- **Reports:** #31, #34
+- **Reports:** First reported by [drexjj](https://github.com/drexjj) (#31); #31, #34
 
 ## E32R28T (2.8", LCDWIKI, ESP32-32E module)
 
