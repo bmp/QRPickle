@@ -50,6 +50,7 @@ namespace services {
     static constexpr uint32_t FIRST_FETCH_MS = 4 * 60000;  // after the boot rush and the update check
     static constexpr uint32_t FETCH_EVERY_S = 6 * 3600, RETRY_MS = 15 * 60000, PASS_EVERY_MS = 30 * 60000;
     static constexpr uint32_t MIN_VALID_UTC = 1700000000, WINDOW_S = 24 * 3600;
+    static constexpr uint32_t FEED_MIN_FREE = 52000, FEED_MIN_BLOCK = 28000;  // to start the download
     static constexpr size_t OBJ_BUF = 1280;  // one feed object (a satellite is ~0.6 KB)
 
     // Copy the response body into the file with a size and time limit. HTTPClient::writeToStream()
@@ -172,7 +173,9 @@ namespace services {
         mem_stats::job_step(1);  // mem.low: 1 start, 2 connect, 3 request, 4 write, 5 closed, 6 parse
         {
             NetLock lock;
-            if (lock.held() && (!https || tls_heap_ready("Space feed"))) {
+            // The TLS session and the LittleFS write take ~38 KB together: from the usual 40 KB the 2026-12-04
+            // stress run fell to 9.9 KB free with a 2.1 KB block. It runs in the background and can wait.
+            if (lock.held() && (!https || tls_heap_ready("Space feed", 5000, FEED_MIN_FREE, FEED_MIN_BLOCK))) {
                 SafeClient plain;  // thread-safe DNS (safe_client.h)
                 SafeTlsClient tls;
                 tls.setInsecure();  // public data; the parser rejects anything else

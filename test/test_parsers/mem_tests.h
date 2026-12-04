@@ -22,4 +22,11 @@ inline void test_mem_web_can_serve() {
     TEST_ASSERT_FALSE(mem::web_can_serve(20000, 10000, true));
     TEST_ASSERT_TRUE(mem::web_can_serve(20000, 10000, false));
     TEST_ASSERT_TRUE(mem::web_can_serve(24576, 12288, true));
+    // v0.3.6 (stress run 2026-12-04: 0.6 KB free during the update check): a request let in just as a session
+    // starts meets it at its peak. With the free heap at the session's start, what is left at the peak counts.
+    TEST_ASSERT_FALSE(mem::web_can_serve(66000, 57000, true, 66992));  // 67 KB at the start: ~22 KB at the peak
+    TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, true, 80000));  // plenty at the start
+    TEST_ASSERT_FALSE(mem::web_can_serve(20000, 10000, true, 90000));  // the session has grown: now counts
+    TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, true, 0));  // start unknown: the old rule
+    TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, false, 30000));  // no session: the start is ignored
 }

@@ -13,6 +13,11 @@ New
 - When the screen doesn't answer its ID read, the start screen, the web console and the Check your board page
   name the boards to try.
 
+Fixed
+- The web console no longer lets a request in just as a download starts when the download would then run
+  short of memory (the update check fell below 1 KB in a stress test); it answers "busy" and the browser asks
+  again. The satellite feed waits for more free memory before it starts.
+
 ## v0.3.5 (2026-12-04)
 
 Weather without a key (Open-Meteo), automatic time zone, PSK "who hears me", several WiFi networks, DX spots at once

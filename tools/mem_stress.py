@@ -21,6 +21,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 
 import serial  # PlatformIO's Python has pyserial
@@ -37,17 +38,27 @@ class Device:
         mgr.add_password(None, self.base, "admin", pw)
         self.opener = urllib.request.build_opener(urllib.request.HTTPDigestAuthHandler(mgr))
 
+    # The web console answers 503 while a download leaves too little memory (v0.3.6): ask again, as the
+    # browser does.
+    def _open(self, req, timeout, tries=10):
+        for i in range(tries):
+            try:
+                with self.opener.open(req, timeout=timeout) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                if e.code != 503 or i == tries - 1:
+                    raise
+                time.sleep(1)
+
     def get(self, path, timeout=10):
-        with self.opener.open(self.base + path, timeout=timeout) as r:
-            body = r.read()
+        body = self._open(self.base + path, timeout)
         return json.loads(body) if body[:1] in (b"{", b"[") else body
 
     def post(self, path, payload=None, timeout=15):
         data = json.dumps(payload).encode() if payload is not None else b""
         req = urllib.request.Request(self.base + path, data=data, method="POST",
                                      headers={"Content-Type": "application/json"})
-        with self.opener.open(req, timeout=timeout) as r:
-            return r.read()
+        return self._open(req, timeout)
 
 
 def read_serial(port, lines, stop):
@@ -154,6 +165,7 @@ def main():
         "polled_low": low,
         "by_page": by_page,  # ui::LocalPage numbers (src/ui/ui.h)
         "heap_min_free": mem.get("heap_min_free"),
+        "heap_min_where": mem.get("low"),  # when, on which page, during which job and NetLock holder
         "largest_block_min": mem.get("largest_block_min"),
         "lvgl_max_used": mem.get("lvgl_max_used"),
         "lvgl_total": mem.get("lvgl_total"),

@@ -93,10 +93,14 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
    Encrypt's roots): inside it, the two 16 KB TLS buffers, the parsed CA bundle and the signature
    checks don't fit together and mbedTLS reports a failed signature, not "out of memory"
    (`services::TwoStepTlsClient`, Cloud OTA, 2026-11-04).
-12. **The web server refuses rather than crashes when memory is low:** a middleware answers nothing
-   (connection closed) when the 8-bit heap has less than 12 KB free or no 6 KB block, twice that while a
+12. **The web server refuses rather than crashes when memory is low:** a middleware refuses the request
+   when the 8-bit heap has less than 12 KB free or no 6 KB block, twice that while a
    download holds NetLock (its TLS session grows after a request was let in; v0.3.5 stress runs: download
-   lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Firmware and filesystem
+   lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Since v0.3.6 the check
+   during a download also counts what will be left at the session's peak (the heap when it took NetLock minus
+   `mem::SESSION_PEAK`, 44 KB): the update check fell to 0.6 KB without it. A refused request gets a small 503
+   while a reply still fits, and is closed only below the plain limits (closing raced AsyncTCP's queued
+   receive events: a panic in `tcp_recved`, stress run 2026-12-04). Firmware and filesystem
    uploads pass: the check runs after their data is written. An allocation failure inside the web
    library's Digest login aborted the device (xOTA, 2026-11-06).
 13. **Measure downloads under cycling.** An HTTPS download takes ~52-57 KB while it runs (TLS,
@@ -193,6 +197,8 @@ runs, so compare runs, not single numbers.
 | Item | Flash | Static DRAM | Heap | Source |
 |---|---|---|---|---|
 | v0.3.5 as released | 1,630,096 B (88.8 %) | 63,284 B | dashboard 60.0 KB; POTA low 15.7 / 13.8 KB; PSK 18.7 / 17.4 KB; lowest since start 7.3 KB | measured |
+| v0.3.6 (SD card, screenshots, board suggestion, map, web admission fix) | 1,672,143 B (91.1 %) | 64,332 B | 10-min stress runs, web console busy (2 runs): update check 22.4 / 16 KB, feed 11.3 / 4.5, POTA 14.5 / 12.5, PSK 14.5 / 12.5; lowest since start 2.2-5.1 KB (the feed writing its file) | measured 2026-12-04 |
+| mDNS on v0.3.6, not kept | +35.5 KB (93.1 %) | +2.1 KB | same run: update check 6.6 / 4.5 KB, POTA 5.9 / 4.2, PSK 10.6 / 9.5; lowest since start 1.7 KB (the update check); 16 web requests refused (9 without) | measured 2026-12-04 (the owner decides) |
 | mDNS (`qrpickle.local`), not kept | +35.2 KB (90.8 %) | +2.1 KB | dashboard -4.4 KB; largest block -13 KB; POTA and PSK lows -7 to -8 KB; lowest since start 1.3 KB | measured (the owner decides after v0.3.6) |
 | SD card + screenshots (v0.3.6) | +32.8 KB (90.6 % with the board suggestion) | +112 B | ~14 KB in one block while mounted (FAT work area with a 4 KB sector, two file slots) + 4 KB per open file; mounted only for a screenshot, a list or a download, refused below 40 KB free / 20 KB block (`hw::sdcard::MIN_FREE`) | measured 2026-12-04 (flash, static); heap from the IDF build settings (`CONFIG_FATFS_SECTOR_4096`, review 2026-12-04) |
 | World map (v0.3.6) | +8.6 KB (91.1 %) | +0.5 KB (the ISS track) | ~1.3 KB of the LVGL pool while the page is open; the land is 803 runs in flash (3.5 KB), drawn without an image buffer; +484 B heap during the pass run | measured 2026-12-04 |

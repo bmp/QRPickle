@@ -27,6 +27,7 @@ namespace services {
     // Who holds the lock and since when (outermost take only); changed only by the holder.
     static volatile uint32_t held_since_ms = 0;
     static const char* volatile holder_name = nullptr;
+    static volatile uint32_t start_free = 0;  // net_lock_start_free()
     static int depth = 0;
     // The task that made the board restart (lock_watch), kept across the restart in RTC memory.
     static constexpr uint32_t STUCK_MAGIC = 0x4e4c4b21;  // "NLK!"
@@ -42,6 +43,7 @@ namespace services {
         } else if (depth++ == 0) {
             holder_name = pcTaskGetName(nullptr);
             mem_stats::note_net(holder_name);
+            start_free = heap_caps_get_free_size(MALLOC_CAP_8BIT);
             held_since_ms = millis() | 1;
         }
     }
@@ -52,6 +54,7 @@ namespace services {
             held_since_ms = 0;
             holder_name = nullptr;
             mem_stats::note_net(nullptr);
+            start_free = 0;
         }
         xSemaphoreGiveRecursive(mtx);
     }
@@ -66,6 +69,8 @@ namespace services {
     }
 
     const char* net_lock_last_stuck() { return last_stuck; }
+
+    uint32_t net_lock_start_free() { return start_free; }
 
     bool net_lock_busy() { return held_since_ms != 0; }
 
@@ -95,17 +100,17 @@ namespace services {
         }
     }
 
-    bool tls_heap_ready(const char* who, uint32_t wait_ms) {
+    bool tls_heap_ready(const char* who, uint32_t wait_ms, uint32_t min_free, uint32_t min_block) {
         uint32_t free_b = 0, block = 0;
         for (uint32_t t = 0;; t += 100) {
             free_b = heap_caps_get_free_size(MALLOC_CAP_8BIT);
             block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
-            if (free_b >= TLS_MIN_FREE && block >= TLS_MIN_BLOCK) return true;
+            if (free_b >= min_free && block >= min_block) return true;
             if (t >= wait_ms) break;
             vTaskDelay(pdMS_TO_TICKS(100));
         }
         Serial.printf("[Net] %s postponed: %u B free, largest block %u B (TLS needs %u / %u)\n", who,
-                      (unsigned)free_b, (unsigned)block, (unsigned)TLS_MIN_FREE, (unsigned)TLS_MIN_BLOCK);
+                      (unsigned)free_b, (unsigned)block, (unsigned)min_free, (unsigned)min_block);
         return false;
     }
 

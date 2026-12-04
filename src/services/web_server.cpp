@@ -271,10 +271,15 @@ void web_server_init() {
             next();
             return;
         }
-        if (!mem::web_can_serve(heap_caps_get_free_size(MALLOC_CAP_8BIT),
-                                heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), services::net_lock_busy())) {
+        const uint32_t free_b = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+        const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+        if (!mem::web_can_serve(free_b, block, services::net_lock_busy(), services::net_lock_start_free())) {
             web_refused++;
-            request->abort();
+            // Room for a reply now (only the download's peak would be short): a small 503, which the browser
+            // retries. abort() only when even that could fail: aborting often races AsyncTCP's queued receive
+            // events (panic in tcp_recved on a freed connection, stress run 2026-12-04).
+            if (mem::web_can_serve(free_b, block)) request->send(503);
+            else request->abort();
             return;
         }
         next();
