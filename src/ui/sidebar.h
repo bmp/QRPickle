@@ -19,6 +19,9 @@ namespace ui {
         DEST_MAP
     };
 
+    // The menu's name for a screen: also the screen's title in the status bar (owner 2026-12-04: one name).
+    const char* menu_label(DestScreen dest);
+
     struct SidebarCallbacks {
         void (*on_select)(DestScreen);
     };

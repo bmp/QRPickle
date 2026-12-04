@@ -1,6 +1,7 @@
 #include "hamalert_view.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../fonts.h"
 #include "../ui.h"
 #include "../../services/hamalert_manager.h"
@@ -15,7 +16,8 @@
 namespace ui {
 
     static lv_obj_t* scroll_box = nullptr;
-    static lv_obj_t* lbl_count = nullptr;  // "ALERTS (n)" in the header bar
+    static lv_obj_t* lbl_count = nullptr;
+    static parts::Footer footer;  // "ALERTS (n)" in the header bar
     static lv_obj_t* btn_sort = nullptr;
     static lv_timer_t* refresh_timer = nullptr;
     static SortOrder sort_order = SortOrder::Newest;  // kept while the CYD runs
@@ -25,6 +27,14 @@ namespace ui {
         // Force an initial render path draw step even if the dirty bits aren't set yet
         bool initial_draw = (t == nullptr);
         if (!scroll_box) return;
+        // The footer follows the connection on every tick (page_parts.h).
+        static int8_t shown_conn = -1;
+        const bool conn = services::HamAlertManager::is_connected();
+        if (footer.left && (initial_draw || shown_conn != (int8_t)conn)) {
+            shown_conn = (int8_t)conn;
+            parts::footer_set(footer, conn ? "hamalert.org, connected" : "hamalert.org, connecting...", conn ? "live" : "",
+                              !conn);
+        }
         if (!initial_draw && !resort && !services::HamAlertManager::is_dirty()) return;
         resort = false;
 
@@ -36,10 +46,12 @@ namespace ui {
 
         if (count == 0) {
             lv_obj_t* empty_lbl = lv_label_create(scroll_box);
-            lv_label_set_text(empty_lbl, "Awaiting prioritized spot alerts from stream...");
-            lv_obj_set_style_text_font(empty_lbl, &font_jetbrains_10, 0);
+            lv_label_set_text(empty_lbl, "No alerts yet. Alerts you set up on\nhamalert.org show here as they come in.");
+            lv_obj_set_style_text_font(empty_lbl, &font_atkinson_14, 0);
             lv_obj_set_style_text_color(empty_lbl, theme_color(COLOR_TEXT_MUTED), 0);
-            lv_obj_align(empty_lbl, LV_ALIGN_CENTER, 0, 20);
+            lv_obj_set_style_text_align(empty_lbl, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_width(empty_lbl, SCREEN_W - 16);
+            lv_obj_align(empty_lbl, LV_ALIGN_CENTER, 0, 30);
             return;
         }
 
@@ -118,11 +130,11 @@ namespace ui {
     }
 
     void draw_hamalert_page(lv_obj_t* parent) {
-        Serial.println("[HamAlert-UI] Rendering base scene panel window components wrapper layer.");
 
         // Header bar like the DX page: the count and the SORT button (owner 2026-12-03).
         lv_obj_t* head = lv_obj_create(parent);
-        lv_obj_set_size(head, SCREEN_W, 26);
+        constexpr int HEAD_H = 20;  // page_parts.h
+        lv_obj_set_size(head, SCREEN_W, HEAD_H);
         lv_obj_align(head, LV_ALIGN_TOP_MID, 0, 0);
         lv_obj_set_style_bg_color(head, theme_color(COLOR_BG_PANEL), 0);
         lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
@@ -154,14 +166,13 @@ namespace ui {
             LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_sort = lv_label_create(btn_sort);
         lv_label_set_text(lbl_sort, sort_label(sort_order));
-        lv_obj_set_style_text_font(lbl_sort, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_sort, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_center(lbl_sort);
+        parts::header_button_style(btn_sort);
 
         // The list ends above the bottom-right corner box (corner.h: nothing of a page under home).
         scroll_box = lv_obj_create(parent);
-        lv_obj_set_size(scroll_box, SCREEN_W, CONTENT_H - 26 - CORNER_H);
-        lv_obj_align(scroll_box, LV_ALIGN_TOP_MID, 0, 26);
+        lv_obj_set_size(scroll_box, SCREEN_W, parts::FOOTER_Y - HEAD_H);
+        lv_obj_align(scroll_box, LV_ALIGN_TOP_MID, 0, HEAD_H);
+        footer = parts::footer_create(parent, false);
         lv_obj_set_style_bg_color(scroll_box, theme_color(COLOR_BG_APP), 0);
         lv_obj_set_style_border_width(scroll_box, 0, 0);
         lv_obj_set_style_pad_all(scroll_box, 4, 0);
@@ -172,6 +183,7 @@ namespace ui {
         lv_obj_add_event_cb(scroll_box, [](lv_event_t*){
             if (refresh_timer) { lv_timer_delete(refresh_timer); refresh_timer = nullptr; }
             scroll_box = lbl_count = btn_sort = nullptr;
+            footer = {};
         }, LV_EVENT_DELETE, nullptr);
 
         services::HamAlertManager::start(); 

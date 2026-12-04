@@ -1,6 +1,7 @@
 #include "psk_view.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../fonts.h"
 #include "../corner.h"
 #include "../privacy.h"
@@ -21,13 +22,14 @@ namespace ui {
     // Rows like the DX list (spots.cpp): one monospaced label per row, columns at fixed characters, the SORT
     // button over the distance column. Mockup: "HEARD YOU (60 min): 23 reports, 14 countries", columns
     // CALL BAND MODE SNR [SORT] AGE, footer "pskreporter.info, ...".
-    static constexpr int SUMMARY_H = 18, HEAD_H = 24, FOOT_H = 24, ROW_H = 21, ROWS = 20;
+    static constexpr int SUMMARY_H = 18, HEAD_H = 20, FOOT_H = parts::FOOTER_H, ROW_H = parts::ROW_H, ROWS = 20;
     static constexpr int COL_DIST = 26, COL_DIST_W = 10;  // characters (the row format below)
 
     static lv_obj_t* lbl_summary = nullptr;
     static lv_obj_t* list_box = nullptr;
     static lv_obj_t* lbl_empty = nullptr;
     static lv_obj_t* lbl_footer = nullptr;
+    static parts::Footer footer;  // page_parts.h
     static lv_obj_t* btn_sort = nullptr;
     static lv_obj_t* row_lbl[ROWS] = {};
     static lv_timer_t* timer = nullptr;
@@ -141,9 +143,7 @@ namespace ui {
 
         char a[40];
         const bool stale = fresh_text(a, sizeof(a), services::fresh::PSK);
-        snprintf(buf, sizeof(buf), "pskreporter.info, %s", a);
-        lv_label_set_text(lbl_footer, buf);
-        lv_obj_set_style_text_color(lbl_footer, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
+        parts::footer_set(footer, "pskreporter.info", a, stale);
         free(rows);
     }
 
@@ -196,13 +196,8 @@ namespace ui {
         btn_sort = lv_button_create(head);
         lv_obj_set_size(btn_sort, cw * (COL_DIST_W - 1), 20);
         lv_obj_align(btn_sort, LV_ALIGN_LEFT_MID, 6 + cw * COL_DIST - 2, 0);
-        lv_obj_set_style_bg_color(btn_sort, theme_color(COLOR_BG_APP), 0);
-        lv_obj_set_style_border_color(btn_sort, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(btn_sort, 1, 0);
-        lv_obj_set_style_radius(btn_sort, 3, 0);
-        lv_obj_set_style_pad_all(btn_sort, 0, 0);
-        lv_obj_t* lbl_sort = small_label(btn_sort, sort_label(sort_order), theme_color(COLOR_TEXT_MAIN));
-        lv_obj_center(lbl_sort);
+        small_label(btn_sort, sort_label(sort_order), theme_color(COLOR_TEXT_MAIN));
+        parts::header_button_style(btn_sort);
         lv_obj_add_event_cb(
             btn_sort,
             [](lv_event_t*) {
@@ -220,12 +215,12 @@ namespace ui {
         lv_obj_set_style_border_width(list_box, 0, 0);
         lv_obj_set_style_pad_all(list_box, 0, 0);
         lv_obj_set_flex_flow(list_box, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_pad_row(list_box, 1, 0);
+        lv_obj_set_style_pad_row(list_box, 0, 0);  // rows touch (page_parts.h)
         lv_obj_set_scrollable(list_box, true);
         for (int i = 0; i < ROWS; i++) {
             lv_obj_t* row = lv_obj_create(list_box);
             lv_obj_set_size(row, SCREEN_W, ROW_H);
-            lv_obj_set_style_bg_color(row, theme_color(i % 2 == 0 ? COLOR_BG_PANEL : COLOR_BG_APP), 0);
+            lv_obj_set_style_bg_color(row, parts::row_bg(i), 0);
             lv_obj_set_style_border_width(row, 0, 0);
             lv_obj_set_style_radius(row, 0, 0);
             lv_obj_set_style_pad_all(row, 0, 0);
@@ -244,11 +239,9 @@ namespace ui {
         lv_obj_set_style_text_align(lbl_empty, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_align(lbl_empty, LV_ALIGN_TOP_MID, 0, list_y + 40);
 
-        lv_obj_t* foot = bar(parent, FOOT_H, CONTENT_H - FOOT_H, false);
-        lbl_footer = small_label(foot, "pskreporter.info", theme_color(COLOR_TEXT_MUTED));
-        lv_obj_set_size(lbl_footer, CONTENT_RIGHT - 8, 12);  // one line, before the corner (corner.h)
-        lv_label_set_long_mode(lbl_footer, LV_LABEL_LONG_DOT);
-        lv_obj_align(lbl_footer, LV_ALIGN_LEFT_MID, 8, 0);
+        footer = parts::footer_create(parent, false);
+        lbl_footer = footer.left;
+        parts::footer_set(footer, "pskreporter.info", "");
 
         lv_obj_add_event_cb(
             list_box,
@@ -258,6 +251,7 @@ namespace ui {
                     timer = nullptr;
                 }
                 list_box = lbl_summary = lbl_empty = lbl_footer = btn_sort = nullptr;
+                footer = {};
                 for (auto& l : row_lbl) l = nullptr;
             },
             LV_EVENT_DELETE, nullptr);

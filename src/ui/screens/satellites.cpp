@@ -2,6 +2,7 @@
 #include "../band_badge.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../../config/config.h"
@@ -113,8 +114,12 @@ namespace ui {
         void draw_passes_tab(lv_obj_t* body) {
             s.hdr = text(body, COLOR_TEXT_MUTED, 6, 1);
             for (int i = 0; i < ROWS; i++) {
-                s.row[i] = text(body, COLOR_TEXT_MAIN, 6, ROW_Y + i * ROW_H);
-                lv_obj_set_size(s.row[i], SCREEN_W - 12, ROW_H);
+                // Striped like every list (page_parts.h); 15 px rows here so nine passes fit.
+                s.row[i] = text(body, COLOR_TEXT_MAIN, 0, ROW_Y + i * ROW_H);
+                lv_obj_set_size(s.row[i], SCREEN_W, ROW_H);
+                lv_obj_set_style_pad_left(s.row[i], 6, 0);
+                lv_obj_set_style_bg_color(s.row[i], parts::row_bg(i), 0);
+                lv_obj_set_style_bg_opa(s.row[i], LV_OPA_COVER, 0);
                 lv_obj_set_clickable(s.row[i], true);
                 lv_obj_add_event_cb(
                     s.row[i],

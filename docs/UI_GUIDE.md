@@ -148,6 +148,22 @@ Count before adding text to a crowded row; the band screen's footer keeps each h
 tile must not swallow the tap: `lv_obj_set_clickable(obj, false)` and
 `lv_obj_set_event_bubble(obj, true)` (see `band_badge_create()`).
 
+## Page parts
+
+Every page builds its tabs, table headers, rows and footer from `src/ui/page_parts.h` (owner-approved
+mockups, 2026-12-04), so all screens look the same in every theme. Pages never restyle these parts.
+
+| Part | Rule | Code |
+|---|---|---|
+| Title | the menu's name for the page (APRS, HamAlert, Cloud OTA, PSK, Bands, Map); the dashboard shows `CALL @ GRID` | `menu_label()` (`sidebar.h`) |
+| Tabs | 24 px bar in `COLOR_BG_PANEL`, Atkinson 14 in muted text; the selected tab in accent text with a 2 px accent underline, never filled | `parts::tab_style()`, `parts::tabview_style()` (LVGL's tabview otherwise fills it blue) |
+| Table header | 20 px row, column names in JetBrains 10 muted; sort and filter buttons 18 px with a 1 px border over their column; filters say what they filter (`FREQ: ALL`, `MODE: ALL` where the column is wide enough), the sort button says `NEW` or `CLOSE` (`sort_label()`, short so it fits every list) | `parts::header_button()` |
+| Rows | 20 px each in JetBrains 10, no gaps; every second row `COLOR_BG_PANEL` (`COLOR_BG_SUNKEN` is too close to the page in the dark themes) | `parts::row_bg()`, `parts::ROW_H` |
+| Footer | 20 px strip with a 1 px line above: left, what and where (source, count, state; amber when stale or failing); right, the age; then the corner (refresh if the page fetches, home) | `parts::footer_create()`, `parts::footer_set()` |
+| Home | the same button in the same corner on every page, full-screen ones included (not touch calibration); hold 2 s for a screenshot | `home_button_create()` |
+| Hints | "tap a row ..." belongs in the empty-list text or the GUIDE tab, not the footer | |
+| Wording | plain words in empty states and buttons ("No alerts yet", "Up to date", "Install update") | |
+
 ## LVGL: what is switched on
 
 To save flash, QRPickle builds only the LVGL parts it uses (`include/lv_conf.h`).

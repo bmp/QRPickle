@@ -126,6 +126,7 @@ namespace ui {
         scb.on_reboot = []() { ESP.restart(); };
 
         settings_create(scb);
+        if (global_home_btn) lv_obj_move_foreground(global_home_btn);  // Settings is drawn over the shell
         active_page = PAGE_SETTINGS; 
     }
 
@@ -283,36 +284,36 @@ namespace ui {
             draw_dashboard_page(view_container);
         } else {
             if (page == PAGE_WEATHER) {
-                status_bar_set_title("Weather");
+                status_bar_set_title(menu_label(DEST_WEATHER));
                 draw_weather_page(view_container);
             } else if (page == PAGE_NETWORK) {
-                status_bar_set_title("Network");
+                status_bar_set_title(menu_label(DEST_NETWORK));
                 draw_network_page(view_container);
-            } else if (page == PAGE_SPOTS) { 
-                status_bar_set_title("DX Cluster");
+            } else if (page == PAGE_SPOTS) {
+                status_bar_set_title(menu_label(DEST_SPOTS));
                 draw_spots_page(view_container);
-            } else if (page == PAGE_XOTA) { 
-                status_bar_set_title("xOTA");
+            } else if (page == PAGE_XOTA) {
+                status_bar_set_title(menu_label(DEST_XOTA));
                 draw_xota_page(view_container);
             } else if (page == PAGE_APRS) {
                 draw_aprs_hub_page(view_container);
             } else if (page == PAGE_BAND_COND) {
-                status_bar_set_title("Band Conditions");
+                status_bar_set_title(menu_label(DEST_PROP));
                 draw_band_cond_page(view_container);
             } else if (page == PAGE_HAMALERT) {
-                status_bar_set_title("HamAlert Monitor");
+                status_bar_set_title(menu_label(DEST_HAMALERT));
                 draw_hamalert_page(view_container);
             } else if (page == PAGE_CLOUD_OTA) {
-                status_bar_set_title("Cloud Updates");
+                status_bar_set_title(menu_label(DEST_CLOUD_OTA));
                 draw_cloud_ota_page(view_container);
             } else if (page == PAGE_SATELLITES) {
-                status_bar_set_title("Satellites");
+                status_bar_set_title(menu_label(DEST_SATELLITES));
                 draw_satellites_page(view_container);
             } else if (page == PAGE_PSK) {
-                status_bar_set_title("PSKReporter");
+                status_bar_set_title(menu_label(DEST_PSK));
                 draw_psk_page(view_container);
             } else if (page == PAGE_MAP) {
-                status_bar_set_title("World Map");
+                status_bar_set_title(menu_label(DEST_MAP));
                 draw_world_map_page(view_container);
             }
         }

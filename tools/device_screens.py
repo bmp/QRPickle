@@ -117,7 +117,19 @@ class Device:
                 + (f', opaque="{self.opaque}"' if self.opaque else ""))
 
     def call(self, path, method="GET"):
-        """(status, body). A 401 refreshes the nonce once."""
+        """(status, body). A 401 refreshes the nonce once. A 503 or a closed connection (the web server is
+        holding back while a download runs, v0.3.6) is asked again a moment later, as the browser does."""
+        for attempt in range(10):
+            try:
+                status, body = self._call(path, method)
+            except (ConnectionResetError, http.client.RemoteDisconnected):
+                status, body = 503, b""
+            if status != 503 or attempt == 9:
+                return status, body
+            time.sleep(1)
+        return status, body
+
+    def _call(self, path, method):
         if self.requests >= self.max_requests:
             raise RuntimeError(f"request budget of {self.max_requests} used up")
         for _ in range(2):

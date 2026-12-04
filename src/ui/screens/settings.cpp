@@ -2,6 +2,8 @@
 #include "../layout.h"
 #include "../keyboard.h"
 #include "../status_bar.h"
+#include "../sidebar.h"
+#include "../corner.h"
 #include "../ui.h"
 #include "../theme.h"
 #include "../privacy.h"
@@ -415,13 +417,14 @@ namespace ui {
         lv_obj_set_style_pad_all(scr, 0, 0);
         lv_obj_set_scrollable(scr, false);
 
-        status_bar_set_title("Settings");
+        status_bar_set_title(menu_label(DEST_SETTINGS));
 
         form = lv_obj_create(scr);
         lv_obj_set_size(form, SCREEN_W, CONTENT_H);
         lv_obj_align(form, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_set_style_border_width(form, 0, 0);
         lv_obj_set_style_pad_all(form, 8, 0);
+        lv_obj_set_style_pad_bottom(form, CORNER_H + 8, 0);  // the last row scrolls clear of the home corner
         lv_obj_set_flex_flow(form, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_scroll_dir(form, LV_DIR_VER);
 

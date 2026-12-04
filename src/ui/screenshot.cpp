@@ -2,6 +2,8 @@
 #include "../hw/sdcard.h"
 #include "status_bar.h"
 #include "../core/metadata.h"
+#include "../core/local_time.h"
+#include "../core/units.h"
 #include <time.h>
 #include <Arduino.h>
 #include <FS.h>
@@ -38,7 +40,8 @@ namespace ui {
                 // qrpickle-<local time>-<version>.bmp; "-2" ... when one with that second exists.
                 const time_t now = time(nullptr);
                 struct tm local;
-                const bool clock = now > 1700000000 && localtime_r(&now, &local);
+                const bool clock = now > 1700000000;  // the station's offset, as the clock shows (core/local_time)
+                if (clock) units::utc_to_local((uint32_t)now, local_time::offset_min(), &local);
                 char path[96];
                 job.why = "name";
                 for (int dup = 0;; dup = dup ? dup + 1 : 2) {

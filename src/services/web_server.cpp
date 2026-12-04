@@ -904,7 +904,7 @@ void web_server_init() {
         doc["total_mb"] = i.total_mb;
         doc["free_mb"] = i.free_mb;
         doc["files"] = i.screenshots;
-        char name[16];
+        char name[SD_NAME_MAX];
         bool ok = false;
         ui::screenshot::last(name, sizeof(name), &ok);
         doc["last"] = (const char*)name;  // the last screenshot ("" none yet)
