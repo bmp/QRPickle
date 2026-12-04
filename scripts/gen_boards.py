@@ -107,7 +107,7 @@ def _row(b):
         f"TouchType::{TOUCH[t.get('type', 'none')]}",
         *(_pin(t, k) for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "rst")),
         f"0x{t.get('addr', 0):02X}", "{" + ", ".join(str(c) for c in cal) + "}", _c_str(t.get("note", "")),
-        _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), _pin(sd, "cs"), f"0x{chips:X}ull",
+        _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), *(_pin(sd, k) for k in ("cs", "sclk", "mosi", "miso")), f"0x{chips:X}ull",
     ]
     return "    {" + ", ".join(fields) + "},"
 
@@ -204,7 +204,8 @@ def doc(data):
                                                     f"SCL GPIO{b['i2c']['scl']}" if "i2c" in b else "not mapped yet"),
             f"- **RGB LED:** GPIO{b['led']['r']}/{b['led']['g']}/{b['led']['b']} · **Light sensor:** "
             + (f"GPIO{b['ldr']['gpio']}" if "ldr" in b else "none")
-            + (f" · **SD card CS:** GPIO{b['sd']['cs']}" if "sd" in b else ""),
+            + (" · **SD card:** " + ", ".join(f"{k.upper()} GPIO{b['sd'][k]}" for k in ("cs", "sclk", "mosi", "miso")
+                                               if k in b["sd"]) if "sd" in b else ""),
             f"- **v0.4 add-ons:** {'tested' if b.get('addons_v04') else 'not tested on this board'}",
             "- **Sources:** " + "; ".join(b.get("sources", [])),
         ]

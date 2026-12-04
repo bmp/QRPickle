@@ -30,7 +30,7 @@
 #                     XPT2046 (x_min, x_max, y_min, y_max); note when touch isn't supported yet
 #   [board.i2c]       optional: sda, scl, connector (where a BME280/v0.4 module plugs in); absent = off
 #   [board.ldr]       optional: gpio
-#   [board.sd]        optional: cs
+#   [board.sd]        optional: cs, sclk, mosi, miso (its own SPI bus; v0.3.6)
 #   chip_outputs      GPIOs that chips on the board drive (touch/screen data out, touch interrupt,
 #                     SD data out): QRPickle must never drive these as outputs (pin-conflict check)
 #
@@ -96,6 +96,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S028R"
@@ -153,6 +156,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S028R-USBC"
@@ -206,6 +212,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "E32R28T"
@@ -257,6 +266,9 @@ cal = [300, 3800, 200, 3800]
 note = "calibration taken from the 2.8\" CYD; mirrored like the screen if off: calibrate"
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S028R-ST7789"
@@ -312,6 +324,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S024R"
@@ -358,6 +373,9 @@ note = "calibration taken from the 2.8\" board; may be off"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S024C"
@@ -407,6 +425,9 @@ note = "touch not supported yet (CST816S)"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S032R"
@@ -456,6 +477,9 @@ note = "calibration taken from the 2.8\" board; reported working"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S032C"
@@ -503,6 +527,9 @@ addr = 0x5D
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "3248S035R"
@@ -549,6 +576,9 @@ note = "calibration taken from the 2.8\" board; may be off"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "3248S035C"
@@ -596,6 +626,9 @@ addr = 0x5D
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "JC2432W328C"
@@ -646,3 +679,6 @@ note = "touch not supported yet (CST816S)"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19

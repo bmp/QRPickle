@@ -53,7 +53,7 @@ namespace hw {
 
         int8_t i2c_sda, i2c_scl;  // module connector; NO_PIN = sensors off
         int8_t ldr_gpio;
-        int8_t sd_cs;
+        int8_t sd_cs, sd_sclk, sd_mosi, sd_miso;  // SD card on its own SPI bus (v0.3.6); NO_PIN = none
 
         uint64_t chip_outputs;  // bit n: GPIO n is driven by a chip on this board
     };

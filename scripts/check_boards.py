@@ -33,7 +33,7 @@ def _pins(b):
     roles += [(f"touch.{k}", t.get(k)) for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "rst")]
     roles += [(f"i2c.{k}", b.get("i2c", {}).get(k)) for k in ("sda", "scl")]
     roles.append(("ldr.gpio", b.get("ldr", {}).get("gpio")))
-    roles.append(("sd.cs", b.get("sd", {}).get("cs")))
+    roles += [(f"sd.{k}", b.get("sd", {}).get(k)) for k in ("cs", "sclk", "mosi", "miso")]
     return [(r, p) for r, p in roles if p is not None]
 
 
