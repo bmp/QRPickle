@@ -53,8 +53,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | <img src="pics/screens/dx-cluster.png" alt="DX Cluster" width="250"> | <img src="pics/screens/pota.png" alt="POTA Spots" width="250"> | <img src="pics/screens/sota.png" alt="SOTA Spots" width="250"> |
 | **Band Conditions** | **Solar Indicators** | **Reading the Indicators** |
 | <img src="pics/screens/band-conditions.png" alt="Band Conditions" width="250"> | <img src="pics/screens/band-solar.png" alt="Solar Indicators" width="250"> | <img src="pics/screens/band-guide.png" alt="Reading the Indicators" width="250"> |
-| **VHF Conditions** | **PSK: Who Hears Me** | |
-| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | <img src="pics/screens/psk.png" alt="PSK: who heard your signal on PSKReporter (made-up stations in screenshots)" width="250"> | |
+| **VHF Conditions** | **PSK: Who Hears Me** | **World Map** |
+| <img src="pics/screens/band-vhf.png" alt="VHF conditions from HAMQSL, and whether they cover your area" width="250"> | <img src="pics/screens/psk.png" alt="PSK: who heard your signal on PSKReporter (made-up stations in screenshots)" width="250"> | <img src="pics/screens/map-greyline.png" alt="World map: night and twilight, the sun; the ISS track and PSK stations on its other tabs" width="250"> |
 | **Satellite Passes** | **A Pass** | **SSTV & School Contacts** |
 | <img src="pics/screens/satellites.png" alt="Satellite Passes" width="250"> | <img src="pics/screens/satellites-pass.png" alt="A Satellite Pass" width="250"> | <img src="pics/screens/satellites-events.png" alt="SSTV Events and School Contacts" width="250"> |
 | **APRS Traffic** | **APRS Radar** | **APRS Messages** |

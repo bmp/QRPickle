@@ -94,6 +94,11 @@ class Handler(BaseHTTPRequestHandler):
             "/api/logos": lambda: LOGOS,
             "/api/board": lambda: BOARD,
             "/api/cycle_list": lambda: CYCLE_LIST,
+            # SD card (v0.3.6): a 32 GB card with a few screenshots (System Info)
+            "/api/sd": lambda: {"slot": True, "present": True, "fat": "FAT32", "total_mb": 30436, "free_mb": 30412,
+                                "files": 12, "last": "qrpickle-20261205T091530-v0.3.6.bmp", "last_ok": True},
+            "/api/sd/list": lambda: {"files": [f"qrpickle-20261205T0{9 + i // 6}{i % 6}{i % 6}12-v0.3.6.bmp"
+                                               for i in range(12)], "total": 12},
         }
         if url.path in routes:
             return self.send(routes[url.path]())
