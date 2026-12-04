@@ -299,6 +299,30 @@ void test_qr_url_exact_and_short() {
     TEST_ASSERT_EQUAL(0, report_qr_url(buf, 40, "v0.3.2", "x", {0, 0, 0}, Decision::Unknown, p));  // too small
 }
 
+// Board suggestion (v0.3.6): with a screen that didn't answer, the same-size boards that are never detected.
+static int idx(const char* id) {
+    for (size_t i = 0; i < BOARD_COUNT; i++)
+        if (strcmp(BOARDS[i].id, id) == 0) return (int)i;
+    return -1;
+}
+static void test_unread_alternatives_real_list() {
+    int8_t out[4];
+    size_t n = unread_alternatives(BOARDS, BOARD_COUNT, idx("2432S028R"), BOARD_CONFLICT, out, 4);
+    TEST_ASSERT_TRUE(n >= 2);
+    for (size_t i = 0; i < n; i++) {
+        const BoardDef& b = BOARDS[out[i]];
+        TEST_ASSERT_EQUAL_UINT8(28, b.size_x10);  // 2.8" only
+        TEST_ASSERT_TRUE(b.rddid == NO_ID && b.rdid4 == NO_ID);  // never detected
+        TEST_ASSERT_TRUE(strcmp(b.id, "2432S028R") != 0);
+    }
+    bool st7789 = false;
+    for (size_t i = 0; i < n; i++) st7789 |= strcmp(BOARDS[out[i]].id, "2432S028R-ST7789") == 0;
+    TEST_ASSERT_TRUE(st7789);
+    TEST_ASSERT_EQUAL_size_t(2, unread_alternatives(BOARDS, BOARD_COUNT, idx("2432S028R"), BOARD_CONFLICT, out, 2));  // max
+    TEST_ASSERT_EQUAL_size_t(0, unread_alternatives(BOARDS, BOARD_COUNT, idx("2432S032C"), BOARD_CONFLICT, out, 4));  // 3.2": none
+    TEST_ASSERT_EQUAL_size_t(0, unread_alternatives(BOARDS, BOARD_COUNT, -1, BOARD_CONFLICT, out, 4));
+}
+
 int main(int, char**) {
     make();
     UNITY_BEGIN();
@@ -330,5 +354,6 @@ int main(int, char**) {
     run_boot_hold_tests();
     run_orientation_tests();
     run_gt911_map_tests();
+    RUN_TEST(test_unread_alternatives_real_list);
     return UNITY_END();
 }

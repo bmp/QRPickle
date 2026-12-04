@@ -2,6 +2,14 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.6 (unreleased)
+
+New
+- Screenshots to the SD card: hold the page title for 2 seconds, or use the web console's System Info tab
+  (Take screenshot, Download latest, List). They are saved as BMP files in /qrpickle on the card (FAT32).
+- When the screen doesn't answer its ID read, the start screen, the web console and the Check your board page
+  name the boards to try.
+
 ## v0.3.5 (2026-12-04)
 
 Weather without a key (Open-Meteo), automatic time zone, PSK "who hears me", several WiFi networks, DX spots at once

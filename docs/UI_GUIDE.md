@@ -31,7 +31,9 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
 
 - **Status bar** (`status_bar.cpp`): menu button, page title, the icons (their order: "Status-bar icons"
   below) and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
-  title ends 4 px before the leftmost icon, in dots when longer.
+  title ends 4 px before the leftmost icon, in dots when longer. Holding the title for 2 s saves a screenshot
+  to the SD card (`ui/screenshot.cpp`); the result ("Saved SCR0012.BMP", "No SD card", ...) replaces the title
+  for 3 s (`status_bar_flash()`).
 - **Content area**: a page gets `view_container` (320 x 216, below the bar) as its parent. Page
   coordinates start at the top-left of this area.
 - **Home button** (`home_button.cpp`): a global button pinned 8 px from the bottom-right corner on
@@ -172,6 +174,10 @@ buttons Neutral, Primary = accent, Alert = red). It remembers the open dialogs s
 top (touch calibration) can close them; `close_after()` closes a dialog on a board without touch.
 
 ## Board notices
+
+On the splash, when the screen didn't answer its ID read and the board wasn't chosen by hand, two amber lines
+under the details box name up to two boards to try (`hw::board::unread_alternatives()`, the same list as
+`/api/board` `unread_try`) and the Check your board page; the box shrinks to 113 px to make room.
 
 Shown once after the splash, when needed (`src/ui/board_notice.cpp`):
 

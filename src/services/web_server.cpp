@@ -39,6 +39,11 @@
 #include "weather_manager.h"
 #include "../core/local_time.h"
 #include "../core/web_files.h"
+#include "../hw/sdcard.h"
+#include <FS.h>
+#include <algorithm>
+#include <new>
+#include "../ui/screenshot.h"
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
 #include "../core/mem_math.h"
@@ -181,6 +186,69 @@ static void logo_info(JsonObject o, const char* side) {
 
 static std::atomic<uint32_t> web_refused{0};  // requests closed for lack of memory (mem.web_refused)
 
+namespace {
+    // The web server's SD card use waits while a download holds the network: a mounted card takes ~14-18 KB
+    // that the download's TLS session may need (review 2026-12-04).
+    bool sd_web_open() { return !services::net_lock_busy(); }
+
+    void sd_web_refuse(AsyncWebServerRequest* request, hw::sdcard::Open o) {
+        using hw::sdcard::Open;
+        const char* why = "no card";
+        if (o == Open::Busy) why = "busy";
+        else if (o == Open::LowMem) why = "memory";
+        else if (o == Open::NoSlot) why = "no slot";
+        char body[32];
+        snprintf(body, sizeof(body), "{\"error\":\"%s\"}", why);
+        request->send(o == Open::Busy || o == Open::LowMem ? 503 : 404, "application/json", body);
+    }
+
+    // /api/sd/list: the newest SD_LIST_MAX screenshot numbers and how many there are.
+    constexpr int SD_LIST_MAX = 50;
+    struct SdList {
+        int16_t numbers[SD_LIST_MAX];
+        int n = 0;
+        uint16_t total = 0;
+    };
+
+    void sd_list_add(int num, void* p) {
+        SdList& c = *static_cast<SdList*>(p);
+        if (c.total < UINT16_MAX) c.total++;
+        if (c.n < SD_LIST_MAX) {
+            c.numbers[c.n++] = (int16_t)num;
+            return;
+        }
+        int lo = 0;  // full: replace the lowest kept number
+        for (int i = 1; i < SD_LIST_MAX; i++)
+            if (c.numbers[i] < c.numbers[lo]) lo = i;
+        if (c.numbers[lo] < num) c.numbers[lo] = (int16_t)num;
+    }
+
+    void sd_list_scan(fs::FS& card, void* p) { hw::sdcard::each_screenshot(card, sd_list_add, p); }
+
+    // A file from the SD card. Holds the card session (hw::sdcard::begin(), already taken) and closes the file,
+    // then ends the session, when the library deletes the response: sent, or the client went away.
+    class SdFileResponse : public AsyncAbstractResponse {
+        fs::File file;
+
+    public:
+        SdFileResponse(const char* path, const char* name) {
+            file = hw::sdcard::card().open(path, FILE_READ);
+            _code = 200;
+            _contentType = "image/bmp";
+            _contentLength = file ? file.size() : 0;
+            char disp[48];
+            snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", name);
+            addHeader("Content-Disposition", disp);
+        }
+        ~SdFileResponse() override {
+            if (file) file.close();
+            hw::sdcard::end();
+        }
+        bool _sourceValid() const override { return (bool)file; }
+        size_t _fillBuffer(uint8_t* buf, size_t maxLen) override { return file.read(buf, maxLen); }
+    };
+}  // namespace
+
 void web_server_init() {
     // Called from setup() and again whenever the setup AP comes up; register routes only once.
     static bool initialized = false;
@@ -286,6 +354,7 @@ void web_server_init() {
         low["page"] = m.low_page;
         low["job"] = (const char*)m.low_job;
         low["step"] = m.low_step;
+        low["net"] = (const char*)m.low_net;
         mem["largest_block"] = m.largest_block;
         mem["largest_block_min"] = m.largest_block_min;
         mem["lvgl_total"] = m.lvgl_total;
@@ -760,6 +829,85 @@ void web_server_init() {
             }
         }
     );
+
+    // The SD card's details (v0.3.6): read on the main loop (hw/sdcard.h); this only reports them.
+    // Take a screenshot to the SD card (v0.3.6): on the main loop; /api/sd tells the result.
+    server.on("/api/sd/screenshot", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        ui::screenshot::request();
+        request->send(202, "application/json", "{\"status\":\"queued\"}");
+    });
+
+    // The screenshots on the card (v0.3.6): the newest SD_LIST_MAX numbers, oldest first, and how many there are.
+    server.on("/api/sd/list", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        SdList* ctx = new (std::nothrow) SdList;  // off async_tcp's stack (FatFs and the VFS use it meanwhile)
+        if (!ctx) return request->send(503, "application/json", "{\"error\":\"memory\"}");
+        hw::sdcard::Open o = hw::sdcard::Open::Busy;
+        if (sd_web_open()) o = hw::sdcard::with_card(sd_list_scan, ctx);
+        if (o != hw::sdcard::Open::Ok) {
+            delete ctx;
+            return sd_web_refuse(request, o);
+        }
+        std::sort(ctx->numbers, ctx->numbers + ctx->n);
+        JsonDocument doc;
+        JsonArray files = doc["files"].to<JsonArray>();
+        for (int i = 0; i < ctx->n; i++) {
+            char name[16];
+            snprintf(name, sizeof(name), "SCR%04d.BMP", ctx->numbers[i]);
+            files.add(name);
+        }
+        doc["total"] = ctx->total;
+        delete ctx;
+        String out;
+        serializeJson(doc, out);
+        request->send(200, "application/json", out);
+    });
+
+    // One screenshot (?name=SCRnnnn.BMP), streamed from the card; the card stays mounted (and the touch off)
+    // until the reply is sent or the connection drops (SdFileResponse).
+    server.on("/api/sd/file", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const AsyncWebParameter* p = request->getParam("name");
+        if (!p || ui::screenshot::file_number(p->value().c_str()) < 0 || strchr(p->value().c_str(), '/'))
+            return request->send(400, "application/json", "{\"error\":\"name\"}");
+        const hw::sdcard::Open o = sd_web_open() ? hw::sdcard::begin() : hw::sdcard::Open::Busy;
+        if (o != hw::sdcard::Open::Ok) return sd_web_refuse(request, o);
+        char path[40];
+        snprintf(path, sizeof(path), "%s/%s", hw::sdcard::DIR, p->value().c_str());
+        auto* r = new (std::nothrow) SdFileResponse(path, p->value().c_str());  // ends the session when deleted
+        if (!r) {
+            hw::sdcard::end();
+            return request->send(503);
+        }
+        if (!r->_sourceValid()) {
+            delete r;
+            return request->send(404, "application/json", "{\"error\":\"not found\"}");
+        }
+        request->send(r);
+    });
+
+    // After the /api/sd/... routes: the library also matches "/api/sd/<anything>" to "/api/sd".
+    server.on("/api/sd", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (request->hasParam("refresh")) hw::sdcard::request_refresh();  // read on the main loop; ask again
+        const hw::sdcard::Info i = hw::sdcard::info();
+        JsonDocument doc;
+        doc["slot"] = i.slot;
+        doc["present"] = i.present;
+        doc["fat"] = i.fat;
+        doc["total_mb"] = i.total_mb;
+        doc["free_mb"] = i.free_mb;
+        doc["files"] = i.screenshots;
+        char name[16];
+        bool ok = false;
+        ui::screenshot::last(name, sizeof(name), &ok);
+        doc["last"] = (const char*)name;  // the last screenshot ("" none yet)
+        doc["last_ok"] = ok;
+        String out;
+        serializeJson(doc, out);
+        request->send(200, "application/json", out);
+    });
 
     server.on("/api/cloud_ota/check", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);

@@ -3,6 +3,8 @@
 #include "../theme.h"
 #include "../../hw/sensor.h"
 #include "../../hw/inventory.h"
+#include "../../hw/board.h"
+#include "../../hw/boards_gen.h"
 #include "../../services/wifi_manager.h"
 #include "../../config/config.h"
 #include "../../core/metadata.h" 
@@ -110,9 +112,26 @@ namespace ui {
 
         // 6. What this CYD has (hw/inventory.h; owner 2026-12-03): real checks in two columns, missing parts
         // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT, PANEL], [FILES, HEAP], then STATION/WIFI/WEATHER.
+        // The board suggestion (v0.3.6, owner 2026-12-03): only when the screen didn't answer its ID read, the
+        // same-size boards whose screens can't be read either, in amber under the box. Two lines of Atkinson 10
+        // need 22 px, so the box shrinks to its rows (5 x 21 - 8 + 16) and moves up 6 px.
+        char hint[136] = "";  // the first line (< 80) and "\nor check " + CHECK_PAGE
+        const hw::inventory::Info inv = hw::inventory::snapshot();
+        int8_t alt[2];
+        size_t n_alt = hw::board::unread_alternatives(alt, 2);  // 0 when the screen answered or was chosen
+        for (; n_alt; n_alt--) {  // two names when they fit on the line, else one
+            char first[80];
+            snprintf(first, sizeof(first), "Screen unread: wrong picture? Try %s%s%s", hw::BOARDS[alt[0]].id,
+                     n_alt > 1 ? " or " : "", n_alt > 1 ? hw::BOARDS[alt[1]].id : "");
+            lv_point_t size;
+            lv_text_get_size(&size, first, &font_atkinson_10, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (n_alt > 1 && size.x > 310) continue;
+            snprintf(hint, sizeof(hint), "%s\nor check %s", first, meta::CHECK_PAGE);
+            break;
+        }
         lv_obj_t* diag_box = lv_obj_create(page);
-        lv_obj_set_size(diag_box, 300, 125);  // 47 characters of JetBrains 10 inside
-        lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, 26);
+        lv_obj_set_size(diag_box, 300, hint[0] ? 113 : 125);  // 47 characters of JetBrains 10 inside
+        lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, hint[0] ? 20 : 26);
         lv_obj_set_style_bg_color(diag_box, theme_color(COLOR_BG_BAR), 0);
         lv_obj_set_style_border_color(diag_box, theme_color(COLOR_BORDER), 0);
         lv_obj_set_style_border_width(diag_box, 1, 0);
@@ -121,7 +140,7 @@ namespace ui {
         lv_obj_set_scrollable(diag_box, false);
 
         hw::inventory::Cell cell[hw::inventory::CELLS];
-        const size_t n_cells = hw::inventory::cells(hw::inventory::snapshot(), cell);
+        const size_t n_cells = hw::inventory::cells(inv, cell);
         // {cell, row, x of the key, x of the value}; 6 px per character
         static const struct {
             uint8_t row;
@@ -140,6 +159,15 @@ namespace ui {
             lv_obj_set_style_text_color(v, theme_color(cell[i].missing ? COLOR_STATUS_WARN : COLOR_TEXT_MAIN), 0);
             lv_label_set_text(v, cell[i].value);
             lv_obj_set_pos(v, place[i].value_x, y);
+        }
+
+        if (hint[0]) {
+            lv_obj_t* h = lv_label_create(page);
+            lv_obj_set_style_text_font(h, &font_atkinson_10, 0);
+            lv_obj_set_style_text_color(h, theme_color(COLOR_STATUS_WARN), 0);
+            lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_text(h, hint);
+            lv_obj_align(h, LV_ALIGN_BOTTOM_MID, 0, -19);  // 2 lines ending just above the status line
         }
 
         // 7. Network Handshaking Dynamic Output Status Line

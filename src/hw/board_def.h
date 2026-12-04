@@ -54,6 +54,7 @@ namespace hw {
         int8_t i2c_sda, i2c_scl;  // module connector; NO_PIN = sensors off
         int8_t ldr_gpio;
         int8_t sd_cs, sd_sclk, sd_mosi, sd_miso;  // SD card on its own SPI bus (v0.3.6); NO_PIN = none
+        uint8_t size_x10;  // screen size in tenths of an inch: 28 = 2.8" (board suggestion, v0.3.6)
 
         uint64_t chip_outputs;  // bit n: GPIO n is driven by a chip on this board
     };

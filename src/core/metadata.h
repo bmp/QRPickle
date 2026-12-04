@@ -14,6 +14,8 @@ namespace meta {
 
     // Cloud OTA Target Repository
     constexpr const char* GITHUB_REPO    = "bmp/QRPickle";
+    // The website's Check your board page, as the splash prints it (no scheme: it has to fit one line)
+    constexpr const char* CHECK_PAGE     = "quixotic.bharathpalavalli.com/QRPickle/check";
 
     // Build Telemetry (Evaluated automatically by the compiler on every build)
     constexpr const char* BUILD_DATE     = __DATE__;

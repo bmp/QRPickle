@@ -95,9 +95,15 @@ text = "sleep timeout, manual or automatic brightness (light sensor)."
 
 [[group.item]]
 name = "Boards"
-text = "detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device; the website's [Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page checks the backlight, the picture and its colours (and fixes a mirrored, upside-down or wrongly coloured one), touch and the LED. Untested boards ask once for a short report ([board list](docs/BOARDS.md))."
+text = "detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device; the website's [Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page checks the backlight, the picture and its colours (and fixes a mirrored, upside-down or wrongly coloured one), touch and the LED. When the screen doesn't answer, the start screen, the web console and that page name the boards to try. Untested boards ask once for a short report ([board list](docs/BOARDS.md))."
 home_name = "CYD boards"
 home = "detects the board from its screen or lets you choose it; untested boards ask for a short report, filled in for you ([board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md))."
+
+[[group.item]]
+name = "Screenshots"
+text = "hold the page title for 2 seconds, or use the web console's System Info tab, and the screen is saved as a BMP in /qrpickle on the SD card (FAT32); the web console lists and downloads them."
+home_name = "Screenshots to the SD card"
+home = "hold the page title and the screen is saved on the card; download it from the web console."
 
 [[group.item]]
 name = "Units and clock"

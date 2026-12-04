@@ -14,6 +14,7 @@ namespace mem_stats {
         uint8_t low_page;
         char low_job[16];
         uint8_t low_step;  // the job's step then (job_step(); 0 = none)
+        char low_net[16];  // the task holding NetLock then ("" = none): names lows outside the jobs (v0.3.6)
         uint32_t largest_block;  // now
         uint32_t largest_block_min;  // lowest since boot
         uint32_t lvgl_total;  // LVGL's pool (LV_MEM_SIZE)
@@ -58,6 +59,8 @@ namespace mem_stats {
     void job_end();
     // Where the running job is (1, 2, ...: its own steps), kept with a new heap low (Stats::low_step).
     void job_step(uint8_t step);
+    // NetLock's holder (services/net_lock.cpp): its task name while held, nullptr when released.
+    void note_net(const char* task_name);
     int job_count();  // records held (<= JOBS), newest last
     const JobRecord& job(int i);
 

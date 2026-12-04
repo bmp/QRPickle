@@ -10,6 +10,7 @@ namespace mem_stats {
 
     static Stats stats = {};
     static uint32_t last_ms = 0;
+    static char net_holder[16] = "";  // note_net(): a copy (the task may end before the main loop reads it)
     static uint32_t stack_min[STK_COUNT] = {};
     static void* watched[STK_COUNT] = {};
     static const char* const STACK_NAMES[] = {"aprs", "hamalert", "ota_check", "solar", "pota", "psk", "async_tcp", "loop", "space_fetch", "space_passes", "tcpip", "timer"};
@@ -72,6 +73,10 @@ namespace mem_stats {
                       (unsigned long)running.largest_min, (unsigned long)running.largest_after);
     }
 
+    void note_net(const char* task_name) {
+        strncpy(net_holder, task_name ? task_name : "", sizeof(net_holder) - 1);  // a torn read: a wrong name at worst
+    }
+
     int job_count() { return job_n; }
     const JobRecord& job(int i) { return jobs[(job_next - job_n + i + JOBS) % JOBS]; }
 
@@ -89,6 +94,8 @@ namespace mem_stats {
             strncpy(stats.low_job, job_active ? running.name : "", sizeof(stats.low_job) - 1);
             stats.low_step = job_active ? job_step_now : 0;
             stats.low_job[sizeof(stats.low_job) - 1] = '\0';
+            strncpy(stats.low_net, net_holder, sizeof(stats.low_net) - 1);
+            stats.low_net[sizeof(stats.low_net) - 1] = '\0';
         }
         if (last_ms && now - last_ms < 5000) return;
         last_ms = now;

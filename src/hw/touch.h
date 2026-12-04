@@ -1,12 +1,18 @@
 #ifndef TOUCH_H
 #define TOUCH_H
 
+class SPIClass;
+
 // Hardware Abstraction Layer interface for the XPT2046 resistive touch controller.
 // Initializes the dedicated touch SPI bus and registers the input tracking pointer device with the LVGL engine.
 void touch_init();
 
 // true when the board has a touch chip QRPickle drives (false: no tap can wake the screen)
 bool touch_available();
+// The SD card has no SPI bus of its own on these boards: it borrows the touch's (HSPI) while it is mounted
+// (v0.3.6, hw/sdcard.h). While lent, touch reads as "not pressed". Any task; the same task returns it.
+SPIClass& touch_lend_spi();
+void touch_return_spi();
 
 #include "touch_cal.h"
 

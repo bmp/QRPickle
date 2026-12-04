@@ -89,6 +89,8 @@
     <h4>Report how this board works</h4>
     <p class="small">Opens GitHub's "Board report" form with the details and the checks above filled in; you sign
        in, attach a photo of the back and submit. Nothing is sent from this page.</p>
+    <p id="board-unread-note" class="small hidden">The screen didn't answer its ID read, so QRPickle can't tell
+       these boards apart. If the picture was wrong, try the boards above first and say in Notes which one worked.</p>
     <label>Number printed on the back <input id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028 (an R or C at the end may be missing)"></label>
     <div class="board-works" id="board-works"><p>Touch type and what works (answer each one):</p></div>
     <label>Notes <textarea id="board-notes" rows="3" maxlength="2000"></textarea></label>
@@ -141,7 +143,9 @@
       box.innerHTML = `Board in use: <strong>${escapeHtml(b.name)}</strong> (${escapeHtml(statusText(b.status))}; ` +
         `${escapeHtml(b.decision)}; screen ID ${escapeHtml(b.rddid)} / ${escapeHtml(b.rdid4)} / ${escapeHtml(b.rdid4_indexed)}).` +
         (b.warn_mismatch ? "<br>Its board setting doesn't match the screen: check the number on the back." : "") +
-        (untested ? "<br>This board hasn't been tested yet: please check it and report how it works (below)." : "");
+        (untested ? "<br>This board hasn't been tested yet: please check it and report how it works (below)." : "") +
+        (unreadHint(b) ? `<br>The screen didn't answer its ID read: if the picture is wrong, try ${escapeHtml(unreadHint(b))}.` : "");
+      $("board-unread-note").classList.toggle("hidden", b.readable !== false);
       $("board").value = b.setting && [...$("board").options].some(o => o.value === b.setting) ? b.setting : "auto";
       const listed = boards.find(x => x.id === b.id);
       if (listed) {
@@ -155,12 +159,18 @@
       $("board-report").classList.remove("hidden");
     }
 
+    // The screen didn't answer: the boards the splash suggests (unread_try, from v0.3.6 on; none before).
+    function unreadHint(b) {
+      return Array.isArray(b.unread_try) ? b.unread_try.join(" or ") : "";  // v0.3.6+: the firmware's own list
+    }
+
     // A failed check: the boards that could be fitted instead (same size), each with its own "Try" button.
     function offerBoards() {
       if (!boardInfo) return;
-      const list = couldMatch(boards, boardInfo.id);
+      const list = couldMatch(boards, boardInfo.id, boardInfo.readable);
       $("could-match").classList.toggle("hidden", !list.length);
-      $("could-match-list").innerHTML = list.map(b => `<li>${escapeHtml(b.name)} (${escapeHtml(statusText(b.status))}): ` +
+      $("could-match-list").innerHTML = list.map(b => `<li>${escapeHtml(b.name)} (${escapeHtml(statusText(b.status))}` +
+        `${boardInfo.readable === false && b.reads_id === false ? "; its screen can't be read either" : ""}): ` +
         `backlight ${escapeHtml(checkPins(b).backlight)}; touch ${escapeHtml(checkPins(b).touch)} ` +
         `<button type="button" data-try="${escapeHtml(b.id)}">Try this board</button></li>`).join("");
     }

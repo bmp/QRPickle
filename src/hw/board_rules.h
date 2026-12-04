@@ -55,6 +55,12 @@ namespace hw {
         // that would rule out every candidate is ignored). Returns how many were written to out.
         size_t candidates(const BoardDef* boards, size_t n, const PanelIds& ids, const Probes& p, int8_t* out);
 
+        // Board suggestion (v0.3.6): when the screen doesn't answer its ID read, the boards that could be fitted
+        // instead and are never detected (no screen ID in the list): complete, the same screen size as `active`,
+        // not `active`, and safe to drive on its wiring (conflict[active][b] == 0). Up to max, in list order.
+        size_t unread_alternatives(const BoardDef* boards, size_t n, int active, const uint64_t (*conflict)[MAX_BOARDS],
+                                   int8_t* out, size_t max);
+
         // setting: "auto", "<id>" or "<id>!". upgrade: config::is_upgrade(). fallback: BOARD_FALLBACK.
         Selection select(const BoardDef* boards, size_t n, const uint64_t (*conflict)[MAX_BOARDS],
                          const PanelIds& ids, const Probes& p, const char* setting, bool upgrade, int fallback);

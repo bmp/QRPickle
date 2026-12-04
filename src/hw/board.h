@@ -18,6 +18,10 @@ namespace hw {
         const rules::PanelIds& ids();
         const rules::Probes& probes();
 
+        // Boards to suggest when the screen didn't answer its ID read (rules::unread_alternatives on the
+        // active board): indexes into BOARDS, at most max. 0 when the screen answered.
+        size_t unread_alternatives(int8_t* out, size_t max);
+
         // true when a GPIO may be driven (not in selection().pins_off)
         bool pin_allowed(int8_t pin);
 

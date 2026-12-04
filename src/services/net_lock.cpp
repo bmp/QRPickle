@@ -1,6 +1,7 @@
 #include "net_lock.h"
 #include "lock_watch.h"
 #include "../core/crashlog.h"
+#include "../core/mem_stats.h"
 #include <Arduino.h>
 #include <esp_attr.h>
 #include <esp_system.h>
@@ -40,6 +41,7 @@ namespace services {
             Serial.println("[Net] Network busy; operation skipped.");
         } else if (depth++ == 0) {
             holder_name = pcTaskGetName(nullptr);
+            mem_stats::note_net(holder_name);
             held_since_ms = millis() | 1;
         }
     }
@@ -49,6 +51,7 @@ namespace services {
         if (--depth == 0) {
             held_since_ms = 0;
             holder_name = nullptr;
+            mem_stats::note_net(nullptr);
         }
         xSemaphoreGiveRecursive(mtx);
     }

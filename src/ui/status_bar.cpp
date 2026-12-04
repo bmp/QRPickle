@@ -1,3 +1,4 @@
+#include "screenshot.h"
 #include "status_bar.h"
 #include "screen_cycle.h"
 #include "layout.h"
@@ -13,6 +14,10 @@ namespace ui {
     static lv_obj_t* bg_panel = nullptr;
     static lv_obj_t* btn_menu = nullptr;
     static lv_obj_t* lbl_title = nullptr;
+    static char page_title[48] = "Dashboard";  // the page's title (a flashed message gives way to it)
+    static lv_timer_t* flash_timer = nullptr;
+    static uint32_t press_ms = 0;  // when the title was pressed (screenshot after 2 s, v0.3.6)
+    static bool press_fired = false;
     static lv_obj_t* btn_wifi = nullptr;
     static lv_obj_t* lbl_wifi = nullptr;
     static lv_obj_t* btn_sleep = nullptr; 
@@ -83,6 +88,21 @@ namespace ui {
         lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);  // width: layout_icons()
         lv_label_set_text(lbl_title, "Dashboard");
         lv_obj_align(lbl_title, LV_ALIGN_LEFT_MID, 20, 0);
+        // Hold the title for 2 s: a screenshot to the SD card (v0.3.6, mockup approved 2026-12-03).
+        lv_obj_set_clickable(lbl_title, true);
+        lv_obj_add_event_cb(
+            lbl_title,
+            [](lv_event_t* e) {
+                const lv_event_code_t code = lv_event_get_code(e);
+                if (code == LV_EVENT_PRESSED) {
+                    press_ms = lv_tick_get();
+                    press_fired = false;
+                } else if (code == LV_EVENT_PRESSING && !press_fired && lv_tick_elaps(press_ms) >= 2000) {
+                    press_fired = true;
+                    screenshot::request();
+                }
+            },
+            LV_EVENT_ALL, nullptr);
 
         lbl_clock = lv_label_create(bg_panel);
         lv_obj_set_style_text_font(lbl_clock, &font_jetbrains_14, 0);
@@ -151,7 +171,22 @@ namespace ui {
         return bg_panel;
     }
 
+    void status_bar_flash(const char* text, uint32_t ms) {
+        if (!lbl_title) return;
+        lv_label_set_text(lbl_title, text);
+        if (flash_timer) lv_timer_delete(flash_timer);
+        flash_timer = lv_timer_create(
+            [](lv_timer_t* t) {
+                if (lbl_title) lv_label_set_text(lbl_title, page_title);
+                lv_timer_delete(t);
+                flash_timer = nullptr;
+            },
+            ms, nullptr);
+    }
+
     void status_bar_set_title(const char* title) {
+        strlcpy(page_title, title ? title : "", sizeof(page_title));
+        if (flash_timer) return;  // a message shows: the page's title follows when it ends
         if (lbl_title) lv_label_set_text(lbl_title, title);
     }
 

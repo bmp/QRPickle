@@ -183,6 +183,14 @@ namespace hw {
         const rules::Selection& selection() { return sel; }
         const rules::PanelIds& ids() { return panel; }
         const rules::Probes& probes() { return probe; }
+        size_t unread_alternatives(int8_t* out, size_t max) {
+#ifndef QRP_TEST_UNREAD  // test builds: show the suggestion on any board (never release)
+            // Not for a board chosen by hand: some boards can't be read by design (review 2026-12-04).
+            if (sel.decision == rules::Decision::Chosen || sel.decision == rules::Decision::ChosenAnyway) return 0;
+            if (rules::readable(panel)) return 0;  // the same test as /api/board "readable"
+#endif
+            return rules::unread_alternatives(BOARDS, BOARD_COUNT, sel.board, BOARD_CONFLICT, out, max);
+        }
         bool pin_allowed(int8_t pin) { return pin >= 0 && !(sel.pins_off & (1ull << pin)); }
 
         void to_json(JsonObject out) {
@@ -199,6 +207,13 @@ namespace hw {
             out["setting_unknown"] = sel.setting_unknown;
             out["warn_mismatch"] = sel.warn_mismatch;
             out["readable"] = rules::readable(panel);
+            {
+                // The splash's suggestion (same list): boards to try when the screen didn't answer (v0.3.6)
+                int8_t alt[2];
+                const size_t n = unread_alternatives(alt, 2);
+                JsonArray a = out["unread_try"].to<JsonArray>();
+                for (size_t i = 0; i < n; i++) a.add(BOARDS[alt[i]].id);
+            }
             snprintf(hex, sizeof(hex), "%06lX", (unsigned long)panel.rddid);
             out["rddid"] = hex;
             snprintf(hex, sizeof(hex), "%06lX", (unsigned long)panel.rdid4_direct);

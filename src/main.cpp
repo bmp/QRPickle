@@ -15,6 +15,8 @@
 #include "core/timekeeper.h"
 #include "core/lvgl_fs.h"
 #include "core/web_files.h"
+#include "hw/sdcard.h"
+#include "ui/screenshot.h"
 #include "services/wifi_manager.h"
 #include "services/web_server.h"
 #include "services/display_manager.h"
@@ -88,6 +90,7 @@ void setup() {
     Serial.println("[Boot Check] Initializing Touch Controller...");
     Serial.flush();
     touch_init();
+    hw::sdcard::refresh();  // the SD card's details (v0.3.6; mounted only for the time)
     Serial.println("[Boot Check] Touch Controller OK.");
     Serial.flush();
 
@@ -124,6 +127,8 @@ void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 1); wifi_manager_update();
     crashlog::mark(crashlog::SLOT_LOOP, 2); timekeeper_update();
     crashlog::mark(crashlog::SLOT_LOOP, 3); ui::display_update();
+    hw::sdcard::update();  // a refresh the web console asked for (v0.3.6)
+    ui::screenshot::update();  // a requested SD card screenshot, outside LVGL's own refresh (v0.3.6)
     crashlog::mark(crashlog::SLOT_LOOP, 4);
     services::setup_serial_update();  // Setup over USB; queues settings that
     web_server_update();  // web_server_update() applies in this same pass

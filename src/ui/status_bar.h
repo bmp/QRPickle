@@ -15,6 +15,8 @@ namespace ui {
 
     // Thread-safe text setters to change screen names dynamically
     void status_bar_set_title(const char* title);
+    // A message in the title's place for ms, then the page's title again (e.g. "Saved SCR0012.BMP").
+    void status_bar_flash(const char* text, uint32_t ms);
     void status_bar_set_clock(const char* hhmm);
     void status_bar_set_wifi(bool connected);
     void status_bar_set_update_available(bool available);

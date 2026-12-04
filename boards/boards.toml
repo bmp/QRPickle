@@ -30,7 +30,7 @@
 #                     XPT2046 (x_min, x_max, y_min, y_max); note when touch isn't supported yet
 #   [board.i2c]       optional: sda, scl, connector (where a BME280/v0.4 module plugs in); absent = off
 #   [board.ldr]       optional: gpio
-#   [board.sd]        optional: cs, sclk, mosi, miso (its own SPI bus; v0.3.6)
+#   [board.sd]        optional: cs, sclk, mosi, miso (v0.3.6; no SPI bus of its own: it borrows the touch's while mounted)
 #   chip_outputs      GPIOs that chips on the board drive (touch/screen data out, touch interrupt,
 #                     SD data out): QRPickle must never drive these as outputs (pin-conflict check)
 #

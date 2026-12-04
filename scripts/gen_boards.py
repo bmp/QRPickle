@@ -107,7 +107,8 @@ def _row(b):
         f"TouchType::{TOUCH[t.get('type', 'none')]}",
         *(_pin(t, k) for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "rst")),
         f"0x{t.get('addr', 0):02X}", "{" + ", ".join(str(c) for c in cal) + "}", _c_str(t.get("note", "")),
-        _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), *(_pin(sd, k) for k in ("cs", "sclk", "mosi", "miso")), f"0x{chips:X}ull",
+        _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), *(_pin(sd, k) for k in ("cs", "sclk", "mosi", "miso")),
+        str(round(float(b["size"].strip('"')) * 10)), f"0x{chips:X}ull",
     ]
     return "    {" + ", ".join(fields) + "},"
 
@@ -255,7 +256,9 @@ def site_json(data):
                     "screen_px": [s["width"], s["height"]],
                     "backlight": {"pin": bl.get("pin"), "active_high": bl.get("active_high", True)},
                     "touch": {"type": t.get("type", "none"), "pins": touch_pins},
-                    "led": [led.get("r"), led.get("g"), led.get("b")]})
+                    "led": [led.get("r"), led.get("g"), led.get("b")],
+                    # board suggestion (v0.3.6): whether its screen answers an ID read (else never detected)
+                    "reads_id": "rddid" in s or "rdid4" in s})
     return json.dumps({"fallback": data["fallback"], "boards": out}, indent=1, ensure_ascii=False) + "\n"
 
 
