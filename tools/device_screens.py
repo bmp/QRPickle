@@ -25,7 +25,7 @@ import zlib
 
 W, H = 320, 240
 PAGES = ["dashboard", "weather", "network", "settings", "spots", "xota", "aprs", "aprs_radar",
-         "aprs_msg", "band_cond", "hamalert", "cloud_ota", "satellites", "psk"]
+         "aprs_msg", "band_cond", "hamalert", "cloud_ota", "satellites", "psk", "map"]
 THEMES = ["classic", "field_red", "slate_dark", "light", "terminal_green", "eink_light", "eink_dark"]
 
 # Screens beyond the pages: (page, taps, settle seconds). Taps are screen coordinates (320 x 240,
@@ -43,6 +43,9 @@ SHOTS = {
     "satellites_pass": (12, [(100, 70)], 3),  # the first pass row
     "satellites_events": (12, [(160, 36)], 3),
     "satellites_guide": (12, [(267, 36)], 3),
+    "map_greyline": (14, [(53, 36)], 3),  # the page keeps its last tab: capture each one
+    "map_iss": (14, [(160, 36)], 3),  # world map tabs (v0.3.6): three of 106 px
+    "map_psk": (14, [(267, 36)], 3),
     "menu": (0, [(14, 12)], 2),  # closed again with its X (CLOSE_MENU) before the next shot
     "network_scan": (2, [(245, 200)], 10),
     "settings_keyboard": (3, [(130, 72)], 3),

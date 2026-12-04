@@ -281,6 +281,26 @@ refresh).
   short timeout (never block the main loop on it).
 - LVGL pool on any tab or the pass view: 33-38 % (measured 2026-10-12).
 
+## Map screen
+
+`src/ui/screens/world_map.cpp` (menu: Map, `PAGE_MAP`; not in cycling), laid out like Band Conditions: tabs
+GREYLINE / ISS / PSK, a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
+the corner; the PSK tab adds a band legend above it.
+
+- The land is 803 horizontal runs built into the firmware (`src/ui/world_map_data.cpp` from
+  `scripts/gen_world_map.py`, Natural Earth 1:110m), drawn as rectangles in `COLOR_TEXT_MUTED` at half opacity
+  over a `COLOR_BG_SUNKEN` sea: every theme colours it, and no image buffer is needed. (A 1-bit LVGL image would be
+  decoded to ARGB8888, which `lv_conf.h` leaves out.) The panel is drawn in strips and the draw event runs
+  once per strip, so rectangles outside the strip are skipped before LVGL makes a task of them.
+- Night (sun more than 6 degrees down) and twilight are shaded in 4 px columns, worked out once a minute
+  (`services::sun::subsolar()`); the sun is an amber dot, the station a cross (hidden in screenshots).
+- ISS: a dot every 2 minutes for the next 90 minutes and a larger dot where it is now, from the track the pass
+  run keeps (`SpaceManager::iss_track()`); the footer gives the next pass.
+- PSK: one dot per station that heard you, in six band colours (160-60, 40, 30-20, 17-15, 12-10, 6+;
+  hidden in screenshots); the tab keeps the PSK list and its 5-minute downloads like the PSK screen.
+- Everything on the map is drawn in its `LV_EVENT_DRAW_POST` from a ~1.3 KB model in the LVGL pool: no
+  object per dot. Nothing but the land shows until the clock is set.
+
 ## PSK screen
 
 `src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15), laid out like the DX list: a summary

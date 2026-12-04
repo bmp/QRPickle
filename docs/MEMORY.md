@@ -195,7 +195,7 @@ runs, so compare runs, not single numbers.
 | v0.3.5 as released | 1,630,096 B (88.8 %) | 63,284 B | dashboard 60.0 KB; POTA low 15.7 / 13.8 KB; PSK 18.7 / 17.4 KB; lowest since start 7.3 KB | measured |
 | mDNS (`qrpickle.local`), not kept | +35.2 KB (90.8 %) | +2.1 KB | dashboard -4.4 KB; largest block -13 KB; POTA and PSK lows -7 to -8 KB; lowest since start 1.3 KB | measured (the owner decides after v0.3.6) |
 | SD card + screenshots (v0.3.6) | +32.8 KB (90.6 % with the board suggestion) | +112 B | ~14 KB in one block while mounted (FAT work area with a 4 KB sector, two file slots) + 4 KB per open file; mounted only for a screenshot, a list or a download, refused below 40 KB free / 20 KB block (`hw::sdcard::MIN_FREE`) | measured 2026-12-04 (flash, static); heap from the IDF build settings (`CONFIG_FATFS_SECTOR_4096`, review 2026-12-04) |
-| World map (v0.3.6) | +10 KB code | small | small (the map image on the SD card) | *estimate* |
+| World map (v0.3.6) | +8.6 KB (91.1 %) | +0.5 KB (the ISS track) | ~1.3 KB of the LVGL pool while the page is open; the land is 803 runs in flash (3.5 KB), drawn without an image buffer; +484 B heap during the pass run | measured 2026-12-04 |
 | GPS NEO-M8N (v0.4): UART, no task, small parser | +10 KB | small | +1-2 KB | *estimate* (memory audit 2026-11-05) |
 | RTC DS3231 (v0.4): I2C, shared with the BME280 | +2 KB | small | < 0.2 KB | *estimate* |
 | Battery INA219 + level on screen (v0.4) | +3-5 KB | small | < 0.3 KB | *estimate* |

@@ -7,6 +7,9 @@ User-facing changes per release, newest first. Each section is also the release 
 New
 - Screenshots to the SD card: hold the page title for 2 seconds, or use the web console's System Info tab
   (Take screenshot, Download latest, List). They are saved as BMP files in /qrpickle on the card (FAT32).
+- World map (menu Map): night and twilight, the sun and your station (GREYLINE), the ISS's track for the
+  next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter by band (PSK).
+  The land outlines come from Natural Earth and are built in: no card needed.
 - When the screen doesn't answer its ID read, the start screen, the web console and the Check your board page
   name the boards to try.
 

@@ -35,6 +35,14 @@ namespace services {
         static const space::SatInfo* sats();
         static const space::Event* events();
         static const space::Pass* passes();
+        // The ISS ground track for the world map (v0.3.6): TRACK_N points TRACK_STEP_S apart from
+        // iss_track_start() (UTC; 0 = none yet), worked out with each pass run (every 30 min). Under lock().
+        static constexpr int TRACK_N = 121, TRACK_STEP_S = 60;
+        struct TrackPoint {
+            int16_t lat10, lon10;  // tenths of a degree
+        };
+        static const TrackPoint* iss_track();
+        static uint32_t iss_track_start();
         // A geostationary satellite has no passes: its elevation now (degrees), else -128.
         static int8_t geo_elevation(uint8_t sat_index);
 

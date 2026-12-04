@@ -22,7 +22,8 @@ namespace ui {
         {"HamAlert", DEST_HAMALERT},
         {"Cloud OTA", DEST_CLOUD_OTA},
         {"Satellites", DEST_SATELLITES},
-        {"PSK", DEST_PSK}};  // PSKReporter: who hears me (v0.3.5)
+        {"PSK", DEST_PSK},  // PSKReporter: who hears me (v0.3.5)
+        {"Map", DEST_MAP}};  // world map: greyline, ISS, PSK (v0.3.6)
     static constexpr int ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
     static void item_clicked(lv_event_t* e) {

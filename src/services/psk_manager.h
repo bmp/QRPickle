@@ -15,6 +15,7 @@ namespace services {
         int8_t snr;
         bool has_snr;
         int16_t dist_km;  // -1 = no locator
+        int16_t lat10, lon10;  // the locator's centre in tenths of a degree (the world map); dist_km -1: none
         uint32_t t;  // when heard (UTC seconds)
     };
 

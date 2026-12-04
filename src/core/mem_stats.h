@@ -65,7 +65,7 @@ namespace mem_stats {
     const JobRecord& job(int i);
 
     // LVGL pool peak per page (ui::LocalPage), from the active page at each sample.
-    constexpr int PAGES = 14;
+    constexpr int PAGES = 16;  // ui::LocalPage (a static_assert in ui.cpp keeps them in step)
     void note_page(uint8_t page);
     uint32_t lvgl_page_peak(uint8_t page);
 

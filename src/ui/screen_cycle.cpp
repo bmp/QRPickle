@@ -7,6 +7,7 @@
 #include "screens/xota.h"
 #include "screens/band_cond.h"
 #include "screens/weather.h"
+#include "screens/world_map.h"
 #include "../core/cycle_list.h"
 #include "../config/config.h"
 #include "../config/config_validation.h"
@@ -104,7 +105,9 @@ namespace ui {
             if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
             if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
             if (services::DxManager::release_spots(spots, keeps_dx_connected())) Serial.println("[Mem] DX list freed");
-            if (services::PskManager::release_rows(page == PAGE_PSK, cycles(cycle_list::Target::Psk))) Serial.println("[Mem] PSK list freed");
+            if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP),
+                                                   cycles(cycle_list::Target::Psk)))
+                Serial.println("[Mem] PSK list freed");
         }
 
         void init() {

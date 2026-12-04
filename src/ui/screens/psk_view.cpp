@@ -35,6 +35,33 @@ namespace ui {
     static bool redraw = true;
     static uint32_t last_draw_ms = 0;
 
+    const char* psk_state_text(char* empty_buf, size_t len, size_t n) {
+        const config::Config& cfg = config::get();
+        const uint32_t wait_min = (services::PskManager::next_fetch_s() + 59) / 60;
+        const char* empty = nullptr;
+        if (!cfg.psk_enabled) empty = "PSKReporter is off (web console, Advanced)";
+        else if (!cfg.callsign[0]) empty = "Set your callsign first (web console)";
+        else if (n == 0) {
+            if (services::PskManager::is_fetching()) empty = "Asking PSKReporter...";
+            else if (services::PskManager::refused()) {
+                snprintf(empty_buf, len, "PSKReporter is busy (too many requests); next try in %u min", (unsigned)wait_min);
+                empty = empty_buf;
+            } else if (!services::PskManager::has_result() && services::PskManager::last_failed() &&
+                       services::fresh::age_s(services::fresh::PSK) == UINT32_MAX) {
+                snprintf(empty_buf, len, "Couldn't reach PSKReporter; next try in %u min", (unsigned)wait_min);
+                empty = empty_buf;
+            } else if (!services::PskManager::has_result()) {  // nothing yet, or the list was freed: when
+                snprintf(empty_buf, len, "Next update from PSKReporter in %u min", (unsigned)wait_min);
+                empty = empty_buf;
+            } else {
+                snprintf(empty_buf, len, "Nobody reported hearing %s in the last %u min", cfg.callsign,
+                         (unsigned)cfg.psk_window);
+                empty = empty_buf;
+            }
+        }
+        return empty;
+    }
+
     static void age_text(char* out, size_t n, uint32_t t) {
         const time_t now = time(nullptr);
         if (now < 1700000000 || !t) {
@@ -82,29 +109,8 @@ namespace ui {
         lv_label_set_text(lbl_summary, buf);
 
         // Why the list is empty, if it is.
-        const uint32_t wait_min = (services::PskManager::next_fetch_s() + 59) / 60;
-        const char* empty = nullptr;
         char empty_buf[96];
-        if (!cfg.psk_enabled) empty = "PSKReporter is off (web console, Advanced)";
-        else if (!cfg.callsign[0]) empty = "Set your callsign first (web console)";
-        else if (n == 0) {
-            if (services::PskManager::is_fetching()) empty = "Asking PSKReporter...";
-            else if (services::PskManager::refused()) {
-                snprintf(empty_buf, sizeof(empty_buf), "PSKReporter is busy (too many requests); next try in %u min", (unsigned)wait_min);
-                empty = empty_buf;
-            } else if (!services::PskManager::has_result() && services::PskManager::last_failed() &&
-                       services::fresh::age_s(services::fresh::PSK) == UINT32_MAX) {
-                snprintf(empty_buf, sizeof(empty_buf), "Couldn't reach PSKReporter; next try in %u min", (unsigned)wait_min);
-                empty = empty_buf;
-            } else if (!services::PskManager::has_result()) {  // nothing yet, or the list was freed: when
-                snprintf(empty_buf, sizeof(empty_buf), "Next update from PSKReporter in %u min", (unsigned)wait_min);
-                empty = empty_buf;
-            } else {
-                snprintf(empty_buf, sizeof(empty_buf), "Nobody reported hearing %s in the last %u min", cfg.callsign,
-                         (unsigned)cfg.psk_window);
-                empty = empty_buf;
-            }
-        }
+        const char* empty = psk_state_text(empty_buf, sizeof(empty_buf), n);
         lv_obj_set_hidden(lbl_empty, empty == nullptr);
         if (empty) lv_label_set_text(lbl_empty, empty);
 

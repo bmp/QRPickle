@@ -18,6 +18,9 @@ namespace services {
         // Sun elevation in degrees at a place and time (simplified NOAA/Almanac formulas, ~0.1 deg).
         float elevation_deg(float lat, float lon, uint32_t utc);
 
+        // Where the sun is overhead (the world map, v0.3.6): latitude = its declination, longitude -180..180.
+        void subsolar(uint32_t utc, float& lat, float& lon);
+
         enum class Light : uint8_t {
             DAY,
             GREYLINE,
