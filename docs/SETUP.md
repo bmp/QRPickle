@@ -102,8 +102,9 @@ In the web console's **Basic Settings** tab:
 | Metric units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
 | WiFi Networks | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club) with **+ Add network**, in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
-Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. Its new address is on the
-**Network** screen; open it in your browser (from your normal network) and log in again as `admin`.
+Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
+open **http://qrpickle.local** in your browser and log in again as `admin`. If that page doesn't open (some
+Android phones), use the address on the CYD's **Network** screen instead.
 
 **Change the admin password** now (Basic Settings → Admin Password, 8-16 characters, no spaces). The
 Network screen always shows the current one, so you can't lock yourself out.

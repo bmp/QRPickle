@@ -4,9 +4,16 @@ User-facing changes per release, newest first. Each section is also the release 
 
 ## v0.3.7 (in progress)
 
+New
+- Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
+  address (the address on the Network screen still works everywhere). It costs 2 KB and no memory while running.
+  The CYD also tells your router its name, qrpickle.
+
 Fixed
 - The satellite feed no longer fails for days when one of GitHub's addresses is unreachable from your internet
   provider: each name lookup now returns up to four addresses, and the next one is tried.
+- The web console waits a moment more often while a download runs (it retries by itself): the satellite feed's
+  download needs more memory than allowed for.
 
 ## v0.3.6 (2026-12-05)
 

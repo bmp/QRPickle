@@ -98,7 +98,8 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
    download holds NetLock (its TLS session grows after a request was let in; v0.3.5 stress runs: download
    lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Since v0.3.6 the check
    during a download also counts what will be left at the session's peak (the heap when it took NetLock minus
-   `mem::SESSION_PEAK`, 44 KB): the update check fell to 0.6 KB without it. A refused request gets a small 503
+   `mem::SESSION_PEAK`, 52 KB since v0.3.7: the satellite feed's GitHub handshake took 52-55 KB, traced per
+   step with no request in between): the update check fell to 0.6 KB without it. A refused request gets a small 503
    while a reply still fits, and is closed only below the plain limits (closing raced AsyncTCP's queued
    receive events: a panic in `tcp_recved`, stress run 2026-12-04). Firmware and filesystem
    uploads pass: the check runs after their data is written. An allocation failure inside the web
@@ -198,6 +199,7 @@ runs, so compare runs, not single numbers.
 |---|---|---|---|---|
 | v0.3.5 as released | 1,630,096 B (88.8 %) | 63,284 B | dashboard 60.0 KB; POTA low 15.7 / 13.8 KB; PSK 18.7 / 17.4 KB; lowest since start 7.3 KB | measured |
 | v0.3.6 (SD card, screenshots, board suggestion, map, web admission fix) | 1,672,143 B (91.1 %) | 64,332 B | 10-min stress runs, web console busy (2 runs): update check 22.4 / 16 KB, feed 11.3 / 4.5, POTA 14.5 / 12.5, PSK 14.5 / 12.5; lowest since start 2.2-5.1 KB (the feed writing its file) | measured 2026-12-04 |
+| `qrpickle.local` by our own responder (v0.3.7, kept) | +2.0 KB | +0.36 KB | no task; 10-min stress runs with and without (2026-12-05): dashboard 29.2 / 30.0 KB, lowest since start 9.5 / 4.6 KB (POTA both): no difference beyond run-to-run noise | measured 2026-12-05 (`services/mdns_lite`) |
 | mDNS on v0.3.6, not kept | +35.5 KB (93.1 %) | +2.1 KB | same run: update check 6.6 / 4.5 KB, POTA 5.9 / 4.2, PSK 10.6 / 9.5; lowest since start 1.7 KB (the update check); 16 web requests refused (9 without) | measured 2026-12-04 (the owner decides) |
 | mDNS (`qrpickle.local`), not kept | +35.2 KB (90.8 %) | +2.1 KB | dashboard -4.4 KB; largest block -13 KB; POTA and PSK lows -7 to -8 KB; lowest since start 1.3 KB | measured (the owner decides after v0.3.6) |
 | SD card + screenshots (v0.3.6) | +32.8 KB (90.6 % with the board suggestion) | +112 B | ~14 KB in one block while mounted (FAT work area with a 4 KB sector, two file slots) + 4 KB per open file; mounted only for a screenshot, a list or a download, refused below 40 KB free / 20 KB block (`hw::sdcard::MIN_FREE`) | measured 2026-12-04 (flash, static); heap from the IDF build settings (`CONFIG_FATFS_SECTOR_4096`, review 2026-12-04) |
@@ -225,7 +227,7 @@ So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left;
 | Drop LVGL (draw with a plain graphics library) | LVGL is 166 KB flash (map file 2026-12-04; our UI 117 KB, fonts 42 KB) and a 44 KB pool + ~6 KB draw strip on the heap: perhaps 120-150 KB flash and 40-50 KB heap net | every screen, the keyboard, scrolling lists, dialogs, themes and touch rewritten (months, new bugs) | not worth it (owner asked 2026-12-04); shrink the pool instead |
 | Hold reserve blocks from boot, free them just before a TLS session | keeps a contiguous block for the handshake as the heap fragments | the reserve is unusable heap the rest of the time; cyd-dashboard holds 12 + 6 KB and restarts when TLS is starved 12 times running | to consider if fragmentation still blocks downloads after the rebuild |
 | Flash layout: files partition 448 -> 256 KB (192 KB used) | +96 KB per firmware slot (no heap) | every device reinstalls over USB once; profiles and logos backed up and restored | decide at the start of v0.4 (only at v0.4.0, if the projection passes 92 %) |
-| Leave out always-running extras (mDNS) | the mDNS rows above | no `qrpickle.local` (it also fails in sandboxed browsers and often on Android) | left out (owner 2026-12-04); when it may come back: docs/TASKS.md, "mDNS: when it may come back" |
+| Leave out always-running extras (mDNS) | the mDNS rows above | none since v0.3.7: our own responder answers `qrpickle.local` only (A record), from lwIP's thread | the ESP-IDF component stays out |
 
 ## Next
 

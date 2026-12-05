@@ -21,8 +21,10 @@ namespace mem {
     constexpr uint32_t WEB_MIN_FREE_DOWNLOAD = 2 * WEB_MIN_FREE, WEB_MIN_BLOCK_DOWNLOAD = 2 * WEB_MIN_BLOCK;
     // What a download's session takes at its peak: TLS (~40 KB) and the job's own buffers. Measured
     // 2026-12-04 (10-min stress runs, web console busy): weather 41, POTA 41, update check 43, solar 46 KB
-    // from the job's start (docs/MEMORY.md).
-    constexpr uint32_t SESSION_PEAK = 45056;
+    // from the job's start (docs/MEMORY.md). v0.3.7 (2026-12-05, the feed no longer failing on a refused address):
+    // the satellite feed's handshake with raw.githubusercontent.com took 52-55 KB from NetLock, no web request in
+    // between (traced per step), so the largest measured session counts.
+    constexpr uint32_t SESSION_PEAK = 53248;
 
     // session_start_free: the free heap when the download took the network (0 = unknown). A request let in
     // just as a session starts meets it at its peak (v0.3.6 stress run: 0.6 KB free during the update
