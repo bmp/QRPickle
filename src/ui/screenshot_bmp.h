@@ -55,7 +55,7 @@ namespace ui {
         // Without the clock: qrpickle-noclock-<seconds since start>s-<version>.bmp. False if it doesn't fit.
         inline bool file_name(char* out, size_t n, const struct tm* local, const char* version, int dup,
                               unsigned long uptime_s) {
-            char when[40], extra[8] = "";
+            char when[40], extra[12] = "";  // "-" + up to 10 digits
             if (local)
                 snprintf(when, sizeof(when), "%04d%02d%02dT%02d%02d%02d", local->tm_year + 1900, local->tm_mon + 1,
                          local->tm_mday, local->tm_hour, local->tm_min, local->tm_sec);
