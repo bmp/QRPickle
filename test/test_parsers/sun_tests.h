@@ -76,3 +76,24 @@ inline void test_next_sun_event() {
     TEST_ASSERT_EQUAL_UINT32(0, next_sun_event(69.65f, 18.96f, 1782000000u, rising));
     TEST_ASSERT_EQUAL_UINT32(0, next_sun_event(69.65f, 18.96f, 1797811200u, rising));
 }
+
+// The world map (v0.3.6): where the sun is overhead; the map shades by the elevation formula above.
+void test_subsolar() {
+    using namespace services::sun;
+    float lat = 0, lon = 0;
+    // 2024-03-20 12:00 UTC, near the equinox: over the equator, ~1.8 deg E (equation of time -7.4 min).
+    subsolar(1710936000u, lat, lon);
+    TEST_ASSERT_FLOAT_WITHIN(0.6f, 0.0f, lat);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 1.8f, lon);
+    // 2026-06-21 00:00 UTC: near the tropic of cancer, near the date line (wrapped into -180..180).
+    subsolar(1782000000u, lat, lon);
+    TEST_ASSERT_FLOAT_WITHIN(0.3f, 23.43f, lat);
+    TEST_ASSERT_TRUE(lon >= -180.0f && lon < 180.0f);
+    TEST_ASSERT_TRUE(fabsf(fabsf(lon) - 180.0f) < 3.0f);
+    // Overhead there, and below the horizon on the far side of the earth, at many times of the year.
+    for (uint32_t t = 1767225600u; t < 1767225600u + 365u * 86400u; t += 86400u * 17 + 3607) {
+        subsolar(t, lat, lon);
+        TEST_ASSERT_TRUE(elevation_deg(lat, lon, t) > 89.5f);
+        TEST_ASSERT_TRUE(elevation_deg(-lat, lon >= 0 ? lon - 180.0f : lon + 180.0f, t) < -89.5f);
+    }
+}

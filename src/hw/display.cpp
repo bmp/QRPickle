@@ -8,6 +8,7 @@
 #include "board.h"
 #include "display_init_seq.h"
 #include "orientation.h"
+#include "../ui/screenshot.h"
 #include <Preferences.h>
 #include "../services/display_manager.h"
 #include <Arduino.h>
@@ -90,6 +91,7 @@ static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map)
 #ifdef QRP_SCREEN_TOOLS
     screen_tools::on_flush(area->x1, area->y1, area->x2, area->y2, px_map);
 #endif
+    ui::screenshot::on_flush(area->x1, area->y1, area->x2, area->y2, px_map);  // SD card screenshot (v0.3.6)
     const uint32_t n = (uint32_t)lv_area_get_width(area) * (uint32_t)lv_area_get_height(area);
     begin_write();
     window(area->x1 + off_x, area->y1 + off_y, area->x2 + off_x, area->y2 + off_y);

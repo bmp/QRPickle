@@ -16,6 +16,7 @@ namespace ui {
         PAGE_CLOUD_OTA,
         PAGE_SATELLITES,  // appended: the screenshot tool and /api/debug/screen use these numbers
         PAGE_PSK,  // v0.3.5
+        PAGE_MAP,  // v0.3.6
         PAGE_TOUCH_CAL  // full screen; opened by ui::touch_cal_open()
     };
 

@@ -19,9 +19,21 @@ namespace mem {
     // was let in (v0.3.5 stress run, 30 min, web console busy: the heap fell to 2 KB, block 1.1 KB, during
     // POTA and the update check). The browser asks again a moment later.
     constexpr uint32_t WEB_MIN_FREE_DOWNLOAD = 2 * WEB_MIN_FREE, WEB_MIN_BLOCK_DOWNLOAD = 2 * WEB_MIN_BLOCK;
-    inline bool web_can_serve(uint32_t free_b, uint32_t largest, bool download = false) {
-        return download ? free_b >= WEB_MIN_FREE_DOWNLOAD && largest >= WEB_MIN_BLOCK_DOWNLOAD
-                        : free_b >= WEB_MIN_FREE && largest >= WEB_MIN_BLOCK;
+    // What a download's session takes at its peak: TLS (~40 KB) and the job's own buffers. Measured
+    // 2026-12-04 (10-min stress runs, web console busy): weather 41, POTA 41, update check 43, solar 46 KB
+    // from the job's start (docs/MEMORY.md).
+    constexpr uint32_t SESSION_PEAK = 45056;
+
+    // session_start_free: the free heap when the download took the network (0 = unknown). A request let in
+    // just as a session starts meets it at its peak (v0.3.6 stress run: 0.6 KB free during the update
+    // check), so what is left then must also leave the download room.
+    inline bool web_can_serve(uint32_t free_b, uint32_t largest, bool download = false, uint32_t session_start_free = 0) {
+        if (!download) return free_b >= WEB_MIN_FREE && largest >= WEB_MIN_BLOCK;
+        if (session_start_free) {
+            const uint32_t at_peak = session_start_free > SESSION_PEAK ? session_start_free - SESSION_PEAK : 0;
+            if (at_peak < free_b) free_b = at_peak;
+        }
+        return free_b >= WEB_MIN_FREE_DOWNLOAD && largest >= WEB_MIN_BLOCK_DOWNLOAD;
     }
 
 }  // namespace mem

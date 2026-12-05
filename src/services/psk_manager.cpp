@@ -152,9 +152,13 @@ namespace services {
                 row.has_snr = r.has_snr;
                 row.t = r.t;
                 row.dist_km = -1;
+                row.lat10 = row.lon10 = 0;
                 float lat, lon;
-                if (r.grid[0] && sun::grid_to_latlon(r.grid, lat, lon))
+                if (r.grid[0] && sun::grid_to_latlon(r.grid, lat, lon)) {
                     row.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, lat, lon));
+                    row.lat10 = (int16_t)lroundf(lat * 10);
+                    row.lon10 = (int16_t)lroundf(lon * 10);
+                }
                 n = top_n::insert(w->found, n, MAX_ROWS, row, [](const PskRow& a, const PskRow& b) { return a.t > b.t; });
             }
             portENTER_CRITICAL(&rows_mux);

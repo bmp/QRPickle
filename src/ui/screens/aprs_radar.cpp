@@ -1,6 +1,7 @@
 #include "aprs_radar.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../corner.h"
 #include "../privacy.h"
 #include "../fonts.h"
 #include "../ui.h"
@@ -128,7 +129,8 @@ namespace ui {
         lv_obj_t* lbl_e = lv_label_create(radar_scope_panel); lv_label_set_text(lbl_e, "E"); lv_obj_set_style_text_font(lbl_e, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_e, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(lbl_e, LV_ALIGN_RIGHT_MID, -2, 0);
 
         lv_obj_t* r_card = lv_obj_create(scr);
-        lv_obj_set_size(r_card, 85, 230);
+        // Ends above the corner box: the home button sits there, clear, as on every page (UI guide).
+        lv_obj_set_size(r_card, 85, SCREEN_H - 5 - CORNER_H - 2);
         lv_obj_align(r_card, LV_ALIGN_TOP_RIGHT, -5, 5);
         lv_obj_set_style_bg_color(r_card, theme_color(COLOR_BG_PANEL), 0);
         lv_obj_set_style_border_color(r_card, theme_color(COLOR_BORDER), 0);
@@ -153,7 +155,7 @@ namespace ui {
         lv_label_set_text(lbl_r_range, config::get().unit_dist == config::DIST_MI ? "Rng: --mi" : "Rng: --km");
         lv_obj_set_style_text_font(lbl_r_range, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_r_range, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(lbl_r_range, LV_ALIGN_TOP_LEFT, 1, 175);
+        lv_obj_align(lbl_r_range, LV_ALIGN_BOTTOM_LEFT, 1, -26);  // above the back button (the card ends above the corner)
 
         for (int i = 0; i < 30; i++) {
             radar_dots[i] = lv_button_create(radar_scope_panel);
@@ -186,17 +188,7 @@ namespace ui {
         }, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_kb = lv_label_create(btn_back); lv_label_set_text(lbl_kb, LV_SYMBOL_LEFT); lv_obj_set_style_text_font(lbl_kb, &font_jetbrains_10, 0); lv_obj_center(lbl_kb);
 
-        lv_obj_t* btn_home = lv_button_create(r_card);
-        lv_obj_set_size(btn_home, 38, 20);
-        lv_obj_align(btn_home, LV_ALIGN_BOTTOM_RIGHT, 0, -2);
-        lv_obj_set_style_bg_color(btn_home, theme_color(COLOR_BG_APP), 0);
-        lv_obj_set_style_border_color(btn_home, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(btn_home, 1, 0);
-        lv_obj_set_style_radius(btn_home, 3, 0);
-        lv_obj_add_event_cb(btn_home, [](lv_event_t*){
-            ui_navigate_local(PAGE_DASHBOARD); 
-        }, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* lbl_kh = lv_label_create(btn_home); lv_label_set_text(lbl_kh, "HM"); lv_obj_set_style_text_font(lbl_kh, &font_jetbrains_10, 0); lv_obj_center(lbl_kh);
+        // Home: the shell's home button in the corner, as on every page (v0.3.6).
 
         lv_obj_add_event_cb(scr, [](lv_event_t*){
             if (ui_timer) { lv_timer_delete(ui_timer); ui_timer = nullptr; }

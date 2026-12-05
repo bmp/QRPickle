@@ -30,7 +30,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO21
 - **Touch:** XPT2046 (resistive, own SPI bus), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
 - **Module connector (BME280):** CN1 SDA GPIO27, SCL GPIO22
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** tested
 - **Sources:** The developer's board (measured)
 
@@ -41,7 +41,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO21
 - **Touch:** XPT2046 (resistive, own SPI bus), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
 - **Module connector (BME280):** CN1 SDA GPIO27, SCL GPIO22
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S028R.json; https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/cyd.md (colours not inverted on the one-USB board); docs/HARDWARE.md (CN1 = IO22, IO27)
 
@@ -52,10 +52,10 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO21
 - **Touch:** XPT2046 (resistive, own SPI bus), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
 - **Module connector (BME280):** CN1 SDA GPIO27, SCL GPIO22
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** issue #34 (board report: screen ID 009341 through the index, touch XPT2046 on its own pins, orientation 2, colours 0); issue #31 (photo, flash backup)
-- **Reports:** #31, #34
+- **Reports:** First reported by [drexjj](https://github.com/drexjj) (#31); #31, #34
 
 ## E32R28T (2.8", LCDWIKI, ESP32-32E module)
 
@@ -64,7 +64,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO21
 - **Touch:** XPT2046 (resistive, own SPI bus) (calibration taken from the 2.8" CYD; mirrored like the screen if off: calibrate), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO22/16/17 · **Light sensor:** none · **SD card CS:** GPIO5
+- **RGB LED:** GPIO22/16/17 · **Light sensor:** none · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://www.lcdwiki.com/2.8inch_ESP32-32E_Display (pin table); https://www.lcdwiki.com/res/E32R28T/2.8inch_ESP32-32_Display_Schematic.pdf; issue #31 (photo: the picture mirrored with the 2432S028R's settings)
 
@@ -75,7 +75,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO21
 - **Touch:** XPT2046 (resistive, own SPI bus), SCLK 25, MOSI 32, MISO 39, CS 33, IRQ 36
 - **Module connector (BME280):** CN1 SDA GPIO27, SCL GPIO22
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display/blob/main/DisplayConfig/CYD2USB/User_Setup.h (ST7789, BGR, inversion off, BL 21); https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S028Rv3.json (ST7789, screen MISO not connected; says RGB: sources disagree on colour order)
 
@@ -86,7 +86,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** XPT2046 (resistive, shares the screen's SPI bus) (calibration taken from the 2.8" board; may be off), CS 33, IRQ 36
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S024R.json
 
@@ -97,7 +97,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** none (touch not supported yet (CST816S)), IRQ 21, SDA 33, SCL 32, RST 25
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S024C.json
 
@@ -108,7 +108,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** XPT2046 (resistive, shares the screen's SPI bus) (calibration taken from the 2.8" board; reported working), CS 33, IRQ 36
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S032R.json; issue #30 (v0.3.2 report as this board, but the reporter's v0.3.4 start screen shows a GT911 found, so the board may be the 2432S032C: back to mapped until they say R or C, owner 2026-12-04)
 
@@ -119,7 +119,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** GT911 (capacitive, I2C), IRQ 21, SDA 33, SCL 32, RST 25
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-2432S032C.json
 
@@ -130,7 +130,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** XPT2046 (resistive, shares the screen's SPI bus) (calibration taken from the 2.8" board; may be off), CS 33, IRQ 36
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-3248S035R.json
 
@@ -141,7 +141,7 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** GT911 (capacitive, I2C), IRQ 21, SDA 33, SCL 32, RST 25
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/esp32-3248S035C.json
 
@@ -152,6 +152,6 @@ Not listed? It may still work: install, then report it.
 - **Backlight:** GPIO27
 - **Touch:** none (touch not supported yet (CST816S)), IRQ 21, SDA 33, SCL 32, RST 25
 - **Module connector (BME280):** not mapped yet
-- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card CS:** GPIO5
+- **RGB LED:** GPIO4/16/17 · **Light sensor:** GPIO34 · **SD card:** CS GPIO5, SCLK GPIO18, MOSI GPIO23, MISO GPIO19
 - **v0.4 add-ons:** not tested on this board
 - **Sources:** https://github.com/rzeldent/platformio-espressif32-sunton/blob/main/JC2432W328C.json

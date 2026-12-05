@@ -2,6 +2,7 @@
 #include "../band_badge.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../../services/prop_manager.h"
@@ -37,8 +38,6 @@ namespace ui {
         constexpr int FOOTER_Y = CONTENT_H - FOOTER_H;
         // Refresh button left of the global home button (bottom-right corner, home_button.cpp).
         // The refresh button is at the corner's fixed spot (corner.h).
-        constexpr int AGE_W = 90;  // "hamqsl 59m ago" fits; the sun text gets the rest
-        constexpr int SUN_W = CONTENT_RIGHT - AGE_W - 8;
 
         // BANDS tab columns.
         constexpr int B_NAME_X = 16, B_DAY_X = 86, B_NIGHT_X = 146, B_COL_W = 44, B_GROUP_X = 206;
@@ -77,6 +76,7 @@ namespace ui {
             // footer
             lv_obj_t* sun;
             lv_obj_t* age;
+            parts::Footer foot;  // page_parts.h: the age goes through footer_set (it sizes the right text)
             lv_obj_t* refresh_btn;
             uint32_t drawn_version;
             uint8_t drawn_units;  // config::display_units_key() (local times follow the clock setting)
@@ -398,7 +398,7 @@ namespace ui {
             } else {
                 snprintf(buf, sizeof(buf), "waiting...");
             }
-            lv_label_set_text(s.age, buf);
+            parts::footer_set(s.foot, nullptr, buf);
             lv_obj_set_style_text_color(s.age, theme_color(warn ? COLOR_BAND_FAIR : COLOR_TEXT_MUTED), 0);
             // Background and icon opacity, not object opacity (that renders through a layer).
             const lv_opa_t opa = unlock ? LV_OPA_40 : LV_OPA_COVER;
@@ -483,14 +483,9 @@ namespace ui {
 
         // Footer: light and next sunrise/sunset, data age, refresh. Fixed widths, clipped: the two
         // texts can never overlap.
-        rect(s.root, 0, FOOTER_Y, SCREEN_W, 1, COLOR_BORDER);
-        s.sun = text(s.root, COLOR_TEXT_MAIN, 6, FOOTER_Y + 5);
-        lv_obj_set_width(s.sun, SUN_W);
-        lv_label_set_long_mode(s.sun, LV_LABEL_LONG_CLIP);
-        s.age = text(s.root, COLOR_TEXT_MUTED, CONTENT_RIGHT - AGE_W, FOOTER_Y + 5);
-        lv_obj_set_width(s.age, AGE_W);
-        lv_label_set_long_mode(s.age, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(s.age, LV_TEXT_ALIGN_RIGHT, 0);
+        s.foot = parts::footer_create(s.root, true);  // page_parts.h
+        s.sun = s.foot.left;
+        s.age = s.foot.right;
         s.refresh_btn = refresh_button_create(s.root, [](lv_event_t*) {
             s.show_unlock = !PropagationManager::refresh_now();
             refresh(true);

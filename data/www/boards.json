@@ -34,7 +34,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "2432S028R",
@@ -69,7 +71,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "2432S028R-USBC",
@@ -104,7 +108,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": false,
+   "reported_by": "drexjj"
   },
   {
    "id": "E32R28T",
@@ -139,7 +145,9 @@
     22,
     16,
     17
-   ]
+   ],
+   "reads_id": false,
+   "reported_by": ""
   },
   {
    "id": "2432S028R-ST7789",
@@ -174,7 +182,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": false,
+   "reported_by": ""
   },
   {
    "id": "2432S024R",
@@ -206,7 +216,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "2432S024C",
@@ -240,7 +252,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "2432S032R",
@@ -272,7 +286,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "2432S032C",
@@ -306,7 +322,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "3248S035R",
@@ -338,7 +356,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "3248S035C",
@@ -372,7 +392,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   },
   {
    "id": "JC2432W328C",
@@ -406,7 +428,9 @@
     4,
     16,
     17
-   ]
+   ],
+   "reads_id": true,
+   "reported_by": ""
   }
  ]
 }

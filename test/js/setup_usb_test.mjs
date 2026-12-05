@@ -205,6 +205,14 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
     const real = JSON.parse(require("node:fs").readFileSync(new URL("../../data/www/boards.json", import.meta.url))).boards;
     assert.deepEqual(couldMatch(real, "E32R28T").map(b => b.id).sort(),
                      ["2432S028R", "2432S028R-2USB", "2432S028R-ST7789", "2432S028R-USBC", "JC2432W328C"]);
+    // the screen didn't answer: the boards whose screens can't be read come first, the rest keep their order
+    const unread = couldMatch(real, "2432S028R", false).map(b => b.id);
+    assert.deepEqual(unread.slice(0, 3).sort(), ["2432S028R-ST7789", "2432S028R-USBC", "E32R28T"]);
+    assert.deepEqual([...unread].sort(), couldMatch(real, "2432S028R").map(b => b.id).sort());
+    assert.deepEqual(couldMatch(real, "2432S028R", true), couldMatch(real, "2432S028R"));
+    boards.push({ id: "F", name: "F", size: '2.8"', selectable: true, screen_px: [320, 240], reads_id: false });
+    assert.deepEqual(couldMatch(boards, "A", false).map(b => b.id), ["F", "B"]);
+    assert.deepEqual(couldMatch(boards, "A").map(b => b.id), ["B", "F"]);
     const p = checkPins(boards[0]);
     assert.equal(p.backlight, "pin 21, on when high");
     assert.equal(p.touch, "XPT2046: SCLK 25 · MOSI 32 · MISO 39 · CS 33 · IRQ 36");

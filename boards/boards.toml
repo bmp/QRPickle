@@ -16,7 +16,8 @@
 #   size        screen size, e.g. '2.8"'
 #   feature     optional: what tells it apart when the model number isn't enough (shown in brackets)
 #   recognise   how a user recognises it (ports, colour, printing)
-#   status, status_note (required for tested/reported), sources (required for mapped), reports
+#   status, status_note (required for tested/reported), sources (required for mapped), reports,
+#   reported_by (with reports: the GitHub user name of the first report, credited in BOARDS.md)
 #   addons_v04  true only where the v0.4 add-ons (battery, GPS, RTC, INA219) were tested
 #   [board.screen]   chip (free text), init (start-up list: ili9341_2 | ili9341 | st7789 | st7796),
 #                    width/height (landscape), swap_xy/mirror_x/mirror_y/bgr/invert (landscape address
@@ -30,7 +31,7 @@
 #                     XPT2046 (x_min, x_max, y_min, y_max); note when touch isn't supported yet
 #   [board.i2c]       optional: sda, scl, connector (where a BME280/v0.4 module plugs in); absent = off
 #   [board.ldr]       optional: gpio
-#   [board.sd]        optional: cs
+#   [board.sd]        optional: cs, sclk, mosi, miso (v0.3.6; no SPI bus of its own: it borrows the touch's while mounted)
 #   chip_outputs      GPIOs that chips on the board drive (touch/screen data out, touch interrupt,
 #                     SD data out): QRPickle must never drive these as outputs (pin-conflict check)
 #
@@ -96,6 +97,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S028R"
@@ -153,6 +157,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S028R-USBC"
@@ -165,6 +172,7 @@ status_note = "issues #31 and #34 (board report), v0.3.4: picture, colours, righ
 addons_v04 = false
 sources = ["issue #34 (board report: screen ID 009341 through the index, touch XPT2046 on its own pins, orientation 2, colours 0)", "issue #31 (photo, flash backup)"]
 reports = [31, 34]
+reported_by = "drexjj"
 chip_outputs = [12, 19, 36, 39]
 [board.screen]
 chip = "ILI9341 (answers 009341 like the 2432S028R)"
@@ -206,6 +214,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "E32R28T"
@@ -257,6 +268,9 @@ cal = [300, 3800, 200, 3800]
 note = "calibration taken from the 2.8\" CYD; mirrored like the screen if off: calibrate"
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S028R-ST7789"
@@ -312,6 +326,9 @@ connector = "CN1"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S024R"
@@ -358,6 +375,9 @@ note = "calibration taken from the 2.8\" board; may be off"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S024C"
@@ -407,6 +427,9 @@ note = "touch not supported yet (CST816S)"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S032R"
@@ -456,6 +479,9 @@ note = "calibration taken from the 2.8\" board; reported working"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "2432S032C"
@@ -503,6 +529,9 @@ addr = 0x5D
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "3248S035R"
@@ -549,6 +578,9 @@ note = "calibration taken from the 2.8\" board; may be off"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "3248S035C"
@@ -596,6 +628,9 @@ addr = 0x5D
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19
 
 [[board]]
 id = "JC2432W328C"
@@ -646,3 +681,6 @@ note = "touch not supported yet (CST816S)"
 gpio = 34
 [board.sd]
 cs = 5
+sclk = 18
+mosi = 23
+miso = 19

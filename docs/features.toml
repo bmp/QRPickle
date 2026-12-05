@@ -61,6 +61,13 @@ home_name = "PSK"
 home = "who hears your signal right now, from PSKReporter: band, mode, signal report and distance."
 
 [[screen]]
+name = "Map"
+shows = "A world map with night and twilight shaded and the sun and your station marked (GREYLINE), the ISS's track for the next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter, coloured by band (PSK)"
+data = "Land outlines from [Natural Earth](https://www.naturalearthdata.com) (public domain), built into the firmware; the sun worked out on the device; ISS and PSK from the Satellites and PSK screens' data"
+home_name = "World map"
+home = "the greyline, the ISS track and who heard you, on one world map."
+
+[[screen]]
 name = "Weather"
 shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours"
 data = "BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0) or [OpenWeather](https://openweathermap.org) (your free API key); nearby stations from APRS-IS (needs APRS on)"
@@ -95,9 +102,15 @@ text = "sleep timeout, manual or automatic brightness (light sensor)."
 
 [[group.item]]
 name = "Boards"
-text = "detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device; the website's [Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page checks the backlight, the picture and its colours (and fixes a mirrored, upside-down or wrongly coloured one), touch and the LED. Untested boards ask once for a short report ([board list](docs/BOARDS.md))."
+text = "detects which CYD it runs on, or you choose it; the start screen lists what it found (touch, sensor, light sensor, files, memory) and the screens adapt to it; resistive touch screens can be calibrated on the device; the website's [Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page checks the backlight, the picture and its colours (and fixes a mirrored, upside-down or wrongly coloured one), touch and the LED. When the screen doesn't answer, the start screen, the web console and that page name the boards to try. Untested boards ask once for a short report ([board list](docs/BOARDS.md))."
 home_name = "CYD boards"
 home = "detects the board from its screen or lets you choose it; untested boards ask for a short report, filled in for you ([board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md))."
+
+[[group.item]]
+name = "Screenshots"
+text = "hold the home button for 2 seconds on any page, or use the web console's System Info tab, and the screen is saved on the SD card (FAT32) as /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
+home_name = "Screenshots to the SD card"
+home = "hold the home button and the screen is saved on the card; download it from the web console."
 
 [[group.item]]
 name = "Units and clock"

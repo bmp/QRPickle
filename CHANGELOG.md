@@ -2,6 +2,38 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.6 (2026-12-05)
+
+Screenshots to the SD card, a world map, one look on every screen, steadier memory during downloads
+
+Update with Cloud OTA or the web console; your settings stay. The web console's new SD card section also needs
+the web console files (littlefs.bin, System Info tab).
+
+New
+- Screenshots to the SD card: hold the home button for 2 seconds on any page, or use the web console's System
+  Info tab (Take screenshot, Download latest, List). They are saved as
+  /qrpickle/screenshots/qrpickle-20261204T200923-v0.3.6.bmp (local time) on the card (FAT32).
+- World map (menu Map): night and twilight, the sun and your station (GREYLINE), the ISS's track for the
+  next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter by band (PSK).
+  The land outlines come from Natural Earth and are built in: no card needed.
+- When the screen doesn't answer its ID read, the start screen, the web console and the Check your board page
+  name the boards to try.
+- The board list names who reported each board first.
+
+Changed
+- One look on every screen: the same tabs, table header buttons, striped rows and footer (what and where on
+  the left, how old on the right). The Network screen shows its details in boxes; HamAlert and Cloud OTA say
+  plainly what is happening ("No alerts yet", "Up to date", "Install update").
+- Screen titles are the menu's names (APRS, HamAlert, Cloud OTA, PSK, Bands, Map).
+- The home button is on every page, the dashboard, the APRS radar and APRS messages included, always in the
+  same corner.
+- Screen cycling waits while a download is running, then moves on.
+
+Fixed
+- The web console no longer lets a request in just as a download starts when the download would then run
+  short of memory (the update check fell below 1 KB in a stress test); it answers "busy" and the browser asks
+  again. The satellite feed waits for more free memory before it starts.
+
 ## v0.3.5 (2026-12-04)
 
 Weather without a key (Open-Meteo), automatic time zone, PSK "who hears me", several WiFi networks, DX spots at once

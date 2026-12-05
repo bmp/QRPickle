@@ -30,6 +30,11 @@ check "GET /api/cycle_list requires auth"        "$(code "$B/api/cycle_list")" 4
 check "POST /api/board requires auth"            "$(code -X POST -H 'Content-Type: application/json' -d '{"board":"auto"}' "$B/api/board")" 401
 check "POST /api/touch/calibrate requires auth"  "$(code -X POST "$B/api/touch/calibrate")" 401
 check "POST /api/touch/reset requires auth"      "$(code -X POST "$B/api/touch/reset")" 401
+check "GET /api/sd requires auth"                "$(code "$B/api/sd")" 401
+check "GET /api/sd/list requires auth"           "$(code "$B/api/sd/list")" 401
+check "GET /api/sd/file requires auth"           "$(code "$B/api/sd/file?name=SCR0001.BMP")" 401
+check "POST /api/sd/screenshot requires auth"    "$(code -X POST "$B/api/sd/screenshot")" 401
+check "GET /api/sd/file refuses other names"     "$(code "${auth[@]}" "$B/api/sd/file?name=..%2Fconfig.json")" 400
 check "GET /api/config with auth"                "$(code "${auth[@]}" "$B/api/config")" 200
 
 cfg=$(curl -s -m 10 "${auth[@]}" "$B/api/config")

@@ -257,7 +257,7 @@ function initTabsEngine() {
                 }
             });
             
-            if (targetTab === "system") { fetchSystemTelemetry(); refreshLogos(); fetchBoard(); }
+            if (targetTab === "system") { fetchSystemTelemetry(); refreshLogos(); fetchBoard(); fetchSd(true); }
             if (targetTab === "about") fetchAboutDetails();
             if (targetTab === "cloudota") fetchCloudOTADetails();
         });
@@ -511,6 +511,76 @@ const BOARD_DECISIONS = {
     unknown: "Not recognised",
 };
 
+// SD card (v0.3.6): /api/sd (cached details), /api/sd/screenshot, /api/sd/list, /api/sd/file?name=
+let sdLast = "";
+function sdSizeText(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }
+async function fetchSd(refresh) {
+    const el = document.getElementById("sd-summary");
+    try {
+        if (refresh) {  // the CYD reads the card on its main loop: ask, then read the result a moment later
+            await fetch("/api/sd?refresh=1");
+            await new Promise(res => setTimeout(res, 1500));
+        }
+        const s = await (await fetch("/api/sd")).json();
+        const ok = s.slot && s.present;
+        el.textContent = !s.slot ? "This board has no SD card slot" : !s.present ? "No card found (QRPickle reads FAT32 cards)" :
+            `${sdSizeText(s.free_mb)} free of ${sdSizeText(s.total_mb)}${s.fat ? " (" + s.fat + ")" : ""}, ` +
+            `${s.files} screenshot${s.files === 1 ? "" : "s"}`;
+        sdLast = s.last_ok ? s.last : "";
+        document.getElementById("sd-shot").disabled = !ok;
+        document.getElementById("sd-list-btn").disabled = !ok;
+        document.getElementById("sd-latest").disabled = !ok || !(s.files > 0);
+        return s;
+    } catch (e) {
+        el.textContent = "--";
+        return null;
+    }
+}
+function sdDownload(name) {
+    const a = document.createElement("a");
+    a.href = "/api/sd/file?name=" + encodeURIComponent(name);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+async function sdScreenshot() {
+    const msg = document.getElementById("sd-msg");
+    const before = sdLast;
+    msg.textContent = "Taking a screenshot...";
+    const r = await fetch("/api/sd/screenshot", { method: "POST" }).catch(() => null);
+    if (!r || !r.ok) { msg.textContent = "The CYD didn't take the request."; return; }
+    for (let i = 0; i < 10; i++) {  // the main loop takes it within a second or two
+        await new Promise(res => setTimeout(res, 1000));
+        const s = await fetchSd();
+        if (s && s.last_ok && s.last !== before) { msg.textContent = `Saved ${s.last}`; return; }
+    }
+    msg.textContent = "No new screenshot: see the CYD's title bar.";
+}
+async function sdList() {
+    const ul = document.getElementById("sd-list"), msg = document.getElementById("sd-msg");
+    const r = await fetch("/api/sd/list").catch(() => null);
+    if (!r || !r.ok) { msg.textContent = r && r.status === 503 ? "The card is busy or memory is short: try again in a minute." : "The card couldn't be read."; return; }
+    const d = await r.json();
+    // Newest first; each link shows the time from the name (qrpickle-20261204T200923-v0.3.6.bmp).
+    const label = f => {
+        const m = /^qrpickle-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(-\d+)?-(.+)\.bmp$/i.exec(f);
+        return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}${m[7] || ""} <span class="hint">${esc(m[8])}</span>` : esc(f);
+    };
+    ul.innerHTML = d.files.length ? d.files.slice().reverse().map(f => `<li><a href="/api/sd/file?name=${encodeURIComponent(f)}" ` +
+        `download="${esc(f)}" title="${esc(f)}">${label(f)}</a></li>`).join("") : "<li>No screenshots yet</li>";
+    if (d.total > d.files.length) ul.innerHTML += `<li class="hint">${d.total - d.files.length} older ones are on the card</li>`;
+    ul.classList.remove("hidden");
+    msg.textContent = "";
+}
+async function sdDownloadLatest() {
+    if (sdLast) return sdDownload(sdLast);
+    const r = await fetch("/api/sd/list").catch(() => null);
+    const d = r && r.ok ? await r.json() : null;
+    if (d && d.files.length) sdDownload(d.files[d.files.length - 1]);
+    else document.getElementById("sd-msg").textContent = "No screenshot found.";
+}
+
 async function fetchBoard() {
     try {
         const [b, list] = await Promise.all([
@@ -557,6 +627,9 @@ function renderBoard() {
     } else if (b.status !== "tested") {
         html = `This board hasn't been tested yet. Please tell us how it works: it takes a minute.<br>${report}`;
     }
+    if ((b.unread_try || []).length)  // the splash's suggestion (v0.3.6)
+        html += (html ? "<br>" : "") + `The screen didn't answer its ID read, so QRPickle can't tell some boards apart. ` +
+                `If the picture is wrong, try ${b.unread_try.map(esc).join(" or ")} below, then please report which one works.`;
     if (b.setting_unknown) html += (html ? "<br>" : "") + "The saved board setting named a board this firmware doesn't know; it was ignored.";
     if (b.touch_note) html += (html ? "<br>" : "") + `${esc(b.touch_note)}: use this web console for settings.`;
     const note = document.getElementById("board-note");

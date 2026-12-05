@@ -31,15 +31,21 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
 
 - **Status bar** (`status_bar.cpp`): menu button, page title, the icons (their order: "Status-bar icons"
   below) and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
-  title ends 4 px before the leftmost icon, in dots when longer.
+  title ends 4 px before the leftmost icon, in dots when longer. The result of a screenshot ("Screenshot saved",
+  "No SD card", ...) replaces the title for 3 s (`status_bar_flash()`; on a full-screen page a bar of the same
+  style shows it). Screenshots: hold the home button 2 s (below).
 - **Content area**: a page gets `view_container` (320 x 216, below the bar) as its parent. Page
   coordinates start at the top-left of this area.
 - **Home button** (`home_button.cpp`): a global button pinned 8 px from the bottom-right corner on
-  every page except the dashboard. Leave the bottom-right ~40 x 24 px empty; put page buttons left of
-  it (the xOTA and band-conditions refresh buttons sit 40 px or more from the right edge).
+  every page, the dashboard and the full-screen pages included (not touch calibration). A tap goes home;
+  holding it 2 s saves a screenshot to the SD card (`ui/screenshot.cpp`, v0.3.6). A release starts a 250 ms
+  grace: a resistive panel loses contact for a moment during a firm press, so a new press within it continues
+  the hold, and a tap goes home only after the grace (`ui/home_hold.h`, host-tested; touch area +5 px). Leave the bottom-right
+  ~40 x 24 px empty; put page buttons left of it (the xOTA and band-conditions refresh buttons sit 40 px or
+  more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
-- **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and the home button and get
-  320 x 240; they must offer their own way back.
+- **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and get 320 x 240;
+  the home button stays in its corner (touch calibration hides it); they must offer their own way back.
 
 ## The shell and navigation
 
@@ -77,7 +83,8 @@ ui_navigate_local(PAGE_X)
   x 262). The same place on every page: Band Conditions, Satellites, xOTA, Cloud OTA.
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
-- Full-screen pages that hide home (APRS Radar, APRS Messages, Touch calibration) are exempt.
+- Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
+  only Touch calibration hides it.
 - **Status-bar icons** all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
   one size; differences are the glyphs' own widths. From the right after the clock: settings, WiFi,
   thunderstorm, sleep, cycling, update; hidden ones take no place (`layout_icons()` in `status_bar.cpp`).
@@ -144,6 +151,22 @@ Count before adding text to a crowded row; the band screen's footer keeps each h
 tile must not swallow the tap: `lv_obj_set_clickable(obj, false)` and
 `lv_obj_set_event_bubble(obj, true)` (see `band_badge_create()`).
 
+## Page parts
+
+Every page builds its tabs, table headers, rows and footer from `src/ui/page_parts.h` (owner-approved
+mockups, 2026-12-04), so all screens look the same in every theme. Pages never restyle these parts.
+
+| Part | Rule | Code |
+|---|---|---|
+| Title | the menu's name for the page (APRS, HamAlert, Cloud OTA, PSK, Bands, Map); the dashboard shows `CALL @ GRID` | `menu_label()` (`sidebar.h`) |
+| Tabs | 24 px bar in `COLOR_BG_PANEL`, Atkinson 14 in muted text; the selected tab in accent text with a 2 px accent underline, never filled | `parts::tab_style()`, `parts::tabview_style()` (LVGL's tabview otherwise fills it blue) |
+| Table header | 20 px row, column names in JetBrains 10 muted; sort and filter buttons 18 px with a 1 px border over their column; filters say what they filter (`FREQ: ALL`, `MODE: ALL` where the column is wide enough), the sort button says `NEW` or `CLOSE` (`sort_label()`, short so it fits every list) | `parts::header_button()` |
+| Rows | 20 px each in JetBrains 10, no gaps; every second row `COLOR_BG_PANEL` (`COLOR_BG_SUNKEN` is too close to the page in the dark themes) | `parts::row_bg()`, `parts::ROW_H` |
+| Footer | 20 px strip with a 1 px line above: left, what and where (source, count, state; amber when stale or failing); right, the age, as wide as its text (the left text gets the rest); both end at `CONTENT_RIGHT`, before the corner (refresh if the page fetches, home). Every page's footer, Band Conditions, Satellites, Map and Weather included, comes from here | `parts::footer_create()`, `parts::footer_set()` (set the age through it: it sizes the right text) |
+| Home | the same button in the same corner on every page, full-screen ones included (not touch calibration); hold 2 s for a screenshot | `home_button_create()` |
+| Hints | "tap a row ..." belongs in the empty-list text or the GUIDE tab, not the footer | |
+| Wording | plain words in empty states and buttons ("No alerts yet", "Up to date", "Install update") | |
+
 ## LVGL: what is switched on
 
 To save flash, QRPickle builds only the LVGL parts it uses (`include/lv_conf.h`).
@@ -172,6 +195,10 @@ buttons Neutral, Primary = accent, Alert = red). It remembers the open dialogs s
 top (touch calibration) can close them; `close_after()` closes a dialog on a board without touch.
 
 ## Board notices
+
+On the splash, when the screen didn't answer its ID read and the board wasn't chosen by hand, two amber lines
+under the details box name up to two boards to try (`hw::board::unread_alternatives()`, the same list as
+`/api/board` `unread_try`) and the Check your board page; the box shrinks to 113 px to make room.
 
 Shown once after the splash, when needed (`src/ui/board_notice.cpp`):
 
@@ -236,6 +263,9 @@ Tile rules:
 
 ## Screen cycling
 
+Cycling holds the current screen while a download has the network (`net_lock_busy()`): opening PSK or DX takes
+14-16 KB of heap (their task, list and connection), which a TLS session in progress needs (2026-12-05).
+
 `src/ui/screen_cycle.cpp` shows the screens and tabs chosen in the settings (`cycle_enabled`,
 `cycle_screens`, `cycle_order`, `cycle_seconds`; default off, the seven screens cycling had before v0.3.3,
 10 s) one after another. **What can cycle is one list, `src/core/cycle_list.h`**: the settings, cycling
@@ -274,6 +304,26 @@ refresh).
 - Data: `services::SpaceManager` (`view().version`); hold `lock()` while reading the arrays, with a
   short timeout (never block the main loop on it).
 - LVGL pool on any tab or the pass view: 33-38 % (measured 2026-10-12).
+
+## Map screen
+
+`src/ui/screens/world_map.cpp` (menu: Map, `PAGE_MAP`; not in cycling), laid out like Band Conditions: tabs
+GREYLINE / ISS / PSK, a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
+the corner; the PSK tab adds a band legend above it.
+
+- The land is 803 horizontal runs built into the firmware (`src/ui/world_map_data.cpp` from
+  `scripts/gen_world_map.py`, Natural Earth 1:110m), drawn as rectangles in `COLOR_TEXT_MUTED` at half opacity
+  over a `COLOR_BG_SUNKEN` sea: every theme colours it, and no image buffer is needed. (A 1-bit LVGL image would be
+  decoded to ARGB8888, which `lv_conf.h` leaves out.) The panel is drawn in strips and the draw event runs
+  once per strip, so rectangles outside the strip are skipped before LVGL makes a task of them.
+- Night (sun more than 6 degrees down) and twilight are shaded in 4 px columns, worked out once a minute
+  (`services::sun::subsolar()`); the sun is an amber dot, the station a cross (hidden in screenshots).
+- ISS: a dot every 2 minutes for the next 90 minutes and a larger dot where it is now, from the track the pass
+  run keeps (`SpaceManager::iss_track()`); the footer gives the next pass.
+- PSK: one dot per station that heard you, in six band colours (160-60, 40, 30-20, 17-15, 12-10, 6+;
+  hidden in screenshots); the tab keeps the PSK list and its 5-minute downloads like the PSK screen.
+- Everything on the map is drawn in its `LV_EVENT_DRAW_POST` from a ~1.3 KB model in the LVGL pool: no
+  object per dot. Nothing but the land shows until the clock is set.
 
 ## PSK screen
 

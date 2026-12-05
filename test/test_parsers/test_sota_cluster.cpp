@@ -162,6 +162,7 @@ int main(int, char**) {
     RUN_TEST(test_station_location);
     RUN_TEST(test_sun_elevation);
     RUN_TEST(test_next_sun_event);
+    RUN_TEST(test_subsolar);
     RUN_TEST(test_band_ratings_snapshot);
     RUN_TEST(test_band_ratings_unknown_until_data);
     RUN_TEST(test_band_ratings_monotonic);

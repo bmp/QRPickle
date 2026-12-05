@@ -59,6 +59,7 @@ jobs:
           python3 -I scripts/test_check_board_report.py
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
+          python3 -m unittest scripts/test_world_map.py
 
       - name: Data-flow doc matches the code (docs/DATA_FLOW.md vs src/services/sources.h)
         run: python3 scripts/check_data_flow.py
@@ -71,6 +72,9 @@ jobs:
 
       - name: README feature list matches docs/features.toml
         run: python3 scripts/check_features.py
+
+      - name: World map data matches assets/map (v0.3.6)
+        run: python3 -I scripts/gen_world_map.py --check
 
       - name: Release notes exist for FW_VERSION (CHANGELOG.md)
         run: python3 scripts/release_notes.py "$(grep FW_VERSION src/core/metadata.h | cut -d'"' -f2)" > /dev/null

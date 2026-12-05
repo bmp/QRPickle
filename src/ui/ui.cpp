@@ -23,6 +23,10 @@
 #include "screens/cloud_ota.h"
 #include "screens/satellites.h"
 #include "screens/psk_view.h"
+#include "screens/world_map.h"
+#include "../core/mem_stats.h"
+
+static_assert(mem_stats::PAGES == ui::PAGE_TOUCH_CAL + 1, "mem_stats::PAGES: one per ui::LocalPage");
 #include "screens/touch_cal.h"
 #include "../services/hamalert_manager.h"
 #include "../services/aprs_manager.h"
@@ -102,6 +106,8 @@ namespace ui {
             ui_navigate_local(PAGE_SATELLITES);
         } else if (dest == DEST_PSK) {
             ui_navigate_local(PAGE_PSK);
+        } else if (dest == DEST_MAP) {
+            ui_navigate_local(PAGE_MAP);
         }
     }
 
@@ -120,6 +126,7 @@ namespace ui {
         scb.on_reboot = []() { ESP.restart(); };
 
         settings_create(scb);
+        if (global_home_btn) lv_obj_move_foreground(global_home_btn);  // Settings is drawn over the shell
         active_page = PAGE_SETTINGS; 
     }
 
@@ -173,6 +180,7 @@ namespace ui {
             global_timer = lv_timer_create(global_ui_timer_cb, 500, nullptr);
 
             global_home_btn = home_button_create(lv_screen_active(), []() {
+                if (active_page == PAGE_DASHBOARD) return;  // already home: don't rebuild the page
                 if (active_page == PAGE_SETTINGS) settings_destroy();
                 ui_navigate_local(PAGE_DASHBOARD);
             });
@@ -248,7 +256,8 @@ namespace ui {
 
         if (full_screen(page)) {
             if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, true);
-            if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
+            // Full-screen pages keep the home corner (and its screenshot hold); touch calibration has none.
+            if (global_home_btn) lv_obj_set_hidden(global_home_btn, page == PAGE_TOUCH_CAL);
 
             lv_obj_set_size(view_container, SCREEN_W, SCREEN_H);
             lv_obj_align(view_container, LV_ALIGN_TOP_MID, 0, 0);
@@ -256,13 +265,17 @@ namespace ui {
             if (page == PAGE_APRS_RADAR) draw_aprs_radar_page(view_container);
             if (page == PAGE_APRS_MSG) draw_aprs_msg_page(view_container);
             if (page == PAGE_TOUCH_CAL) draw_touch_cal_page(view_container);
+            if (global_home_btn) lv_obj_move_foreground(global_home_btn);
             return;
         }
 
         show_shell();
 
+        if (global_home_btn) {  // every page, the dashboard too: holding it takes a screenshot (v0.3.6)
+            lv_obj_set_hidden(global_home_btn, false);
+            lv_obj_move_foreground(global_home_btn);
+        }
         if (page == PAGE_DASHBOARD) {
-            if (global_home_btn) lv_obj_set_hidden(global_home_btn, true);
 
             char buf[32];
             snprintf(buf, sizeof(buf), "%s @ %s", config::get().callsign, config::get().grid);
@@ -271,40 +284,38 @@ namespace ui {
             lv_obj_set_style_bg_color(view_container, theme_color(COLOR_BG_APP), 0);
             draw_dashboard_page(view_container);
         } else {
-            if (global_home_btn) {
-                lv_obj_set_hidden(global_home_btn, false);
-                lv_obj_move_foreground(global_home_btn); 
-            }
-
             if (page == PAGE_WEATHER) {
-                status_bar_set_title("Weather");
+                status_bar_set_title(menu_label(DEST_WEATHER));
                 draw_weather_page(view_container);
             } else if (page == PAGE_NETWORK) {
-                status_bar_set_title("Network");
+                status_bar_set_title(menu_label(DEST_NETWORK));
                 draw_network_page(view_container);
-            } else if (page == PAGE_SPOTS) { 
-                status_bar_set_title("DX Cluster");
+            } else if (page == PAGE_SPOTS) {
+                status_bar_set_title(menu_label(DEST_SPOTS));
                 draw_spots_page(view_container);
-            } else if (page == PAGE_XOTA) { 
-                status_bar_set_title("xOTA");
+            } else if (page == PAGE_XOTA) {
+                status_bar_set_title(menu_label(DEST_XOTA));
                 draw_xota_page(view_container);
             } else if (page == PAGE_APRS) {
                 draw_aprs_hub_page(view_container);
             } else if (page == PAGE_BAND_COND) {
-                status_bar_set_title("Band Conditions");
+                status_bar_set_title(menu_label(DEST_PROP));
                 draw_band_cond_page(view_container);
             } else if (page == PAGE_HAMALERT) {
-                status_bar_set_title("HamAlert Monitor");
+                status_bar_set_title(menu_label(DEST_HAMALERT));
                 draw_hamalert_page(view_container);
             } else if (page == PAGE_CLOUD_OTA) {
-                status_bar_set_title("Cloud Updates");
+                status_bar_set_title(menu_label(DEST_CLOUD_OTA));
                 draw_cloud_ota_page(view_container);
             } else if (page == PAGE_SATELLITES) {
-                status_bar_set_title("Satellites");
+                status_bar_set_title(menu_label(DEST_SATELLITES));
                 draw_satellites_page(view_container);
             } else if (page == PAGE_PSK) {
-                status_bar_set_title("PSKReporter");
+                status_bar_set_title(menu_label(DEST_PSK));
                 draw_psk_page(view_container);
+            } else if (page == PAGE_MAP) {
+                status_bar_set_title(menu_label(DEST_MAP));
+                draw_world_map_page(view_container);
             }
         }
     }

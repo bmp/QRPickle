@@ -70,6 +70,20 @@ namespace hw {
             return k;
         }
 
+        size_t unread_alternatives(const BoardDef* boards, size_t n, int active, const uint64_t (*conflict)[MAX_BOARDS],
+                                   int8_t* out, size_t max) {
+            if (active < 0 || (size_t)active >= n) return 0;
+            size_t k = 0;
+            for (size_t i = 0; i < n && i < MAX_BOARDS && k < max; i++) {
+                const BoardDef& b = boards[i];
+                if ((int)i == active || !b.complete || b.size_x10 != boards[active].size_x10) continue;
+                if (b.rddid != NO_ID || b.rdid4 != NO_ID) continue;  // its screen answers: it would be detected
+                if (conflict[active][i]) continue;  // would drive a chip's output on the fitted board
+                out[k++] = (int8_t)i;
+            }
+            return k;
+        }
+
         Selection select(const BoardDef* boards, size_t n, const uint64_t (*conflict)[MAX_BOARDS],
                          const PanelIds& ids, const Probes& p, const char* setting, bool upgrade, int fallback) {
             Selection s;

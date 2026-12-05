@@ -112,12 +112,15 @@ async function boardTest(port, command, { now = () => Date.now(), waitMs = 3000 
 
 // The boards that could be fitted instead of `currentId`: the other selectable boards with the same screen
 // size, in inches and pixels (boards.json, from boards/boards.toml). Trying one is safe: the firmware switches off any pin that
-// would drive against a chip of the detected board (the pin-conflict table).
-function couldMatch(boards, currentId) {
+// would drive against a chip of the detected board (the pin-conflict table). readable === false (the screen
+// didn't answer its ID read): the boards whose screens can't be read either come first (reads_id).
+function couldMatch(boards, currentId, readable = true) {
     const cur = boards.find(b => b.id === currentId);
     if (!cur) return [];
-    return boards.filter(b => b.id !== currentId && b.selectable !== false && b.size === cur.size &&
-                              String(b.screen_px) === String(cur.screen_px));
+    const list = boards.filter(b => b.id !== currentId && b.selectable !== false && b.size === cur.size &&
+                                    String(b.screen_px) === String(cur.screen_px));
+    return readable === false ? [...list.filter(b => b.reads_id === false), ...list.filter(b => b.reads_id !== false)]
+                              : list;
 }
 
 const TOUCH_NAMES = { xpt2046_own: "XPT2046", xpt2046_shared: "XPT2046 (on the screen's bus)", gt911: "GT911 (capacitive)",

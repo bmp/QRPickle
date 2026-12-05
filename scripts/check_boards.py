@@ -8,6 +8,7 @@ Fails the build (or exits 1 when run directly) when:
 The pin-conflict table is computed here too (gen_boards.conflicts), so it can't be forgotten: no one
 checks it by hand.
 """
+import re
 import os
 import sys
 
@@ -33,7 +34,7 @@ def _pins(b):
     roles += [(f"touch.{k}", t.get(k)) for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "rst")]
     roles += [(f"i2c.{k}", b.get("i2c", {}).get(k)) for k in ("sda", "scl")]
     roles.append(("ldr.gpio", b.get("ldr", {}).get("gpio")))
-    roles.append(("sd.cs", b.get("sd", {}).get("cs")))
+    roles += [(f"sd.{k}", b.get("sd", {}).get(k)) for k in ("cs", "sclk", "mosi", "miso")]
     return [(r, p) for r, p in roles if p is not None]
 
 
@@ -57,6 +58,13 @@ def check(data, root=gen_boards.ROOT):
                 errors.append(f"{bid}: '{k}' missing")
         if b.get("status") not in STATUSES:
             errors.append(f"{bid}: status '{b.get('status')}' is not one of {sorted(STATUSES)}")
+        # Credit (owner 2026-12-04): a board with reports names who reported it first (GitHub user name).
+        if b.get("reports") and not b.get("reported_by"):
+            errors.append(f"{bid}: reports {b['reports']} but no reported_by (the first reporter's GitHub name)")
+        elif b.get("reported_by") and not b.get("reports"):
+            errors.append(f"{bid}: reported_by without reports (the issue numbers)")
+        if b.get("reported_by") and not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", str(b["reported_by"])):
+            errors.append(f"{bid}: reported_by '{b['reported_by']}' is not a GitHub user name")
         if b.get("status") in ("tested", "reported") and not b.get("status_note"):
             errors.append(f"{bid}: status {b.get('status')} needs a status_note (when, what was confirmed)")
         if not b.get("sources"):

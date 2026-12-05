@@ -107,7 +107,8 @@ def _row(b):
         f"TouchType::{TOUCH[t.get('type', 'none')]}",
         *(_pin(t, k) for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "rst")),
         f"0x{t.get('addr', 0):02X}", "{" + ", ".join(str(c) for c in cal) + "}", _c_str(t.get("note", "")),
-        _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), _pin(sd, "cs"), f"0x{chips:X}ull",
+        _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), *(_pin(sd, k) for k in ("cs", "sclk", "mosi", "miso")),
+        str(round(float(b["size"].strip('"')) * 10)), f"0x{chips:X}ull",
     ]
     return "    {" + ", ".join(fields) + "},"
 
@@ -204,12 +205,15 @@ def doc(data):
                                                     f"SCL GPIO{b['i2c']['scl']}" if "i2c" in b else "not mapped yet"),
             f"- **RGB LED:** GPIO{b['led']['r']}/{b['led']['g']}/{b['led']['b']} · **Light sensor:** "
             + (f"GPIO{b['ldr']['gpio']}" if "ldr" in b else "none")
-            + (f" · **SD card CS:** GPIO{b['sd']['cs']}" if "sd" in b else ""),
+            + (" · **SD card:** " + ", ".join(f"{k.upper()} GPIO{b['sd'][k]}" for k in ("cs", "sclk", "mosi", "miso")
+                                               if k in b["sd"]) if "sd" in b else ""),
             f"- **v0.4 add-ons:** {'tested' if b.get('addons_v04') else 'not tested on this board'}",
             "- **Sources:** " + "; ".join(b.get("sources", [])),
         ]
         if b.get("reports"):
-            lines.append("- **Reports:** " + ", ".join(f"#{n}" for n in b["reports"]))
+            who = b.get("reported_by")
+            first = f"First reported by [{who}](https://github.com/{who}) (#{min(b['reports'])}); " if who else ""
+            lines.append(f"- **Reports:** {first}" + ", ".join(f"#{n}" for n in sorted(b["reports"])))
         lines.append("")
     return "\n".join(lines)
 
@@ -254,7 +258,11 @@ def site_json(data):
                     "screen_px": [s["width"], s["height"]],
                     "backlight": {"pin": bl.get("pin"), "active_high": bl.get("active_high", True)},
                     "touch": {"type": t.get("type", "none"), "pins": touch_pins},
-                    "led": [led.get("r"), led.get("g"), led.get("b")]})
+                    "led": [led.get("r"), led.get("g"), led.get("b")],
+                    # board suggestion (v0.3.6): whether its screen answers an ID read (else never detected)
+                    "reads_id": "rddid" in s or "rdid4" in s,
+                    # credit (owner 2026-12-04): the GitHub user whose report came first
+                    "reported_by": b.get("reported_by", "")})
     return json.dumps({"fallback": data["fallback"], "boards": out}, indent=1, ensure_ascii=False) + "\n"
 
 

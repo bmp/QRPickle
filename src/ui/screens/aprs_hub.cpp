@@ -3,11 +3,13 @@
 #include "aprs_hub.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../corner.h"
 #include "../privacy.h"
 #include "../fonts.h"
 #include "../ui.h"
 #include "../status_bar.h"
+#include "../sidebar.h"
 #include "../../services/aprs_manager.h"
 #include "../../services/aprs_watch.h"
 #include "../../core/geo.h"
@@ -84,7 +86,7 @@ namespace ui {
     static void traffic_footer(int shown) {
         if (!lbl_comment) return;
         if (!services::AprsManager::is_connected()) {
-            lv_label_set_text(lbl_comment, "OFFLINE: Establishing APRS-IS TCP/IP socket...");
+            lv_label_set_text(lbl_comment, "Connecting to APRS-IS...");
             return;
         }
         char call[16];
@@ -103,9 +105,11 @@ namespace ui {
             }
             lv_label_set_text(lbl_comment, b);
         } else if (shown == 0) {
-            lv_label_set_text(lbl_comment, "WAITING: No stations tracked. Awaiting beacons.");
+            lv_label_set_text(lbl_comment, "APRS-IS: no stations heard yet");
         } else {
-            lv_label_set_text(lbl_comment, "COMMENT: Tap a station row for details.");
+            char b[40];
+            snprintf(b, sizeof(b), "%d stations, APRS-IS", shown);
+            lv_label_set_text(lbl_comment, b);
         }
     }
 
@@ -266,7 +270,7 @@ namespace ui {
             if (!rows) return;
         }
 
-        status_bar_set_title("APRS-IS Hub");
+        status_bar_set_title(menu_label(DEST_APRS));
 
         scr = lv_obj_create(parent);
         lv_obj_set_size(scr, SCREEN_W, CONTENT_H);
@@ -275,27 +279,17 @@ namespace ui {
         lv_obj_set_style_pad_all(scr, 0, 0);
         lv_obj_set_scrollable(scr, false);
 
-        lv_obj_t* foot = lv_obj_create(scr);
-        lv_obj_set_size(foot, SCREEN_W, 36);
-        lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, 0);
-        lv_obj_set_style_bg_color(foot, theme_color(COLOR_BG_PANEL), 0);
-        lv_obj_set_style_border_side(foot, LV_BORDER_SIDE_TOP, 0);
-        lv_obj_set_style_border_color(foot, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(foot, 1, 0);
-        lv_obj_set_style_pad_all(foot, 0, 0);
-        lv_obj_set_scrollable(foot, false);
-
-        lbl_comment = lv_label_create(foot);
-        lv_label_set_text(lbl_comment, "COMMENT: Tap a station row for details.");
-        lv_obj_set_style_text_font(lbl_comment, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_comment, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(lbl_comment, LV_ALIGN_TOP_LEFT, 6, 2);
-        lv_obj_set_size(lbl_comment, CONTENT_RIGHT - 6, 12);  // one line, before the corner (corner.h)
-        lv_label_set_long_mode(lbl_comment, LV_LABEL_LONG_DOT);
+        // Footer (page_parts.h): the radar button at its left, then the status line.
+        parts::Footer footer = parts::footer_create(scr, false);
+        lbl_comment = footer.left;
+        lv_label_set_text(lbl_comment, "APRS-IS");
+        lv_obj_set_x(lbl_comment, 6 + 26 + 6);
+        lv_obj_set_width(lbl_comment, CONTENT_RIGHT - (6 + 26 + 6));
+        lv_obj_t* foot = scr;
 
         lv_obj_t* btn_radar = lv_button_create(foot);
-        lv_obj_set_size(btn_radar, 36, 16);
-        lv_obj_align(btn_radar, LV_ALIGN_BOTTOM_LEFT, 6, -2);
+        lv_obj_set_size(btn_radar, 26, 16);
+        lv_obj_set_pos(btn_radar, 6, parts::FOOTER_Y + 2);
         lv_obj_set_style_bg_color(btn_radar, theme_color(COLOR_ACCENT_PRIMARY), 0);
         lv_obj_set_style_radius(btn_radar, 3, 0);
         lv_obj_set_style_pad_all(btn_radar, 0, 0);
@@ -311,25 +305,18 @@ namespace ui {
         tabview = lv_tabview_create(scr);
         lv_tabview_set_tab_bar_position(tabview, LV_DIR_TOP);
         lv_tabview_set_tab_bar_size(tabview, 24);
-        lv_obj_set_size(tabview, SCREEN_W, 180);
+        lv_obj_set_size(tabview, SCREEN_W, parts::FOOTER_Y);
         lv_obj_align(tabview, LV_ALIGN_TOP_MID, 0, 0);
 
         lv_obj_set_style_bg_color(tabview, theme_color(COLOR_BG_APP), 0);
         lv_obj_t* tab_cont = lv_tabview_get_content(tabview);
         if (tab_cont) lv_obj_set_style_bg_color(tab_cont, theme_color(COLOR_BG_APP), 0);
 
-        lv_obj_t* tab_btns = lv_tabview_get_tab_bar(tabview);
-        lv_obj_set_style_bg_color(tab_btns, theme_color(COLOR_BG_PANEL), 0);
-        lv_obj_set_style_text_font(tab_btns, &font_atkinson_14, 0);
-        lv_obj_set_style_text_color(tab_btns, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_set_style_text_color(tab_btns, theme_color(COLOR_ACCENT_PRIMARY), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
-        lv_obj_set_style_border_color(tab_btns, theme_color(COLOR_ACCENT_PRIMARY), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(tab_btns, 2, (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(tab_btns, LV_BORDER_SIDE_BOTTOM, (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_CHECKED);
 
         lv_obj_t* t1 = lv_tabview_add_tab(tabview, "TRAFFIC");
         lv_obj_t* t2 = lv_tabview_add_tab(tabview, "MESSAGES");
         lv_obj_t* t3 = lv_tabview_add_tab(tabview, "MY BEACON");
+        parts::tabview_style(tabview);  // one tab style on every page (page_parts.h)
 
         lv_obj_set_style_bg_color(t1, theme_color(COLOR_BG_APP), 0);
         lv_obj_set_style_pad_all(t1, 0, 0);
@@ -342,7 +329,7 @@ namespace ui {
         lv_obj_set_scrollable(t3, false);
 
         lv_obj_t* head = lv_obj_create(t1);
-        lv_obj_set_size(head, SCREEN_W, 22);
+        lv_obj_set_size(head, SCREEN_W, 20);  // page_parts.h
         lv_obj_align(head, LV_ALIGN_TOP_MID, 0, 0);
         lv_obj_set_style_bg_color(head, theme_color(COLOR_BG_PANEL), 0);
         lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
@@ -356,20 +343,18 @@ namespace ui {
         btn_hdr_type = lv_button_create(head);
         lv_obj_set_size(btn_hdr_type, 78, 18);
         lv_obj_align(btn_hdr_type, LV_ALIGN_LEFT_MID, 64, 0);  // over the type column (x 66, after the 9-character call)
-        lv_obj_set_style_bg_color(btn_hdr_type, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_hdr_type, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_hdr_type, 1, 0); lv_obj_set_style_radius(btn_hdr_type, 3, 0); lv_obj_set_style_pad_all(btn_hdr_type, 0, 0);
         lv_obj_add_event_cb(btn_hdr_type, toggle_type_filter_cb, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* lbl_ht = lv_label_create(btn_hdr_type); lv_label_set_text(lbl_ht, FILTER_TYPES[active_type_idx]); lv_obj_set_style_text_font(lbl_ht, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_ht, theme_color(COLOR_TEXT_MAIN), 0); lv_obj_center(lbl_ht);
+        lv_obj_t* lbl_ht = lv_label_create(btn_hdr_type);
+        lv_label_set_text(lbl_ht, FILTER_TYPES[active_type_idx]);
+        parts::header_button_style(btn_hdr_type);
 
         btn_hdr_dist = lv_button_create(head);
         lv_obj_set_size(btn_hdr_dist, 72, 18);
         lv_obj_align(btn_hdr_dist, LV_ALIGN_LEFT_MID, 142, 0);
-        lv_obj_set_style_bg_color(btn_hdr_dist, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_hdr_dist, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_hdr_dist, 1, 0); lv_obj_set_style_radius(btn_hdr_dist, 3, 0); lv_obj_set_style_pad_all(btn_hdr_dist, 0, 0);
         lv_obj_add_event_cb(btn_hdr_dist, toggle_dist_sort_cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_hd = lv_label_create(btn_hdr_dist);
         lv_label_set_text(lbl_hd, sort_label(sort_order));
-        lv_obj_set_style_text_font(lbl_hd, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_hd, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_center(lbl_hd);
+        parts::header_button_style(btn_hdr_dist);
 
         lv_obj_t* hl4 = lv_label_create(head);
         lv_label_set_text(hl4, "BRG / AZM");
@@ -384,13 +369,14 @@ namespace ui {
         lv_obj_set_style_border_width(list_container, 0, 0);
         lv_obj_set_style_pad_all(list_container, 0, 0);
         lv_obj_set_flex_flow(list_container, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(list_container, 0, 0);  // rows touch (page_parts.h)
         lv_obj_set_scrollable(list_container, true);
         lv_obj_set_hidden(list_container, true);
 
         for (int i = 0; i < ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
-            lv_obj_set_size(r, SCREEN_W, 21);
-            lv_obj_set_style_bg_color(r, (i % 2 == 0) ? theme_color(COLOR_BG_PANEL) : theme_color(COLOR_BG_APP), 0);
+            lv_obj_set_size(r, SCREEN_W, parts::ROW_H);
+            lv_obj_set_style_bg_color(r, parts::row_bg(i), 0);
             lv_obj_set_style_border_width(r, 0, 0);
             lv_obj_set_style_radius(r, 0, 0);
             lv_obj_set_style_pad_all(r, 0, 0);

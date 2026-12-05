@@ -51,18 +51,35 @@ namespace services {
             return false;
         }
 
+        namespace {
+            struct SunPos {
+                double ra, dec, gmst;  // radians
+            };
+            SunPos sun_pos(uint32_t utc) {
+                const double d = utc / 86400.0 - 10957.5;  // days since J2000.0 (2000-01-01 12:00 UTC)
+                const double g = fmod(357.529 + 0.98560028 * d, 360.0) * DEG;  // mean anomaly
+                const double q = fmod(280.459 + 0.98564736 * d, 360.0);  // mean longitude
+                const double L = (q + 1.915 * sin(g) + 0.020 * sin(2 * g)) * DEG;  // ecliptic longitude
+                const double e = (23.439 - 0.00000036 * d) * DEG;  // obliquity
+                return {atan2(cos(e) * sin(L), cos(L)), asin(sin(e) * sin(L)),
+                        fmod(280.46061837 + 360.98564736629 * d, 360.0) * DEG};
+            }
+        }  // namespace
+
         float elevation_deg(float lat, float lon, uint32_t utc) {
-            const double d = utc / 86400.0 - 10957.5;  // days since J2000.0 (2000-01-01 12:00 UTC)
-            const double g = fmod(357.529 + 0.98560028 * d, 360.0) * DEG;  // mean anomaly
-            const double q = fmod(280.459 + 0.98564736 * d, 360.0);  // mean longitude
-            const double L = (q + 1.915 * sin(g) + 0.020 * sin(2 * g)) * DEG;  // ecliptic longitude
-            const double e = (23.439 - 0.00000036 * d) * DEG;  // obliquity
-            const double ra = atan2(cos(e) * sin(L), cos(L));
-            const double dec = asin(sin(e) * sin(L));
-            const double gmst_deg = fmod(280.46061837 + 360.98564736629 * d, 360.0);
-            const double ha = gmst_deg * DEG + lon * DEG - ra;  // hour angle
+            const SunPos s = sun_pos(utc);
+            const double ha = s.gmst + lon * DEG - s.ra;  // hour angle
             const double la = lat * DEG;
-            return (float)(asin(sin(la) * sin(dec) + cos(la) * cos(dec) * cos(ha)) / DEG);
+            return (float)(asin(sin(la) * sin(s.dec) + cos(la) * cos(s.dec) * cos(ha)) / DEG);
+        }
+
+        void subsolar(uint32_t utc, float& lat, float& lon) {
+            const SunPos s = sun_pos(utc);
+            lat = (float)(s.dec / DEG);
+            double l = fmod((s.ra - s.gmst) / DEG, 360.0);  // the hour angle is 0 there
+            if (l < -180.0) l += 360.0;
+            if (l >= 180.0) l -= 360.0;
+            lon = (float)l;
         }
 
         Light light_at(float lat, float lon, uint32_t utc) {

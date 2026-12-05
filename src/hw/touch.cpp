@@ -22,6 +22,22 @@ static SPIClass touchSpi = SPIClass(HSPI);
 static XPT2046_Touchscreen* xpt = nullptr;
 static bool use_gt911 = false;
 
+// The touch's SPI bus may be lent to the SD card from any task (hw/sdcard.h): the lender holds this mutex
+// until it returns the bus; touch reads only try it, so a busy bus reads as "not pressed".
+static SemaphoreHandle_t bus_mutex() {
+    static StaticSemaphore_t buf;
+    static SemaphoreHandle_t m = xSemaphoreCreateMutexStatic(&buf);
+    return m;
+}
+namespace {
+    struct BusTry {
+        bool ok = xSemaphoreTake(bus_mutex(), 0) == pdTRUE;
+        ~BusTry() {
+            if (ok) xSemaphoreGive(bus_mutex());
+        }
+    };
+}  // namespace
+
 // Calibration: a trial (the check step) wins over the saved values, which win over the board list's.
 static hw::tcal::TouchCal saved_cal{}, trial_cal{};
 static bool has_saved = false, has_trial = false;
@@ -47,7 +63,9 @@ bool touch_calibrated() { return has_saved; }
 
 bool touch_read_raw(int16_t& rx, int16_t& ry) {
     if (use_gt911) return hw::gt911::read_raw(rx, ry);  // capacitive: the board check's touch test (v0.3.5)
-    if (!xpt || !xpt->touched()) return false;
+    if (!xpt) return false;
+    const BusTry bus;
+    if (!bus.ok || !xpt->touched()) return false;
     TS_Point p = xpt->getPoint();
     rx = p.x;
     ry = p.y;
@@ -65,7 +83,8 @@ void touch_set_trial(const hw::tcal::TouchCal* cal) {
 static bool read_panel(int16_t& px, int16_t& py) {
     const hw::BoardDef& b = hw::board::active();
     if (xpt) {
-        if (!xpt->touched()) return false;
+        const BusTry bus;  // the SD card may have the bus
+        if (!bus.ok || !xpt->touched()) return false;
         TS_Point p = xpt->getPoint();
         int x, y;
         hw::tcal::apply(touch_active_cal(), p.x, p.y, b.width, b.height, &x, &y);
@@ -175,4 +194,20 @@ void touch_raw_to_ui(const hw::tcal::TouchCal& cal, int16_t rx, int16_t ry, int*
         *ux = px - b.ui_x;
         *uy = py - b.ui_y;
     }
+}
+
+SPIClass& touch_lend_spi() {
+    xSemaphoreTake(bus_mutex(), portMAX_DELAY);  // a touch read takes microseconds
+    // Only the XPT2046 on its own pins uses HSPI; elsewhere (GT911, XPT2046 on the screen's bus) it is free.
+    if (xpt && hw::board::active().touch == hw::TouchType::XPT2046Own) touchSpi.end();
+    return touchSpi;
+}
+
+void touch_return_spi() {
+    const hw::BoardDef& b = hw::board::active();
+    if (xpt && b.touch == hw::TouchType::XPT2046Own) {
+        touchSpi.end();  // the SD card's pins
+        touchSpi.begin(b.t_sclk, b.t_miso, b.t_mosi, b.t_cs);
+    }
+    xSemaphoreGive(bus_mutex());
 }

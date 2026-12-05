@@ -13,6 +13,8 @@ namespace ui {
     static lv_obj_t* bg_panel = nullptr;
     static lv_obj_t* btn_menu = nullptr;
     static lv_obj_t* lbl_title = nullptr;
+    static char page_title[48] = "Dashboard";  // the page's title (a flashed message gives way to it)
+    static lv_timer_t* flash_timer = nullptr;
     static lv_obj_t* btn_wifi = nullptr;
     static lv_obj_t* lbl_wifi = nullptr;
     static lv_obj_t* btn_sleep = nullptr; 
@@ -151,7 +153,40 @@ namespace ui {
         return bg_panel;
     }
 
+    void status_bar_flash(const char* text, uint32_t ms) {
+        if (!lbl_title) return;
+        if (bg_panel && lv_obj_is_hidden(bg_panel)) {
+            // A full-screen page (radar, APRS messages): the same bar, briefly, on the top layer.
+            lv_obj_t* bar = lv_obj_create(lv_layer_top());
+            lv_obj_set_size(bar, SCREEN_W, STATUS_BAR_H);
+            lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
+            lv_obj_set_style_radius(bar, 0, 0);
+            lv_obj_set_style_border_width(bar, 0, 0);
+            lv_obj_set_style_bg_color(bar, theme_color(COLOR_BG_PANEL), 0);  // as status_bar_refresh_theme()
+            lv_obj_set_scrollable(bar, false);
+            lv_obj_set_clickable(bar, false);  // taps go through to the page (review 2026-12-04)
+            lv_obj_t* l = lv_label_create(bar);
+            lv_obj_set_style_text_font(l, &font_atkinson_14, 0);
+            lv_obj_set_style_text_color(l, theme_color(COLOR_TEXT_MAIN), 0);
+            lv_label_set_text(l, text);
+            lv_obj_align(l, LV_ALIGN_LEFT_MID, 20, 0);
+            lv_obj_delete_delayed(bar, ms);
+            return;
+        }
+        lv_label_set_text(lbl_title, text);
+        if (flash_timer) lv_timer_delete(flash_timer);
+        flash_timer = lv_timer_create(
+            [](lv_timer_t* t) {
+                if (lbl_title) lv_label_set_text(lbl_title, page_title);
+                lv_timer_delete(t);
+                flash_timer = nullptr;
+            },
+            ms, nullptr);
+    }
+
     void status_bar_set_title(const char* title) {
+        strlcpy(page_title, title ? title : "", sizeof(page_title));
+        if (flash_timer) return;  // a message shows: the page's title follows when it ends
         if (lbl_title) lv_label_set_text(lbl_title, title);
     }
 

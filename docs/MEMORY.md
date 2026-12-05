@@ -93,10 +93,14 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
    Encrypt's roots): inside it, the two 16 KB TLS buffers, the parsed CA bundle and the signature
    checks don't fit together and mbedTLS reports a failed signature, not "out of memory"
    (`services::TwoStepTlsClient`, Cloud OTA, 2026-11-04).
-12. **The web server refuses rather than crashes when memory is low:** a middleware answers nothing
-   (connection closed) when the 8-bit heap has less than 12 KB free or no 6 KB block, twice that while a
+12. **The web server refuses rather than crashes when memory is low:** a middleware refuses the request
+   when the 8-bit heap has less than 12 KB free or no 6 KB block, twice that while a
    download holds NetLock (its TLS session grows after a request was let in; v0.3.5 stress runs: download
-   lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Firmware and filesystem
+   lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Since v0.3.6 the check
+   during a download also counts what will be left at the session's peak (the heap when it took NetLock minus
+   `mem::SESSION_PEAK`, 44 KB): the update check fell to 0.6 KB without it. A refused request gets a small 503
+   while a reply still fits, and is closed only below the plain limits (closing raced AsyncTCP's queued
+   receive events: a panic in `tcp_recved`, stress run 2026-12-04). Firmware and filesystem
    uploads pass: the check runs after their data is written. An allocation failure inside the web
    library's Digest login aborted the device (xOTA, 2026-11-06).
 13. **Measure downloads under cycling.** An HTTPS download takes ~52-57 KB while it runs (TLS,
@@ -182,6 +186,46 @@ splash logos was measured and dropped (2026-11-04): RLE makes them larger, LZ4 s
 Headroom to the 95 % limit: 162 KB. Nothing large is removable on this platform without a port; the
 candidates for the platform spike are the TLS server code, the duplicate printf and the error texts
 (together ~30-40 KB).
+
+## Planning: what is left for new features (2026-12-04)
+
+Measured on v0.3.5 unless marked *estimate*. Flash is the image's share of the 1,835,008 B app slot (the build
+fails at 95 %; new work stays under 94 %). Heap: free 8-bit heap on the dashboard, and the lowest free / largest
+block during downloads in a 10-minute cycling run (`tools/mem_stress.py`); these swing by several KB between
+runs, so compare runs, not single numbers.
+
+| Item | Flash | Static DRAM | Heap | Source |
+|---|---|---|---|---|
+| v0.3.5 as released | 1,630,096 B (88.8 %) | 63,284 B | dashboard 60.0 KB; POTA low 15.7 / 13.8 KB; PSK 18.7 / 17.4 KB; lowest since start 7.3 KB | measured |
+| v0.3.6 (SD card, screenshots, board suggestion, map, web admission fix) | 1,672,143 B (91.1 %) | 64,332 B | 10-min stress runs, web console busy (2 runs): update check 22.4 / 16 KB, feed 11.3 / 4.5, POTA 14.5 / 12.5, PSK 14.5 / 12.5; lowest since start 2.2-5.1 KB (the feed writing its file) | measured 2026-12-04 |
+| mDNS on v0.3.6, not kept | +35.5 KB (93.1 %) | +2.1 KB | same run: update check 6.6 / 4.5 KB, POTA 5.9 / 4.2, PSK 10.6 / 9.5; lowest since start 1.7 KB (the update check); 16 web requests refused (9 without) | measured 2026-12-04 (the owner decides) |
+| mDNS (`qrpickle.local`), not kept | +35.2 KB (90.8 %) | +2.1 KB | dashboard -4.4 KB; largest block -13 KB; POTA and PSK lows -7 to -8 KB; lowest since start 1.3 KB | measured (the owner decides after v0.3.6) |
+| SD card + screenshots (v0.3.6) | +32.8 KB (90.6 % with the board suggestion) | +112 B | ~14 KB in one block while mounted (FAT work area with a 4 KB sector, two file slots) + 4 KB per open file; mounted only for a screenshot, a list or a download, refused below 40 KB free / 20 KB block (`hw::sdcard::MIN_FREE`) | measured 2026-12-04 (flash, static); heap from the IDF build settings (`CONFIG_FATFS_SECTOR_4096`, review 2026-12-04) |
+| World map (v0.3.6) | +8.6 KB (91.1 %) | +0.5 KB (the ISS track) | ~1.3 KB of the LVGL pool while the page is open; the land is 803 runs in flash (3.5 KB), drawn without an image buffer; +484 B heap during the pass run | measured 2026-12-04 |
+| GPS NEO-M8N (v0.4): UART, no task, small parser | +10 KB | small | +1-2 KB | *estimate* (memory audit 2026-11-05) |
+| RTC DS3231 (v0.4): I2C, shared with the BME280 | +2 KB | small | < 0.2 KB | *estimate* |
+| Battery INA219 + level on screen (v0.4) | +3-5 KB | small | < 0.3 KB | *estimate* |
+| v0.4 screens: hardware check, time source, offline state | +15-25 KB | small | inside the LVGL pool | *estimate* |
+| **v0.3.6 + v0.4 together** | **+70-100 KB (93-94 %)** | | **-7 to -11 KB** | *estimate* |
+
+So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left; mDNS on top passes 95 %.
+
+**Ways to save memory or make room**
+
+| Option | Gain | Cost | State |
+|---|---|---|---|
+| C++ exceptions off | -42.5 KB flash | none (`new (std::nothrow)` replaced) | done in v0.3.5 |
+| Web console waits while a download holds the network | download lows +7-13 KB (stress build) | the browser retries a second later | done in v0.3.5 |
+| The satellite feed download's low (1.28 KB at boot) | the lowest point of the day | find the cause first | v0.3.6 |
+| Task stacks to measured use + ~1.5 KB | 0.5-1 KB each | needs `mem.stack_free` per task | per release |
+| LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | the heaviest page may run out: measure every page | to try |
+| TLS client only | -9 KB flash | the update check's heap dips got worse | tried, not kept |
+| mbedTLS dynamic buffers, free config data and CA after the handshake, 4 KB send buffer | Espressif: a session ~42 -> ~22 KB | the framework is rebuilt (`custom_sdkconfig` in `platformio.ini`) | done since v0.3.3 (checked 2026-12-04: a test env that replaced the list instead of adding to it turned Bluetooth, exceptions and IPv6 back on, +188 KB) |
+| Don't keep the peer certificate (`CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE`) | ~3.5 KB per session | Cloud OTA reads the certificate after the handshake to verify and pin it (`two_step_tls.cpp`) | kept on purpose |
+| Drop LVGL (draw with a plain graphics library) | LVGL is 166 KB flash (map file 2026-12-04; our UI 117 KB, fonts 42 KB) and a 44 KB pool + ~6 KB draw strip on the heap: perhaps 120-150 KB flash and 40-50 KB heap net | every screen, the keyboard, scrolling lists, dialogs, themes and touch rewritten (months, new bugs) | not worth it (owner asked 2026-12-04); shrink the pool instead |
+| Hold reserve blocks from boot, free them just before a TLS session | keeps a contiguous block for the handshake as the heap fragments | the reserve is unusable heap the rest of the time; cyd-dashboard holds 12 + 6 KB and restarts when TLS is starved 12 times running | to consider if fragmentation still blocks downloads after the rebuild |
+| Flash layout: files partition 448 -> 256 KB (192 KB used) | +96 KB per firmware slot (no heap) | every device reinstalls over USB once; profiles and logos backed up and restored | decide at the start of v0.4 (only at v0.4.0, if the projection passes 92 %) |
+| Leave out always-running extras (mDNS) | the mDNS rows above | no `qrpickle.local` (it also fails in sandboxed browsers and often on Android) | left out (owner 2026-12-04); when it may come back: docs/TASKS.md, "mDNS: when it may come back" |
 
 ## Next
 

@@ -2,6 +2,7 @@
 #include "xota.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../ui.h"
@@ -45,6 +46,8 @@ namespace ui {
     static lv_obj_t* lbl_comment = nullptr;
     static bool footer_default = true;  // the footer shows the default line, not a tapped row's comment
     static char footer_last[64] = "";
+    static char footer_age[32] = "";
+    static parts::Footer footer;  // page_parts.h; lbl_comment is its left text
     static bool failed_shown = false;  // the comment bar shows the POTA download failure
     static lv_obj_t* lbl_loading = nullptr; 
     static lv_obj_t* status_dot = nullptr;
@@ -54,9 +57,9 @@ namespace ui {
 
     // Layout (pixels): tabs 0-24, header 24-50, list, 24 px footer, inside a 216 px content area.
     // CONTENT_H (216 px below the status bar) comes from ui/layout.h.
-    static constexpr int LIST_TOP = 50;
-    static constexpr int FOOT_H = 24;
-    
+    static constexpr int LIST_TOP = parts::TAB_H + 20;  // tabs, a 20 px header (page_parts.h)
+    static constexpr int FOOT_H = parts::FOOTER_H;
+
     static uint32_t last_auto_refresh_millis = 0;
 
     static int active_band = 0; 
@@ -113,7 +116,7 @@ namespace ui {
         }
 
         if (lbl_comment) {
-            lv_label_set_text(lbl_comment, "COMMENT: Tap a row to read.");
+            lv_label_set_text(lbl_comment, "");  // the footer's own line follows (page_parts.h: no hints there)
             footer_default = true;
             footer_last[0] = '\0';
         }
@@ -129,23 +132,13 @@ namespace ui {
     static void style_tabs() {
         if (!lbl_tab_pota || !lbl_tab_sota || !lbl_hdr_ref) return;
         const XotaTab t = active_tab;
+        parts::tab_style(btn_tab_pota, lbl_tab_pota, t == TAB_POTA);
+        parts::tab_style(btn_tab_sota, lbl_tab_sota, t == TAB_SOTA);
         if (t == TAB_POTA) {
-            lv_obj_set_style_text_color(lbl_tab_pota, theme_color(COLOR_ACCENT_PRIMARY), 0);
-            lv_obj_set_style_border_width(btn_tab_pota, 2, 0);
-            lv_obj_set_style_border_color(btn_tab_pota, theme_color(COLOR_ACCENT_PRIMARY), 0);
-            
-            lv_obj_set_style_text_color(lbl_tab_sota, theme_color(COLOR_TEXT_MUTED), 0);
-            lv_obj_set_style_border_width(btn_tab_sota, 0, 0);
             lv_label_set_text(lbl_hdr_ref, "PARK");
             if (btn_sort) lv_obj_set_hidden(btn_sort, false);
             if (lbl_time) lv_obj_set_hidden(lbl_time, true);
         } else {
-            lv_obj_set_style_text_color(lbl_tab_pota, theme_color(COLOR_TEXT_MUTED), 0);
-            lv_obj_set_style_border_width(btn_tab_pota, 0, 0);
-            
-            lv_obj_set_style_text_color(lbl_tab_sota, theme_color(COLOR_ACCENT_PRIMARY), 0);
-            lv_obj_set_style_border_width(btn_tab_sota, 2, 0);
-            lv_obj_set_style_border_color(btn_tab_sota, theme_color(COLOR_ACCENT_PRIMARY), 0);
             lv_label_set_text(lbl_hdr_ref, "SUMMIT");
             if (btn_sort) lv_obj_set_hidden(btn_sort, true);  // SOTA spots carry no position
             if (lbl_time) lv_obj_set_hidden(lbl_time, false);
@@ -235,24 +228,21 @@ namespace ui {
             failed_shown = failed;
             footer_default = true;
             footer_last[0] = '\0';
-            lv_label_set_text(lbl_comment, failed ? "POTA download failed. Tap refresh to retry." : "COMMENT: Tap a row to read.");
-            lv_obj_set_style_text_color(lbl_comment, theme_color(failed ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
+            parts::footer_set(footer, failed ? "POTA download failed: tap refresh" : "", "", failed);
         }
         // POTA tab, nothing tapped: say how old the list is (services/fresh_registry.h).
         if (lbl_comment && footer_default && !failed && !fetching && active_tab == TAB_POTA) {
+            // Page parts footer: what and where on the left, the age on the right.
             char age[32], line[64];
-            bool stale = fresh_text(age, sizeof(age), services::fresh::POTA);
-            if (pota_sort == SortOrder::Closest) {
-                snprintf(line, sizeof(line), "Closest first, distances in %s", units::dist_unit(config::get().unit_dist));
-                stale = false;
-            } else {
-                snprintf(line, sizeof(line), "%s - tap a row to read", age);
-                line[0] = (char)toupper((unsigned char)line[0]);
-            }
-            if (strcmp(line, footer_last) != 0) {
+            const bool stale = fresh_text(age, sizeof(age), services::fresh::POTA);
+            if (pota_sort == SortOrder::Closest)
+                snprintf(line, sizeof(line), "Closest first (%s), api.pota.app", units::dist_unit(config::get().unit_dist));
+            else
+                snprintf(line, sizeof(line), "%u spots, api.pota.app", (unsigned)services::PotaManager::get_spot_count());
+            if (strcmp(line, footer_last) != 0 || strcmp(age, footer_age) != 0) {
                 strlcpy(footer_last, line, sizeof(footer_last));
-                lv_label_set_text(lbl_comment, line);
-                lv_obj_set_style_text_color(lbl_comment, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
+                strlcpy(footer_age, age, sizeof(footer_age));
+                parts::footer_set(footer, line, age, stale);
             }
         }
 
@@ -261,21 +251,25 @@ namespace ui {
             char line[64];
             const uint32_t since = services::SotaManager::connected_since();
             const bool any = services::SotaManager::get_spot_count() > 0;
+            char right[24] = "";
             if (!services::SotaManager::is_connected()) {
                 snprintf(line, sizeof(line), "Connecting to the SOTA cluster...");
-            } else if (since) {
-                const time_t s = (time_t)since;
-                struct tm tmv;
-                gmtime_r(&s, &tmv);
-                snprintf(line, sizeof(line), "Live since %02d:%02d UTC - %s", tmv.tm_hour, tmv.tm_min,
-                         any ? "tap a row to read" : "waiting for spots");
             } else {
-                snprintf(line, sizeof(line), "Live - %s", any ? "tap a row to read" : "waiting for spots");
+                snprintf(line, sizeof(line), "%u spots, SOTA cluster%s", (unsigned)services::SotaManager::get_spot_count(),
+                         any ? "" : " (waiting)");
+                if (since) {
+                    const time_t st = (time_t)since;
+                    struct tm tmv;
+                    gmtime_r(&st, &tmv);
+                    snprintf(right, sizeof(right), "live %02d:%02dZ", tmv.tm_hour, tmv.tm_min);
+                } else {
+                    strlcpy(right, "live", sizeof(right));
+                }
             }
-            if (strcmp(line, footer_last) != 0) {
+            if (strcmp(line, footer_last) != 0 || strcmp(right, footer_age) != 0) {
                 strlcpy(footer_last, line, sizeof(footer_last));
-                lv_label_set_text(lbl_comment, line);
-                lv_obj_set_style_text_color(lbl_comment, theme_color(COLOR_TEXT_MUTED), 0);
+                strlcpy(footer_age, right, sizeof(footer_age));
+                parts::footer_set(footer, line, right);
             }
         }
 
@@ -407,7 +401,7 @@ namespace ui {
         lv_obj_center(lbl_tab_sota);
 
         lv_obj_t* head = lv_obj_create(scr);
-        lv_obj_set_size(head, SCREEN_W, 26);
+        lv_obj_set_size(head, SCREEN_W, LIST_TOP - parts::TAB_H);
         lv_obj_align(head, LV_ALIGN_TOP_MID, 0, 24);
         lv_obj_set_style_bg_color(head, theme_color(COLOR_BG_PANEL), 0); 
         lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
@@ -437,6 +431,7 @@ namespace ui {
         lv_obj_set_style_text_font(lbl_sort, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_sort, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_sort);
+        parts::header_button_style(btn_sort);
         lbl_hdr_ref = lv_label_create(head); lv_label_set_text(lbl_hdr_ref, "PARK"); lv_obj_set_style_text_font(lbl_hdr_ref, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_hdr_ref, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(lbl_hdr_ref, LV_ALIGN_LEFT_MID, 40, 0);
 
         btn_freq = lv_button_create(head);
@@ -444,14 +439,18 @@ namespace ui {
         lv_obj_align(btn_freq, LV_ALIGN_LEFT_MID, 106, 0);  // over the frequency column
         lv_obj_set_style_bg_color(btn_freq, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_freq, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_freq, 1, 0); lv_obj_set_style_radius(btn_freq, 3, 0); lv_obj_set_style_pad_all(btn_freq, 0, 0);
         lv_obj_add_event_cb(btn_freq, cycle_cb, LV_EVENT_CLICKED, (void*)1);
-        lv_obj_t* l3 = lv_label_create(btn_freq); lv_label_set_text(l3, BANDS[active_band]); lv_obj_set_style_text_font(l3, &font_jetbrains_10, 0); lv_obj_set_style_text_color(l3, theme_color(COLOR_TEXT_MAIN), 0); lv_obj_center(l3);
+        lv_obj_t* l3 = lv_label_create(btn_freq);
+        lv_label_set_text(l3, BANDS[active_band]);
+        parts::header_button_style(btn_freq);
 
         btn_mode = lv_button_create(head);
         lv_obj_set_size(btn_mode, 28, 20);
         lv_obj_align(btn_mode, LV_ALIGN_LEFT_MID, 154, 0);  // over the mode column
         lv_obj_set_style_bg_color(btn_mode, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_mode, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_mode, 1, 0); lv_obj_set_style_radius(btn_mode, 3, 0); lv_obj_set_style_pad_all(btn_mode, 0, 0);
         lv_obj_add_event_cb(btn_mode, cycle_cb, LV_EVENT_CLICKED, (void*)2);
-        lv_obj_t* l4 = lv_label_create(btn_mode); lv_label_set_text(l4, MODES[active_mode]); lv_obj_set_style_text_font(l4, &font_jetbrains_10, 0); lv_obj_set_style_text_color(l4, theme_color(COLOR_TEXT_MAIN), 0); lv_obj_center(l4);
+        lv_obj_t* l4 = lv_label_create(btn_mode);
+        lv_label_set_text(l4, MODES[active_mode]);
+        parts::header_button_style(btn_mode);
 
         lv_obj_t* l5 = lv_label_create(head);
         lv_label_set_text(l5, "ACT");
@@ -462,27 +461,16 @@ namespace ui {
         btn_qrp = lv_button_create(head); lv_obj_set_size(btn_qrp, 20, 20); lv_obj_align(btn_qrp, LV_ALIGN_LEFT_MID, 290, 0); 
         lv_obj_set_style_bg_color(btn_qrp, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_qrp, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_qrp, 1, 0); lv_obj_set_style_radius(btn_qrp, 3, 0); lv_obj_set_style_pad_all(btn_qrp, 0, 0);
         lv_obj_add_event_cb(btn_qrp, cycle_cb, LV_EVENT_CLICKED, (void*)3);
-        lv_obj_t* l6 = lv_label_create(btn_qrp); lv_label_set_text(l6, QRPS[active_qrp]); lv_obj_set_style_text_font(l6, &font_jetbrains_10, 0); lv_obj_set_style_text_color(l6, theme_color(COLOR_TEXT_MAIN), 0); lv_obj_center(l6);
+        lv_obj_t* l6 = lv_label_create(btn_qrp);
+        lv_label_set_text(l6, QRPS[active_qrp]);
+        parts::header_button_style(btn_qrp);
 
-        lv_obj_t* foot = lv_obj_create(scr);
-        lv_obj_set_size(foot, SCREEN_W, FOOT_H);
-        lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, 0);
-        lv_obj_set_style_bg_color(foot, theme_color(COLOR_BG_PANEL), 0);
-        lv_obj_set_style_border_side(foot, LV_BORDER_SIDE_TOP, 0);
-        lv_obj_set_style_border_color(foot, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(foot, 1, 0);
-        lv_obj_set_scrollable(foot, false);
-
-        lbl_comment = lv_label_create(foot);
+        footer = parts::footer_create(scr, true);
+        lbl_comment = footer.left;
         failed_shown = false;
         footer_default = true;
-        footer_last[0] = '\0';
-        lv_label_set_text(lbl_comment, "INITIALIZING...");
-        lv_obj_set_style_text_font(lbl_comment, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_comment, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(lbl_comment, LV_ALIGN_LEFT_MID, 8, 0);
-        lv_obj_set_size(lbl_comment, CONTENT_RIGHT - 8, 12);  // one line, before the corner (corner.h)
-        lv_label_set_long_mode(lbl_comment, LV_LABEL_LONG_DOT);
+        footer_last[0] = footer_age[0] = '\0';
+        lv_label_set_text(lbl_comment, "Starting...");
 
         refresh_button_create(scr, [](lv_event_t*) {  // the corner's fixed spot (corner.h)
             if (delayed_fetch_timer) return;
@@ -498,6 +486,7 @@ namespace ui {
         lv_obj_set_style_border_width(list_container, 0, 0);
         lv_obj_set_style_pad_all(list_container, 0, 0);
         lv_obj_set_flex_flow(list_container, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(list_container, 0, 0);  // rows touch (page_parts.h)
 
         lv_obj_set_hidden(list_container, true);
 
@@ -513,9 +502,8 @@ namespace ui {
             lv_obj_t* r = lv_obj_create(list_container);
             lv_obj_set_size(r, SCREEN_W, 20);
 
-            lv_color_t bg_c = (i % 2 == 0) ? theme_color(COLOR_BG_PANEL) : theme_color(COLOR_BG_APP);
-            lv_obj_set_style_bg_color(r, bg_c, 0);
-            
+            lv_obj_set_style_bg_color(r, parts::row_bg(i), 0);
+
             lv_obj_set_style_border_width(r, 0, 0);
             lv_obj_set_style_radius(r, 0, 0);
             lv_obj_set_style_pad_all(r, 0, 0);
@@ -543,6 +531,7 @@ namespace ui {
             services::SotaManager::stop();
             if(status_dot) { lv_obj_delete(status_dot); status_dot = nullptr; }
             scr = list_container = lbl_comment = lbl_loading = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = btn_sort = lbl_time = nullptr;
+            footer = {};
 
             if (rows) {
                 free(rows);
