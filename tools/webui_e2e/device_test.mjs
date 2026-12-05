@@ -19,7 +19,15 @@ const check = (ok, what) => { ok ? passed++ : failed++; console.log(`${ok ? "PAS
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- REST API with Digest auth (MD5, qop=auth), for cross-checks --------------------------
-async function api(path, { method = "GET", body, pw = password } = {}) {
+// The CYD answers 503 while a download needs its memory (as the web console does: data/www/busy_retry.js).
+async function api(path, o = {}) {
+    for (let i = 1; ; i++) {
+        const res = await apiOnce(path, o);
+        if (res.status !== 503 || i >= 5) return res;
+        await sleep(1000 * i);
+    }
+}
+async function apiOnce(path, { method = "GET", body, pw = password } = {}) {
     const url = BASE + path;
     const opts = { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body) };
     let res = await fetch(url, opts);

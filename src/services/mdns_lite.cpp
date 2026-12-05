@@ -14,7 +14,7 @@ namespace services {
         namespace {
             udp_pcb* pcb = nullptr;
             // Only lwIP's thread touches these (the receive callback): static, off its 3 KB stack.
-            uint8_t in_buf[256];
+            uint8_t in_buf[512];  // a query with many questions (Apple's) may put ours further in
             uint8_t out_buf[96];
 
             void on_packet(void*, udp_pcb* upcb, pbuf* p, const ip_addr_t* src, u16_t src_port) {
@@ -30,7 +30,7 @@ namespace services {
                 // ...but only on our own subnet (RFC 6762 11: no answers to spoofed or routed askers).
                 if (legacy && (!IP_IS_V4(src) || !ip4_addr_netcmp(ip_2_ip4(src), netif_ip4_addr(nif), netif_ip4_netmask(nif))))
                     return;
-                const size_t len = mdns::build_answer(out_buf, sizeof(out_buf), HOST, ip, legacy, a.id);
+                const size_t len = mdns::build_answer(out_buf, sizeof(out_buf), HOST, ip, legacy, a.id, a.qtype);
                 if (!len) return;
                 pbuf* out = pbuf_alloc(PBUF_TRANSPORT, (u16_t)len, PBUF_RAM);
                 if (!out) return;  // short of memory: the asker retries
@@ -51,6 +51,10 @@ namespace services {
                 pcb = udp_new();
                 if (pcb) {
                     ip_set_option(pcb, SOF_REUSEADDR);  // shares 5353 should anything else open it
+                    // RFC 6762 11: responses go out with IP TTL 255 (lwIP's default is 64; strict receivers drop
+                    // others as possibly off-link, review 2026-12-06).
+                    pcb->ttl = 255;
+                    udp_set_multicast_ttl(pcb, 255);
                     if (udp_bind(pcb, IP_ANY_TYPE, mdns::PORT) == ERR_OK) {
                         udp_recv(pcb, on_packet, nullptr);
                     } else {

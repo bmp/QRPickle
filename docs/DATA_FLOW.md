@@ -32,7 +32,7 @@ the log warns, after 180 s the board restarts and `/api/status` names the task (
 | feed | GitHub (raw), HTTPS | 4 min after boot, then every 6 h | 15 min; next tick if the network is busy | `space_fetch`, 6 KB | flash file /space.json | Satellites |
 | pota | api.pota.app, HTTPS | on an xOTA visit: opened by hand if older than 30 s, by cycling if older than 5 min | next visit; waits while the network is busy | `pota_fetch`, 6 KB | RAM list (30), freed when no screen shows it | xOTA (POTA tab) |
 | sota | SOTA cluster, telnet | live while the SOTA tab is open; a cycling visit reconnects if older than 10 min | 30 s; silence 4 h; TCP keepalive | `sota_cluster`, 4 KB | RAM list (30), freed when no screen shows it | xOTA (SOTA tab) |
-| dx | DX cluster, telnet | live while the Spots page is open or DX is cycled; read on the main loop; asks the cluster for spot locations and its last 30 spots (sh/dx, up to 2 h old) at login | 30 s while the Spots page is open; silence 15 min; TCP keepalive | `dx_dial`, 4 KB | RAM list (50), freed when no screen shows it | Spots |
+| dx | DX cluster, telnet | live while the Spots page is open (also when cycling shows it; closed when it goes); read on the main loop; asks the cluster for spot locations and its last 30 spots (sh/dx, up to 2 h old) at login | 30 s while the Spots page is open; silence 15 min; TCP keepalive | `dx_dial`, 4 KB | list (50) in RTC memory beside the heap, kept between visits | Spots |
 | hamalert | hamalert.org, telnet | always connected | 30 s; silence 4 h; TCP keepalive | `hamalert_task`, 4 KB | RAM (10 alerts) | HamAlert |
 | aprs | APRS-IS, TCP | always connected when switched on; range 50 km plus the watch list | 5 s; silence 3 min; TCP keepalive | `aprs_task`, 4.5 KB | RAM (30 stations, 10 messages) | APRS screens |
 | ota_check | GitHub Pages, HTTPS (certificate checked) | 2 min after boot, then every 10 min until one succeeds; a manual check at once | 30 s if the network is busy | `gh_ota_check`, 9 KB | RAM (version, notes) | Cloud OTA |
@@ -52,10 +52,11 @@ xOTA has one rule for both (`src/ui/xota_fetch.h`); only the age limit differs:
 |---|---|---|
 | POTA | downloads if the list is older than 30 s | downloads if older than 5 min, else shows the held list |
 | SOTA | connects to the cluster at once | reconnects if older than 10 min |
-| DX (Spots page) | connects; closes when you leave | stays connected the whole time DX is in the cycle |
+| DX (Spots page) | connects; closes when you leave | the same: connects, shows the spots kept from the last visit, closes when it moves on |
 
-A visit by hand closes the DX connection first (its buffered spots take memory) unless cycling
-keeps DX connected. HamAlert and APRS-IS stay connected throughout: their reconnects used to split
+Since v0.3.7 the DX connection closes whenever the Spots page goes, cycling included (stress runs
+2026-12-05: download lows +3-4 KB, the dashboard's low 30 -> 60 KB); its list stays in RTC memory, so the
+next visit shows the last spots at once and the login's replay adds only new ones. HamAlert and APRS-IS stay connected throughout: their reconnects used to split
 the free memory (`docs/MEMORY.md` rule 5).
 
 ## Lists and their lifetime

@@ -20,9 +20,6 @@ namespace ui {
         void init();  // after the UI shell exists
         State state();
         void toggle_pause();  // status-bar icon
-        // While cycling is on and the DX screen is part of it, leaving the DX screen keeps the
-        // cluster connected (no new login every round).
-        bool keeps_dx_connected();
 
     }  // namespace cycle
 }  // namespace ui

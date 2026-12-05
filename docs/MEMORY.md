@@ -61,8 +61,10 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
 3. **Allocate long-lived memory early, once.** Every allocation made at run time, and every task
    that is stopped and restarted, can land somewhere new and split the big region. Prefer one
    buffer kept for the device's lifetime over repeated allocate/free. Exception (v0.3.0): the POTA,
-   SOTA and DX lists (3.4-3.8 KB each) are freed when no screen shows them and cycling doesn't come
-   back to them (`services/list_release.h`): they held ~11 KB for good once opened. The POTA and
+   SOTA lists (3.4 KB each) are freed when no screen shows them and cycling doesn't come back to them
+   (`services/list_release.h`): with DX's they held ~11 KB for good once opened. Since v0.3.7 the DX list
+   (3.8 KB) is a static array in RTC slow memory (8 KB beside the heap; crash log, solar cache and stuck-task
+   name use ~0.3 KB, the ULP reserve 0.5 KB), so it costs no heap and is kept between visits. The POTA and
    SOTA lists are allocated only while no download runs (`net_lock_busy()`), so they don't land in
    the middle of a TLS session's space; the DX list is allocated when its page opens.
 4. **The main loop never waits for NetLock** (`NetLock lock(0)`, retry later): a task download can
@@ -220,7 +222,9 @@ So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left;
 | Web console waits while a download holds the network | download lows +7-13 KB (stress build) | the browser retries a second later | done in v0.3.5 |
 | The satellite feed download's low (1.28 KB at boot) | the lowest point of the day | find the cause first | v0.3.6 |
 | Task stacks to measured use + ~1.5 KB | 0.5-1 KB each | needs `mem.stack_free` per task | per release |
-| LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | the heaviest page may run out: measure every page | to try |
+| LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | crashed: Band Conditions BANDS reached 38.8 KB and drawing needs pool room on top (a draw task allocation failed, StoreProhibited, every cycle round) | tried 2026-12-05, not kept |
+| mbedTLS error texts off (`CONFIG_MBEDTLS_ERROR_STRINGS=n`) | -16.0 KB flash, no heap or static RAM difference (idle heap 76-79 KB either way, 2 boots each) | errors show as codes (`TLS -0x2700`), listed in docs/DEBUGGING.md (generated from mbedTLS's headers) | done in v0.3.7 |
+| DX list in RTC slow memory, connection closed when the page goes | the dashboard's low 30 -> 60 KB, POTA 9.5 -> 12 KB, PSK 16 -> 20 KB (10-min stress runs) | a cycling visit logs in again: up to 30 logins an hour with 12 screens at 10 s (a 2-minute round; 3 in a 10-minute stress run, as cycling waits during downloads); a list kept over 2 hours is dropped on the next visit | done in v0.3.7 |
 | TLS client only | -9 KB flash | the update check's heap dips got worse | tried, not kept |
 | mbedTLS dynamic buffers, free config data and CA after the handshake, 4 KB send buffer | Espressif: a session ~42 -> ~22 KB | the framework is rebuilt (`custom_sdkconfig` in `platformio.ini`) | done since v0.3.3 (checked 2026-12-04: a test env that replaced the list instead of adding to it turned Bluetooth, exceptions and IPv6 back on, +188 KB) |
 | Don't keep the peer certificate (`CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE`) | ~3.5 KB per session | Cloud OTA reads the certificate after the handshake to verify and pin it (`two_step_tls.cpp`) | kept on purpose |

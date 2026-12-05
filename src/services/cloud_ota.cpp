@@ -1,4 +1,5 @@
 #include "sources.h"
+#include "tls_error.h"
 #include "fresh_registry.h"
 #include "net_lock.h"
 #include "../core/mem_stats.h"
@@ -60,8 +61,8 @@ namespace services {
             // Why a HTTPS connection failed: the verification's reason, else mbedTLS' error.
             String tls_error() {
                 if (tls.verify_error()[0]) return String(tls.verify_error());
-                char buf[96] = "";
-                tls.lastError(buf, sizeof(buf));
+                char unused[2], buf[48];  // lastError() also writes mbedTLS's (now empty) text
+                tls_error_text(tls.lastError(unused, sizeof(unused)), buf, sizeof(buf));
                 return String(buf);
             }
         };
@@ -100,12 +101,12 @@ namespace services {
             http.setTimeout(15000);
             crashlog::mark(crashlog::SLOT_GH_OTA, 3); int code = http.GET();
             if (code != HTTP_CODE_OK) {
-                Serial.printf("[OTA] %s -> HTTP %d (%s; TLS: %s), largest 8-bit block %u B, free %u B (min %u B)\n",
+                Serial.printf("[OTA] %s -> HTTP %d (%s; %s), largest 8-bit block %u B, free %u B (min %u B)\n",
                               url.c_str(), code, http.errorToString(code).c_str(), t.tls_error().c_str(),
                               (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
                               (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
                               (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
-                snprintf(last_error, sizeof(last_error), "HTTP %d (%s); TLS: %s", code, http.errorToString(code).c_str(),
+                snprintf(last_error, sizeof(last_error), "HTTP %d (%s); %s", code, http.errorToString(code).c_str(),
                          t.tls_error().c_str());
             } else {
                 crashlog::mark(crashlog::SLOT_GH_OTA, 4);
@@ -212,7 +213,7 @@ namespace services {
 
             int httpCode = http.GET();
             if (httpCode != HTTP_CODE_OK) {
-                Serial.printf("[OTA Worker] HTTP %d, TLS: %s\n", httpCode, t.tls_error().c_str());
+                Serial.printf("[OTA Worker] HTTP %d, %s\n", httpCode, t.tls_error().c_str());
                 fail_and_restart("HTTP error");
             }
             int total_len = http.getSize();

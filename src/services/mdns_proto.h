@@ -17,6 +17,7 @@ namespace services {
         struct Asked {
             bool yes = false;  // a question for <host>.local, type A, AAAA or ANY, class IN
             uint16_t id = 0;  // the query's id (repeated in a legacy unicast answer)
+            uint16_t qtype = TYPE_A;  // the type asked (repeated in a legacy unicast answer, RFC 6762 6.7)
         };
 
         namespace detail {
@@ -100,6 +101,7 @@ namespace services {
                 if (matched && cls == 1 && (type == TYPE_A || type == TYPE_AAAA || type == TYPE_ANY)) {
                     a.yes = true;
                     a.id = (uint16_t)(p[0] << 8 | p[1]);
+                    a.qtype = type;
                     return a;
                 }
             }
@@ -108,10 +110,10 @@ namespace services {
 
         // The answer: <host>.local A <ip>, plus an NSEC record saying it has no other address types (so a
         // client asking for IPv6 stops waiting; RFC 6762 6.1). legacy: the query came from a port other than
-        // 5353 (a one-shot resolver): repeat its id and question, short TTL, no cache-flush bit (6.7).
-        // Returns the length, 0 if out is too small.
+        // 5353 (a one-shot resolver): repeat its id and question (qtype as asked), short TTL, no cache-flush bit
+        // (6.7). Returns the length, 0 if out is too small.
         inline size_t build_answer(uint8_t* out, size_t cap, const char* host, const uint8_t ip[4], bool legacy = false,
-                                   uint16_t id = 0) {
+                                   uint16_t id = 0, uint16_t qtype = TYPE_A) {
             using namespace detail;
             if (!out || !host || !ip) return 0;
             const size_t host_len = strlen_(host);
@@ -125,7 +127,7 @@ namespace services {
             // The name once, at offset 12; later records point to it (0xC00C).
             const uint8_t hl = (uint8_t)host_len, local[7] = {5, 'l', 'o', 'c', 'a', 'l', 0};
             ok = ok && put(out, cap, &at, &hl, 1) && put(out, cap, &at, host, host_len) && put(out, cap, &at, local, 7);
-            if (legacy) ok = ok && put16(out, cap, &at, TYPE_A) && put16(out, cap, &at, 1) && put16(out, cap, &at, 0xC00C);
+            if (legacy) ok = ok && put16(out, cap, &at, qtype) && put16(out, cap, &at, 1) && put16(out, cap, &at, 0xC00C);
             ok = ok && put16(out, cap, &at, TYPE_A) && put16(out, cap, &at, cls) && put32(out, cap, &at, ttl) &&
                  put16(out, cap, &at, 4) && put(out, cap, &at, ip, 4);
             // NSEC: next name = the same name, type bitmap window 0, 1 byte, bit for type 1 (A).

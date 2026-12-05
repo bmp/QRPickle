@@ -169,6 +169,20 @@ void test_legacy_answer_repeats_id_and_question() {
     TEST_ASSERT_EQUAL(0, memcmp(a + 12, ip, 4));
 }
 
+void test_legacy_answer_repeats_the_asked_type() {
+    // RFC 6762 6.7: the question as asked. A one-shot AAAA query echoed as A doesn't match the resolver's question
+    // and is dropped (review 2026-12-06).
+    const Bytes q = query({"qrpickle", "local"}, TYPE_AAAA, 1, 0x0102);
+    const Asked a = asks_for(q.data(), q.size(), "qrpickle");
+    TEST_ASSERT_EQUAL(TYPE_AAAA, a.qtype);
+    const uint8_t ip[4] = {10, 0, 0, 7};
+    uint8_t out[128];
+    const size_t n = build_answer(out, sizeof(out), "qrpickle", ip, true, a.id, a.qtype);
+    TEST_ASSERT_TRUE(n > 0);
+    TEST_ASSERT_EQUAL(TYPE_AAAA, rd16(out + 28));  // question type
+    TEST_ASSERT_EQUAL(TYPE_A, rd16(out + 34));  // the answer stays our A record
+}
+
 void test_answer_too_small_or_bad_name() {
     const uint8_t ip[4] = {1, 2, 3, 4};
     uint8_t out[128];
@@ -191,6 +205,7 @@ int main() {
     RUN_TEST(test_query_id_is_kept);
     RUN_TEST(test_answer_bytes);
     RUN_TEST(test_legacy_answer_repeats_id_and_question);
+    RUN_TEST(test_legacy_answer_repeats_the_asked_type);
     RUN_TEST(test_answer_too_small_or_bad_name);
     return UNITY_END();
 }

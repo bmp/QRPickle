@@ -278,8 +278,8 @@ and the web console (`GET /api/cycle_list`) all use it.
   until tapped again.
 - **A screen that starts network work on open uses one rule for both kinds of visit**, with only
   the age limit differing (xOTA: `src/ui/xota_fetch.h`, tested in `test_parsers`). A cycling visit
-  shows the data already held and refreshes only old data; DX stays connected while it is cycled
-  (`cycle::keeps_dx_connected()`). Test both a visit by hand and a cycling visit: v0.2.8 shipped a
+  shows the data already held and refreshes only old data; DX connects on every visit and closes when
+  the page goes (its list stays in RTC memory). Test both a visit by hand and a cycling visit: v0.2.8 shipped a
   bug only the visit by hand had. When, how and how often each screen's data refreshes:
   `docs/DATA_FLOW.md`.
 - **A new screen or tab: ask the owner whether it cycles** (owner 2026-12-03). If so, add one entry to

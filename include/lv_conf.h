@@ -16,7 +16,9 @@
  * in 60 min of cycling with the splash preview 40.3 KB (max_used, allocator overhead included).
  * 48 KB leaves 7.7 KB (19 %): HTTPS downloads need that heap while cycling (POTA, satellite feed
  * and the update check failed for memory at 56 KB). A new or heavier page must be measured first
- * (docs/UI_GUIDE.md); above ~42 KB the pool must grow. */
+ * (docs/UI_GUIDE.md); above ~42 KB the pool must grow. 44 KB was tried (2026-12-05) and crashed every time
+ * cycling showed Band Conditions BANDS: 38.8 KB of objects left 24 B, and drawing allocates its tasks from
+ * the pool too (lv_draw_add_task doesn't check for NULL). */
 #define LV_MEM_SIZE (48 * 1024)
 
 /* Flash budget (review area 6, S2/S3). The display is RGB565, so only the RGB565

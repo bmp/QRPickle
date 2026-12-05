@@ -35,8 +35,7 @@ namespace services {
         static void clear_spots();
         // No spot since login carried a location (after 10): the server can't give distances.
         static bool no_locations();
-        // Frees the list when nothing uses it (list_release.h); main loop only. True if freed.
-        static bool release_spots(bool shown, bool cycle_keeps);
+        static void reap();  // closes a connection a stop() during the dial's hand-over left open; main loop
 
         // Added high-speed cache dirty validation flags
         static bool is_dirty() { return buffer_dirty; }

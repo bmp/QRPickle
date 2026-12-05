@@ -312,6 +312,13 @@ void web_server_init() {
         else request->send(404, "text/plain", "JS Missing");
     });
 
+    // Asks again when a request gets a 503 during a download (v0.3.7); loaded before app.js.
+    server.on("/busy_retry.js", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (www_exists("/www/busy_retry.js")) request->send(LittleFS, "/www/busy_retry.js", "application/javascript");
+        else request->send(404, "text/plain", "JS Missing");
+    });
+
     server.on("/board_report.js", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         if (www_exists("/www/board_report.js")) request->send(LittleFS, "/www/board_report.js", "application/javascript");

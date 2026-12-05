@@ -9,11 +9,18 @@ New
   address (the address on the Network screen still works everywhere). It costs 2 KB and no memory while running.
   The CYD also tells your router its name, qrpickle.
 
+Changed
+- More memory for downloads while screens cycle: the DX cluster connection closes whenever the DX page goes,
+  cycling included, and its list is kept in a separate memory, so the page still shows the last spots at once
+  on the next visit.
+- HTTPS errors show mbedTLS's code, for example "TLS -0x2700" (certificate check failed), instead of a
+  sentence: the texts took 16 KB of the firmware. Every code is listed in the debugging guide.
+
 Fixed
 - The satellite feed no longer fails for days when one of GitHub's addresses is unreachable from your internet
   provider: each name lookup now returns up to four addresses, and the next one is tried.
-- The web console waits a moment more often while a download runs (it retries by itself): the satellite feed's
-  download needs more memory than allowed for.
+- The web console asks again by itself when the CYD is busy with a download (it answers "busy" more often now:
+  the satellite feed's download needs more memory than allowed for). Needs the web console files (littlefs.bin).
 
 ## v0.3.6 (2026-12-05)
 
