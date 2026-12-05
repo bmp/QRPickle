@@ -2,6 +2,12 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.7 (in progress)
+
+Fixed
+- The satellite feed no longer fails for days when one of GitHub's addresses is unreachable from your internet
+  provider: each name lookup now returns up to four addresses, and the next one is tried.
+
 ## v0.3.6 (2026-12-05)
 
 Screenshots to the SD card, a world map, one look on every screen, steadier memory during downloads

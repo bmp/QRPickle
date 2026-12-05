@@ -69,7 +69,7 @@ Nothing here is automatic; tick each one that applies before the version bump.
 
 **Website**
 - [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/ota.json` has it).
-- [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning.
+- [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning. Since v0.3.7 the step (`scripts/publish_quixotic.sh`) waits for bmp/quixotic's build, re-runs its failed jobs once (GitHub's artifact hand-over failed once, v0.3.6) and fails unless the live site serves the new version.
 
 ### 1c. Size review (every release, owner 2026-12-03)
 Look for ways to make the firmware and the code smaller without giving up a feature, a check or a safety
