@@ -159,6 +159,7 @@ add it again.
 | :--- | :--- |
 | No `QRPickle-Setup` network | wait 30 seconds after a restart; the LED should be amber. It only appears when the saved WiFi can't be reached |
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
+| http://qrpickle.local doesn't open | use the address on the CYD's Network screen. Some Android phones don't look up `.local` names. In a Flatpak browser on Linux (Firefox, Chromium from Flathub) the sandbox can't ask Avahi, so let systemd-resolved look them up once: `sudo mkdir -p /etc/systemd/resolved.conf.d`, then `printf '[Resolve]\nMulticastDNS=resolve\n' \| sudo tee /etc/systemd/resolved.conf.d/mdns.conf`, then `sudo systemctl restart systemd-resolved`, and for your WiFi connection `nmcli connection modify "<WiFi name>" connection.mdns resolve` and reconnect (it only asks, so it doesn't clash with Avahi) |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
 | Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
