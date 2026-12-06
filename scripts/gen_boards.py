@@ -262,7 +262,9 @@ def site_json(data):
                     # board suggestion (v0.3.6): whether its screen answers an ID read (else never detected)
                     "reads_id": "rddid" in s or "rdid4" in s,
                     # credit (owner 2026-12-04): the GitHub user whose report came first
-                    "reported_by": b.get("reported_by", "")})
+                    "reported_by": b.get("reported_by", ""),
+                    # and its issue number (the install page links it, owner 2026-12-06); 0 = none
+                    "first_report": min(b["reports"]) if b.get("reports") else 0})
     return json.dumps({"fallback": data["fallback"], "boards": out}, indent=1, ensure_ascii=False) + "\n"
 
 

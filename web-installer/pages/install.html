@@ -114,9 +114,14 @@
       let checked = false;
       fetch("../boards.json").then(r => r.json()).then(list => {
         const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+        // Credit the first report (boards.json from boards/boards.toml; owner 2026-12-06).
+        const credit = b => b.reported_by
+          ? `<br><span class="small">First reported by <a href="https://github.com/${encodeURIComponent(b.reported_by)}">${esc(b.reported_by)}</a>` +
+            (b.first_report ? ` (<a href="https://github.com/bmp/QRPickle/issues/${Number(b.first_report)}">#${Number(b.first_report)}</a>)` : "") + "</span>"
+          : "";
         document.getElementById("board-check-list").innerHTML = (list.boards || [])
           .map(b => `<tr><td>${esc(b.name)}<br><span class="small">${esc(b.recognise)}${b.touch_note ? " " + esc(b.touch_note[0].toUpperCase() + b.touch_note.slice(1)) + "." : ""}</span></td>` +
-                    `<td>${esc(statusText(b.status))}</td></tr>`).join("");
+                    `<td>${esc(statusText(b.status))}${credit(b)}</td></tr>`).join("");
       }).catch(() => {
         document.getElementById("board-check-list").innerHTML = '<tr><td colspan="2">The board list didn\'t load: see the manual.</td></tr>';
       });

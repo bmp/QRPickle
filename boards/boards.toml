@@ -474,7 +474,7 @@ type = "xpt2046_shared"
 cs = 33
 irq = 36
 cal = [300, 3800, 200, 3800]
-note = "calibration taken from the 2.8\" board; reported working"
+note = "calibration taken from the 2.8\" board; may be off (#30 may be the 2432S032C)"
 [board.ldr]
 gpio = 34
 [board.sd]

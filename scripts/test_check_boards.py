@@ -108,7 +108,10 @@ def test_reported_by_in_docs_and_json():
     d = data(board(status="reported", status_note="x", reports=[34, 31], reported_by="drexjj"))
     md = gen_boards.doc(d)
     assert "First reported by [drexjj](https://github.com/drexjj) (#31)" in md, md
-    assert json.loads(gen_boards.site_json(d))["boards"][0]["reported_by"] == "drexjj"
+    j = json.loads(gen_boards.site_json(d))["boards"][0]
+    assert j["reported_by"] == "drexjj"
+    assert j["first_report"] == 31  # the install page links the first report (owner 2026-12-06)
+    assert json.loads(gen_boards.site_json(data(board())))["boards"][0]["first_report"] == 0
 
 
 @case
