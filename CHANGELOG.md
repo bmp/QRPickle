@@ -10,7 +10,8 @@ New
   (Bonjour, Avahi) as a web page, and costs 6 KB and no memory while running. The CYD also tells your router
   its name. Where `.local` can't work (some Android phones, Flatpak browsers): the setup guide.
 - Device Name (Basic Settings): your own name instead of qrpickle, for example shack-cyd. Two CYDs with the
-  same name on one network sort it out: the second one adds -2 (System Info shows the address in use).
+  same name on one network sort it out: each later one adds the end of its hardware address, for example
+  qrpickle-3f2a, the same on every start (System Info shows the address in use).
   Profiles keep each CYD's own name.
 
 Changed

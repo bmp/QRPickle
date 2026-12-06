@@ -3,6 +3,7 @@
 #include "../config/config.h"
 #include <Arduino.h>
 #include <atomic>
+#include <esp_mac.h>
 #include <esp_random.h>
 #include <lwip/igmp.h>
 #include <lwip/ip_addr.h>
@@ -30,7 +31,7 @@ namespace services {
             // 32-character name plus "-NN" (test_long_names_fit builds it in 400 B).
             uint8_t out_buf[400];
             char base[sizeof(config::Config::host_name)] = "";  // the setting
-            char current[sizeof(config::Config::host_name) + 4] = "";  // in use (base or base-N); lwIP's lock
+            char current[sizeof(config::Config::host_name) + 4] = "";  // in use (base, base-<mac> or base-<mac>-N; at most 32); lwIP's lock
             unsigned suffix = 1;
             std::atomic<State> state{State::Off};
             std::atomic<bool> conflict{false};  // another device answered with our name and its own address
@@ -168,7 +169,12 @@ namespace services {
                     // devices never flood the network.
                     LOCK_TCPIP_CORE();
                     suffix++;
-                    mdns::next_name(base, suffix, current, sizeof(current));
+                    // base-<last two MAC bytes>: the same name on every boot (owner 2026-12-06), then -2, -3.
+                    uint8_t mac[6] = {};
+                    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+                    char tag[5];
+                    snprintf(tag, sizeof(tag), "%02x%02x", mac[4], mac[5]);
+                    mdns::next_name(base, tag, suffix - 1, current, sizeof(current));
                     UNLOCK_TCPIP_CORE();
                     Serial.printf("[mDNS] Name taken by another device; trying %s.local\n", current);
                 }

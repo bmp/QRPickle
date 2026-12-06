@@ -370,13 +370,16 @@ namespace services {
             return false;
         }
 
-        // The name to try after a conflict: base-2, base-3, ... (base shortened so it stays a 32-character label).
-        inline void next_name(const char* base, unsigned n, char* out, size_t cap) {
-            char suffix[12];
-            snprintf(suffix, sizeof(suffix), "-%u", n);
+        // The name to try after a conflict (owner 2026-12-06): base-<tag>, tag = the CYD's own address (the last
+        // two MAC bytes, "3f2a"), so each CYD keeps the same name on every boot whatever the boot order; only if
+        // that is taken too, base-<tag>-2, -3. base is shortened to keep a 32-character label (no "-" at the cut).
+        inline void next_name(const char* base, const char* tag, unsigned attempt, char* out, size_t cap) {
+            char suffix[24];
+            if (attempt <= 1) snprintf(suffix, sizeof(suffix), "-%s", tag);
+            else snprintf(suffix, sizeof(suffix), "-%s-%u", tag, attempt);
             size_t keep = detail::strlen_(base);
             const size_t sl = detail::strlen_(suffix);
-            if (keep + sl > 32) keep = 32 - sl;
+            if (keep + sl > 32) keep = sl < 32 ? 32 - sl : 0;
             while (keep && base[keep - 1] == '-') keep--;
             snprintf(out, cap, "%.*s%s", (int)keep, base, suffix);
         }

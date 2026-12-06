@@ -110,7 +110,8 @@ Android phones), use the address on the CYD's **Network** screen instead.
 
 `http://qrpickle.local` works without any setup on Windows 10 and 11, macOS, iPhone and iPad, and most Linux
 desktops. The name is the **Device Name** setting (Basic Settings). If two CYDs on one network have the same
-name, the second one adds `-2`; the web console's System Info tab shows the address in use. Your router may
+name, each later one adds the end of its own hardware address, for example `qrpickle-3f2a`, and keeps it on every
+start; the web console's System Info tab shows the address in use. Your router may
 also list the CYD by that name, so `http://qrpickle/` can work on some networks.
 
 Where the name can't work, use the address on the CYD's **Network** screen:

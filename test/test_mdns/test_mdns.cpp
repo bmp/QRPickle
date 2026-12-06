@@ -351,27 +351,35 @@ void test_probe_and_conflict() {
     for (size_t k = 0; k < m; k++) claims_host(theirs, k, "qrpickle", MYIP);  // truncations: no crash
 }
 
+// After a conflict (owner 2026-12-06): a name from the CYD's own address (the last two MAC bytes), the same on
+// every boot whatever the boot order; only if that is taken too, -2, -3 after it.
 void test_next_name() {
     char s[40];
-    next_name("qrpickle", 2, s, sizeof(s));
-    TEST_ASSERT_EQUAL_STRING("qrpickle-2", s);
-    next_name("abcdefghijabcdefghijabcdefghijab", 3, s, sizeof(s));  // 32: shortened to keep within 32
-    TEST_ASSERT_EQUAL_STRING("abcdefghijabcdefghijabcdefghij-3", s);
+    next_name("qrpickle", "3f2a", 1, s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("qrpickle-3f2a", s);
+    next_name("qrpickle", "3f2a", 2, s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("qrpickle-3f2a-2", s);
+    next_name("abcdefghijabcdefghijabcdefghijab", "3f2a", 1, s, sizeof(s));  // 32: shortened to keep within 32
+    TEST_ASSERT_EQUAL_STRING("abcdefghijabcdefghijabcdefg-3f2a", s);
     TEST_ASSERT_EQUAL(32, (int)strlen(s));
+    next_name("abcdefghijabcdefghijabcdefghijab", "3f2a", 12, s, sizeof(s));
+    TEST_ASSERT_EQUAL_STRING("abcdefghijabcdefghijabcd-3f2a-12", s);
+    next_name("abcdefghijabcdefghijabcdef-shack", "3f2a", 1, s, sizeof(s));  // no "--" where it was cut
+    TEST_ASSERT_EQUAL_STRING("abcdefghijabcdefghijabcdef-3f2a", s);
 }
 
 // Review 2026-12-06: names up to 32 characters plus "-NN", the longest address: every packet must still be built
 // (a 10-character name made the announcement too big for its buffer, and nothing was sent).
 void test_long_names_fit() {
-    const char* name = "abcdefghijabcdefghijabcdefghi-99";  // 32 characters
+    const char* name = "abcdefghijabcdefghijabcd-3f2a-99";  // 32 characters, the longest a conflict makes
     const uint8_t ip[4] = {192, 168, 100, 123};
     uint8_t out[400];  // mdns_lite's out_buf
     const size_t all = build_response(out, sizeof(out), name, ip, ASK_HOST | ASK_REVERSE | ASK_HTTP | ASK_INSTANCE);
     TEST_ASSERT_TRUE(all > 0);
     const Parsed r = parse(out, all);  // compressed names read back right
-    TEST_ASSERT_NOT_NULL(find(r, "abcdefghijabcdefghijabcdefghi-99._http._tcp.local", TYPE_SRV));
-    const Rec* srv = find(r, "abcdefghijabcdefghijabcdefghi-99._http._tcp.local", TYPE_SRV);
-    TEST_ASSERT_EQUAL_STRING("abcdefghijabcdefghijabcdefghi-99.local", srv->rdata_name.c_str());
+    TEST_ASSERT_NOT_NULL(find(r, "abcdefghijabcdefghijabcd-3f2a-99._http._tcp.local", TYPE_SRV));
+    const Rec* srv = find(r, "abcdefghijabcdefghijabcd-3f2a-99._http._tcp.local", TYPE_SRV);
+    TEST_ASSERT_EQUAL_STRING("abcdefghijabcdefghijabcd-3f2a-99.local", srv->rdata_name.c_str());
     TEST_ASSERT_TRUE(build_response(out, sizeof(out), name, ip, ASK_HTTP) > 0);
     TEST_ASSERT_TRUE(build_probe(out, sizeof(out), name, ip) > 0);
     const Query q{ASK_INSTANCE, 1, ASK_INSTANCE, TYPE_SRV};
