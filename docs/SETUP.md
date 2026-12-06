@@ -106,6 +106,25 @@ Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the h
 open **http://qrpickle.local** in your browser and log in again as `admin`. If that page doesn't open (some
 Android phones), use the address on the CYD's **Network** screen instead.
 
+### Opening the web console by name
+
+`http://qrpickle.local` works without any setup on Windows 10 and 11, macOS, iPhone and iPad, and most Linux
+desktops. The name is the **Device Name** setting (Basic Settings). If two CYDs on one network have the same
+name, the second one adds `-2`; the web console's System Info tab shows the address in use. Your router may
+also list the CYD by that name, so `http://qrpickle/` can work on some networks.
+
+Where the name can't work, use the address on the CYD's **Network** screen:
+- **Some Android phones** don't look up `.local` names at all.
+- **Flatpak browsers on Linux** (Firefox, Chromium from Flathub) can't ask Avahi from their sandbox. Let
+  systemd-resolved look the names up instead (it only asks, so it doesn't clash with Avahi):
+  `sudo mkdir -p /etc/systemd/resolved.conf.d`, then
+  `printf '[Resolve]\nMulticastDNS=resolve\n' | sudo tee /etc/systemd/resolved.conf.d/mdns.conf`, then
+  `sudo systemctl restart systemd-resolved`, and for your WiFi connection
+  `nmcli connection modify "<WiFi name>" connection.mdns resolve`, then reconnect.
+- **Guest and mesh WiFi networks** that keep devices apart (client isolation) block `.local` names.
+- **Virtual machines** on a NAT network don't see them (bridged networking does).
+- On the **setup hotspot** use `http://192.168.4.1`.
+
 **Change the admin password** now (Basic Settings → Admin Password, 8-16 characters, no spaces). The
 Network screen always shows the current one, so you can't lock yourself out.
 
@@ -159,7 +178,7 @@ add it again.
 | :--- | :--- |
 | No `QRPickle-Setup` network | wait 30 seconds after a restart; the LED should be amber. It only appears when the saved WiFi can't be reached |
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
-| http://qrpickle.local doesn't open | use the address on the CYD's Network screen. Some Android phones don't look up `.local` names. In a Flatpak browser on Linux (Firefox, Chromium from Flathub) the sandbox can't ask Avahi, so let systemd-resolved look them up once: `sudo mkdir -p /etc/systemd/resolved.conf.d`, then `printf '[Resolve]\nMulticastDNS=resolve\n' \| sudo tee /etc/systemd/resolved.conf.d/mdns.conf`, then `sudo systemctl restart systemd-resolved`, and for your WiFi connection `nmcli connection modify "<WiFi name>" connection.mdns resolve` and reconnect (it only asks, so it doesn't clash with Avahi) |
+| http://qrpickle.local doesn't open | use the address on the CYD's Network screen; why, and the fix for Flatpak browsers: "Opening the web console by name" above |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
 | Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |

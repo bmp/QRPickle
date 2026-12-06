@@ -1,5 +1,6 @@
 #include "../hw/board.h"
 #include "web_server.h"
+#include "mdns_lite.h"
 #include "net_lock.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
@@ -400,6 +401,11 @@ void web_server_init() {
         }
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["ip"] = WiFi.localIP().toString();
+        {
+            char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
+            services::mdns_lite::name(name, sizeof(name));
+            doc["mdns_name"] = name;
+        }
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {
             doc["temp"] = sensor_get_temp();

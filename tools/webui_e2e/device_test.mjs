@@ -84,7 +84,14 @@ async function dialog(match, timeout = 10000) {
 }
 async function open() {
     await send("Page.navigate", { url: BASE + "/" });
-    await sleep(3500);
+    await sleep(1500);
+    // Until app.js has run and loaded the settings (five scripts over the CYD: a fixed 3.5 s was sometimes short).
+    for (let i = 0; i < 27; i++) {
+        const r = await send("Runtime.evaluate", { expression: `typeof setElementValue === "function" && !!document.getElementById("cfg-callsign").value`, returnByValue: true });
+        if (r.result?.result?.value === true) break;
+        await sleep(500);
+    }
+    await sleep(500);
 }
 
 await send("Page.enable");

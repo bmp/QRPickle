@@ -6,8 +6,12 @@ User-facing changes per release, newest first. Each section is also the release 
 
 New
 - Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
-  address (the address on the Network screen still works everywhere). It costs 2 KB and no memory while running.
-  The CYD also tells your router its name, qrpickle.
+  address (the address on the Network screen still works everywhere). It shows up in network device lists
+  (Bonjour, Avahi) as a web page, and costs 6 KB and no memory while running. The CYD also tells your router
+  its name. Where `.local` can't work (some Android phones, Flatpak browsers): the setup guide.
+- Device Name (Basic Settings): your own name instead of qrpickle, for example shack-cyd. Two CYDs with the
+  same name on one network sort it out: the second one adds -2 (System Info shows the address in use).
+  Profiles keep each CYD's own name.
 
 Changed
 - More memory for downloads while screens cycle: the DX cluster connection closes whenever the DX page goes,

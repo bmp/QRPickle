@@ -117,7 +117,7 @@ void wifi_manager_init() {
 
     // The name routers list for DHCP clients (default esp32-xxxxxx): many put it in their DNS, so http://qrpickle/
     // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
-    WiFi.setHostname(services::mdns_lite::HOST);
+    WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
 

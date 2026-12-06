@@ -14,6 +14,7 @@ namespace config {
 
     // Sanitizes and upper-cases amateur radio callsigns in place
     bool normalize_callsign(char* s, size_t len);
+    bool normalize_host_name(char* s, size_t len);
 
     // Format checker for Maidenhead grid identifiers (Enforces AA00aa case layout)
     bool normalize_grid(char* s, size_t len);

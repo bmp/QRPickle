@@ -476,6 +476,48 @@ void test_aprs_login_key() {
     TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
 }
 
+// v0.3.7: the device name on the network (qrpickle.local, the router's list): DNS label rules, lowercase.
+void test_host_name() {
+    char s[40];  // longer than the field, so a 33-character name reaches the check uncut
+    strcpy(s, "QRPickle");
+    TEST_ASSERT_TRUE(normalize_host_name(s, sizeof(s)));
+    TEST_ASSERT_EQUAL_STRING("qrpickle", s);
+    strcpy(s, "shack-cyd2");
+    TEST_ASSERT_TRUE(normalize_host_name(s, sizeof(s)));
+    for (const char* bad : {"", "-cyd", "cyd-", "my cyd", "cyd_2", "qrpickle.local", "café",
+                            "abcdefghijabcdefghijabcdefghijabc"}) {  // the last: 33 characters
+        strncpy(s, bad, sizeof(s) - 1);
+        s[sizeof(s) - 1] = 0;
+        TEST_ASSERT_FALSE_MESSAGE(normalize_host_name(s, sizeof(s)), bad);
+    }
+    strcpy(s, "abcdefghijabcdefghijabcdefghijab");  // 32: the most
+    TEST_ASSERT_TRUE(normalize_host_name(s, sizeof(s)));
+
+    Config prev = base(), c = base();
+    strcpy(prev.host_name, "shack");
+    strcpy(c.host_name, "bad name");
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("shack", c.host_name);  // invalid -> previous
+    prev.host_name[0] = 0;
+    strcpy(c.host_name, "");
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("qrpickle", c.host_name);  // nothing valid -> the default
+
+    Config src = base(), dst = base();
+    strcpy(src.host_name, "shack");
+    JsonDocument doc;
+    to_json(src, doc.to<JsonObject>(), Secrets::Include);
+    from_json(dst, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("shack", dst.host_name);
+
+    Config a = base(), b = base();  // a new name is learnt by the router on joining: restart like WiFi
+    strcpy(a.host_name, "qrpickle");
+    b = a;
+    TEST_ASSERT_FALSE(wifi_changed(a, b));
+    strcpy(b.host_name, "shack");
+    TEST_ASSERT_TRUE(wifi_changed(a, b));
+}
+
 // New WiFi details only take effect when the board restarts (the first-setup hotspot never
 // reconnects by itself), so a save that changes them restarts the board.
 void test_wifi_changed() {
@@ -933,6 +975,7 @@ int main(int, char**) {
     RUN_TEST(test_units_missing_keys_keep_live);
     RUN_TEST(test_display_units_key_changes_with_each_setting);
     RUN_TEST(test_wifi_changed);
+    RUN_TEST(test_host_name);
     RUN_TEST(test_aprs_login_key);
     RUN_TEST(test_weather_key);
     RUN_TEST(test_board_setting_valid_values_kept);

@@ -271,6 +271,7 @@ let editingProfile = null;
 
 function fillForm(data) {
     setElementValue("cfg-callsign", data.callsign || "");
+    setElementValue("cfg-host-name", data.host_name || "qrpickle");
     setElementValue("cfg-grid", data.grid || "");
     // Several WiFi networks (v0.3.5): the list in order; older firmware sends network 1 only.
     renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set }] : []));
@@ -376,6 +377,7 @@ function collectForm() {
 
     const form = {
         callsign: getElementValue("cfg-callsign"),
+        host_name: getElementValue("cfg-host-name").trim().toLowerCase(),
         grid: getElementValue("cfg-grid"),
         wifi_list: wifiListValue(),
         ...wifiFirstValue(),  // older firmware knows only network 1 (new web files first); wifi_list wins on v0.3.5
@@ -440,6 +442,12 @@ function saveActiveConfig() {
     if (editingProfile) { saveFormToProfile(); return; }
     const payload = collectForm();
 
+    // The device name: the firmware would quietly keep the old one (config::normalize_host_name), so say why.
+    if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(payload.host_name || "qrpickle")) {
+        alert('Device name: 1-32 letters, digits and "-" (not first or last), for example shack-cyd.');
+        return;
+    }
+
     // Same rules as config::sanitize(): 8-16 printable characters, no spaces.
     const adminPw = getElementValue("cfg-admin-pw");
     if (adminPw || getElementValue("cfg-admin-pw2")) {
@@ -479,6 +487,10 @@ function fetchSystemTelemetry() {
             document.getElementById("sys-uptime").innerText = (data.uptime || 0) + "s";
             document.getElementById("sys-heap").innerText = (data.heap || 0).toLocaleString() + " B"; 
             document.getElementById("sys-rssi").innerText = (data.rssi || 0) + " dBm";
+            // The name in use (it may have -2 if another device had it) and the address, which always works.
+            document.getElementById("sys-address").innerText =
+                (data.mdns_name ? `http://${data.mdns_name}.local  ` : "") +
+                `(${data.ip && data.ip !== "0.0.0.0" ? data.ip : location.hostname})`;  // on the hotspot: the address in use
             document.getElementById("sys-temp").innerText = tempText(data.temp);
             document.getElementById("sys-humidity").innerText = (data.humidity ?? "--.-") + " %";
             document.getElementById("sys-pressure").innerText = presText(data.pressure);
@@ -919,7 +931,7 @@ function editSelectedProfile() {
             fillForm(data);
             document.getElementById("profile-edit-name").innerText = pName;
             document.getElementById("profile-edit-banner").classList.remove("hidden");
-            document.querySelectorAll(".admin-pw-group").forEach(el => el.classList.add("hidden"));
+            document.querySelectorAll(".admin-pw-group, .device-only").forEach(el => el.classList.add("hidden"));
             document.getElementById("btn-save-config").innerText = "Save to Profile";
             document.querySelector('.tab-btn[data-tab="basic"]').click();
         })
@@ -929,7 +941,7 @@ function editSelectedProfile() {
 function stopEditingProfile() {
     editingProfile = null;
     document.getElementById("profile-edit-banner").classList.add("hidden");
-    document.querySelectorAll(".admin-pw-group").forEach(el => el.classList.remove("hidden"));
+    document.querySelectorAll(".admin-pw-group, .device-only").forEach(el => el.classList.remove("hidden"));
     document.getElementById("btn-save-config").innerText = "Save Configuration";
     loadCurrentConfig();
 }

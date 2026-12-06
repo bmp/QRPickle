@@ -104,6 +104,11 @@
                     <button type="button" class="btn btn-secondary" id="wifi-add" onclick="addWifiRow()">+ Add network</button>
                     <p class="hint">Up to 5 (home, phone hotspot, club...). The CYD joins the first one in this order that is in range. A changed list restarts the CYD.</p>
                 </div>
+                <div class="form-group device-only">
+                    <label>Device Name</label>
+                    <input type="text" id="cfg-host-name" maxlength="32" pattern="[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?" placeholder="qrpickle">
+                    <p class="hint">Open the web console at http://&lt;name&gt;.local; your router lists the CYD by it too. Letters, digits and "-". Give each CYD on one network its own name (one that finds its name taken adds -2). A change restarts the CYD. Profiles keep the device's own name.</p>
+                </div>
                 <div class="form-group">
                     <label>TFT Display Backlight PWM</label>
                     <input type="range" id="cfg-brightness" min="10" max="255">
@@ -372,6 +377,7 @@
                 <div class="sys-card"><label>System Uptime</label><div id="sys-uptime" class="val">--s</div></div>
                 <div class="sys-card"><label>Free Heap Space</label><div id="sys-heap" class="val">-- B</div></div>
                 <div class="sys-card"><label>Wireless RSSI</label><div id="sys-rssi" class="val">-- dBm</div></div>
+                <div class="sys-card"><label>Web Console Address</label><div id="sys-address" class="val">--</div></div>
                 <div class="sys-card"><label>Ambient Temperature</label><div id="sys-temp" class="val">--.- °C</div></div>
                 <div class="sys-card"><label>Relative Humidity</label><div id="sys-humidity" class="val">--.- %</div></div>
                 <div class="sys-card"><label>Barometric Pressure</label><div id="sys-pressure" class="val">---- hPa</div></div>

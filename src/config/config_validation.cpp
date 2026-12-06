@@ -26,6 +26,21 @@ namespace config {
         return (uint8_t)v;
     }
 
+    // A DNS label (RFC 1035/6762): 1-32 of a-z, 0-9 and '-', not starting or ending with '-'; upper case is
+    // lowered. Used as <name>.local and the DHCP host name.
+    bool normalize_host_name(char* s, size_t len) {
+        if (!s || len == 0) return false;
+        const size_t n = strnlen(s, len);
+        if (n < 1 || n > 32 || n >= len) return false;
+        for (size_t i = 0; i < n; i++) {
+            const char c = (char)tolower((unsigned char)s[i]);
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+        }
+        if (s[0] == '-' || s[n - 1] == '-') return false;
+        for (size_t i = 0; i < n; i++) s[i] = (char)tolower((unsigned char)s[i]);
+        return true;
+    }
+
     bool normalize_callsign(char* s, size_t len) {
         if (!s || len == 0) return false;
         size_t n = strnlen(s, len);
@@ -220,6 +235,7 @@ namespace config {
         terminate(c.dx_url_secondary);
         terminate(c.solar_url);
         terminate(c.space_url);
+        terminate(c.host_name);
         terminate(c.cycle_order);
         terminate(c.aprs_passcode);
         terminate(c.aprs_comment);
@@ -286,6 +302,10 @@ namespace config {
             else strcpy(c.cycle_order, CYCLE_ORDER_DEFAULT);
         }
         if (!is_valid_solar_url(c.space_url)) memcpy(c.space_url, prev.space_url, sizeof(c.space_url));  // same rules
+        if (!normalize_host_name(c.host_name, sizeof(c.host_name))) {
+            memcpy(c.host_name, prev.host_name, sizeof(c.host_name));
+            if (!normalize_host_name(c.host_name, sizeof(c.host_name))) strcpy(c.host_name, HOST_NAME_DEFAULT);
+        }
         c.sat_categories &= SAT_CATEGORIES_ALL;
         if (!c.sat_categories) c.sat_categories = prev.sat_categories ? prev.sat_categories : SAT_CATEGORIES_DEFAULT;
         if (c.sat_min_el > SAT_MIN_EL_MAX) c.sat_min_el = SAT_MIN_EL_MAX;
