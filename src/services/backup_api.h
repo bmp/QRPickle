@@ -22,5 +22,12 @@ namespace services {
 
         constexpr size_t PASS_MIN = 8, PASS_MAX = 64;
 
+        // The plain secrets JSON: {"settings":{secrets with the admin password},"profiles":{name:{own secrets}}}.
+        // Also the USB export's "secrets_plain" (setup_serial.cpp).
+        void plain_secrets(JsonDocument& plain);
+
+        // Writes the profiles' secrets and stages `settings` (may be null) with the settings' secrets as one
+        // change. `out` and the answer as restore()'s 200. Shared by restore() and the USB PUT SETTINGS.
+        int apply_plain(JsonObjectConst plain, JsonObjectConst settings, String& out);
     }
 }

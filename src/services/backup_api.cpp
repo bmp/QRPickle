@@ -24,15 +24,43 @@ namespace services {
             }
         }
 
-        int make(const char* passphrase, bool device, String& out) {
-            if (!device && (!passphrase || strlen(passphrase) < PASS_MIN || strlen(passphrase) > PASS_MAX)) return answer(out, 400, "passphrase");
-
-            JsonDocument plain;
+        void plain_secrets(JsonDocument& plain) {
             config::secrets_to_json(config::get(), plain["settings"].to<JsonObject>(), true);
             JsonObject profiles = plain["profiles"].to<JsonObject>();
             for (const String& name : profile_manager::get_profile_list()) {
                 profile_manager::profile_secrets_to_json(name.c_str(), profiles[name].to<JsonObject>());
             }
+        }
+
+        int apply_plain(JsonObjectConst plain, JsonObjectConst settings, String& out) {
+            auto* c = new (std::nothrow) config::Config(config::get());
+            if (!c) return answer(out, 500, "failed");
+            // The file's settings go in the same staged change: a second one would replace this (or restart first).
+            if (!settings.isNull()) config::from_json(*c, settings);
+            config::secrets_from_json(plain["settings"].as<JsonObjectConst>(), *c, true);
+            config::sanitize(*c, config::get());  // an invalid admin password keeps the current one
+            const bool admin_changed = strcmp(c->admin_password, config::get().admin_password) != 0;
+            const bool restart = config::wifi_changed(config::get(), *c) || config::board_changed(config::get(), *c);
+            web_server_stage_config(c);  // applied (and the restart done) on the main loop
+
+            JsonDocument doc;
+            doc["status"] = "success";
+            doc["admin_changed"] = admin_changed;
+            doc["restart"] = restart;
+            JsonArray missing = doc["missing"].to<JsonArray>();
+            for (JsonPairConst p : plain["profiles"].as<JsonObjectConst>()) {
+                const char* name = p.key().c_str();
+                if (!config::is_valid_profile_name(name) || !profile_manager::set_profile_secrets(name, p.value().as<JsonObjectConst>())) missing.add(name);
+            }
+            serializeJson(doc, out);
+            return 200;
+        }
+
+        int make(const char* passphrase, bool device, String& out) {
+            if (!device && (!passphrase || strlen(passphrase) < PASS_MIN || strlen(passphrase) > PASS_MAX)) return answer(out, 400, "passphrase");
+
+            JsonDocument plain;
+            plain_secrets(plain);
             const size_t n = measureJson(plain);
             if (n > MAX_PLAIN) return answer(out, 413, "too_big");
             char* text = (char*)malloc(n + 1);
@@ -85,29 +113,9 @@ namespace services {
             wipe(text, n);
             free(text);
             if (err || !plain["settings"].is<JsonObjectConst>()) return answer(out, 400, "bad file");
-
-            auto* c = new (std::nothrow) config::Config(config::get());
-            if (!c) return answer(out, 500, "failed");
-            // The file's settings go in the same staged change: a second one would replace this (or restart first).
-            if (body["settings"].is<JsonObjectConst>()) config::from_json(*c, body["settings"].as<JsonObjectConst>());
-            config::secrets_from_json(plain["settings"].as<JsonObjectConst>(), *c, true);
-            config::sanitize(*c, config::get());  // an invalid admin password keeps the current one
-            const bool admin_changed = strcmp(c->admin_password, config::get().admin_password) != 0;
-            const bool restart = config::wifi_changed(config::get(), *c);
-            web_server_stage_config(c);  // applied (and the restart done) on the main loop
-
-            JsonDocument doc;
-            doc["status"] = "success";
-            doc["admin_changed"] = admin_changed;
-            doc["restart"] = restart;
-            JsonArray missing = doc["missing"].to<JsonArray>();
-            for (JsonPairConst p : plain["profiles"].as<JsonObjectConst>()) {
-                const char* name = p.key().c_str();
-                if (!config::is_valid_profile_name(name) || !profile_manager::set_profile_secrets(name, p.value().as<JsonObjectConst>())) missing.add(name);
-            }
+            const int code = apply_plain(plain.as<JsonObjectConst>(), body["settings"].as<JsonObjectConst>(), out);
             plain.clear();
-            serializeJson(doc, out);
-            return 200;
+            return code;
         }
 
     }

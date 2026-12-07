@@ -131,6 +131,97 @@ void test_board_check_commands() {
     expect_reply(p.line("QRPSETUP TEST BL 10", 20), "QRPSETUP ERR seq");
 }
 
+// v0.3.7 backups over USB: EXPORT streams the board's backup; PUT <kind> [name] <bytes>, DATA lines, COMMIT
+// writes one part (settings, secrets, a profile, a logo). Up to MAX_PUT bytes, so a logo's base64 fits.
+void test_export_command() {
+    Proto p;
+    TEST_ASSERT_EQUAL_INT((int)Act::Export, (int)p.line("QRPSETUP EXPORT", 0).act);
+    expect_reply(p.line("QRPSETUP PUT SETTINGS 10", 10), "QRPSETUP ACK PUT");
+    expect_reply(p.line("QRPSETUP EXPORT", 20), "QRPSETUP ERR seq");  // not mid-transfer
+}
+
+void test_put_settings_flow() {
+    Proto p;
+    expect_reply(p.line("QRPSETUP PUT SETTINGS 10", 0), "QRPSETUP ACK PUT");
+    expect_reply(p.line("QRPSETUP DATA 0 {\"a\":", 10), "QRPSETUP ACK 0");
+    expect_reply(p.line("QRPSETUP DATA 1 \"bc\"}", 20), "QRPSETUP ACK 1");
+    expect_reply(p.line("QRPSETUP APPLY", 25), "QRPSETUP ERR seq");  // a PUT ends with COMMIT
+    expect_reply(p.line("QRPSETUP PUT SETTINGS 10", 26), "QRPSETUP ACK PUT");
+    p.line("QRPSETUP DATA 0 {\"a\":\"bc\"}", 27);
+    const Result r = p.line("QRPSETUP COMMIT", 30);
+    TEST_ASSERT_EQUAL_INT((int)Act::Put, (int)r.act);
+    TEST_ASSERT_EQUAL_INT((int)Kind::Settings, (int)r.kind);
+    TEST_ASSERT_EQUAL_size_t(10, r.json_len);
+    TEST_ASSERT_EQUAL_MEMORY("{\"a\":\"bc\"}", r.json, 10);
+    TEST_ASSERT_EQUAL_INT('\0', r.json[10]);
+    p.done();
+    // COMMIT after a settings BEGIN, or with nothing announced: refused
+    p.line("QRPSETUP BEGIN 2", 40);
+    p.line("QRPSETUP DATA 0 {}", 41);
+    expect_reply(p.line("QRPSETUP COMMIT", 42), "QRPSETUP ERR seq");
+    expect_reply(p.line("QRPSETUP COMMIT", 43), "QRPSETUP ERR seq");
+    // the other kinds
+    p.line("QRPSETUP PUT PROFILE Field_Ops 2", 60);
+    p.line("QRPSETUP DATA 0 {}", 61);
+    const Result pr = p.line("QRPSETUP COMMIT", 62);
+    TEST_ASSERT_EQUAL_INT((int)Kind::Profile, (int)pr.kind);
+    TEST_ASSERT_EQUAL_STRING("Field_Ops", pr.name);
+    p.done();
+}
+
+void test_put_too_big() {
+    Proto p;
+    expect_reply(p.line("QRPSETUP PUT SETTINGS 16385", 0), "QRPSETUP ERR length");
+    expect_reply(p.line("QRPSETUP PUT SETTINGS 0", 0), "QRPSETUP ERR length");
+    expect_reply(p.line("QRPSETUP PUT SETTINGS 16384", 0), "QRPSETUP ACK PUT");
+    p.done();
+}
+
+void test_put_bad_kind() {
+    Proto p;
+    const char* bad[] = {"QRPSETUP PUT", "QRPSETUP PUT WIFI 10", "QRPSETUP PUT SETTINGS", "QRPSETUP PUT SETTINGS x",
+                         "QRPSETUP PUT settings 10", "QRPSETUP PUT SETTINGS 10 11",
+                         "QRPSETUP PUT SECRETS 10"};  // the secrets go with the settings (one staged change)
+    for (const char* b : bad) expect_reply(p.line(b, 0), "QRPSETUP ERR command");
+}
+
+void test_put_profile_bad_name() {
+    Proto p;
+    expect_reply(p.line("QRPSETUP PUT PROFILE 10", 0), "QRPSETUP ERR name");  // no name
+    expect_reply(p.line("QRPSETUP PUT PROFILE ABCDEFGHIJKLMNOPQRSTUVWXY 10", 0), "QRPSETUP ERR name");  // 25 characters
+    expect_reply(p.line("QRPSETUP PUT PROFILE ABCDEFGHIJKLMNOPQRSTUVWX 10", 0), "QRPSETUP ACK PUT");  // 24
+    p.done();
+}
+
+void test_put_logo_side() {
+    Proto p;
+    expect_reply(p.line("QRPSETUP PUT LOGO left 10", 0), "QRPSETUP ACK PUT");
+    p.done();
+    expect_reply(p.line("QRPSETUP PUT LOGO right 2", 0), "QRPSETUP ACK PUT");
+    p.line("QRPSETUP DATA 0 QQ", 1);
+    const Result r = p.line("QRPSETUP COMMIT", 2);
+    TEST_ASSERT_EQUAL_INT((int)Kind::Logo, (int)r.kind);
+    TEST_ASSERT_EQUAL_STRING("right", r.name);
+    p.done();
+    expect_reply(p.line("QRPSETUP PUT LOGO middle 10", 0), "QRPSETUP ERR name");
+    expect_reply(p.line("QRPSETUP PUT LOGO 10", 0), "QRPSETUP ERR name");
+}
+
+// The export's END line carries the CRC-32 (IEEE, as zlib and the page's check) of the JSON text.
+void test_crc32() {
+    TEST_ASSERT_EQUAL_HEX32(0xCBF43926u, crc32(0, "123456789", 9));
+    TEST_ASSERT_EQUAL_HEX32(0xCBF43926u, crc32(crc32(0, "1234", 4), "56789", 5));  // in pieces
+    TEST_ASSERT_EQUAL_HEX32(0u, crc32(0, "", 0));
+}
+
+void test_put_timeout() {
+    Proto p;
+    p.line("QRPSETUP PUT PROFILE Home 10", 1000);
+    p.line("QRPSETUP DATA 0 abc", 2000);
+    expect_reply(p.tick(12100), "QRPSETUP ERR timeout");
+    expect_reply(p.line("QRPSETUP COMMIT", 13000), "QRPSETUP ERR seq");  // the transfer is gone
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_hello_gets_ready);
@@ -142,5 +233,13 @@ int main(int, char**) {
     RUN_TEST(test_timeout_frees_the_transfer);
     RUN_TEST(test_info_command);
     RUN_TEST(test_board_check_commands);
+    RUN_TEST(test_export_command);
+    RUN_TEST(test_put_settings_flow);
+    RUN_TEST(test_put_too_big);
+    RUN_TEST(test_put_bad_kind);
+    RUN_TEST(test_put_profile_bad_name);
+    RUN_TEST(test_put_logo_side);
+    RUN_TEST(test_put_timeout);
+    RUN_TEST(test_crc32);
     return UNITY_END();
 }
