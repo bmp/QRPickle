@@ -1130,6 +1130,7 @@ void web_server_update() {
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
+    const uint8_t theme_was = config::get().theme_id;
     const uint32_t aprs_login_was = config::aprs_login_key(config::get());
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board never
     // reconnects by itself): a save or profile that changes them restarts the board.
@@ -1170,7 +1171,8 @@ void web_server_update() {
     }
     if (flag_trigger_ui_refresh) {
         flag_trigger_ui_refresh = false;
-        ui::ui_refresh_theme();
+        if (config::get().theme_id != theme_was) ui::ui_theme_changed();  // the page in view too
+        else ui::ui_refresh_theme();
         services::display_manager::set_brightness(config::get().brightness);  
     }
     

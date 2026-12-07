@@ -38,6 +38,8 @@ Fixed
   provider: each name lookup now returns up to four addresses, and the next one is tried.
 - The web console asks again by itself when the CYD is busy with a download (it answers "busy" more often now:
   the satellite feed's download needs more memory than allowed for). Needs the web console files (littlefs.bin).
+- A theme chosen in the web console or by a profile now recolours the page on the screen too, not only the top bar
+  and menu.
 
 ## v0.3.6 (2026-12-05)
 

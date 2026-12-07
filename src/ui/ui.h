@@ -25,6 +25,9 @@ namespace ui {
     // After a theme change: recolours the shell built at boot (screen background, status bar, home
     // button, menu); without it they keep the boot theme until a restart. Pages are redrawn on open.
     void ui_refresh_theme();
+    // A new theme from the web console or a profile: the shell as above, and the page in view rebuilt in it
+    // (its widgets keep the colours they were made with). Not Settings or a full-screen page (touch calibration).
+    void ui_theme_changed();
     LocalPage ui_active_page();
     void display_update();
 

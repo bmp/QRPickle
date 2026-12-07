@@ -53,6 +53,7 @@ namespace ui {
     static void global_ui_timer_cb(lv_timer_t* timer);
     static void sidebar_selection_cb(DestScreen dest);
     static void open_settings_screen();
+    static bool full_screen(LocalPage p);
     void display_update();
 
     static lv_obj_t* view_container = nullptr;
@@ -136,6 +137,12 @@ namespace ui {
         status_bar_refresh_theme();
         if (global_home_btn) lv_obj_set_style_text_color(global_home_btn, theme_color(COLOR_TEXT_MAIN), 0);
         sidebar_rebuild();
+    }
+
+    void ui_theme_changed() {
+        ui_refresh_theme();
+        const bool shell_shown = status_bar_obj && !lv_obj_is_hidden(status_bar_obj);  // not the splash
+        if (shell_shown && active_page != PAGE_SETTINGS && !full_screen(active_page)) ui_navigate_local(active_page);
     }
 
     void ui_init() {
