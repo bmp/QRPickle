@@ -28,7 +28,7 @@ Linters are pinned in CI: `pip install "clang-format==19.1.7" "ruff==0.16.10"` (
 Every build runs `extra_scripts` from `platformio.ini`. `scripts/release_copy.py` copies the built binaries into `release/` for convenience. That folder is **gitignored**: published binaries come only from CI on GitHub Releases.
 
 Build guards and tests:
-- `scripts/check_secrets.py` (pre-build) fails the build on credential-like literals in `src/`, `include/` and `data/`.
+- `scripts/check_secrets.py` (pre-build) fails the build on credential-like literals in `src/`, `include/` and `data/`, and on anything secret-looking in `.claude/settings.json`.
 - `scripts/check_licenses.py` (pre-build, also standalone) fails the build when a library, platform version, font, image or file with a foreign copyright line isn't recorded in `THIRD_PARTY_NOTICES.md`, `assets/img/SOURCES.md` or `docs/pics/third-party/README.md`. It warns while image entries are UNCONFIRMED.
 - `scripts/gzip_data.py` (pre-build) builds the LittleFS image from a staged copy of `data/` with `www/*.html|js|css|svg|json` gzipped (103KB → 26KB); the server sends the `.gz` files with `Content-Encoding: gzip`. It also appends the About tab's software list generated from `THIRD_PARTY_NOTICES.md` (`scripts/about_credits.py`) to the staged `about.txt`. Edit the plain files in `data/`; never commit `.gz`.
 - `scripts/check_boards.py` (pre-build, also standalone) fails the build when `boards/boards.toml` breaks a rule (ids, required values, flash/input-only pins, pins used twice, statuses, sources, photos; identical LED and screen pins on every board, which start before detection) or a generated file is out of date (run `python3 -I scripts/gen_boards.py`). It also computes the pin-conflict table. Tests: `scripts/test_check_boards.py`.
@@ -137,4 +137,6 @@ See `docs/AssetGenerationPipeline.md` for details.
 
 ## Secrets
 
-`src/config/secrets_default.h` is gitignored and not referenced by the code. Never commit real credentials. Keep log output that prints config values masked (see `config::log_summary()`).
+`src/config/secrets_default.h` is gitignored and not referenced by the code. Never commit real credentials.
+
+`.claude/settings.json` is committed (shared permission rules) and must **never hold a secret**: no password, key, token or `user:password` in a rule; name the variable instead (`-u admin:$QRP_ADMIN_PW`). Personal rules and anything secret go in the gitignored `.claude/settings.local.json` or the environment. `check_secrets.py` enforces it. Keep log output that prints config values masked (see `config::log_summary()`).
