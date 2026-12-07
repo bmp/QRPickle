@@ -803,6 +803,10 @@ async function executeWirelessOTA() {
     if (target === "filesystem") {
         statusLabel.innerText = "Saving profiles and logos before the update...";
         try { keep = await collectKeep(); } catch (e) {
+            if (e.message === "cancelled") {  // the passwords and keys couldn't be kept and the user stopped
+                progressContainer.classList.add("hidden");
+                return;
+            }
             if (!confirm("Profiles and logos could not be read (" + e + "). Update anyway? They will be erased.")) {
                 progressContainer.classList.add("hidden");
                 return;
@@ -1067,6 +1071,8 @@ async function collectKeep() {
     // The profiles' own passwords and keys, sealed by the CYD with its own key (they never leave it readable).
     const sec = await fetch("/api/backup/secrets?device=1", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     if (sec.ok) keep.secrets = (await sec.json()).secrets;
+    else if (!confirm(`The profiles' passwords and keys can't be kept (${sec.status === 413 ? "too many for a backup" : "HTTP " + sec.status}). ` +
+                      "Update anyway? They will have to be entered again.")) throw new Error("cancelled");
     return keep;
 }
 
@@ -1086,6 +1092,7 @@ async function restoreKeep(keep) {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secrets: keep.secrets })
         });
         if (!res.ok) failed.push("the profiles' passwords and keys");
+        else for (const m of (await res.json().catch(() => ({}))).missing || []) failed.push(`passwords and keys of profile ${m}`);
     }
     return failed;
 }
@@ -1117,7 +1124,8 @@ async function downloadBackup() {
     const pass = document.getElementById("backup-pass").value;
     if (withSecrets) {
         if (pass !== document.getElementById("backup-pass2").value) { alert("The two passphrases do not match."); return; }
-        if (pass.length < 8 || pass.length > 64) { alert("The passphrase needs 8-64 characters."); return; }
+        const n = new TextEncoder().encode(pass).length;  // the CYD counts bytes
+        if (n < 8 || n > 64) { alert("The passphrase needs 8-64 characters (letters like é count as two)."); return; }
     }
     try {
         const settings = stripTails(await (await fetch("/api/config")).json());
@@ -1137,7 +1145,11 @@ async function downloadBackup() {
             const res = await fetch("/api/backup/secrets", {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: pass })
             });
-            if (!res.ok) { alert("The passwords and keys could not be added (" + res.status + "): no file saved."); return; }
+            if (!res.ok) {
+                alert(res.status === 413 ? "There are too many passwords and keys for one backup (over 4 KB): delete unused profiles. No file saved."
+                                         : "The passwords and keys could not be added (" + res.status + "): no file saved.");
+                return;
+            }
             backup.secrets = (await res.json()).secrets;
         }
         const a = document.createElement("a");
@@ -1175,6 +1187,18 @@ async function restoreBackup(input) {
     }
     const secretsText = backup.secrets ? "Passwords and keys from the file replace the device's." : "Passwords and keys stored on the device are kept.";
     if (!confirm(`Restore ${what} from this backup? ${secretsText}`)) return;
+    if (backup.secrets) {
+        // The passphrase first (the CYD opens the file without applying it): a wrong one changes nothing.
+        const chk = await fetch("/api/backup/restore?check=1", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: pass, secrets: backup.secrets })
+        });
+        if (!chk.ok) {
+            const st = (await chk.json().catch(() => ({}))).status;
+            alert(st === "wrong passphrase" ? "Wrong passphrase: nothing was restored. Restore again with the right passphrase."
+                                            : `The file's passwords and keys can't be read (${st || chk.status}): nothing was restored.`);
+            return;
+        }
+    }
     const failed = await restoreKeep({ profiles: backup.profiles, logos: backup.logos || {} });
     if (backup.secrets) {
         // Settings and secrets in one request: the CYD stages them as one change (and restarts once, if needed).
@@ -1183,11 +1207,6 @@ async function restoreBackup(input) {
             body: JSON.stringify({ passphrase: pass, secrets: backup.secrets, settings: backup.settings || undefined })
         });
         const r = await res.json().catch(() => ({}));
-        if (r.status === "wrong passphrase") {
-            alert("Wrong passphrase: the settings, passwords and keys were not restored" +
-                  (names.length || logoSides.length ? " (profiles and logos were)" : "") + ". Restore again with the right passphrase.");
-            return;
-        }
         if (!res.ok) failed.push("device settings, passwords and keys");
         for (const m of r.missing || []) failed.push(`passwords and keys of profile ${m}`);
         if (res.ok && (r.admin_changed || r.restart)) {

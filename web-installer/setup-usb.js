@@ -361,6 +361,7 @@ async function restoreBackup(port, file, passphrase, { now = () => Date.now(), s
         if (plain) body.secrets = plain;
         if (!file.settings) delete body.settings;
         try { result = JSON.parse(await putPart(port, "SETTINGS", JSON.stringify(body), opts) || "{}"); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+        if (result.status !== "success") throw new Error("The board could not apply the settings, passwords and keys; try again.");
     }
     return { profiles: names.length, logos: sides.length, admin_changed: !!result.admin_changed, restart: !!result.restart,
              missing: result.missing || [] };

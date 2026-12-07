@@ -5,6 +5,16 @@
 const QRPBackup = (() => {
     const ITER = 20000;  // the CYD's count (backup_crypto.h: ~2 s there); files carry their own, read on open
     const ITER_MIN = 10000, ITER_MAX = 40000, SALT = 16, IV = 12, TAG = 16;  // as the CYD (backup_format.h)
+    const MAX_PLAIN = 4096, PASS_MIN = 8, PASS_MAX = 64;  // bytes, as the CYD (backup_format.h, backup_api.h)
+    const bytes = s => new TextEncoder().encode(s).length;
+
+    // null, or what is wrong with the passphrase and its repeat (the CYD counts UTF-8 bytes).
+    function passphraseProblem(pass, repeat) {
+        if (pass !== repeat) return "The two passphrases do not match.";
+        if (bytes(pass) < PASS_MIN || bytes(pass) > PASS_MAX)
+            return "The passphrase needs 8-64 characters (letters like é count as two).";
+        return null;
+    }
     const subtle = globalThis.crypto.subtle;
 
     const toB64 = bytes => {
@@ -27,8 +37,10 @@ const QRPBackup = (() => {
     async function seal(passphrase, plain, iter = ITER, fixed = null) {
         const salt = fixed ? new Uint8Array(fixed.salt) : globalThis.crypto.getRandomValues(new Uint8Array(SALT));
         const iv = fixed ? new Uint8Array(fixed.iv) : globalThis.crypto.getRandomValues(new Uint8Array(IV));
+        const text = new TextEncoder().encode(JSON.stringify(plain));
+        if (text.length > MAX_PLAIN) throw new Error("too many passwords and keys for one backup (over 4 KB): delete unused profiles");
         const key = await keyFor(passphrase, salt, iter);
-        const ct = await subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(plain)));
+        const ct = await subtle.encrypt({ name: "AES-GCM", iv }, key, text);
         return { v: 1, kdf: "pbkdf2-sha256", iter, salt: toB64(salt), iv: toB64(iv), ct: toB64(new Uint8Array(ct)) };
     }
 
@@ -48,7 +60,7 @@ const QRPBackup = (() => {
         return JSON.parse(text);
     }
 
-    return { ITER, seal, open };
+    return { ITER, seal, open, passphraseProblem };
 })();
 
 if (typeof module !== "undefined") module.exports = QRPBackup;

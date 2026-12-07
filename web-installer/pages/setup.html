@@ -55,8 +55,8 @@
 <p>Save everything on the board to a file (settings, profiles, splash logos, passwords and keys), or write such a
    file back, for example after a full install. The same file works in the web console (Profiles tab).</p>
 <form id="backup-form" class="setup" onsubmit="return false;">
-  <label>Passphrase (8-64 characters) <input id="bk-pass" type="password" maxlength="64" autocomplete="new-password"></label>
-  <label>Repeat passphrase (for a backup) <input id="bk-pass2" type="password" maxlength="64" autocomplete="new-password"></label>
+  <label>Passphrase (8-64 characters) <input id="bk-pass" type="password" autocomplete="new-password"></label>
+  <label>Repeat passphrase (for a backup) <input id="bk-pass2" type="password" autocomplete="new-password"></label>
   <p class="small">Encrypted in your browser: the passphrase never reaches the CYD. Without it nobody can read the
      passwords and keys in the file, not even you.</p>
   <p><button id="bk-save" class="install-btn" type="button">Back up</button>
@@ -118,8 +118,8 @@
     // Back up over USB: the board sends everything; the passwords and keys are sealed here before saving.
     $("bk-save").addEventListener("click", async () => {
       const pass = $("bk-pass").value;
-      if (pass !== $("bk-pass2").value) { show("The two passphrases do not match.", "error"); return; }
-      if (pass.length < 8 || pass.length > 64) { show("The passphrase needs 8-64 characters.", "error"); return; }
+      const problem = QRPBackup.passphraseProblem(pass, $("bk-pass2").value);
+      if (problem) { show(escapeHtml(problem), "error"); return; }
       await withPort(async lp => {
         show("Connected. Waiting for the board (it may restart, up to 40 seconds)...");
         const file = await exportBackup(lp, pass, { log: t => show(escapeHtml(t)) });

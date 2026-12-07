@@ -85,7 +85,7 @@ namespace services {
             return 200;
         }
 
-        int restore(JsonObjectConst body, bool device, String& out) {
+        int restore(JsonObjectConst body, bool device, String& out, bool check) {
             char pass[PASS_MAX + 1] = "";
             if (!device) {
                 const char* p = body["passphrase"].is<const char*>() ? body["passphrase"].as<const char*>() : "";
@@ -113,10 +113,10 @@ namespace services {
             wipe(text, n);
             free(text);
             if (err || !plain["settings"].is<JsonObjectConst>()) return answer(out, 400, "bad file");
+            if (check) return answer(out, 200, "ok");
             const int code = apply_plain(plain.as<JsonObjectConst>(), body["settings"].as<JsonObjectConst>(), out);
             plain.clear();
             return code;
         }
-
     }
 }

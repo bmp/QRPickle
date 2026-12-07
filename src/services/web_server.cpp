@@ -87,6 +87,14 @@ static bool authorized(AsyncWebServerRequest* r) {
 // this completion callback only answers unauthenticated requests. A body callback answers only after its
 // own check passed: don't check again, the request may just have changed the admin password (a restore
 // with the main loop applying it in between was answered 401, and the browser retried with the old one).
+// Backups with secrets run PBKDF2 (~2 s) and hold several KB: refused at once while a download holds the network
+// (the console asks again), before any work. The admission middleware runs only after a body handler.
+static bool backup_refused(AsyncWebServerRequest* r, size_t index) {
+    if (!services::net_lock_busy()) return false;
+    if (index == 0) r->send(503, "application/json", "{\"status\":\"busy\"}");
+    return true;
+}
+
 static void auth_gate(AsyncWebServerRequest* r) {
     if (!r->getResponse() && !authorized(r)) r->requestAuthentication();
 }
@@ -277,6 +285,12 @@ void web_server_init() {
         // the body): refusing now would leave a written image without the trial-boot guard or the restart
         // (review 2026-12-04). Their reply is small.
         if (request->url() == "/api/system/update") {
+            next();
+            return;
+        }
+        // A body handler has answered already (its work is done): a 503 now would replace that answer, and the
+        // browser would send the request again (a restore twice; after a new admin password, 401s).
+        if (request->getResponse()) {
             next();
             return;
         }
@@ -574,6 +588,7 @@ void web_server_init() {
     server.on("/api/backup/secrets", HTTP_POST, auth_gate, nullptr,
               [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
                   if (!authorized(request)) return;
+                  if (backup_refused(request, index)) return;
                   const char* body = collect_body(request, data, len, index, total);
                   if (!body) return;
                   JsonDocument doc;
@@ -593,6 +608,7 @@ void web_server_init() {
     server.on("/api/backup/restore", HTTP_POST, auth_gate, nullptr,
               [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
                   if (!authorized(request)) return;
+                  if (backup_refused(request, index)) return;
                   const char* body = collect_body(request, data, len, index, total);
                   if (!body) return;
                   JsonDocument doc;
@@ -602,7 +618,8 @@ void web_server_init() {
                   }
                   const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
                   String out;
-                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out);
+                  const bool check = request->hasParam("check") && request->getParam("check")->value() == "1";
+                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check);
                   request->send(code, "application/json", out);
               });
 

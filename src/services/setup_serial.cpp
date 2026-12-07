@@ -358,8 +358,12 @@ namespace services {
             }
             // Settings with the secrets: one staged change (one restart if the network changed).
             String out;
-            backup_api::apply_plain(in["secrets"].as<JsonObjectConst>(), in["settings"].as<JsonObjectConst>(), out);
+            const int code = backup_api::apply_plain(in["secrets"].as<JsonObjectConst>(), in["settings"].as<JsonObjectConst>(), out);
             in.clear();
+            if (code != 200) {
+                Serial.println("QRPSETUP ERR failed");
+                return;
+            }
             Serial.printf("[Setup] USB restore: settings and secrets staged (%u bytes)\n", (unsigned)r.json_len);
             Serial.printf("QRPSETUP OK PUT %s\n", out.c_str());
         }

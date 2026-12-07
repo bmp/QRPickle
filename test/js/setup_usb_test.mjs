@@ -232,7 +232,8 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
                    profiles: { Home: { theme_id: 2 }, Field: { theme_id: 3 } }, logos: { left: "GRQAAAIAAgAEAAAAAAECAwQFBgf/////" },
                    secrets_plain: PLAIN };
     // A board with EXPORT and PUT, simulated time; badCrc: the END line's CRC is wrong.
-    function backupBoard({ badCrc = false, busyTimes = 0 } = {}) {
+    function backupBoard({ badCrc = false, busyTimes = 0,
+                           settingsReply = 'QRPSETUP OK PUT {"status":"success","admin_changed":true,"restart":false,"missing":[]}' } = {}) {
         let clock = 0, busy = busyTimes, put = null;
         const out = [], sent = [], puts = [];
         return {
@@ -257,8 +258,7 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
                     if (busy > 0) { busy--; out.push("QRPSETUP ERR busy"); return; }
                     assert.equal(new TextEncoder().encode(put.text).length, put.want);
                     puts.push({ head: put.head, body: JSON.parse(put.head.startsWith("LOGO") ? `"${put.text}"` : put.text) });
-                    out.push(put.head === "SETTINGS" ? 'QRPSETUP OK PUT {"status":"success","admin_changed":true,"restart":false,"missing":[]}'
-                                                     : "QRPSETUP OK PUT");
+                    out.push(put.head === "SETTINGS" ? settingsReply : "QRPSETUP OK PUT");
                 }
             },
             async readLine(ms) { if (out.length) return out.shift(); clock += ms; return null; },
@@ -294,6 +294,11 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
     await restoreBackup(b, plainFile, "", bopts(b));
     assert.deepEqual(b.puts.at(-1).body, { settings: FILE.settings });
     await assert.rejects(restoreBackup(backupBoard(), { format: "other" }, "", {}), /not a QRPickle backup/);
+    // the board couldn't apply the settings: an error, not "restored"
+    b = backupBoard({ settingsReply: 'QRPSETUP OK PUT {"status":"failed"}' });
+    await assert.rejects(restoreBackup(b, file, "correct horse", bopts(b)), /settings/);
+    b = backupBoard({ settingsReply: "QRPSETUP ERR failed" });
+    await assert.rejects(restoreBackup(b, file, "correct horse", bopts(b)), /settings/);
 }
 
 console.log("setup_usb_test: all passed");

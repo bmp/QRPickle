@@ -18,7 +18,9 @@ namespace services {
         // same staged change as the secrets)}. 200 {"status":"success","admin_changed":b,"restart":b,
         // "missing":[profile names not on this CYD]}, 400 {"status":"bad file"|"wrong passphrase"|"passphrase"},
         // 500 {"status":"failed"}. Settings secrets are staged for the main loop; profiles written at once.
-        int restore(JsonObjectConst body, bool device, String& out);
+        // check: only open the envelope and answer 200 {"status":"ok"} (the console checks the passphrase before it
+        // writes anything); nothing is applied.
+        int restore(JsonObjectConst body, bool device, String& out, bool check = false);
 
         constexpr size_t PASS_MIN = 8, PASS_MAX = 64;
 

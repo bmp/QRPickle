@@ -49,4 +49,22 @@ const plain = { settings: { password: "wifipass1", apikey: "0123456789abcdef", w
     assert.ok(QRPBackup.ITER >= 10000 && QRPBackup.ITER <= 40000);
 }
 
+// ---- the CYD opens at most MAX_PLAIN (4096) bytes of plain text: larger ones are refused when sealing --------
+{
+    const big = { settings: { apikey: "x".repeat(4100) } };
+    await assert.rejects(QRPBackup.seal("correct horse", big), /too many passwords and keys/);
+    const fits = { settings: { apikey: "x".repeat(4096 - 26) } };  // {"settings":{"apikey":"..."}} = 4096 bytes
+    assert.equal(new TextEncoder().encode(JSON.stringify(fits)).length, 4096);
+    await QRPBackup.seal("correct horse", fits, 10000);
+}
+
+// ---- the passphrase limit counts bytes, as the CYD (8-64 bytes of UTF-8) -----------------------------
+{
+    assert.equal(QRPBackup.passphraseProblem("correct horse", "correct horse"), null);
+    assert.match(QRPBackup.passphraseProblem("correct horse", "correct horsE"), /do not match/);
+    assert.match(QRPBackup.passphraseProblem("short", "short"), /8-64/);
+    assert.match(QRPBackup.passphraseProblem("é".repeat(40), "é".repeat(40)), /8-64/);  // 80 bytes
+    assert.equal(QRPBackup.passphraseProblem("é".repeat(32), "é".repeat(32)), null);  // 64 bytes
+}
+
 console.log("backup_crypto_test: all passed");

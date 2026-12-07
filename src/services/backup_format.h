@@ -11,7 +11,9 @@ namespace services {
     namespace backup {
 
         constexpr size_t SALT = 16, IV = 12, TAG = 16, KEY = 32;
-        constexpr size_t MAX_PLAIN = 4096;  // every secret of the settings and 20 profiles fits in ~3 KB
+        // The plain secrets JSON: ~0.5 KB for settings or a profile with all 5 networks and every key, so about 8
+        // such profiles (more with fewer secrets). One limit for every path: the CYD (413), the browser (seal).
+        constexpr size_t MAX_PLAIN = 4096;
         constexpr uint32_t ITER_MIN = 10000, ITER_MAX = 40000;  // ~4 s on the CYD: more would block it into the watchdog
 
         struct Envelope {

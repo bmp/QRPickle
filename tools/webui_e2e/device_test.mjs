@@ -317,6 +317,15 @@ try {
     check(!!await dialog(/passphrases do not match/), "UI backup: passphrases that differ are refused");
     await sleep(1500);
     check(await js(`window.__blob === null`), "UI backup: nothing downloaded when they differ");
+    await js(`${grab} ${setPass("é".repeat(40), "é".repeat(40))} downloadBackup()`);  // 40 letters, 80 bytes
+    check(!!await dialog(/8-64 characters/), "UI backup: a passphrase over 64 bytes is refused in the browser");
+    // the CYD refuses more than 4 KB of passwords and keys (413): a clear message, no file
+    await js(`${grab} window.__f = window.fetch; window.fetch = (u, o) => String(u).includes("backup/secrets")
+        ? Promise.resolve(new Response('{"status":"too_big"}', { status: 413 })) : window.__f(u, o);
+        ${setPass(PASS, PASS)} downloadBackup().finally(() => { window.fetch = window.__f; })`);
+    check(!!await dialog(/too many passwords and keys/, 15000), "UI backup: too many secrets for a backup gives a clear message");
+    await sleep(1000);
+    check(await js(`window.__blob === null`), "UI backup: no file when the secrets don't fit");
     await js(`${grab} ${setPass(PASS, PASS)} downloadBackup()`);
     await sleep(8000);
     const uiText = await js(`window.__blob ? window.__blob.text() : null`);
@@ -324,7 +333,9 @@ try {
     check(uiBackup?.version === 2 && uiBackup.secrets?.v === 1 && uiBackup.profiles?.[TEST_PROFILE], "UI backup: version 2 file with encrypted secrets");
     check(uiText && !uiText.includes("_tail") && !uiText.includes(PASS), "UI backup: no secret endings, no passphrase in the file");
 
-    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-123456" } } });
+    // the profile in the device differs from the file's: a wrong passphrase must not overwrite it
+    const fileTheme = uiBackup.profiles[TEST_PROFILE].theme_id, otherTheme = (fileTheme + 3) % 7;
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-123456", theme_id: otherTheme } } });
     const cfgBefore = JSON.stringify(await apiJson("/api/config"));
     await js(`${setPass(PASS + "x", "")} restoreBackup({ files: [new File([${JSON.stringify(uiText)}], "backup.json")], value: "" })`);
     await dialog(/Restore the device settings/);
@@ -332,6 +343,8 @@ try {
     await sleep(2000);
     check(await tailOf() === "56" && JSON.stringify(await apiJson("/api/config")) === cfgBefore,
           "UI restore: settings and secrets unchanged after a wrong passphrase");
+    check((await apiJson(`/api/profiles/get?name=${TEST_PROFILE}`)).theme_id === otherTheme,
+          "UI restore: profiles unchanged after a wrong passphrase (checked before writing anything)");
 
     // The file holds the original admin password: change it first, so the restore brings it back.
     await api("/api/config/save", { method: "POST", body: { admin_pw: TEST_PW, theme_id: (uiBackup.settings.theme_id + 1) % 7 } });
@@ -347,6 +360,17 @@ try {
     check((await api("/api/status", { pw: ORIGINAL_PW })).status === 200, "UI restore: the admin password from the file works");
     check(await tailOf() === tailBefore, "UI restore: the test profile's own key is back");
     check((await apiJson("/api/config")).theme_id === uiBackup.settings.theme_id, "UI restore: the file's settings applied with the secrets (theme)");
+
+    // The filesystem upload's keep: a failed device-key backup asks before going on; missing profiles are reported.
+    await open();
+    await js(`window.__f = window.fetch; window.fetch = (u, o) => String(u).includes("backup/secrets?device=1")
+        ? Promise.resolve(new Response('{"status":"failed"}', { status: 500 })) : window.__f(u, o);
+        window.__keep = collectKeep().finally(() => { window.fetch = window.__f; }); true`);
+    check(!!await dialog(/can't be kept/, 15000), "filesystem upload: asks when the passwords and keys can't be kept");
+    const missing = await js(`(async () => { window.__f = window.fetch; window.fetch = (u, o) => String(u).includes("backup/restore?device=1")
+        ? Promise.resolve(new Response('{"status":"success","missing":["Gone"]}', { status: 200 })) : window.__f(u, o);
+        try { return await restoreKeep({ profiles: {}, logos: {}, secrets: { v: 1 } }); } finally { window.fetch = window.__f; } })()`);
+    check(JSON.stringify(missing).includes("Gone"), "filesystem upload: a profile whose passwords weren't restored is reported");
 
     // Filesystem upload in the console keeps a profile's own key (the device-key envelope).
     const fsPath = process.env.QRP_LITTLEFS;
