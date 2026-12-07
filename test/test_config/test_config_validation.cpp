@@ -951,6 +951,59 @@ void test_setup_board_key_not_in_profile() {
     TEST_ASSERT_TRUE(out["board"].isNull());  // still never in a profile
 }
 
+// Backups with secrets (v0.3.7): every secret of a Config in one small JSON object and back.
+static Config with_all_secrets() {
+    Config c = full();
+    strcpy(c.wifi_password, "wifipass1");
+    strcpy(c.openweather_api_key, "0123456789abcdef");
+    strcpy(c.aprs_passcode, "12345");
+    strcpy(c.hamalert_password, "hpw");
+    for (size_t i = 0; i < WIFI_MORE; i++) snprintf(c.wifi_more_password[i], sizeof(c.wifi_more_password[i]), "more%u", (unsigned)i);
+    strcpy(c.admin_password, "admin-pass");
+    return c;
+}
+
+void test_secrets_round_trip() {
+    const Config src = with_all_secrets();
+    JsonDocument doc;
+    secrets_to_json(src, doc.to<JsonObject>(), true);
+    TEST_ASSERT_TRUE(doc["callsign"].isNull());  // secrets only
+    TEST_ASSERT_EQUAL(WIFI_MORE, doc["wifi_list"].as<JsonArrayConst>().size());
+    Config dst = full();
+    clear_secrets(dst);
+    dst.admin_password[0] = '\0';
+    secrets_from_json(doc.as<JsonObjectConst>(), dst, true);
+    TEST_ASSERT_EQUAL_STRING("wifipass1", dst.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("0123456789abcdef", dst.openweather_api_key);
+    TEST_ASSERT_EQUAL_STRING("12345", dst.aprs_passcode);
+    TEST_ASSERT_EQUAL_STRING("hpw", dst.hamalert_password);
+    for (size_t i = 0; i < WIFI_MORE; i++) TEST_ASSERT_EQUAL_STRING(src.wifi_more_password[i], dst.wifi_more_password[i]);
+    TEST_ASSERT_EQUAL_STRING("admin-pass", dst.admin_password);
+}
+
+void test_secrets_without_admin() {
+    const Config src = with_all_secrets();
+    JsonDocument doc;
+    secrets_to_json(src, doc.to<JsonObject>(), false);
+    TEST_ASSERT_TRUE(doc["admin_password"].isNull());
+    Config dst = full();
+    strcpy(dst.admin_password, "keep-this1");
+    doc["admin_password"] = "ignored-pw";
+    secrets_from_json(doc.as<JsonObjectConst>(), dst, false);
+    TEST_ASSERT_EQUAL_STRING("keep-this1", dst.admin_password);
+}
+
+void test_secrets_missing_key_keeps_value() {
+    Config dst = with_all_secrets();
+    JsonDocument doc;
+    doc["apikey"] = "";  // present and empty: cleared
+    secrets_from_json(doc.as<JsonObjectConst>(), dst, true);
+    TEST_ASSERT_EQUAL_STRING("", dst.openweather_api_key);
+    TEST_ASSERT_EQUAL_STRING("wifipass1", dst.wifi_password);  // missing: kept
+    TEST_ASSERT_EQUAL_STRING("more0", dst.wifi_more_password[0]);
+    TEST_ASSERT_EQUAL_STRING("admin-pass", dst.admin_password);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_valid_config_is_normalised_not_reverted);
@@ -995,5 +1048,8 @@ int main(int, char**) {
     RUN_TEST(test_touch_cal_terminated_by_sanitize);
     RUN_TEST(test_board_changed);
     RUN_TEST(test_setup_board_key_not_in_profile);
+    RUN_TEST(test_secrets_round_trip);
+    RUN_TEST(test_secrets_without_admin);
+    RUN_TEST(test_secrets_missing_key_keeps_value);
     return UNITY_END();
 }
