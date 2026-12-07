@@ -1,4 +1,5 @@
 #include "../../services/wifi_manager.h"
+#include "../../services/mdns_lite.h"
 #include "../board_notice.h"
 #include "network.h"
 #include "../layout.h"
@@ -19,7 +20,8 @@ namespace ui {
     static lv_obj_t* v_net = nullptr;
     static lv_obj_t* v_ip = nullptr;
     static parts::Footer footer;
-    static lv_obj_t* lbl_login = nullptr;
+    static lv_obj_t* lbl_login = nullptr;  // the address to open (owner's mockup 2026-12-06)
+    static lv_obj_t* lbl_login_title = nullptr;  // "OPEN  (admin / ********)": the login in the box's title
     static lv_obj_t* lbl_eye = nullptr;
     static uint32_t reveal_until_ms = 0;  // admin password shown until then (0 = masked)
     constexpr uint32_t REVEAL_MS = 10000;
@@ -48,11 +50,21 @@ namespace ui {
         snprintf(buf, sizeof(buf), "MAC %s", privacy::mac(WiFi.macAddress().c_str()));
         parts::footer_set(footer, buf, "");
 
+        // What to open: http://<name>.local (the name in use: the Device name, or <name>-<mac> after a
+        // conflict); before it is confirmed the station's address, on the setup hotspot its own.
+        char name[40];
+        services::mdns_lite::name(name, sizeof(name));
+        if (up && name[0]) snprintf(buf, sizeof(buf), "http://%s.local", privacy::host(name));
+        else if (up) snprintf(buf, sizeof(buf), "http://%s", privacy::ip(WiFi.localIP().toString().c_str()));
+        else if (WiFi.getMode() & WIFI_MODE_AP) snprintf(buf, sizeof(buf), "http://%s", WiFi.softAPIP().toString().c_str());
+        else snprintf(buf, sizeof(buf), "--");
+        lv_label_set_text(lbl_login, buf);
+
         // The admin password stays masked; the eye button shows it for 10 s (screenshot builds: never).
         if (reveal_until_ms && (int32_t)(millis() - reveal_until_ms) >= 0) reveal_until_ms = 0;
         const bool shown = reveal_until_ms && !privacy::SCREENSHOT_BUILD;
-        snprintf(buf, sizeof(buf), "admin / %s", shown ? config::get().admin_password : privacy::MASK);
-        lv_label_set_text(lbl_login, buf);
+        snprintf(buf, sizeof(buf), "OPEN  (admin / %s)", shown ? config::get().admin_password : privacy::MASK);
+        lv_label_set_text(lbl_login_title, buf);
         lv_label_set_text(lbl_eye, shown ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN);
     }
 
@@ -189,7 +201,8 @@ namespace ui {
         // Web login with an eye button (tap to reveal the password for 10 s).
         reveal_until_ms = 0;
         constexpr int EYE_W = 36;
-        lbl_login = parts::value_box(page, X, Y0 + 2 * (H + 4), SCREEN_W - 2 * X - EYE_W - GAP, H, "WEB LOGIN");
+        lbl_login = parts::value_box(page, X, Y0 + 2 * (H + 4), SCREEN_W - 2 * X - EYE_W - GAP, H, "OPEN");
+        lbl_login_title = lv_obj_get_child(lv_obj_get_parent(lbl_login), 0);  // value_box: the title is child 0
         lv_obj_t* btn_eye = lv_button_create(page);
         lv_obj_set_size(btn_eye, EYE_W, H);
         lv_obj_set_pos(btn_eye, SCREEN_W - X - EYE_W, Y0 + 2 * (H + 4));
@@ -239,7 +252,7 @@ namespace ui {
             if (t) lv_timer_delete(t);
             lbl_stats = v_signal = v_net = v_ip = nullptr;
             footer = {};
-            lbl_login = nullptr;
+            lbl_login = lbl_login_title = nullptr;
             lbl_eye = nullptr;
             reveal_until_ms = 0;
         }, LV_EVENT_DELETE, n_timer);
