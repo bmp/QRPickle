@@ -241,8 +241,133 @@ function resultText(r) {
     return head + kept + login + next;
 }
 
+// ---- Backups over USB (v0.3.7): EXPORT and PUT (firmware: setup_serial.cpp). The secrets arrive in plain
+// text over the cable and are sealed here with the passphrase (backup-crypto.js) before anything is saved;
+// a restore opens them here, so the passphrase never reaches the board.
+const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
+const backupCrypto = () => (typeof QRPBackup !== "undefined" ? QRPBackup : require("./backup-crypto.js"));
+
+// CRC-32 (IEEE, as zlib and the board's END line).
+function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (const b of bytes) {
+        crc ^= b;
+        for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// Writes `line` until the board's first answer is not "ERR busy" (a download holds its memory); returns it.
+async function untilNotBusy(port, line, wait, { now, sleep, log }) {
+    const busyEnd = now() + BUSY_GIVE_UP_MS;
+    for (;;) {
+        await port.write(line);
+        const r = await wait();
+        if (r?.type !== "err" || r.code !== "busy") return r;
+        if (now() >= busyEnd) throw new Error("The board stayed busy with a download; try again in a minute.");
+        log("The board is busy with a download; trying again...");
+        await sleep(BUSY_RETRY_MS);
+    }
+}
+
+// The board's backup file, its secrets sealed with `passphrase` (a "secrets" envelope as the web console's).
+async function exportBackup(port, passphrase, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
+                                                log = () => {} } = {}) {
+    await hello(port, now);
+    const begin = await untilNotBusy(port, "QRPSETUP EXPORT", async () => {
+        const end = now() + 5000;
+        while (now() < end) {
+            const line = await port.readLine(Math.min(250, end - now()));
+            const m = /^QRPSETUP EXPORT BEGIN (\d+)$/.exec(line || "");
+            if (m) return { type: "begin", bytes: +m[1] };
+            const r = parseReply(line);
+            if (r?.type === "err") return r;
+        }
+        return null;
+    }, { now, sleep, log });
+    if (begin?.type !== "begin") throw new Error(`The board did not send its backup (${begin?.code || "no answer"}).`);
+    const parts = [];
+    let crc = null;
+    const end = now() + 60000;
+    while (crc === null && now() < end) {
+        const line = await port.readLine(Math.min(1000, end - now()));
+        let m;
+        if ((m = /^QRPSETUP EXPORT DATA (\d+) (\S+)$/.exec(line || ""))) {
+            if (+m[1] !== parts.length) throw new Error("The backup arrived out of order: try again.");
+            parts.push(fromB64(m[2]));
+        } else if ((m = /^QRPSETUP EXPORT END ([0-9a-f]{8})$/.exec(line || ""))) {
+            crc = parseInt(m[1], 16);
+        }
+    }
+    const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    parts.reduce((at, p) => (bytes.set(p, at), at + p.length), 0);
+    if (crc === null || bytes.length !== begin.bytes || crc32(bytes) !== crc)
+        throw new Error("The backup failed its check (a line was lost or garbled): try again.");
+    const file = JSON.parse(new TextDecoder().decode(bytes));
+    const plain = file.secrets_plain;
+    delete file.secrets_plain;
+    file.created = new Date().toISOString();
+    file.secrets = await backupCrypto().seal(passphrase, plain);
+    return file;
+}
+
+// One part of a restore: PUT <head> <bytes>, DATA lines, COMMIT. Returns the OK line's text after "PUT".
+async function putPart(port, head, text, opts) {
+    const parts = chunks(text);
+    const r = await untilNotBusy(port, `QRPSETUP PUT ${head} ${utf8Length(text)}`, async () => {
+        let a = await nextReply(port, 3000, opts.now);
+        if (a?.type !== "ack" || a.seq !== "PUT") return a || { type: "err", code: "no answer" };
+        for (let i = 0; i < parts.length; i++) {
+            await port.write(`QRPSETUP DATA ${i} ${parts[i]}`);
+            a = await nextReply(port, 3000, opts.now);
+            if (a?.type !== "ack" || a.seq !== String(i)) return a || { type: "err", code: "no answer" };
+        }
+        await port.write("QRPSETUP COMMIT");
+        return nextReply(port, 10000, opts.now);
+    }, opts);
+    if (r?.type !== "ok" || !/^PUT\b/.test(r.what)) throw new Error(`The board refused ${head.toLowerCase()} (${r?.code || "no answer"}).`);
+    return r.what.slice(3).trim();
+}
+
+// Writes a backup file to the board: each profile, each logo, then the settings with the secrets (one change on
+// the board; a restart, if the network changed, comes last). The secrets are opened first: a wrong passphrase
+// sends nothing. Resolves to { profiles, logos, admin_changed, restart, missing }.
+async function restoreBackup(port, file, passphrase, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
+                                                       log = () => {} } = {}) {
+    if (file?.format !== "qrpickle-backup" || typeof file.profiles !== "object") throw new Error("This is not a QRPickle backup file.");
+    let plain;
+    if (file.secrets) {
+        try { plain = await backupCrypto().open(passphrase, file.secrets); }
+        catch (e) { throw new Error(e.message === "wrong passphrase" ? "Wrong passphrase: nothing was sent to the board." : "The file's passwords and keys are damaged."); }
+    }
+    const opts = { now, sleep, log };
+    await hello(port, now);
+    const names = Object.keys(file.profiles).filter(n => PROFILE_NAME_RE.test(n));
+    for (const name of names) {
+        log(`Profile ${name}...`);
+        await putPart(port, `PROFILE ${name}`, JSON.stringify(file.profiles[name]), opts);
+    }
+    const sides = Object.keys(file.logos || {}).filter(s => s === "left" || s === "right");
+    for (const side of sides) {
+        log(`Splash logo (${side})...`);
+        await putPart(port, `LOGO ${side}`, file.logos[side], opts);
+    }
+    let result = {};
+    if (file.settings || plain) {
+        log("Settings, passwords and keys...");
+        const body = { settings: file.settings || null };
+        if (plain) body.secrets = plain;
+        if (!file.settings) delete body.settings;
+        try { result = JSON.parse(await putPart(port, "SETTINGS", JSON.stringify(body), opts) || "{}"); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+    }
+    return { profiles: names.length, logos: sides.length, admin_changed: !!result.admin_changed, restart: !!result.restart,
+             missing: result.missing || [] };
+}
+
 if (typeof module !== "undefined") {
     module.exports = { MAX_DATA, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins,
-                       openLinePort, closeLinePort,
+                       openLinePort, closeLinePort, crc32, exportBackup, restoreBackup,
                        resultText, escapeHtml, serialSupport };
 }

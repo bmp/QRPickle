@@ -220,4 +220,80 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
     assert.equal(checkPins(boards[3]).touch, "no touch");
 }
 
+// ---- v0.3.7 backups over USB: EXPORT (sealed in the browser) and PUT ------------------------------
+{
+    const { exportBackup, restoreBackup, crc32 } = require("../../web-installer/setup-usb.js");
+    const QRPBackup = require("../../web-installer/backup-crypto.js");
+    assert.equal(crc32(new TextEncoder().encode("123456789")), 0xCBF43926);
+
+    const PLAIN = { settings: { password: "wifi-pw", apikey: "k1", admin_password: "Admin123" },
+                    profiles: { Home: { apikey: "k2" } } };
+    const FILE = { format: "qrpickle-backup", version: 2, settings: { callsign: "VU2ABC", theme_id: 1 },
+                   profiles: { Home: { theme_id: 2 }, Field: { theme_id: 3 } }, logos: { left: "GRQAAAIAAgAEAAAAAAECAwQFBgf/////" },
+                   secrets_plain: PLAIN };
+    // A board with EXPORT and PUT, simulated time; badCrc: the END line's CRC is wrong.
+    function backupBoard({ badCrc = false, busyTimes = 0 } = {}) {
+        let clock = 0, busy = busyTimes, put = null;
+        const out = [], sent = [], puts = [];
+        return {
+            sent, puts, now: () => clock, advance: ms => { clock += ms; },
+            async write(line) {
+                sent.push(line);
+                let m;
+                if (line === "QRPSETUP HELLO") out.push("QRPSETUP READY v0.3.7");
+                else if (line === "QRPSETUP EXPORT") {
+                    if (busy > 0) { busy--; out.push("QRPSETUP ERR busy"); return; }
+                    const bytes = new TextEncoder().encode(JSON.stringify(FILE));
+                    out.push(`QRPSETUP EXPORT BEGIN ${bytes.length}`);
+                    for (let i = 0, n = 0; i < bytes.length; i += 120, n++)
+                        out.push(`[log line]`, `QRPSETUP EXPORT DATA ${n} ${Buffer.from(bytes.slice(i, i + 120)).toString("base64")}`);
+                    out.push(`QRPSETUP EXPORT END ${(badCrc ? crc32(bytes) ^ 1 : crc32(bytes)).toString(16).padStart(8, "0")}`);
+                } else if ((m = /^QRPSETUP PUT (.+) (\d+)$/.exec(line))) {
+                    put = { head: m[1], want: +m[2], text: "", seq: 0 };
+                    out.push("QRPSETUP ACK PUT");
+                } else if ((m = /^QRPSETUP DATA (\d+) (.*)$/s.exec(line))) {
+                    put.text += m[2]; out.push(`QRPSETUP ACK ${put.seq++}`);
+                } else if (line === "QRPSETUP COMMIT") {
+                    if (busy > 0) { busy--; out.push("QRPSETUP ERR busy"); return; }
+                    assert.equal(new TextEncoder().encode(put.text).length, put.want);
+                    puts.push({ head: put.head, body: JSON.parse(put.head.startsWith("LOGO") ? `"${put.text}"` : put.text) });
+                    out.push(put.head === "SETTINGS" ? 'QRPSETUP OK PUT {"status":"success","admin_changed":true,"restart":false,"missing":[]}'
+                                                     : "QRPSETUP OK PUT");
+                }
+            },
+            async readLine(ms) { if (out.length) return out.shift(); clock += ms; return null; },
+        };
+    }
+    const bopts = b => ({ now: b.now, sleep: async ms => b.advance(ms) });
+
+    // export: the file has no plain secrets, and its envelope opens with the passphrase
+    let b = backupBoard({ busyTimes: 1 });
+    const file = await exportBackup(b, "correct horse", bopts(b));
+    assert.equal(file.secrets_plain, undefined, "no plain secrets in the file");
+    assert.deepEqual(file.profiles, FILE.profiles);
+    assert.equal(file.version, 2);
+    assert.deepEqual(await QRPBackup.open("correct horse", file.secrets), PLAIN, "the envelope opens");
+    b = backupBoard({ badCrc: true });
+    await assert.rejects(exportBackup(b, "correct horse", bopts(b)), /check/i, "a bad CRC is an error");
+
+    // restore: profiles, logos, then settings with the secrets in one PUT
+    b = backupBoard({ busyTimes: 1 });
+    const res = await restoreBackup(b, file, "correct horse", bopts(b));
+    assert.deepEqual(b.puts.map(x => x.head), ["PROFILE Home", "PROFILE Field", "LOGO left", "SETTINGS"]);
+    assert.deepEqual(b.puts[3].body, { settings: FILE.settings, secrets: PLAIN });
+    assert.equal(b.puts[2].body, FILE.logos.left);
+    assert.equal(res.admin_changed, true);
+    assert.equal(res.profiles, 2);
+    // a wrong passphrase: nothing is sent to the board
+    b = backupBoard();
+    await assert.rejects(restoreBackup(b, file, "wrong horse", bopts(b)), /passphrase/);
+    assert.equal(b.sent.length, 0, "nothing sent after a wrong passphrase");
+    // a file without secrets (the web console's, without passwords): settings alone
+    b = backupBoard();
+    const { secrets, ...plainFile } = file;
+    await restoreBackup(b, plainFile, "", bopts(b));
+    assert.deepEqual(b.puts.at(-1).body, { settings: FILE.settings });
+    await assert.rejects(restoreBackup(backupBoard(), { format: "other" }, "", {}), /not a QRPickle backup/);
+}
+
 console.log("setup_usb_test: all passed");
