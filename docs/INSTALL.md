@@ -97,7 +97,7 @@ Before the firmware will function fully (especially the Web UI), you must write 
 ```bash
 pio run --target uploadfs
 ```
-**Warning:** writing the filesystem (by USB, web upload or web installer) replaces the whole LittleFS partition, which **erases saved profiles**. Settings stored in NVS (WiFi, callsign, keys, admin password) are kept, unless you tick "Erase device" in the web installer.
+**Warning:** writing the filesystem replaces the whole LittleFS partition, which **erases saved profiles and splash logos** when done by USB (`uploadfs`, esptool or the web installer); download a backup first (Profiles → Download Backup). The web console's filesystem upload keeps profiles and logos, but passwords and keys saved in profiles have to be entered again. Settings stored in NVS (WiFi, callsign, keys, admin password) are kept, unless you tick "Erase device" in the web installer.
 
 ### 3. Compiling and Flashing the Core Firmware
 Compile the C++ source and burn the binary to the ESP32 via USB.

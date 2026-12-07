@@ -7,7 +7,10 @@ User-facing changes per release, newest first. Each section is also the release 
 Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes
 
 Update with Cloud OTA or the web console; your settings stay. Also update the web console files (littlefs.bin,
-System Info tab) for the Device Name setting and the busy retries.
+System Info tab) for the Device Name setting and the busy retries. Download a backup first (Profiles, Download
+Backup): the web console keeps your profiles and logos during the update, but passwords and keys saved in
+profiles have to be entered again (backups don't hold them either), and installing over USB erases profiles
+and logos.
 
 New
 - Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
