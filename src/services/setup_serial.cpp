@@ -15,6 +15,13 @@
 #include "../hw/touch.h"
 #include "../hw/led_rgb.h"
 #include "../ui/board_check.h"
+#include "../core/logo_file.h"
+#include "../core/mem_math.h"
+#include "backup_api.h"
+#include "backup_format.h"
+#include "profile_manager.h"
+#include <LittleFS.h>
+#include <esp_heap_caps.h>
 
 namespace services {
 
@@ -164,6 +171,203 @@ namespace services {
             if (restart) Serial.println("QRPSETUP RESTART");
         }
 
+        // ---- Backups over USB (v0.3.7): EXPORT and PUT. Values are never logged, only sizes. ----
+
+        // A download holds the network (TLS needs the heap), or too little memory for a JSON document.
+        bool busy() {
+            return net_lock_busy() || !mem::web_can_serve(heap_caps_get_free_size(MALLOC_CAP_8BIT),
+                                                          heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+        }
+
+        // The export's JSON text goes out in pieces, twice: counted first (BEGIN gives its size), then sent.
+        struct Out {
+            virtual void write(const char* s, size_t n) = 0;
+            void str(const char* s) { write(s, strlen(s)); }
+            // ArduinoJson's writer interface
+            size_t write(uint8_t c) {
+                write(reinterpret_cast<const char*>(&c), 1);
+                return 1;
+            }
+            size_t write(const uint8_t* s, size_t n) {
+                write(reinterpret_cast<const char*>(s), n);
+                return n;
+            }
+        };
+        struct Count : Out {
+            using Out::write;
+            size_t n = 0;
+            void write(const char*, size_t k) override { n += k; }
+        };
+        // "QRPSETUP EXPORT DATA <seq> <base64 of up to 120 B>" lines and the CRC-32 for END.
+        struct Send : Out {
+            using Out::write;
+            uint8_t pend[120];
+            size_t have = 0;
+            uint32_t seq = 0, crc = 0;
+            void write(const char* s, size_t n) override {
+                crc = setup_proto::crc32(crc, s, n);
+                while (n) {
+                    const size_t k = n < sizeof(pend) - have ? n : sizeof(pend) - have;
+                    memcpy(pend + have, s, k);
+                    have += k, s += k, n -= k;
+                    if (have == sizeof(pend)) flush();
+                }
+            }
+            void flush() {
+                if (!have) return;
+                char b64[sizeof(pend) / 3 * 4 + 1];
+                const size_t m = backup::b64_encode(pend, have, b64, sizeof(b64));
+                b64[m] = '\0';
+                Serial.printf("QRPSETUP EXPORT DATA %lu %s\n", (unsigned long)seq++, b64);
+                have = 0;
+            }
+        };
+
+        // Backups never carry the secrets' endings (a hint for the web console only).
+        void strip_tails(JsonObject o) {
+            for (bool found = true; found;) {
+                found = false;
+                for (JsonPair kv : o) {
+                    const char* k = kv.key().c_str();
+                    const size_t n = strlen(k);
+                    if (n > 5 && strcmp(k + n - 5, "_tail") == 0) {
+                        o.remove(kv.key());
+                        found = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        void write_config(Out& o, const config::Config& c) {
+            JsonDocument d;
+            config::to_json(c, d.to<JsonObject>(), config::Secrets::Mask);
+            strip_tails(d.as<JsonObject>());
+            serializeJson(d, o);
+        }
+
+        // As the web console's backup file (version 2), with the secrets in plain text ("secrets_plain": the page
+        // encrypts them before anything is saved).
+        void write_backup(Out& o) {
+            o.str("{\"format\":\"qrpickle-backup\",\"version\":2,\"settings\":");
+            write_config(o, config::get());
+            o.str(",\"profiles\":{");
+            bool first = true;
+            for (const String& name : profile_manager::get_profile_list()) {
+                config::Config p;
+                if (!profile_manager::read_profile(name.c_str(), p, profile_manager::Secrets::Own)) continue;
+                o.str(first ? "\"" : ",\"");  // profile names are letters, digits, - and _: no escaping
+                o.str(name.c_str());
+                o.str("\":");
+                write_config(o, p);
+                first = false;
+            }
+            o.str("},\"logos\":{");
+            first = true;
+            for (const char* side : {"left", "right"}) {
+                char path[20];
+                snprintf(path, sizeof(path), "/logos/%s.bin", side);
+                File f = LittleFS.open(path, "r");
+                if (!f) continue;
+                o.str(first ? "\"" : ",\"");
+                o.str(side);
+                o.str("\":\"");
+                uint8_t raw[120];
+                char b64[161];
+                size_t n;
+                while ((n = f.read(raw, sizeof(raw))) > 0) o.write(b64, backup::b64_encode(raw, n, b64, sizeof(b64)));
+                f.close();
+                o.str("\"");
+                first = false;
+            }
+            o.str("},\"secrets_plain\":");
+            {
+                JsonDocument plain;
+                backup_api::plain_secrets(plain);
+                serializeJson(plain, o);
+            }
+            o.str("}");
+        }
+
+        void export_backup() {
+            if (busy()) {
+                Serial.println("QRPSETUP ERR busy");
+                return;
+            }
+            Count count;
+            write_backup(count);
+            Serial.printf("QRPSETUP EXPORT BEGIN %u\n", (unsigned)count.n);
+            Send send;
+            write_backup(send);
+            send.flush();
+            Serial.printf("QRPSETUP EXPORT END %08lx\n", (unsigned long)send.crc);
+            Serial.printf("[Setup] USB backup sent: %u bytes\n", (unsigned)count.n);
+        }
+
+        // A splash logo from its base64 text: checked as the web console's upload, written through a .tmp file.
+        const char* put_logo(const char* side, const char* b64) {
+            uint8_t* raw = static_cast<uint8_t*>(malloc(core::logo::MAX_BYTES + 3));
+            if (!raw) return "memory";
+            const size_t n = backup::b64_decode(b64, raw, core::logo::MAX_BYTES + 3);
+            const char* err = nullptr;
+            char tmp[40], path[40];  // side is "left" or "right" (the protocol checks it)
+            snprintf(tmp, sizeof(tmp), "/logos/%s.tmp", side);
+            snprintf(path, sizeof(path), "/logos/%s.bin", side);
+            if (n == SIZE_MAX || !core::logo::header_valid(raw, n, n)) {
+                err = "logo";
+            } else {
+                if (!LittleFS.exists("/logos")) LittleFS.mkdir("/logos");
+                File f = LittleFS.open(tmp, "w");
+                const bool written = f && f.write(raw, n) == n;
+                if (f) f.close();
+                if (!written || (!LittleFS.rename(tmp, path) && !(LittleFS.remove(path) && LittleFS.rename(tmp, path)))) {
+                    LittleFS.remove(tmp);
+                    err = "write";
+                }
+            }
+            free(raw);
+            return err;
+        }
+
+        void put(const setup_proto::Result& r) {
+            using setup_proto::Kind;
+            if (busy()) {
+                Serial.println("QRPSETUP ERR busy");
+                return;
+            }
+            if (r.kind == Kind::Logo) {
+                const char* err = put_logo(r.name, r.json);
+                if (err) Serial.printf("QRPSETUP ERR %s\n", err);
+                else Serial.println("QRPSETUP OK PUT");
+                return;
+            }
+            JsonDocument in;
+            if (deserializeJson(in, r.json, r.json_len) || !in.is<JsonObject>()) {
+                Serial.println("QRPSETUP ERR json");
+                return;
+            }
+            if (r.kind == Kind::Profile) {
+                if (!config::is_valid_profile_name(r.name)) {
+                    Serial.println("QRPSETUP ERR name");
+                    return;
+                }
+                // As the console's restore: an existing profile keeps its own secrets; a new one starts without.
+                const bool ok = profile_manager::save_profile_from_json(r.name, in.as<JsonObjectConst>(), true);
+                Serial.println(ok ? "QRPSETUP OK PUT" : "QRPSETUP ERR write");
+                return;
+            }
+            // Settings with the secrets: one staged change (one restart if the network changed).
+            String out;
+            const int code = backup_api::apply_plain(in["secrets"].as<JsonObjectConst>(), in["settings"].as<JsonObjectConst>(), out);
+            in.clear();
+            if (code != 200) {
+                Serial.println("QRPSETUP ERR failed");
+                return;
+            }
+            Serial.printf("[Setup] USB restore: settings and secrets staged (%u bytes)\n", (unsigned)r.json_len);
+            Serial.printf("QRPSETUP OK PUT %s\n", out.c_str());
+        }
+
         void handle(const setup_proto::Result& r) {
             if (r.act == setup_proto::Act::Reply) {
                 if (strcmp(r.reply, "QRPSETUP READY") == 0) Serial.printf("QRPSETUP READY %s\n", meta::FW_VERSION);
@@ -180,6 +384,11 @@ namespace services {
             } else if (r.act == setup_proto::Act::Apply) {
                 apply(r.json, r.json_len);
                 proto.done();
+            } else if (r.act == setup_proto::Act::Export) {
+                export_backup();
+            } else if (r.act == setup_proto::Act::Put) {
+                put(r);
+                proto.done();
             }
         }
     }  // namespace
@@ -194,7 +403,8 @@ namespace services {
             if (c == '\n') {
                 if (!overlong) {
                     line[line_len] = '\0';
-                    handle(proto.line(line, millis()));
+                    const bool put_busy = strncmp(line, "QRPSETUP PUT ", 13) == 0 && busy();
+                    handle(proto.line(line, millis(), put_busy));
                 }
                 line_len = 0;
                 overlong = false;

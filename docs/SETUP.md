@@ -102,8 +102,29 @@ In the web console's **Basic Settings** tab:
 | Metric units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
 | WiFi Networks | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club) with **+ Add network**, in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
-Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. Its new address is on the
-**Network** screen; open it in your browser (from your normal network) and log in again as `admin`.
+Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
+open **http://qrpickle.local** in your browser and log in again as `admin`. If that page doesn't open (some
+Android phones), use the address on the CYD's **Network** screen instead.
+
+### Opening the web console by name
+
+`http://qrpickle.local` works without any setup on Windows 10 and 11, macOS, iPhone and iPad, and most Linux
+desktops. The name is the **Device Name** setting (Basic Settings). If two CYDs on one network have the same
+name, each later one adds the end of its own hardware address, for example `qrpickle-3f2a`, and keeps it on every
+start; the web console's System Info tab shows the address in use. Your router may
+also list the CYD by that name, so `http://qrpickle/` can work on some networks.
+
+Where the name can't work, use the address on the CYD's **Network** screen:
+- **Some Android phones** don't look up `.local` names at all.
+- **Flatpak browsers on Linux** (Firefox, Chromium from Flathub) can't ask Avahi from their sandbox. Let
+  systemd-resolved look the names up instead (it only asks, so it doesn't clash with Avahi):
+  `sudo mkdir -p /etc/systemd/resolved.conf.d`, then
+  `printf '[Resolve]\nMulticastDNS=resolve\n' | sudo tee /etc/systemd/resolved.conf.d/mdns.conf`, then
+  `sudo systemctl restart systemd-resolved`, and for your WiFi connection
+  `nmcli connection modify "<WiFi name>" connection.mdns resolve`, then reconnect.
+- **Guest and mesh WiFi networks** that keep devices apart (client isolation) block `.local` names.
+- **Virtual machines** on a NAT network don't see them (bridged networking does).
+- On the **setup hotspot** use `http://192.168.4.1`.
 
 **Change the admin password** now (Basic Settings → Admin Password, 8-16 characters, no spaces). The
 Network screen always shows the current one, so you can't lock yourself out.
@@ -139,18 +160,40 @@ add it again.
 
 - **Profiles** tab → **Save Current Form as New Profile** (e.g. "Home", "Field"); switch between them
   later on the device or in the console.
-- **Profiles → Backup and Restore → Download Backup** keeps all settings, profiles and splash logos in a file, without passwords
-  and keys. Do this before a full install, which erases everything. A filesystem update in the web console keeps profiles and
-  logos (from v0.2.6).
+- **Profiles → Backup and Restore → Download Backup** keeps all settings, profiles and splash logos in a file; tick
+  **Include passwords and keys** to keep those too, encrypted with a passphrase. Make one before updating the web console
+  files or installing over USB: [Back up before updating the files](#back-up-before-updating-the-files).
 - Optional: **System Info → Splash Logos** puts your own logo (a club logo, your callsign badge) left and/or right of the title
   on the start screen. Any image works; a PNG with a transparent background looks best. It shows from the next restart;
   **Preview on the device** shows the start screen with your logos for 10 seconds now (tap it to close).
+
+### Back up before updating the files
+
+Writing the web console files (`littlefs.bin`) or installing over USB can lose your profiles, splash logos and the
+passwords and keys saved in them. Make a backup first, in one of two ways:
+
+- **Web console:** **Profiles → Backup and Restore**: tick **Include passwords and keys**, type a passphrase (8-64
+  characters) twice and click **Download Backup**. The CYD encrypts the passwords and keys with your passphrase.
+- **Over USB** (Chrome or Edge on a computer): the website's
+  [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/#backup) page → **Back up over USB**: type a
+  passphrase twice and click **Back up**. Your browser encrypts the passwords and keys; the passphrase never reaches the CYD.
+
+To restore, type the file's passphrase in the same place and click **Restore from Backup...** (web console), or
+choose the file under **Backup file** and click **Restore** (over USB). A file made one way restores the other way too.
+
+- Keep the passphrase safe: without it nobody can read the passwords and keys in the file, not even you, and it can't be
+  recovered.
+- The web console's filesystem upload keeps profiles, their passwords and keys, and logos by itself. The backup covers
+  a failed upload and USB installs, which erase them.
+- Anyone with the CYD and a USB cable can read its settings over USB, as with any ESP32 board: the USB backup asks for no
+  password.
 
 ## 8. Updates
 
 - **Cloud OTA** (device: menu → Cloud OTA, or the web console tab) checks for new releases and installs
   them over WiFi; your settings stay.
 - The release notes say when a release also needs the web console files (`littlefs.bin`, System Info tab).
+  [Back up](#back-up-before-updating-the-files) before uploading them.
 
 ## Troubleshooting
 
@@ -158,6 +201,7 @@ add it again.
 | :--- | :--- |
 | No `QRPickle-Setup` network | wait 30 seconds after a restart; the LED should be amber. It only appears when the saved WiFi can't be reached |
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
+| http://qrpickle.local doesn't open | use the address on the CYD's Network screen; why, and the fix for Flatpak browsers: "Opening the web console by name" above |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
 | Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |

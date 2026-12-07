@@ -4,7 +4,7 @@ Back to the [README](../README.md); features and screens: [FEATURES.md](FEATURES
 
 ## Easy Web Installation (No Software Required)
 
-**One-click installer (from v0.2.0):** open **[quixotic.bharathpalavalli.com/QRPickle/install](https://quixotic.bharathpalavalli.com/QRPickle/install/)** in Chrome or Edge, pick a version (the latest is preselected; the last five releases are listed), connect the CYD by USB and click **Install**. It writes everything, including the filesystem. If you're updating a device that already has profiles, download a backup first (web console → Profiles → Download Backup).
+**One-click installer (from v0.2.0):** open **[quixotic.bharathpalavalli.com/QRPickle/install](https://quixotic.bharathpalavalli.com/QRPickle/install/)** in Chrome or Edge, pick a version (the latest is preselected; the last five releases are listed), connect the CYD by USB and click **Install**. It writes everything, including the filesystem. If you're updating a device that already has profiles, back up first: [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files).
 
 **Manual alternative:** flash the release files with the Espressif Web Flasher.
 
@@ -97,7 +97,7 @@ Before the firmware will function fully (especially the Web UI), you must write 
 ```bash
 pio run --target uploadfs
 ```
-**Warning:** writing the filesystem (by USB, web upload or web installer) replaces the whole LittleFS partition, which **erases saved profiles**. Settings stored in NVS (WiFi, callsign, keys, admin password) are kept, unless you tick "Erase device" in the web installer.
+**Warning:** writing the filesystem replaces the whole LittleFS partition, which **erases saved profiles and splash logos** when done by USB (`uploadfs`, esptool or the web installer); back up first, passwords and keys included: [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files). The web console's filesystem upload keeps profiles, their passwords and keys (since v0.3.7), and logos. Settings stored in NVS (WiFi, callsign, keys, admin password) are kept, unless you tick "Erase device" in the web installer.
 
 ### 3. Compiling and Flashing the Core Firmware
 Compile the C++ source and burn the binary to the ESP32 via USB.

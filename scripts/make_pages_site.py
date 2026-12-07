@@ -102,7 +102,7 @@ PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install"), ("se
          ("manual.html", "manual", "Manual"),
          ("space.html", "space", None)]
 # Files next to the pages (web-installer/), copied as they are; pages load them as "../<name>".
-SITE_FILES = ("site.css", "site.js", "install-plan.js", "setup-usb.js")
+SITE_FILES = ("site.css", "site.js", "install-plan.js", "setup-usb.js", "backup-crypto.js")
 WWW_FILES = ("board_report.js", "boards.json")  # shared with the web console (data/www)
 # mailto with the address as HTML entities, as on bharathpalavalli.com (fewer harvesters).
 CONTACT = "".join(f"&#{ord(c)};" for c in "mailto:vu3glj@disroot.org")

@@ -2,6 +2,50 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.7 (2026-12-07)
+
+Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes
+
+Update with Cloud OTA or the web console; your settings stay. Also update the web console files (littlefs.bin,
+System Info tab) for the Device Name setting, the busy retries and backups with passwords and keys. Back up
+first: [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files). For this update: install the firmware first, then
+back up over USB (the website's Set up over USB page), then upload littlefs.bin. The older web console doing
+this upload keeps profiles and logos but not the passwords and keys saved in profiles: restore them from the
+backup (Profiles tab, with its passphrase). Installing over USB erases profiles and logos.
+
+New
+- Backups with passwords and keys, encrypted with a passphrase: in the web console (Profiles, Backup and Restore,
+  "Include passwords and keys"; the CYD encrypts them) or over USB on the website's Set up over USB page (your
+  browser encrypts them; the passphrase never reaches the CYD). Files work both ways. The web console's
+  filesystem upload now keeps the passwords and keys saved in profiles too. Needs the web console files.
+- Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
+  address (the address on the Network screen still works everywhere). It shows up in network device lists
+  (Bonjour, Avahi) as a web page, and costs 6 KB and no memory while running. The CYD also tells your router
+  its name. Where `.local` can't work (some Android phones, Flatpak browsers): the setup guide.
+- Device Name (Basic Settings): your own name instead of qrpickle, for example shack-cyd. Two CYDs with the
+  same name on one network sort it out: each later one adds the end of its hardware address, for example
+  qrpickle-3f2a, the same on every start (System Info shows the address in use).
+  Profiles keep each CYD's own name.
+
+Changed
+- The Network screen shows the address to open (http://qrpickle.local, or the CYD's address until the name
+  is confirmed), with the web login in the box's title.
+- More memory for downloads while screens cycle: the DX cluster connection closes whenever the DX page goes,
+  cycling included, and its list is kept in a separate memory, so the page still shows the last spots at once
+  on the next visit.
+- HTTPS errors show mbedTLS's code, for example "TLS -0x2700" (certificate check failed), instead of a
+  sentence: the texts took 16 KB of the firmware. Every code is listed in the debugging guide.
+- Text is drawn with 4 shades per letter edge instead of 16: 14 KB smaller firmware (room for later
+  features), hardly visible on the screen.
+
+Fixed
+- The satellite feed no longer fails for days when one of GitHub's addresses is unreachable from your internet
+  provider: each name lookup now returns up to four addresses, and the next one is tried.
+- The web console asks again by itself when the CYD is busy with a download (it answers "busy" more often now:
+  the satellite feed's download needs more memory than allowed for). Needs the web console files (littlefs.bin).
+- A theme chosen in the web console or by a profile now recolours the page on the screen too, not only the top bar
+  and menu.
+
 ## v0.3.6 (2026-12-05)
 
 Screenshots to the SD card, a world map, one look on every screen, steadier memory during downloads

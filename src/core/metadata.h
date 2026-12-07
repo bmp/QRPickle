@@ -4,7 +4,7 @@ namespace meta {
 
     // System Branding & Platform Identity
     constexpr const char* FW_NAME        = "QRPickle";
-    constexpr const char* FW_VERSION     = "v0.3.6";
+    constexpr const char* FW_VERSION     = "v0.3.7";
     constexpr const char* HARDWARE_PLAT  = "ESP32 CYD (board list: docs/BOARDS.md)";
 
     // Project Ownership & Operational Credits

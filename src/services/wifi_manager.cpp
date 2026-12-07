@@ -3,6 +3,7 @@
 #include "wifi_manager.h"
 #include "../config/config.h" 
 #include "web_server.h"
+#include "mdns_lite.h"
 #include "../hw/led_rgb.h" // RGB LED controller inclusion
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -114,6 +115,9 @@ void wifi_manager_init() {
         return;
     }
 
+    // The name routers list for DHCP clients (default esp32-xxxxxx): many put it in their DNS, so http://qrpickle/
+    // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
+    WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
 
@@ -161,6 +165,7 @@ static bool bring_up_ap(wifi_mode_t mode) {
     snprintf(status_msg, sizeof(status_msg), "AP ACTIVE | SSID: %s | IP: %d.%d.%d.%d",
              AP_SSID, ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
     Serial.printf("[Wi-Fi] Hotspot Broadcast Up! %s\n", status_msg);
+    services::mdns_lite::begin();
     web_server_init();
     hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_HW);
     return true;
@@ -213,7 +218,8 @@ void wifi_manager_update() {
             IPAddress ip = WiFi.localIP();
             snprintf(status_msg, sizeof(status_msg), "CONNECTED | IP: %d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
             Serial.printf("[Wi-Fi] Network Link Stable! %s\n", status_msg);
-            
+            services::mdns_lite::begin();
+
             // Network link restored, clear lost warning
             hw::led_rgb::set_state(hw::led_rgb::STATE_OFF);
         }

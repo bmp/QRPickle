@@ -25,7 +25,7 @@ with open(os.path.join(ROOT, "data", "about.txt"), encoding="utf-8") as f:
 META = {"fw_name": "QRPickle", "fw_version": FW_VERSION, "author_call": "VU3GLJ"}
 CONFIG = {
     **META,
-    "callsign": "VU3GLJ", "grid": "MK82tw", "ssid": "Shack-WiFi",
+    "callsign": "VU3GLJ", "host_name": "qrpickle", "grid": "MK82tw", "ssid": "Shack-WiFi",
     "wifi_list": [{"ssid": "Shack-WiFi", "password": "", "password_set": True},
                   {"ssid": "Phone-Hotspot", "password": "", "password_set": True}],
     # Demo tails ("xy"): the screenshots never show a real secret's ending.
@@ -52,7 +52,8 @@ PROFILES = {
 STATUS = {**META, "web_files": FW_VERSION,
           "tz": {"known": True, "name": "Asia/Kolkata", "offset_s": 19800, "in_use_min": 330},
           "wx": {"source": "Open-Meteo", "elevation_m": 914},
-          "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "sensor_online": True,
+          "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "mdns_name": "qrpickle",
+          "sensor_online": True,
           "temp": 28.5, "humidity": 51.7, "pressure": 913.6,
           "ver_lvgl": "v9.6.0", "ver_json": "v7.4.3", "ver_core": "v3.3.12", "ver_idf": "v5.5"}
 BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB)",

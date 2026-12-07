@@ -476,6 +476,48 @@ void test_aprs_login_key() {
     TEST_ASSERT_NOT_EQUAL(k, aprs_login_key(b));
 }
 
+// v0.3.7: the device name on the network (qrpickle.local, the router's list): DNS label rules, lowercase.
+void test_host_name() {
+    char s[40];  // longer than the field, so a 33-character name reaches the check uncut
+    strcpy(s, "QRPickle");
+    TEST_ASSERT_TRUE(normalize_host_name(s, sizeof(s)));
+    TEST_ASSERT_EQUAL_STRING("qrpickle", s);
+    strcpy(s, "shack-cyd2");
+    TEST_ASSERT_TRUE(normalize_host_name(s, sizeof(s)));
+    for (const char* bad : {"", "-cyd", "cyd-", "my cyd", "cyd_2", "qrpickle.local", "café",
+                            "abcdefghijabcdefghijabcdefghijabc"}) {  // the last: 33 characters
+        strncpy(s, bad, sizeof(s) - 1);
+        s[sizeof(s) - 1] = 0;
+        TEST_ASSERT_FALSE_MESSAGE(normalize_host_name(s, sizeof(s)), bad);
+    }
+    strcpy(s, "abcdefghijabcdefghijabcdefghijab");  // 32: the most
+    TEST_ASSERT_TRUE(normalize_host_name(s, sizeof(s)));
+
+    Config prev = base(), c = base();
+    strcpy(prev.host_name, "shack");
+    strcpy(c.host_name, "bad name");
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("shack", c.host_name);  // invalid -> previous
+    prev.host_name[0] = 0;
+    strcpy(c.host_name, "");
+    sanitize(c, prev);
+    TEST_ASSERT_EQUAL_STRING("qrpickle", c.host_name);  // nothing valid -> the default
+
+    Config src = base(), dst = base();
+    strcpy(src.host_name, "shack");
+    JsonDocument doc;
+    to_json(src, doc.to<JsonObject>(), Secrets::Include);
+    from_json(dst, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_STRING("shack", dst.host_name);
+
+    Config a = base(), b = base();  // a new name is learnt by the router on joining: restart like WiFi
+    strcpy(a.host_name, "qrpickle");
+    b = a;
+    TEST_ASSERT_FALSE(wifi_changed(a, b));
+    strcpy(b.host_name, "shack");
+    TEST_ASSERT_TRUE(wifi_changed(a, b));
+}
+
 // New WiFi details only take effect when the board restarts (the first-setup hotspot never
 // reconnects by itself), so a save that changes them restarts the board.
 void test_wifi_changed() {
@@ -909,6 +951,59 @@ void test_setup_board_key_not_in_profile() {
     TEST_ASSERT_TRUE(out["board"].isNull());  // still never in a profile
 }
 
+// Backups with secrets (v0.3.7): every secret of a Config in one small JSON object and back.
+static Config with_all_secrets() {
+    Config c = full();
+    strcpy(c.wifi_password, "wifipass1");
+    strcpy(c.openweather_api_key, "0123456789abcdef");
+    strcpy(c.aprs_passcode, "12345");
+    strcpy(c.hamalert_password, "hpw");
+    for (size_t i = 0; i < WIFI_MORE; i++) snprintf(c.wifi_more_password[i], sizeof(c.wifi_more_password[i]), "more%u", (unsigned)i);
+    strcpy(c.admin_password, "admin-pass");
+    return c;
+}
+
+void test_secrets_round_trip() {
+    const Config src = with_all_secrets();
+    JsonDocument doc;
+    secrets_to_json(src, doc.to<JsonObject>(), true);
+    TEST_ASSERT_TRUE(doc["callsign"].isNull());  // secrets only
+    TEST_ASSERT_EQUAL(WIFI_MORE, doc["wifi_list"].as<JsonArrayConst>().size());
+    Config dst = full();
+    clear_secrets(dst);
+    dst.admin_password[0] = '\0';
+    secrets_from_json(doc.as<JsonObjectConst>(), dst, true);
+    TEST_ASSERT_EQUAL_STRING("wifipass1", dst.wifi_password);
+    TEST_ASSERT_EQUAL_STRING("0123456789abcdef", dst.openweather_api_key);
+    TEST_ASSERT_EQUAL_STRING("12345", dst.aprs_passcode);
+    TEST_ASSERT_EQUAL_STRING("hpw", dst.hamalert_password);
+    for (size_t i = 0; i < WIFI_MORE; i++) TEST_ASSERT_EQUAL_STRING(src.wifi_more_password[i], dst.wifi_more_password[i]);
+    TEST_ASSERT_EQUAL_STRING("admin-pass", dst.admin_password);
+}
+
+void test_secrets_without_admin() {
+    const Config src = with_all_secrets();
+    JsonDocument doc;
+    secrets_to_json(src, doc.to<JsonObject>(), false);
+    TEST_ASSERT_TRUE(doc["admin_password"].isNull());
+    Config dst = full();
+    strcpy(dst.admin_password, "keep-this1");
+    doc["admin_password"] = "ignored-pw";
+    secrets_from_json(doc.as<JsonObjectConst>(), dst, false);
+    TEST_ASSERT_EQUAL_STRING("keep-this1", dst.admin_password);
+}
+
+void test_secrets_missing_key_keeps_value() {
+    Config dst = with_all_secrets();
+    JsonDocument doc;
+    doc["apikey"] = "";  // present and empty: cleared
+    secrets_from_json(doc.as<JsonObjectConst>(), dst, true);
+    TEST_ASSERT_EQUAL_STRING("", dst.openweather_api_key);
+    TEST_ASSERT_EQUAL_STRING("wifipass1", dst.wifi_password);  // missing: kept
+    TEST_ASSERT_EQUAL_STRING("more0", dst.wifi_more_password[0]);
+    TEST_ASSERT_EQUAL_STRING("admin-pass", dst.admin_password);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_valid_config_is_normalised_not_reverted);
@@ -933,6 +1028,7 @@ int main(int, char**) {
     RUN_TEST(test_units_missing_keys_keep_live);
     RUN_TEST(test_display_units_key_changes_with_each_setting);
     RUN_TEST(test_wifi_changed);
+    RUN_TEST(test_host_name);
     RUN_TEST(test_aprs_login_key);
     RUN_TEST(test_weather_key);
     RUN_TEST(test_board_setting_valid_values_kept);
@@ -952,5 +1048,8 @@ int main(int, char**) {
     RUN_TEST(test_touch_cal_terminated_by_sanitize);
     RUN_TEST(test_board_changed);
     RUN_TEST(test_setup_board_key_not_in_profile);
+    RUN_TEST(test_secrets_round_trip);
+    RUN_TEST(test_secrets_without_admin);
+    RUN_TEST(test_secrets_missing_key_keeps_value);
     return UNITY_END();
 }

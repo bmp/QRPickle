@@ -2,7 +2,7 @@
 #include "../core/utf8_trim.h"
 #include "link_watch.h"
 #include "fresh_registry.h"
-#include "list_release.h"
+#include <esp_attr.h>  // RTC_NOINIT_ATTR
 #include "../core/crashlog.h"
 #include "../hw/led_rgb.h"
 #include "net_connect.h"
@@ -25,7 +25,11 @@ namespace services {
     WiFiClient client;
     
     DxStatus DxManager::status = DX_STATUS_DISCONNECTED;
-    DxSpot* DxManager::spots = nullptr; 
+    // The list lives in RTC slow memory (8 KB beside the heap, ~7 KB of it unused), not the heap: it stays
+    // between visits (the page shows the last spots at once, a reconnect replays only what is new) at no heap
+    // cost, now that the connection closes when the page goes (owner 2026-12-05). Cleared on the first start.
+    RTC_NOINIT_ATTR static DxSpot rtc_spots[50];
+    DxSpot* DxManager::spots = nullptr;
     size_t DxManager::spot_count = 0;
     bool DxManager::buffer_dirty = false; 
     
@@ -56,17 +60,29 @@ namespace services {
 
     bool DxManager::no_locations() { return spots_since_login >= 10 && located_since_login == 0; }
     static std::atomic<bool> stop_requested{false};
+    // When the connection last closed (UTC, 0 = not yet): a kept list older than the replay's 2 hours is dropped
+    // on the next start, so a visit after a long gap doesn't open on stale spots (review 2026-12-06).
+    static uint32_t stopped_utc = 0;
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h); main loop only
 
     void DxManager::start() {
-        if (status != DX_STATUS_DISCONNECTED || dial_alive) return;
+        // Back on the page while the last visit's dial still runs: keep that dial instead of letting its pending
+        // stop close the new visit's connection (review 2026-12-06: the page then waited 30 s).
+        if (dial_alive) {
+            stop_requested = false;
+            return;
+        }
+        if (status != DX_STATUS_DISCONNECTED) {
+            if (!stop_requested) return;  // connected or logging in: nothing to do
+            stop();  // a stop that arrived during the dial's hand-over left the socket open (reap())
+        }
 
-        if (!spots) {
-            spots = (DxSpot*)calloc(50, sizeof(DxSpot));
-            if (!spots) {
-                Serial.println("[DX Engine] CRITICAL: Heap memory full!");
-                return;
-            }
+        if (!spots) {  // first start since boot: RTC memory holds whatever was there before
+            memset(rtc_spots, 0, sizeof(rtc_spots));
+            spots = rtc_spots;
+            spot_count = 0;
+        } else if (stopped_utc && (uint32_t)time(nullptr) - stopped_utc > spot_time::REPLAY_MAX_AGE_MIN * 60u) {
+            clear_spots();
         }
 
         line_idx = 0;
@@ -116,6 +132,12 @@ namespace services {
         vTaskDelete(NULL);
     }
 
+    // A stop() that came while the dial task was handing over (status CONNECTING, dial_alive still set) only set
+    // stop_requested; with the page gone nobody reads the socket. Main loop, every few seconds (screen_cycle.cpp).
+    void DxManager::reap() {
+        if (stop_requested && !dial_alive && status != DX_STATUS_DISCONNECTED) stop();
+    }
+
     void DxManager::stop() {
         if (dial_alive) {
             // The dial task still owns the socket; it closes it and finishes the state change.
@@ -127,22 +149,12 @@ namespace services {
             client.println("bye"); 
             client.stop();
         }
+        if (status != DX_STATUS_DISCONNECTED) stopped_utc = (uint32_t)time(nullptr);
         status = DX_STATUS_DISCONNECTED;
         buffer_dirty = false;
         // We intentionally DO NOT free the spots array here anymore. 
         // This prevents Use-After-Free race conditions during time-slicing pauses!
         Serial.println("[DX Engine] Socket safely suspended for Time-Slicing.");
-    }
-
-    // update() (main loop) is the only writer once connected; the dial task never touches the list.
-    bool DxManager::release_spots(bool shown, bool cycle_keeps) {
-        const bool writer = status != DX_STATUS_DISCONNECTED || dial_alive;
-        if (!may_release_list(spots != nullptr, writer, shown, cycle_keeps)) return false;
-        free(spots);
-        spots = nullptr;
-        spot_count = 0;
-        buffer_dirty = true;
-        return true;
     }
 
     void DxManager::clear_spots() {

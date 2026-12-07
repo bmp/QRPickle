@@ -1,5 +1,4 @@
 #include "spots.h"
-#include "../screen_cycle.h"
 #include "../layout.h"
 #include "../theme.h"
 #include "../page_parts.h"
@@ -271,8 +270,9 @@ namespace ui {
             if (ui_timer) { lv_timer_delete(ui_timer); ui_timer = nullptr; }
             if (status_dot) { lv_obj_delete(status_dot); status_dot = nullptr; }
 
-            // While the cycle shows DX, stay connected (no new login every round); the cycle feeds it.
-            if (!cycle::keeps_dx_connected()) services::DxManager::stop();
+            // Closed whenever the page goes, cycling too: the connection and its list stay out of the heap that
+            // downloads need (owner 2026-12-05; a cycling visit logs in again and asks for the last 30 spots).
+            services::DxManager::stop();
 
             scr = list_container = lbl_comment = btn_freq = btn_mode = btn_sort = nullptr;
             footer = {};

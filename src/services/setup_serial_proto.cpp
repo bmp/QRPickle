@@ -21,13 +21,39 @@ namespace services {
             }
         }  // namespace
 
+        uint32_t crc32(uint32_t crc, const void* data, size_t n) {
+            const uint8_t* p = static_cast<const uint8_t*>(data);
+            crc = ~crc;
+            while (n--) {
+                crc ^= *p++;
+                for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+            }
+            return ~crc;
+        }
+
         Proto::~Proto() { free(buf); }
 
         void Proto::reset() {
+            if (buf) {  // the transfer can hold passwords and keys: cleared before the memory goes back
+                volatile char* v = buf;
+                for (size_t i = 0; i <= want; i++) v[i] = 0;
+            }
             free(buf);
             buf = nullptr;
             want = have = 0;
             next_seq = 0;
+            put_kind = Kind::None;
+            put_name[0] = '\0';
+        }
+
+        // Allocates the transfer of n bytes (BEGIN or PUT); the caller sets put_kind and put_name after.
+        Result Proto::start(size_t n, size_t max) {
+            if (n == 0 || n > max) return fail("length");
+            reset();
+            buf = static_cast<char*>(malloc(n + 1));
+            if (!buf) return fail("length");
+            want = n;
+            return Result{};
         }
 
         void Proto::done() { reset(); }
@@ -51,7 +77,7 @@ namespace services {
             return Result{};
         }
 
-        Result Proto::line(const char* l, uint32_t now_ms) {
+        Result Proto::line(const char* l, uint32_t now_ms, bool busy) {
             if (!l || strncmp(l, PREFIX, PREFIX_LEN) != 0) return Result{};
             const char* cmd = l + PREFIX_LEN;
             last_ms = now_ms;
@@ -61,12 +87,57 @@ namespace services {
             if (strncmp(cmd, "BEGIN ", 6) == 0) {
                 const char* p = cmd + 6;
                 unsigned long n = 0;
-                if (!number(p, n) || *p || n == 0 || n > MAX_JSON) return fail("length");
-                reset();
-                buf = static_cast<char*>(malloc(n + 1));
-                if (!buf) return fail("length");
-                want = n;
-                return reply("ACK BEGIN");
+                if (!number(p, n) || *p) return fail("length");
+                const Result r = start(n, MAX_JSON);
+                return r.act == Act::None ? reply("ACK BEGIN") : r;
+            }
+
+            if (strcmp(cmd, "EXPORT") == 0) {
+                if (buf) return fail("seq");  // mid-transfer
+                Result r;
+                r.act = Act::Export;
+                return r;
+            }
+
+            if (strncmp(cmd, "PUT ", 4) == 0) {
+                if (busy) return reply("ERR busy");  // nothing allocated, nothing started
+                const char* p = cmd + 4;
+                Kind kind = Kind::None;
+                bool named = false;
+                static const struct {
+                    const char* word;
+                    Kind kind;
+                    bool named;
+                } KINDS[] = {{"SETTINGS ", Kind::Settings, false},
+                             {"PROFILE ", Kind::Profile, true},
+                             {"LOGO ", Kind::Logo, true}};
+                for (const auto& k : KINDS) {
+                    if (strncmp(p, k.word, strlen(k.word)) == 0) {
+                        kind = k.kind;
+                        named = k.named;
+                        p += strlen(k.word);
+                        break;
+                    }
+                }
+                if (kind == Kind::None) return reply("ERR command");
+                char name[MAX_NAME + 1] = "";
+                if (named) {
+                    // "<name> <bytes>": the name is the token before the last space
+                    const char* sp = strrchr(p, ' ');
+                    const size_t len = sp ? (size_t)(sp - p) : 0;
+                    if (len == 0 || len > MAX_NAME || memchr(p, ' ', len)) return reply("ERR name");
+                    memcpy(name, p, len);
+                    name[len] = '\0';
+                    if (kind == Kind::Logo && strcmp(name, "left") != 0 && strcmp(name, "right") != 0) return reply("ERR name");
+                    p = sp + 1;
+                }
+                unsigned long n = 0;
+                if (!number(p, n) || *p) return reply("ERR command");
+                const Result r = start(n, MAX_PUT);
+                if (r.act != Act::None) return r;
+                put_kind = kind;
+                memcpy(put_name, name, sizeof(put_name));
+                return reply("ACK PUT");
             }
 
             if (strncmp(cmd, "DATA ", 5) == 0) {
@@ -147,8 +218,21 @@ namespace services {
                 return r;
             }
 
+            if (strcmp(cmd, "COMMIT") == 0) {
+                if (!buf || put_kind == Kind::None) return fail("seq");
+                if (have != want) return fail("length");
+                buf[have] = '\0';
+                Result r;
+                r.act = Act::Put;
+                r.kind = put_kind;
+                memcpy(r.name, put_name, sizeof(r.name));
+                r.json = buf;
+                r.json_len = have;
+                return r;
+            }
+
             if (strcmp(cmd, "APPLY") == 0) {
-                if (!buf) return fail("seq");
+                if (!buf || put_kind != Kind::None) return fail("seq");
                 if (have != want) return fail("length");
                 buf[have] = '\0';
                 Result r;

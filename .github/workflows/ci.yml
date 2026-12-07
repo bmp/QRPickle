@@ -50,6 +50,7 @@ jobs:
           node test/js/logo_test.mjs
           node test/js/install_plan_test.mjs
           node test/js/setup_usb_test.mjs
+          node test/js/backup_crypto_test.mjs
           node test/js/board_report_test.mjs
           python3 -m unittest scripts/test_make_pages_site.py
           python3 -m unittest scripts/test_about_credits.py
@@ -60,6 +61,7 @@ jobs:
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
           python3 -m unittest scripts/test_world_map.py
+          python3 -m unittest scripts/test_tls_errors.py
 
       - name: Data-flow doc matches the code (docs/DATA_FLOW.md vs src/services/sources.h)
         run: python3 scripts/check_data_flow.py
@@ -103,6 +105,10 @@ jobs:
           if grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" build.log; then
             echo "::error::compiler warnings in src/ (listed above)"; exit 1
           fi
+
+      # Needs the framework the build just installed (mbedTLS's headers).
+      - name: TLS error list matches mbedTLS (docs/DEBUGGING.md, v0.3.7)
+        run: python3 scripts/check_tls_errors.py
 
       - name: Debug firmware still builds
         run: pio run -e cyd-debug

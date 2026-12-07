@@ -62,16 +62,6 @@ namespace ui {
         }
 
         static void tick(lv_timer_t*) {
-            // The DX cluster stays connected while it is cycled: read its socket here as well, so
-            // spots don't pile up in the network buffers while another screen is shown.
-            // When the cycle stops keeping it (cycling off, DX unticked, another profile) while the DX
-            // screen isn't open, close it: nobody reads the socket any more and the incoming spots
-            // held ~20 KB of WiFi buffers within 4 minutes (2026-11-06).
-            static bool kept = false;
-            const bool keep = keeps_dx_connected();
-            if (keep && ui_active_page() != PAGE_SPOTS) services::DxManager::update();
-            if (kept && !keep && ui_active_page() != PAGE_SPOTS) services::DxManager::stop();
-            kept = keep;
             const State s = compute();
             if (s != current) {
                 current = s;
@@ -100,16 +90,16 @@ namespace ui {
             last_switch_ms = millis();
         }
 
-        // Frees the spot lists no screen shows (services/list_release.h): xOTA shows POTA and SOTA,
-        // the Spots page shows DX; a list stays while cycling includes its screen.
+        // Frees the spot lists no screen shows (services/list_release.h): xOTA shows POTA and SOTA; a list stays
+        // while cycling includes its screen. The DX list is in RTC memory, not the heap (dx_manager.cpp).
         static void release_tick(lv_timer_t*) {
             const auto& cfg = config::get();
             const auto page = ui_active_page();
-            const bool xota = page == PAGE_XOTA, spots = page == PAGE_SPOTS;
+            const bool xota = page == PAGE_XOTA;
+            if (page != PAGE_SPOTS) services::DxManager::reap();
             const auto cycles = [&](cycle_list::Target t) { return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(t)); };
             if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
             if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
-            if (services::DxManager::release_spots(spots, keeps_dx_connected())) Serial.println("[Mem] DX list freed");
             if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP),
                                                    cycles(cycle_list::Target::Psk)))
                 Serial.println("[Mem] PSK list freed");
@@ -128,11 +118,6 @@ namespace ui {
             current = compute();
             status_bar_set_cycle(static_cast<int>(current));
             last_switch_ms = millis();
-        }
-
-        bool keeps_dx_connected() {
-            const auto& cfg = config::get();
-            return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(cycle_list::Target::Dx));
         }
 
     }  // namespace cycle

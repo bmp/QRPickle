@@ -16,6 +16,7 @@ namespace config {
     // The order the cycle visits them: ids, comma-separated (web console); entries not listed follow in
     // the table's order, "" = the table's order (config::parse_cycle_order).
     constexpr const char* CYCLE_ORDER_DEFAULT = "";
+    constexpr const char* HOST_NAME_DEFAULT = "qrpickle";  // the name on the network until the owner sets one
     // Satellites (services/space_parse.h): category bits FM 1, linear 2, SSTV 4, voice 8, APRS 16.
     constexpr uint8_t SAT_CATEGORIES_ALL = 0x1F, SAT_CATEGORIES_DEFAULT = 0x0F;
     constexpr uint8_t SAT_MIN_EL_MAX = 60, SAT_MIN_EL_DEFAULT = 10;
@@ -79,6 +80,10 @@ namespace config {
         uint16_t cycle_seconds;  // per screen, CYCLE_SECONDS_MIN..MAX
         char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (16 ids) is 38 characters
 
+        // The name on the network (v0.3.7): <host_name>.local (services/mdns_lite) and the DHCP host name the
+        // router lists. Lowercase letters, digits and '-', at most 32 (config_validation: normalize_host_name).
+        char host_name[33];
+
         // Satellites and ARISS events (services/space_manager.h).
         char space_url[96];  // own feed in the same format; "" = the project's space-feed branch
         uint8_t sat_categories;  // SAT_CATEGORIES_* bits shown and predicted
@@ -132,7 +137,9 @@ namespace config {
 
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board
     // never reconnects by itself), so every save that changes them restarts the board.
+    // The device name counts too: the router learns it when the CYD joins (v0.3.7).
     inline bool wifi_changed(const Config& a, const Config& b) {
+        if (strncmp(a.host_name, b.host_name, sizeof(a.host_name)) != 0) return true;
         if (strncmp(a.wifi_ssid, b.wifi_ssid, sizeof(a.wifi_ssid)) != 0 ||
             strncmp(a.wifi_password, b.wifi_password, sizeof(a.wifi_password)) != 0)
             return true;

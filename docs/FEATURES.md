@@ -34,8 +34,8 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 * **Splash logos:** your own logos left and right of the title on the start screen (uploaded in the web console, scaled into 60 x 60; kept across updates and in backups; "Preview on the device" shows the start screen for 10 seconds without a restart).
 
 **Web console and updates**
-* **Web console:** every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup without passwords and keys; a filesystem update keeps profiles and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging and system information. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
-* **Set up over USB:** right after installing, the website's [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/) page sends your callsign, location, units, WiFi and keys to the board over the USB cable (Chrome or Edge), without joining its hotspot.
+* **Web console:** every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging and system information. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
+* **Set up over USB:** right after installing, the website's [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/) page sends your callsign, location, units, WiFi and keys to the board over the USB cable (Chrome or Edge), without joining its hotspot. Its Back up over USB section saves and restores everything, passwords and keys encrypted in your browser.
 * **Updates:** firmware upload in the web console, or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/).
 
 **How it fits on an ESP32 without PSRAM**
@@ -80,7 +80,7 @@ Screenshots are taken on the device (`tools/device_screens.py`, Classic theme); 
 
 ## Web Management Console
 
-When on the same network, navigate to the device's IP address to access the integrated Web UI. The UI interacts with the C++ backend via asynchronous REST API endpoints.
+When on the same network, open `http://qrpickle.local` or the device's IP address (Network screen) to access the integrated Web UI. The UI interacts with the C++ backend via asynchronous REST API endpoints.
 
 | Basic Network & Station Config | Advanced Settings |
 | :---: | :---: |
@@ -102,7 +102,7 @@ The web console and the `QRPickle-Setup` hotspot are password-protected.
 
 Saved secrets (WiFi password, API keys, passcodes) are never shown again in the web console. Leave those fields blank to keep the stored values.
 
-**Note:** saved profiles store their WiFi credentials on the device's filesystem, so they can switch networks. The flash is not encrypted. A profile without a stored password or key keeps the device's current one when applied. Backups never contain secrets.
+**Note:** saved profiles store their WiFi credentials on the device's filesystem, so they can switch networks. The flash is not encrypted. A profile without a stored password or key keeps the device's current one when applied. Backups contain passwords and keys only when you give a passphrase, and then encrypted (AES-256-GCM).
 
 ## Time Zone Note
 

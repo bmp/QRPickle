@@ -1,6 +1,8 @@
 #pragma once
 #include <unity.h>
 #include "../../src/core/mem_math.h"
+#include "../../src/services/tls_error.h"
+#include <string.h>
 
 inline void test_mem_frag_pct() {
     TEST_ASSERT_EQUAL_UINT8(52, mem::frag_pct(74000, 34804));  // the v0.2.7 baseline
@@ -27,6 +29,29 @@ inline void test_mem_web_can_serve() {
     TEST_ASSERT_FALSE(mem::web_can_serve(66000, 57000, true, 66992));  // 67 KB at the start: ~22 KB at the peak
     TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, true, 80000));  // plenty at the start
     TEST_ASSERT_FALSE(mem::web_can_serve(20000, 10000, true, 90000));  // the session has grown: now counts
+    // v0.3.7 (stress runs 2026-12-05): GitHub's handshake for the satellite feed took 52-55 KB from the start, so
+    // 72 KB at the start leaves ~20 KB at the peak: too little for a request on top.
+    TEST_ASSERT_FALSE(mem::web_can_serve(66000, 57000, true, 72000));
+    TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, true, 78000));
     TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, true, 0));  // start unknown: the old rule
     TEST_ASSERT_TRUE(mem::web_can_serve(66000, 57000, false, 30000));  // no session: the start is ignored
+}
+
+// v0.3.7: TLS errors as mbedTLS codes (the error texts are left out of the firmware: -16 KB of flash).
+inline void test_tls_error_text() {
+    char b[24];
+    services::tls_error_text(-0x2700, b, sizeof(b));
+    TEST_ASSERT_EQUAL_STRING("TLS -0x2700", b);  // certificate verification failed
+    services::tls_error_text(-0x7F00, b, sizeof(b));
+    TEST_ASSERT_EQUAL_STRING("TLS -0x7F00", b);  // out of memory
+    services::tls_error_text(-0x50, b, sizeof(b));
+    TEST_ASSERT_EQUAL_STRING("TLS -0x0050", b);  // connection reset: always 4 digits, as in the list
+    char w[48];
+    services::tls_error_text(-1, w, sizeof(w));  // Arduino's ssl_client: socket, connect or handshake timeout
+    TEST_ASSERT_EQUAL_STRING("TLS -0x0001 (connect failed or timed out)", w);
+    services::tls_error_text(0, b, sizeof(b));
+    TEST_ASSERT_EQUAL_STRING("none", b);
+    char small[6];
+    services::tls_error_text(-0x2700, small, sizeof(small));
+    TEST_ASSERT_EQUAL(5, (int)strlen(small));  // cut, still terminated
 }

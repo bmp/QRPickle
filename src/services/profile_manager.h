@@ -26,6 +26,11 @@ namespace services {
 
         bool delete_profile(const char* name);
 
+        // Backups with secrets (v0.3.7): a profile's own secrets (config::secrets_to_json, no admin password), and
+        // writing them back into an existing profile file (false if it doesn't exist).
+        bool profile_secrets_to_json(const char* name, JsonObject out);
+        bool set_profile_secrets(const char* name, JsonObjectConst secrets);
+
         // Call from the main loop only.
         // wifi_changed (optional): set when the profile's WiFi details differ from the live ones,
         // so the caller restarts the board to join (config::wifi_changed).

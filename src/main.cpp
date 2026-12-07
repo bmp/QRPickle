@@ -18,6 +18,7 @@
 #include "hw/sdcard.h"
 #include "ui/screenshot.h"
 #include "services/wifi_manager.h"
+#include "services/mdns_lite.h"
 #include "services/web_server.h"
 #include "services/display_manager.h"
 #include "services/weather_manager.h"
@@ -126,6 +127,7 @@ void setup() {
 void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 1); wifi_manager_update();
     crashlog::mark(crashlog::SLOT_LOOP, 2); timekeeper_update();
+    services::mdns_lite::update();  // qrpickle.local: probing, announcing, a new name after a conflict
     crashlog::mark(crashlog::SLOT_LOOP, 3); ui::display_update();
     hw::sdcard::update();  // a refresh the web console asked for (v0.3.6)
     ui::screenshot::update();  // a requested SD card screenshot, outside LVGL's own refresh (v0.3.6)

@@ -4,6 +4,7 @@
 // are restored at the end. See README.md in this folder.
 //   QRP_ADMIN_PW=... node tools/webui_e2e/device_test.mjs <device-ip> [devtools-port]
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const IP = process.argv[2];
 const DEVTOOLS = `http://127.0.0.1:${process.argv[3] || 9223}`;
@@ -19,7 +20,15 @@ const check = (ok, what) => { ok ? passed++ : failed++; console.log(`${ok ? "PAS
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- REST API with Digest auth (MD5, qop=auth), for cross-checks --------------------------
-async function api(path, { method = "GET", body, pw = password } = {}) {
+// The CYD answers 503 while a download needs its memory (as the web console does: data/www/busy_retry.js).
+async function api(path, o = {}) {
+    for (let i = 1; ; i++) {
+        const res = await apiOnce(path, o);
+        if (res.status !== 503 || i >= 5) return res;
+        await sleep(1000 * i);
+    }
+}
+async function apiOnce(path, { method = "GET", body, pw = password } = {}) {
     const url = BASE + path;
     const opts = { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body) };
     let res = await fetch(url, opts);
@@ -76,7 +85,14 @@ async function dialog(match, timeout = 10000) {
 }
 async function open() {
     await send("Page.navigate", { url: BASE + "/" });
-    await sleep(3500);
+    await sleep(1500);
+    // Until app.js has run and loaded the settings (five scripts over the CYD: a fixed 3.5 s was sometimes short).
+    for (let i = 0; i < 27; i++) {
+        const r = await send("Runtime.evaluate", { expression: `typeof setElementValue === "function" && !!document.getElementById("cfg-callsign").value`, returnByValue: true });
+        if (r.result?.result?.value === true) break;
+        await sleep(500);
+    }
+    await sleep(500);
 }
 
 await send("Page.enable");
@@ -258,6 +274,118 @@ try {
     await sleep(4000);
     check((await apiJson("/api/profiles")).includes(TEST_PROFILE), "restored profile is back");
     check((await api("/api/status")).status === 200, "device still reachable on WiFi after restoring");
+
+    // ---- 3b. Backups with secrets (v0.3.7): encrypted on the CYD -------------------------------------
+    // Only the test profile's key is changed and restored; the device's own secrets get a same-value round trip.
+    const PASS = "e2e backup " + randomBytes(3).toString("hex");
+    const tailOf = async () => (await apiJson(`/api/profiles/get?name=${TEST_PROFILE}`)).apikey_tail || "";
+    const liveTails = async () =>
+        JSON.stringify(Object.entries(await apiJson("/api/config")).filter(([k]) => k.endsWith("_tail") || k.endsWith("_set")));
+    check((await api("/api/backup/secrets", { method: "POST", body: { passphrase: "short" } })).status === 400,
+          "secrets backup: a passphrase under 8 characters is refused");
+    const sb = await api("/api/backup/secrets", { method: "POST", body: { passphrase: PASS } });
+    const env = sb.status === 200 ? (await sb.json()).secrets : null;
+    check(env?.v === 1 && env.kdf === "pbkdf2-sha256" && env.iter >= 10000 && env.ct?.length > 0, "secrets backup: envelope returned");
+    const tailBefore = await tailOf(), liveBefore = await liveTails();
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-123456" } } });
+    check(await tailOf() === "56", "secrets restore: test profile's key changed to a test value");
+    const wrong = await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS + "x", secrets: env } });
+    check(wrong.status === 400 && (await wrong.json()).status === "wrong passphrase", "secrets restore: wrong passphrase refused");
+    check(await tailOf() === "56" && await liveTails() === liveBefore, "secrets restore: nothing changed after a wrong passphrase");
+    const right = await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS, secrets: env } });
+    const rj = right.status === 200 ? await right.json() : {};
+    check(rj.status === "success" && rj.admin_changed === false, "secrets restore: right passphrase accepted, admin password the same");
+    await sleep(2000);
+    check(await tailOf() === tailBefore, "secrets restore: the test profile's own key is back");
+    check(await liveTails() === liveBefore, "secrets restore: the device's secrets unchanged (same values)");
+    const dv = await api("/api/backup/secrets?device=1", { method: "POST", body: {} });
+    const denv = dv.status === 200 ? (await dv.json()).secrets : null;
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-654321" } } });
+    const dr = await api("/api/backup/restore?device=1", { method: "POST", body: { secrets: denv } });
+    await sleep(1000);
+    check(dr.status === 200 && await tailOf() === tailBefore, "device-key round trip (filesystem upload): the profile's key is back");
+    check((await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS, secrets: { ...env, iter: 99999 } } })).status === 400,
+          "secrets restore: an envelope asking for too many iterations is refused");
+
+    // ---- 3c. The console's Backup and Restore box with passwords and keys -----------------------------
+    await open();
+    const grab = `window.__blob = null; if (!window.__oURL) window.__oURL = URL.createObjectURL;
+        URL.createObjectURL = b => { window.__blob = b; return window.__oURL.call(URL, b); };`;
+    const setPass = (a, b) => `document.getElementById("backup-secrets").checked = true;
+        document.getElementById("backup-pass").value = ${JSON.stringify(a)}; document.getElementById("backup-pass2").value = ${JSON.stringify(b)};`;
+    await js(`${grab} ${setPass(PASS, PASS + "x")} downloadBackup()`);
+    check(!!await dialog(/passphrases do not match/), "UI backup: passphrases that differ are refused");
+    await sleep(1500);
+    check(await js(`window.__blob === null`), "UI backup: nothing downloaded when they differ");
+    await js(`${grab} ${setPass("é".repeat(40), "é".repeat(40))} downloadBackup()`);  // 40 letters, 80 bytes
+    check(!!await dialog(/8-64 characters/), "UI backup: a passphrase over 64 bytes is refused in the browser");
+    // the CYD refuses more than 4 KB of passwords and keys (413): a clear message, no file
+    await js(`${grab} window.__f = window.fetch; window.fetch = (u, o) => String(u).includes("backup/secrets")
+        ? Promise.resolve(new Response('{"status":"too_big"}', { status: 413 })) : window.__f(u, o);
+        ${setPass(PASS, PASS)} downloadBackup().finally(() => { window.fetch = window.__f; })`);
+    check(!!await dialog(/too many passwords and keys/, 15000), "UI backup: too many secrets for a backup gives a clear message");
+    await sleep(1000);
+    check(await js(`window.__blob === null`), "UI backup: no file when the secrets don't fit");
+    await js(`${grab} ${setPass(PASS, PASS)} downloadBackup()`);
+    await sleep(8000);
+    const uiText = await js(`window.__blob ? window.__blob.text() : null`);
+    const uiBackup = uiText && JSON.parse(uiText);
+    check(uiBackup?.version === 2 && uiBackup.secrets?.v === 1 && uiBackup.profiles?.[TEST_PROFILE], "UI backup: version 2 file with encrypted secrets");
+    check(uiText && !uiText.includes("_tail") && !uiText.includes(PASS), "UI backup: no secret endings, no passphrase in the file");
+
+    // the profile in the device differs from the file's: a wrong passphrase must not overwrite it
+    const fileTheme = uiBackup.profiles[TEST_PROFILE].theme_id, otherTheme = (fileTheme + 3) % 7;
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-123456", theme_id: otherTheme } } });
+    const cfgBefore = JSON.stringify(await apiJson("/api/config"));
+    await js(`${setPass(PASS + "x", "")} restoreBackup({ files: [new File([${JSON.stringify(uiText)}], "backup.json")], value: "" })`);
+    await dialog(/Restore the device settings/);
+    check(!!await dialog(/[Ww]rong passphrase/, 20000), "UI restore: wrong passphrase gives a message");
+    await sleep(2000);
+    check(await tailOf() === "56" && JSON.stringify(await apiJson("/api/config")) === cfgBefore,
+          "UI restore: settings and secrets unchanged after a wrong passphrase");
+    check((await apiJson(`/api/profiles/get?name=${TEST_PROFILE}`)).theme_id === otherTheme,
+          "UI restore: profiles unchanged after a wrong passphrase (checked before writing anything)");
+
+    // The file holds the original admin password: change it first, so the restore brings it back.
+    await api("/api/config/save", { method: "POST", body: { admin_pw: TEST_PW, theme_id: (uiBackup.settings.theme_id + 1) % 7 } });
+    password = TEST_PW;
+    await sleep(2000);
+    await open();
+    await js(`${setPass(PASS, "")} restoreBackup({ files: [new File([${JSON.stringify(uiText)}], "backup.json")], value: "" })`);
+    await dialog(/Restore the device settings/);
+    // The page reloads 2 s after the message: from then on the browser logs in with the restored password.
+    check(!!await dialog(/admin password was restored: log in again with it/, 30000), "UI restore: says the admin password was restored");
+    password = ORIGINAL_PW;
+    await sleep(3000);
+    check((await api("/api/status", { pw: ORIGINAL_PW })).status === 200, "UI restore: the admin password from the file works");
+    check(await tailOf() === tailBefore, "UI restore: the test profile's own key is back");
+    check((await apiJson("/api/config")).theme_id === uiBackup.settings.theme_id, "UI restore: the file's settings applied with the secrets (theme)");
+
+    // The filesystem upload's keep: a failed device-key backup asks before going on; missing profiles are reported.
+    await open();
+    await js(`window.__f = window.fetch; window.fetch = (u, o) => String(u).includes("backup/secrets?device=1")
+        ? Promise.resolve(new Response('{"status":"failed"}', { status: 500 })) : window.__f(u, o);
+        window.__keep = collectKeep().finally(() => { window.fetch = window.__f; }); true`);
+    check(!!await dialog(/can't be kept/, 15000), "filesystem upload: asks when the passwords and keys can't be kept");
+    const missing = await js(`(async () => { window.__f = window.fetch; window.fetch = (u, o) => String(u).includes("backup/restore?device=1")
+        ? Promise.resolve(new Response('{"status":"success","missing":["Gone"]}', { status: 200 })) : window.__f(u, o);
+        try { return await restoreKeep({ profiles: {}, logos: {}, secrets: { v: 1 } }); } finally { window.fetch = window.__f; } })()`);
+    check(JSON.stringify(missing).includes("Gone"), "filesystem upload: a profile whose passwords weren't restored is reported");
+
+    // Filesystem upload in the console keeps a profile's own key (the device-key envelope).
+    const fsPath = process.env.QRP_LITTLEFS;
+    if (fsPath) {
+        await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-777777" } } });
+        await open();
+        const fsB64 = readFileSync(fsPath).toString("base64");
+        await js(`{ const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob("${fsB64}"), c => c.charCodeAt(0))], "littlefs.bin"));
+                  document.getElementById("ota-file-input").files = dt.files; document.getElementById("ota-target").value = "filesystem"; executeWirelessOTA(); } true`);
+        check(!!await dialog(/Filesystem updated; 1 profile/, 240000), "filesystem upload: profiles restored after the restart");
+        await sleep(2000);
+        check(await tailOf() === "77", "filesystem upload: the profile's own key is kept");
+    } else {
+        console.log("SKIP  filesystem upload (set QRP_LITTLEFS=<littlefs.bin> to run it)");
+    }
 } finally {
     // ---- Clean up: original settings, admin password, no test profile ----------------------
     password = ORIGINAL_PW;

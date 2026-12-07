@@ -271,6 +271,7 @@ let editingProfile = null;
 
 function fillForm(data) {
     setElementValue("cfg-callsign", data.callsign || "");
+    setElementValue("cfg-host-name", data.host_name || "qrpickle");
     setElementValue("cfg-grid", data.grid || "");
     // Several WiFi networks (v0.3.5): the list in order; older firmware sends network 1 only.
     renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set }] : []));
@@ -376,6 +377,7 @@ function collectForm() {
 
     const form = {
         callsign: getElementValue("cfg-callsign"),
+        host_name: getElementValue("cfg-host-name").trim().toLowerCase(),
         grid: getElementValue("cfg-grid"),
         wifi_list: wifiListValue(),
         ...wifiFirstValue(),  // older firmware knows only network 1 (new web files first); wifi_list wins on v0.3.5
@@ -440,6 +442,12 @@ function saveActiveConfig() {
     if (editingProfile) { saveFormToProfile(); return; }
     const payload = collectForm();
 
+    // The device name: the firmware would quietly keep the old one (config::normalize_host_name), so say why.
+    if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(payload.host_name || "qrpickle")) {
+        alert('Device name: 1-32 letters, digits and "-" (not first or last), for example shack-cyd.');
+        return;
+    }
+
     // Same rules as config::sanitize(): 8-16 printable characters, no spaces.
     const adminPw = getElementValue("cfg-admin-pw");
     if (adminPw || getElementValue("cfg-admin-pw2")) {
@@ -479,6 +487,10 @@ function fetchSystemTelemetry() {
             document.getElementById("sys-uptime").innerText = (data.uptime || 0) + "s";
             document.getElementById("sys-heap").innerText = (data.heap || 0).toLocaleString() + " B"; 
             document.getElementById("sys-rssi").innerText = (data.rssi || 0) + " dBm";
+            // The name in use (it may end in -<mac> if another device had it) and the address, which always works.
+            document.getElementById("sys-address").innerText =
+                (data.mdns_name ? `http://${data.mdns_name}.local  ` : "") +
+                `(${data.ip && data.ip !== "0.0.0.0" ? data.ip : location.hostname})`;  // on the hotspot: the address in use
             document.getElementById("sys-temp").innerText = tempText(data.temp);
             document.getElementById("sys-humidity").innerText = (data.humidity ?? "--.-") + " %";
             document.getElementById("sys-pressure").innerText = presText(data.pressure);
@@ -791,6 +803,10 @@ async function executeWirelessOTA() {
     if (target === "filesystem") {
         statusLabel.innerText = "Saving profiles and logos before the update...";
         try { keep = await collectKeep(); } catch (e) {
+            if (e.message === "cancelled") {  // the passwords and keys couldn't be kept and the user stopped
+                progressContainer.classList.add("hidden");
+                return;
+            }
             if (!confirm("Profiles and logos could not be read (" + e + "). Update anyway? They will be erased.")) {
                 progressContainer.classList.add("hidden");
                 return;
@@ -919,7 +935,7 @@ function editSelectedProfile() {
             fillForm(data);
             document.getElementById("profile-edit-name").innerText = pName;
             document.getElementById("profile-edit-banner").classList.remove("hidden");
-            document.querySelectorAll(".admin-pw-group").forEach(el => el.classList.add("hidden"));
+            document.querySelectorAll(".admin-pw-group, .device-only").forEach(el => el.classList.add("hidden"));
             document.getElementById("btn-save-config").innerText = "Save to Profile";
             document.querySelector('.tab-btn[data-tab="basic"]').click();
         })
@@ -929,7 +945,7 @@ function editSelectedProfile() {
 function stopEditingProfile() {
     editingProfile = null;
     document.getElementById("profile-edit-banner").classList.add("hidden");
-    document.querySelectorAll(".admin-pw-group").forEach(el => el.classList.remove("hidden"));
+    document.querySelectorAll(".admin-pw-group, .device-only").forEach(el => el.classList.remove("hidden"));
     document.getElementById("btn-save-config").innerText = "Save Configuration";
     loadCurrentConfig();
 }
@@ -1052,6 +1068,11 @@ async function collectKeep() {
         const res = await fetch(`/api/logos/get?side=${side}`);
         if (res.ok) keep.logos[side] = b64(new Uint8Array(await res.arrayBuffer()));
     }
+    // The profiles' own passwords and keys, sealed by the CYD with its own key (they never leave it readable).
+    const sec = await fetch("/api/backup/secrets?device=1", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (sec.ok) keep.secrets = (await sec.json()).secrets;
+    else if (!confirm(`The profiles' passwords and keys can't be kept (${sec.status === 413 ? "too many for a backup" : "HTTP " + sec.status}). ` +
+                      "Update anyway? They will have to be entered again.")) throw new Error("cancelled");
     return keep;
 }
 
@@ -1066,11 +1087,19 @@ async function restoreKeep(keep) {
         if (side !== "left" && side !== "right") continue;
         try { await postLogo(side, unb64(data)); } catch (e) { failed.push(`${side} logo`); }
     }
+    if (keep.secrets) {
+        const res = await fetch("/api/backup/restore?device=1", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secrets: keep.secrets })
+        });
+        if (!res.ok) failed.push("the profiles' passwords and keys");
+        else for (const m of (await res.json().catch(() => ({}))).missing || []) failed.push(`passwords and keys of profile ${m}`);
+    }
     return failed;
 }
 
 function offerKeepDownload(keep) {
-    const kept = { format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings: null, ...keep };
+    const { secrets, ...rest } = keep;  // sealed with the CYD's own key: no use in a file
+    const kept = { format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings: null, ...rest };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(kept, null, 2)], { type: "application/json" }));
     a.download = `qrpickle-kept-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1088,8 +1117,16 @@ async function waitForDevice(maxMs = 120000) {
     return false;
 }
 
-// Backup: settings + all profiles as the device reports them (secrets masked, review 1.3).
+// Backup: settings + all profiles as the device reports them (secrets masked, review 1.3). With
+// "Include passwords and keys", the CYD adds them sealed with the passphrase (/api/backup/secrets).
 async function downloadBackup() {
+    const withSecrets = document.getElementById("backup-secrets").checked;
+    const pass = document.getElementById("backup-pass").value;
+    if (withSecrets) {
+        if (pass !== document.getElementById("backup-pass2").value) { alert("The two passphrases do not match."); return; }
+        const n = new TextEncoder().encode(pass).length;  // the CYD counts bytes
+        if (n < 8 || n > 64) { alert("The passphrase needs 8-64 characters (letters like é count as two)."); return; }
+    }
     try {
         const settings = stripTails(await (await fetch("/api/config")).json());
         for (const k of ["fw_name", "fw_version", "author_call"]) delete settings[k];
@@ -1103,7 +1140,18 @@ async function downloadBackup() {
             const res = await fetch(`/api/logos/get?side=${side}`);
             if (res.ok) logos[side] = b64(new Uint8Array(await res.arrayBuffer()));
         }
-        const backup = { format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings, profiles, logos };
+        const backup = { format: "qrpickle-backup", version: 2, created: new Date().toISOString(), settings, profiles, logos };
+        if (withSecrets) {
+            const res = await fetch("/api/backup/secrets", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: pass })
+            });
+            if (!res.ok) {
+                alert(res.status === 413 ? "There are too many passwords and keys for one backup (over 4 KB): delete unused profiles. No file saved."
+                                         : "The passwords and keys could not be added (" + res.status + "): no file saved.");
+                return;
+            }
+            backup.secrets = (await res.json()).secrets;
+        }
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
         a.download = `qrpickle-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1132,9 +1180,43 @@ async function restoreBackup(input) {
     const logoSides = Object.keys(backup.logos || {}).filter(s => s === "left" || s === "right");
     const what = [backup.settings ? "the device settings" : null, `${names.length} profile(s)`,
                   logoSides.length ? `${logoSides.length} splash logo(s)` : null].filter(Boolean).join(", ");
-    if (!confirm(`Restore ${what} from this backup? Passwords and keys stored on the device are kept.`)) return;
+    const pass = document.getElementById("backup-pass").value;
+    if (backup.secrets && !pass) {
+        alert("This backup holds passwords and keys: type its passphrase in the Passphrase field, then restore again.");
+        return;
+    }
+    const secretsText = backup.secrets ? "Passwords and keys from the file replace the device's." : "Passwords and keys stored on the device are kept.";
+    if (!confirm(`Restore ${what} from this backup? ${secretsText}`)) return;
+    if (backup.secrets) {
+        // The passphrase first (the CYD opens the file without applying it): a wrong one changes nothing.
+        const chk = await fetch("/api/backup/restore?check=1", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: pass, secrets: backup.secrets })
+        });
+        if (!chk.ok) {
+            const st = (await chk.json().catch(() => ({}))).status;
+            alert(st === "wrong passphrase" ? "Wrong passphrase: nothing was restored. Restore again with the right passphrase."
+                                            : `The file's passwords and keys can't be read (${st || chk.status}): nothing was restored.`);
+            return;
+        }
+    }
     const failed = await restoreKeep({ profiles: backup.profiles, logos: backup.logos || {} });
-    if (backup.settings) {
+    if (backup.secrets) {
+        // Settings and secrets in one request: the CYD stages them as one change (and restarts once, if needed).
+        const res = await fetch("/api/backup/restore", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ passphrase: pass, secrets: backup.secrets, settings: backup.settings || undefined })
+        });
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok) failed.push("device settings, passwords and keys");
+        for (const m of r.missing || []) failed.push(`passwords and keys of profile ${m}`);
+        if (res.ok && (r.admin_changed || r.restart)) {
+            alert((failed.length ? "Restore finished with errors: " + failed.join(", ") + ". " : "Backup restored. ") +
+                  (r.admin_changed ? "The admin password was restored: log in again with it. " : "") +
+                  (r.restart ? "The device restarts to join the restored network." : ""));
+            setTimeout(() => window.location.reload(), r.restart ? 20000 : 2000);
+            return;
+        }
+    } else if (backup.settings) {
         const res = await fetch("/api/config/save", {
             method: "POST",
             headers: { "Content-Type": "application/json" },

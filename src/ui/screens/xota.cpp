@@ -15,7 +15,6 @@
 #include "../../services/dx_manager.h"
 #include "../xota_fetch.h"
 #include "../fresh_text.h"
-#include "../screen_cycle.h"
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -347,9 +346,7 @@ namespace ui {
     void draw_xota_page(lv_obj_t* parent) {
         visit_passive = cycle_visit_pending;
         cycle_visit_pending = false;
-        // A manual visit closes the DX cluster socket (its buffered spots) before POTA's TLS download;
-        // the Spots page reconnects it. Cycling keeps DX when it is cycled (screen_cycle.cpp).
-        if (!visit_passive && !cycle::keeps_dx_connected()) services::DxManager::stop();
+        // The DX cluster is already closed here: the Spots page closes it when it goes (spots.cpp).
 
         if (!rows) {
             rows = (RowX*)calloc(MAX_UI_ROWS, sizeof(RowX));

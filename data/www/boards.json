@@ -36,7 +36,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S028R",
@@ -73,7 +74,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S028R-USBC",
@@ -110,7 +112,8 @@
     17
    ],
    "reads_id": false,
-   "reported_by": "drexjj"
+   "reported_by": "drexjj",
+   "first_report": 31
   },
   {
    "id": "E32R28T",
@@ -147,7 +150,8 @@
     17
    ],
    "reads_id": false,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S028R-ST7789",
@@ -184,7 +188,8 @@
     17
    ],
    "reads_id": false,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S024R",
@@ -218,7 +223,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S024C",
@@ -254,7 +260,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S032R",
@@ -264,7 +271,7 @@
    "recognise": "3.2\" IPS screen with resistive touch (reacts to a fingernail or the back of a pen); ESP32-2432S032 printed on the back (the R at the end may be missing).",
    "status": "mapped",
    "chip": "ST7789 (IPS)",
-   "touch_note": "calibration taken from the 2.8\" board; reported working",
+   "touch_note": "calibration taken from the 2.8\" board; may be off (#30 may be the 2432S032C)",
    "photo": "",
    "selectable": true,
    "screen_px": [
@@ -288,7 +295,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "2432S032C",
@@ -324,7 +332,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "3248S035R",
@@ -358,7 +367,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "3248S035C",
@@ -394,7 +404,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   },
   {
    "id": "JC2432W328C",
@@ -430,7 +441,8 @@
     17
    ],
    "reads_id": true,
-   "reported_by": ""
+   "reported_by": "",
+   "first_report": 0
   }
  ]
 }

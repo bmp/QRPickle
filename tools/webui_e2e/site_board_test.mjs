@@ -50,6 +50,12 @@ try {
     check(await js(`document.getElementById("board-check").open`), "Install opens the board check first");
     check(await js(`document.querySelectorAll("#board-check-list tr").length`) === N_BOARDS, `lists the ${N_BOARDS} boards`);
     check(await js(`/Tested|Untested|Reported/.test(document.getElementById("board-check-list").innerText)`), "statuses shown");
+    // The first report is credited and linked (boards.json reported_by / first_report, owner 2026-12-06).
+    const reported = JSON.parse(await readFile(BOARDS_JSON, "utf8")).boards.filter(b => b.reported_by);
+    for (const b of reported)
+        check(await js(`[...document.querySelectorAll("#board-check-list a")].some(a => a.href === "https://github.com/${b.reported_by}") &&
+                        [...document.querySelectorAll("#board-check-list a")].some(a => a.href.endsWith("/issues/${b.first_report}"))`),
+              `credits ${b.reported_by} (#${b.first_report})`);
     check(await js(`document.querySelector("#board-check img").complete && document.querySelector("#board-check img").naturalWidth > 0`),
           "photo of the back loads");
     await shot("5-install-board-check");

@@ -104,6 +104,11 @@
                     <button type="button" class="btn btn-secondary" id="wifi-add" onclick="addWifiRow()">+ Add network</button>
                     <p class="hint">Up to 5 (home, phone hotspot, club...). The CYD joins the first one in this order that is in range. A changed list restarts the CYD.</p>
                 </div>
+                <div class="form-group device-only">
+                    <label>Device Name</label>
+                    <input type="text" id="cfg-host-name" maxlength="32" pattern="[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?" placeholder="qrpickle">
+                    <p class="hint">Open the web console at http://&lt;name&gt;.local; your router lists the CYD by it too. Letters, digits and "-". Give each CYD on one network its own name (one that finds its name taken adds the end of its hardware address, e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name.</p>
+                </div>
                 <div class="form-group">
                     <label>TFT Display Backlight PWM</label>
                     <input type="range" id="cfg-brightness" min="10" max="255">
@@ -357,7 +362,19 @@
                 <hr style="border:0; border-top:1px dashed #333; margin:25px 0;">
 
                 <h2>Backup and Restore</h2>
-                <p class="hint">The backup holds the current settings, all profiles and your splash logos, without passwords or keys. Restoring keeps the device's current secrets; restored profiles have none until you edit them.</p>
+                <p class="hint">The backup holds the current settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the device's current ones, and restored profiles have none until you edit them.</p>
+                <div class="form-group">
+                    <label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label>
+                </div>
+                <div class="form-group">
+                    <label for="backup-pass">Passphrase (8-64 characters; also asked for when restoring such a file)</label>
+                    <input type="password" id="backup-pass" maxlength="64" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="backup-pass2">Repeat passphrase</label>
+                    <input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password">
+                </div>
+                <p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>
                 <div class="profile-controls">
                     <button class="btn btn-secondary" onclick="downloadBackup()">Download Backup</button>
                     <button class="btn btn-secondary" onclick="document.getElementById('restore-file').click()">Restore from Backup...</button>
@@ -372,6 +389,7 @@
                 <div class="sys-card"><label>System Uptime</label><div id="sys-uptime" class="val">--s</div></div>
                 <div class="sys-card"><label>Free Heap Space</label><div id="sys-heap" class="val">-- B</div></div>
                 <div class="sys-card"><label>Wireless RSSI</label><div id="sys-rssi" class="val">-- dBm</div></div>
+                <div class="sys-card"><label>Web Console Address</label><div id="sys-address" class="val">--</div></div>
                 <div class="sys-card"><label>Ambient Temperature</label><div id="sys-temp" class="val">--.- °C</div></div>
                 <div class="sys-card"><label>Relative Humidity</label><div id="sys-humidity" class="val">--.- %</div></div>
                 <div class="sys-card"><label>Barometric Pressure</label><div id="sys-pressure" class="val">---- hPa</div></div>
@@ -465,6 +483,7 @@
                     <option value="firmware">Application Binary Core (.bin Firmware)</option>
                     <option value="filesystem">LittleFS Storage Image (data.bin)</option>
                 </select>
+                <p class="hint">Before writing the filesystem, download a backup with passwords and keys (Profiles tab): <a href="https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files" target="_blank" rel="noopener">Back up before updating the files</a>.</p>
                 
                 <label>Upload Target Binary File</label>
                 <input type="file" id="ota-file-input" style="border: 1px dashed var(--border); padding: 10px; background: rgba(0,0,0,0.2); width:100%; box-sizing:border-box;">
@@ -555,6 +574,7 @@
         <span id="foot-name">--</span> | <span id="foot-version">--</span> | <a id="foot-link" href="https://ham.bharathpalavalli.com/" target="_blank"><span id="foot-authorcall">--</span></a>
     </footer>
 
+    <script src="busy_retry.js"></script>
     <script src="logo.js"></script>
     <script src="board_report.js"></script>
     <script src="app.js"></script>

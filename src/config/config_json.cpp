@@ -37,6 +37,7 @@ namespace config {
             FIELD("cycle_screens", U16,     cycle_screens),
             FIELD("cycle_s",      U16,      cycle_seconds),
             FIELD("cycle_order",  STR,      cycle_order),
+            FIELD("host_name",    STR,      host_name),
             FIELD("space_url",    STR,      space_url),
             FIELD("sat_categories", U8,     sat_categories),
             FIELD("sat_min_el",   U8,       sat_min_el),
@@ -238,6 +239,27 @@ namespace config {
             if (f.kind == Kind::SECRET) reinterpret_cast<char*>(&c)[f.offset] = '\0';
         }
         for (size_t k = 0; k < WIFI_MORE; k++) c.wifi_more_password[k][0] = '\0';
+    }
+
+    void secrets_to_json(const Config& c, JsonObject out, bool with_admin) {
+        for (const Field& f : FIELDS) {
+            if (f.kind == Kind::SECRET) out[f.key] = reinterpret_cast<const char*>(&c) + f.offset;
+        }
+        JsonArray more = out["wifi_list"].to<JsonArray>();
+        for (size_t k = 0; k < WIFI_MORE; k++) more.add(c.wifi_more_password[k]);
+        if (with_admin) out["admin_password"] = c.admin_password;
+    }
+
+    void secrets_from_json(JsonObjectConst in, Config& c, bool with_admin) {
+        for (const Field& f : FIELDS) {
+            if (f.kind != Kind::SECRET || !in[f.key].is<const char*>()) continue;
+            copy_into(reinterpret_cast<char*>(&c) + f.offset, f.size, in[f.key].as<const char*>());
+        }
+        JsonArrayConst more = in["wifi_list"].as<JsonArrayConst>();
+        for (size_t k = 0; k < WIFI_MORE && k < more.size(); k++) {
+            if (more[k].is<const char*>()) copy_into(c.wifi_more_password[k], sizeof(c.wifi_more_password[k]), more[k].as<const char*>());
+        }
+        if (with_admin && in["admin_password"].is<const char*>()) copy_into(c.admin_password, sizeof(c.admin_password), in["admin_password"].as<const char*>());
     }
 
 }  // namespace config

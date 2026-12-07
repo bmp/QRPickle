@@ -61,6 +61,7 @@ namespace config {
         FIELD("cyc_scr",    U16,  cycle_screens),
         FIELD("cyc_s",      U16,  cycle_seconds),
         FIELD("cyc_ord",    STR,  cycle_order),
+        FIELD("host_name",  STR,  host_name),
         FIELD("space_url",  STR,  space_url),
         FIELD("sat_cat",    U8,   sat_categories),
         FIELD("sat_minel",  U8,   sat_min_el),
@@ -131,6 +132,7 @@ namespace config {
         initialized = true;
 
         strncpy(cfg.callsign, "N0CALL", sizeof(cfg.callsign) - 1);
+        strncpy(cfg.host_name, HOST_NAME_DEFAULT, sizeof(cfg.host_name) - 1);
         strncpy(cfg.grid,     "MK82wb", sizeof(cfg.grid) - 1);
         cfg.brightness   = 180;
         cfg.auto_brightness = false;

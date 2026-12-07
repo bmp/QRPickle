@@ -1,10 +1,13 @@
 #include "../hw/board.h"
 #include "web_server.h"
+#include "mdns_lite.h"
 #include "net_lock.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
-#include "profile_manager.h"  
+#include "profile_manager.h"
+#include "backup_api.h"
+#include "backup_crypto.h"
 #include "ota_manager.h"  
 #include "display_manager.h"
 #include "cloud_ota.h"
@@ -81,8 +84,20 @@ static bool authorized(AsyncWebServerRequest* r) {
 }
 #define REQUIRE_AUTH(req) do { if (!authorized(req)) { (req)->requestAuthentication(); return; } } while (0)
 // For POST routes with a body handler: the body callback runs first and checks auth itself;
-// this completion callback only answers unauthenticated requests.
-static void auth_gate(AsyncWebServerRequest* r) { if (!authorized(r)) r->requestAuthentication(); }
+// this completion callback only answers unauthenticated requests. A body callback answers only after its
+// own check passed: don't check again, the request may just have changed the admin password (a restore
+// with the main loop applying it in between was answered 401, and the browser retried with the old one).
+// Backups with secrets run PBKDF2 (~2 s) and hold several KB: refused at once while a download holds the network
+// (the console asks again), before any work. The admission middleware runs only after a body handler.
+static bool backup_refused(AsyncWebServerRequest* r, size_t index) {
+    if (!services::net_lock_busy()) return false;
+    if (index == 0) r->send(503, "application/json", "{\"status\":\"busy\"}");
+    return true;
+}
+
+static void auth_gate(AsyncWebServerRequest* r) {
+    if (!r->getResponse() && !authorized(r)) r->requestAuthentication();
+}
 
 // Request bodies can arrive in several TCP chunks (review 1.13). Collect them into the
 // request's _tempObject (freed by the library) and return the whole body once complete.
@@ -273,6 +288,12 @@ void web_server_init() {
             next();
             return;
         }
+        // A body handler has answered already (its work is done): a 503 now would replace that answer, and the
+        // browser would send the request again (a restore twice; after a new admin password, 401s).
+        if (request->getResponse()) {
+            next();
+            return;
+        }
         const uint32_t free_b = heap_caps_get_free_size(MALLOC_CAP_8BIT);
         const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         if (!mem::web_can_serve(free_b, block, services::net_lock_busy(), services::net_lock_start_free())) {
@@ -309,6 +330,13 @@ void web_server_init() {
     server.on("/app.js", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (www_exists("/www/app.js")) request->send(LittleFS, "/www/app.js", "application/javascript");
+        else request->send(404, "text/plain", "JS Missing");
+    });
+
+    // Asks again when a request gets a 503 during a download (v0.3.7); loaded before app.js.
+    server.on("/busy_retry.js", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (www_exists("/www/busy_retry.js")) request->send(LittleFS, "/www/busy_retry.js", "application/javascript");
         else request->send(404, "text/plain", "JS Missing");
     });
 
@@ -393,6 +421,11 @@ void web_server_init() {
         }
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["ip"] = WiFi.localIP().toString();
+        {
+            char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
+            services::mdns_lite::name(name, sizeof(name));
+            doc["mdns_name"] = name;
+        }
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {
             doc["temp"] = sensor_get_temp();
@@ -548,6 +581,49 @@ void web_server_init() {
                  }
                  request->send(400, "application/json", "{\"status\":\"failed\"}");
              });
+
+    // Backups with secrets (v0.3.7): sealed and opened on the CYD (backup_api.h). ?device=1: the CYD's own key,
+    // used by the console's filesystem upload to keep the profiles' secrets. The restore route isn't under
+    // /api/backup/secrets/: the server matches routes by prefix, so the backup route would answer it.
+    server.on("/api/backup/secrets", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  if (backup_refused(request, index)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  if (deserializeJson(doc, body, total)) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
+                  char pass[services::backup_api::PASS_MAX + 2] = "";
+                  copy_secret(pass, doc["passphrase"]);
+                  String out;
+                  const int code = services::backup_api::make(pass, device, out);
+                  services::backup::wipe(pass, sizeof(pass));
+                  services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  request->send(code, "application/json", out);
+              });
+
+    server.on("/api/backup/restore", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  if (backup_refused(request, index)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  if (deserializeJson(doc, body, total)) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
+                  String out;
+                  const bool check = request->hasParam("check") && request->getParam("check")->value() == "1";
+                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check);
+                  services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  request->send(code, "application/json", out);
+              });
 
     server.on("/api/profiles/load", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
@@ -1073,6 +1149,7 @@ void web_server_update() {
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
+    const uint8_t theme_was = config::get().theme_id;
     const uint32_t aprs_login_was = config::aprs_login_key(config::get());
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board never
     // reconnects by itself): a save or profile that changes them restarts the board.
@@ -1113,7 +1190,8 @@ void web_server_update() {
     }
     if (flag_trigger_ui_refresh) {
         flag_trigger_ui_refresh = false;
-        ui::ui_refresh_theme();
+        if (config::get().theme_id != theme_was) ui::ui_theme_changed();  // the page in view too
+        else ui::ui_refresh_theme();
         services::display_manager::set_brightness(config::get().brightness);  
     }
     

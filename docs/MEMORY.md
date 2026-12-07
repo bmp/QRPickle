@@ -11,8 +11,8 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
  ┌──────────────────────────┬─────────────┐  ┌──────────────────────────────┐
  │ .data/.bss: ~60 KB       │ heap region │  │ 0x3FFE4350: ~111 KB, empty   │
  │ (globals, static buffers,│ ~80 KB:     │  │ at boot; WiFi, lwIP, tasks,  │
- │  display draw buffer)    │ LVGL's 64KB │  │ TLS, web server live here    │
- │                          │ pool + 13KB │  ├──────────────────────────────┤
+ │  display draw buffer)    │ LVGL's 48KB │  │ TLS, web server live here    │
+ │                          │ pool + rest │  ├──────────────────────────────┤
  └──────────────────────────┴─────────────┘  │ smaller regions (5-25 KB)    │
                                              └──────────────────────────────┘
 ```
@@ -34,7 +34,7 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 | LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~0.3 KB (it opens the dashboard under it on a heavy page) |
 | LVGL image cache (`LV_CACHE_DEF_SIZE`) | up to 16 KB | inside the pool | decoded icons from LittleFS; 32 KB ran the pool out (crash) |
 | LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms) |
-| Display draw buffer | 12.8 KB | static | `320 x 10` RGB565 x 2 |
+| Display draw buffer | 6.4 KB | static | one `320 x 10` RGB565 strip (the flush is blocking, so a second buffer would never be used) |
 | TLS session (mbedTLS) | ~40 KB in total | heap | two ~16.7 KB buffers plus contexts; certificate checks add more |
 | Task stacks | 2-12 KB each | heap | sized from measurements; current sizes per job in `docs/DATA_FLOW.md` (generated from `src/services/sources.h`); AsyncTCP 6 KB, loopTask 8 KB, LED 2 KB, lwIP 3 KB, timer 2.5 KB |
 | WiFi, lwIP, web server | varies | heap | buffers come and go with traffic |
@@ -61,8 +61,10 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
 3. **Allocate long-lived memory early, once.** Every allocation made at run time, and every task
    that is stopped and restarted, can land somewhere new and split the big region. Prefer one
    buffer kept for the device's lifetime over repeated allocate/free. Exception (v0.3.0): the POTA,
-   SOTA and DX lists (3.4-3.8 KB each) are freed when no screen shows them and cycling doesn't come
-   back to them (`services/list_release.h`): they held ~11 KB for good once opened. The POTA and
+   SOTA lists (3.4 KB each) are freed when no screen shows them and cycling doesn't come back to them
+   (`services/list_release.h`): with DX's they held ~11 KB for good once opened. Since v0.3.7 the DX list
+   (3.8 KB) is a static array in RTC slow memory (8 KB beside the heap; crash log, solar cache and stuck-task
+   name use ~0.3 KB, the ULP reserve 0.5 KB), so it costs no heap and is kept between visits. The POTA and
    SOTA lists are allocated only while no download runs (`net_lock_busy()`), so they don't land in
    the middle of a TLS session's space; the DX list is allocated when its page opens.
 4. **The main loop never waits for NetLock** (`NetLock lock(0)`, retry later): a task download can
@@ -98,7 +100,8 @@ tasks are in the jobs table of `docs/DATA_FLOW.md`, which the build checks again
    download holds NetLock (its TLS session grows after a request was let in; v0.3.5 stress runs: download
    lows 1-3 KB -> 7-15 KB) (`mem::web_can_serve`, counted in `mem.web_refused`). Since v0.3.6 the check
    during a download also counts what will be left at the session's peak (the heap when it took NetLock minus
-   `mem::SESSION_PEAK`, 44 KB): the update check fell to 0.6 KB without it. A refused request gets a small 503
+   `mem::SESSION_PEAK`, 52 KB since v0.3.7: the satellite feed's GitHub handshake took 52-55 KB, traced per
+   step with no request in between): the update check fell to 0.6 KB without it. A refused request gets a small 503
    while a reply still fits, and is closed only below the plain limits (closing raced AsyncTCP's queued
    receive events: a panic in `tcp_recved`, stress run 2026-12-04). Firmware and filesystem
    uploads pass: the check runs after their data is written. An allocation failure inside the web
@@ -198,6 +201,8 @@ runs, so compare runs, not single numbers.
 |---|---|---|---|---|
 | v0.3.5 as released | 1,630,096 B (88.8 %) | 63,284 B | dashboard 60.0 KB; POTA low 15.7 / 13.8 KB; PSK 18.7 / 17.4 KB; lowest since start 7.3 KB | measured |
 | v0.3.6 (SD card, screenshots, board suggestion, map, web admission fix) | 1,672,143 B (91.1 %) | 64,332 B | 10-min stress runs, web console busy (2 runs): update check 22.4 / 16 KB, feed 11.3 / 4.5, POTA 14.5 / 12.5, PSK 14.5 / 12.5; lowest since start 2.2-5.1 KB (the feed writing its file) | measured 2026-12-04 |
+| Backups with passwords and keys (v0.3.7: console routes, the filesystem upload's keep, USB `EXPORT`/`PUT`) | 1,649,248 -> 1,667,839 B (+18.6 KB: PBKDF2/GCM from mbedTLS, base64, the routes, the USB protocol; 90.9 %) | 65,676 -> 65,708 B (+32 B) | nothing while unused. Lowest free heap inside each call (a temporary build with `heap_caps_monitor_local_minimum_free_size_*`, 3 calls each from ~73 KB free): console backup -5.1 KB, restore -5.3 KB, the upload's keep and restore about the same, USB export -3.3 KB, USB restore -6.9 KB; none set a new low after the boot downloads (2 runs). PBKDF2-SHA256 20,000 iterations: 2.0 s on async_tcp (10,000: 1.0 s; a file may ask for at most 40,000, about 4 s in which the web console answers nothing else (async_tcp has no watchdog; the main loop's is 30 s)); AES-GCM under 1 ms. 10-min stress run with a backup and restore every ~3.5 min: 0 crashes, lowest 4.7 KB in the feed job (as the runs before), not at a backup | measured 2026-12-07 |
+| `qrpickle.local` by our own responder (v0.3.7, kept) | +2.0 KB; with the review's additions (Device name, reverse lookup, DNS-SD service, probing, conflicts, name compression) the module is 5.7 KB of code | +0.36 KB; then 0.9 KB (in 512 B, out 400 B) | no task; 10-min stress runs with and without (2026-12-05): dashboard 29.2 / 30.0 KB, lowest since start 9.5 / 4.6 KB: no difference beyond noise; with the additions (2026-12-06) lowest 8.9 KB (the feed), 0 crashes; lwIP thread's free stack 1.88 -> 1.47 KB (packets are parsed there) | measured (`services/mdns_lite`) |
 | mDNS on v0.3.6, not kept | +35.5 KB (93.1 %) | +2.1 KB | same run: update check 6.6 / 4.5 KB, POTA 5.9 / 4.2, PSK 10.6 / 9.5; lowest since start 1.7 KB (the update check); 16 web requests refused (9 without) | measured 2026-12-04 (the owner decides) |
 | mDNS (`qrpickle.local`), not kept | +35.2 KB (90.8 %) | +2.1 KB | dashboard -4.4 KB; largest block -13 KB; POTA and PSK lows -7 to -8 KB; lowest since start 1.3 KB | measured (the owner decides after v0.3.6) |
 | SD card + screenshots (v0.3.6) | +32.8 KB (90.6 % with the board suggestion) | +112 B | ~14 KB in one block while mounted (FAT work area with a 4 KB sector, two file slots) + 4 KB per open file; mounted only for a screenshot, a list or a download, refused below 40 KB free / 20 KB block (`hw::sdcard::MIN_FREE`) | measured 2026-12-04 (flash, static); heap from the IDF build settings (`CONFIG_FATFS_SECTOR_4096`, review 2026-12-04) |
@@ -218,14 +223,17 @@ So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left;
 | Web console waits while a download holds the network | download lows +7-13 KB (stress build) | the browser retries a second later | done in v0.3.5 |
 | The satellite feed download's low (1.28 KB at boot) | the lowest point of the day | find the cause first | v0.3.6 |
 | Task stacks to measured use + ~1.5 KB | 0.5-1 KB each | needs `mem.stack_free` per task | per release |
-| LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | the heaviest page may run out: measure every page | to try |
+| LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | crashed: Band Conditions BANDS reached 38.8 KB and drawing needs pool room on top (a draw task allocation failed, StoreProhibited, every cycle round) | tried 2026-12-05, not kept |
+| mbedTLS error texts off (`CONFIG_MBEDTLS_ERROR_STRINGS=n`) | -16.0 KB flash, no heap or static RAM difference (idle heap 76-79 KB either way, 2 boots each) | errors show as codes (`TLS -0x2700`), listed in docs/DEBUGGING.md (generated from mbedTLS's headers) | done in v0.3.7 |
+| DX list in RTC slow memory, connection closed when the page goes | the dashboard's low 30 -> 60 KB, POTA 9.5 -> 12 KB, PSK 16 -> 20 KB (10-min stress runs) | a cycling visit logs in again: up to 30 logins an hour with 12 screens at 10 s (a 2-minute round; 3 in a 10-minute stress run, as cycling waits during downloads); a list kept over 2 hours is dropped on the next visit | done in v0.3.7 |
+| Fonts with fewer grey levels (measured 2026-12-07, xtensa build of each lv_font_conv variant) | flash only: the fonts are `const` (42.5 KB in flash, 0 static RAM, 0 heap); a label draws through one glyph-sized A8 buffer from LVGL's pool (~0.3 KB at 24 px), whatever the bpp. All five text fonts 39.1 KB at 4 bpp -> 30.3 KB at 3 bpp compressed (-8.8 KB, needs `LV_USE_FONT_COMPRESSED` and decompresses each glyph) -> 25.3 KB at 2 bpp (-13.8 KB); JetBrains 24 alone 10.2 -> 5.6 KB at 2 bpp | rougher edges on the small text (4 grey levels instead of 16) | 2 bpp done in v0.3.7 (owner chose it from side-by-side screenshots, 2026-12-07): firmware 1,663,008 -> 1,649,248 B (-13.8 KB, 89.9 %), static RAM unchanged |
 | TLS client only | -9 KB flash | the update check's heap dips got worse | tried, not kept |
 | mbedTLS dynamic buffers, free config data and CA after the handshake, 4 KB send buffer | Espressif: a session ~42 -> ~22 KB | the framework is rebuilt (`custom_sdkconfig` in `platformio.ini`) | done since v0.3.3 (checked 2026-12-04: a test env that replaced the list instead of adding to it turned Bluetooth, exceptions and IPv6 back on, +188 KB) |
 | Don't keep the peer certificate (`CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE`) | ~3.5 KB per session | Cloud OTA reads the certificate after the handshake to verify and pin it (`two_step_tls.cpp`) | kept on purpose |
 | Drop LVGL (draw with a plain graphics library) | LVGL is 166 KB flash (map file 2026-12-04; our UI 117 KB, fonts 42 KB) and a 44 KB pool + ~6 KB draw strip on the heap: perhaps 120-150 KB flash and 40-50 KB heap net | every screen, the keyboard, scrolling lists, dialogs, themes and touch rewritten (months, new bugs) | not worth it (owner asked 2026-12-04); shrink the pool instead |
 | Hold reserve blocks from boot, free them just before a TLS session | keeps a contiguous block for the handshake as the heap fragments | the reserve is unusable heap the rest of the time; cyd-dashboard holds 12 + 6 KB and restarts when TLS is starved 12 times running | to consider if fragmentation still blocks downloads after the rebuild |
 | Flash layout: files partition 448 -> 256 KB (192 KB used) | +96 KB per firmware slot (no heap) | every device reinstalls over USB once; profiles and logos backed up and restored | decide at the start of v0.4 (only at v0.4.0, if the projection passes 92 %) |
-| Leave out always-running extras (mDNS) | the mDNS rows above | no `qrpickle.local` (it also fails in sandboxed browsers and often on Android) | left out (owner 2026-12-04); when it may come back: docs/TASKS.md, "mDNS: when it may come back" |
+| Leave out always-running extras (mDNS) | the mDNS rows above | none since v0.3.7: our own responder answers `qrpickle.local` only (A record), from lwIP's thread | the ESP-IDF component stays out |
 
 ## Next
 
