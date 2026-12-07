@@ -11,8 +11,8 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
  ┌──────────────────────────┬─────────────┐  ┌──────────────────────────────┐
  │ .data/.bss: ~60 KB       │ heap region │  │ 0x3FFE4350: ~111 KB, empty   │
  │ (globals, static buffers,│ ~80 KB:     │  │ at boot; WiFi, lwIP, tasks,  │
- │  display draw buffer)    │ LVGL's 64KB │  │ TLS, web server live here    │
- │                          │ pool + 13KB │  ├──────────────────────────────┤
+ │  display draw buffer)    │ LVGL's 48KB │  │ TLS, web server live here    │
+ │                          │ pool + rest │  ├──────────────────────────────┤
  └──────────────────────────┴─────────────┘  │ smaller regions (5-25 KB)    │
                                              └──────────────────────────────┘
 ```
@@ -34,7 +34,7 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 | LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~0.3 KB (it opens the dashboard under it on a heavy page) |
 | LVGL image cache (`LV_CACHE_DEF_SIZE`) | up to 16 KB | inside the pool | decoded icons from LittleFS; 32 KB ran the pool out (crash) |
 | LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms) |
-| Display draw buffer | 12.8 KB | static | `320 x 10` RGB565 x 2 |
+| Display draw buffer | 6.4 KB | static | one `320 x 10` RGB565 strip (the flush is blocking, so a second buffer would never be used) |
 | TLS session (mbedTLS) | ~40 KB in total | heap | two ~16.7 KB buffers plus contexts; certificate checks add more |
 | Task stacks | 2-12 KB each | heap | sized from measurements; current sizes per job in `docs/DATA_FLOW.md` (generated from `src/services/sources.h`); AsyncTCP 6 KB, loopTask 8 KB, LED 2 KB, lwIP 3 KB, timer 2.5 KB |
 | WiFi, lwIP, web server | varies | heap | buffers come and go with traffic |
@@ -225,6 +225,7 @@ So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left;
 | LVGL pool 48 -> 44 KB (heaviest page 37.8 KB) | +4 KB heap | crashed: Band Conditions BANDS reached 38.8 KB and drawing needs pool room on top (a draw task allocation failed, StoreProhibited, every cycle round) | tried 2026-12-05, not kept |
 | mbedTLS error texts off (`CONFIG_MBEDTLS_ERROR_STRINGS=n`) | -16.0 KB flash, no heap or static RAM difference (idle heap 76-79 KB either way, 2 boots each) | errors show as codes (`TLS -0x2700`), listed in docs/DEBUGGING.md (generated from mbedTLS's headers) | done in v0.3.7 |
 | DX list in RTC slow memory, connection closed when the page goes | the dashboard's low 30 -> 60 KB, POTA 9.5 -> 12 KB, PSK 16 -> 20 KB (10-min stress runs) | a cycling visit logs in again: up to 30 logins an hour with 12 screens at 10 s (a 2-minute round; 3 in a 10-minute stress run, as cycling waits during downloads); a list kept over 2 hours is dropped on the next visit | done in v0.3.7 |
+| Fonts with fewer grey levels (measured 2026-12-07, xtensa build of each lv_font_conv variant) | flash only: the fonts are `const` (42.5 KB in flash, 0 static RAM, 0 heap); a label draws through one glyph-sized A8 buffer from LVGL's pool (~0.3 KB at 24 px), whatever the bpp. All five text fonts 39.1 KB at 4 bpp -> 30.3 KB at 3 bpp compressed (-8.8 KB, needs `LV_USE_FONT_COMPRESSED` and decompresses each glyph) -> 25.3 KB at 2 bpp (-13.8 KB); JetBrains 24 alone 10.2 -> 5.6 KB at 2 bpp | rougher edges on the small text (4 grey levels instead of 16) | not done: no heap gain; the owner decides by eye |
 | TLS client only | -9 KB flash | the update check's heap dips got worse | tried, not kept |
 | mbedTLS dynamic buffers, free config data and CA after the handshake, 4 KB send buffer | Espressif: a session ~42 -> ~22 KB | the framework is rebuilt (`custom_sdkconfig` in `platformio.ini`) | done since v0.3.3 (checked 2026-12-04: a test env that replaced the list instead of adding to it turned Bluetooth, exceptions and IPv6 back on, +188 KB) |
 | Don't keep the peer certificate (`CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE`) | ~3.5 KB per session | Cloud OTA reads the certificate after the handshake to verify and pin it (`two_step_tls.cpp`) | kept on purpose |

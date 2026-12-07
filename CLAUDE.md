@@ -70,7 +70,7 @@ Current gaps (don't assume these work):
 - Opening the serial port can reset the board, and **DTR drives IO0 (BOOT): held 5 s at start it is the factory reset** (it erased the owner's settings once, 2026-12-04). In pyserial set `dtr = False` and `rts = False` *before* `open()` (`tools/serial_soak.py`), then pulse `rts` for a boot log; release both before closing. For a running board, `stty -F <port> -hupcl raw` then `cat`. The port may be `/dev/ttyUSB0` or `ttyUSB1`. Back up NVS first (`esptool read_flash 0x9000 0x5000`).
 - `tools/dram_report.py <map>` lists the largest static DRAM users. Static DRAM (`dram0_0_seg`, 124,580 B) is separate from heap; PlatformIO's "RAM %" does not show it. Build a map with `PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`.
 - **Changes to `include/lv_conf.h` need `pio run -t clean`.** The `LV_CONF_PATH` include isn't dependency-tracked, so LVGL won't rebuild otherwise.
-- LVGL's 64KB pool is heap-allocated at `lv_init()` (`LV_MEM_POOL_ALLOC`). Don't add large static buffers; allocate them at init.
+- LVGL's 48KB pool is heap-allocated at `lv_init()` (`LV_MEM_POOL_ALLOC`). Don't add large static buffers; allocate them at init.
 
 ## OTA
 
