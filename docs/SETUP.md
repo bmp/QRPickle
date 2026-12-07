@@ -178,8 +178,8 @@ passwords and keys saved in them. Make a backup first, in one of two ways:
   [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/#backup) page → **Back up over USB**: type a
   passphrase twice and click **Back up**. Your browser encrypts the passwords and keys; the passphrase never reaches the CYD.
 
-To restore, type the file's passphrase in the same place and click **Restore from Backup...** (web console) or
-**Restore...** (over USB). A file made one way restores the other way too.
+To restore, type the file's passphrase in the same place and click **Restore from Backup...** (web console), or
+choose the file under **Backup file** and click **Restore** (over USB). A file made one way restores the other way too.
 
 - Keep the passphrase safe: without it nobody can read the passwords and keys in the file, not even you, and it can't be
   recovered.

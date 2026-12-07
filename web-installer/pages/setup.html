@@ -59,9 +59,9 @@
   <label>Repeat passphrase (for a backup) <input id="bk-pass2" type="password" autocomplete="new-password"></label>
   <p class="small">Encrypted in your browser: the passphrase never reaches the CYD. Without it nobody can read the
      passwords and keys in the file, not even you.</p>
+  <label>Backup file (to restore) <input type="file" id="bk-file" accept=".json,application/json"></label>
   <p><button id="bk-save" class="install-btn" type="button">Back up</button>
-     <button id="bk-restore" class="install-btn" type="button">Restore...</button>
-     <input type="file" id="bk-file" accept=".json,application/json" class="hidden"></p>
+     <button id="bk-restore" class="install-btn" type="button">Restore</button></p>
 </form>
 
 <p class="msg msg-info">Screen dark, mirrored, upside down or in the wrong colours, or touch not working?
@@ -80,7 +80,12 @@
     // The setup form: its own connection for one transfer (closed when done).
     async function withPort(fn) {
       let port;
-      try { port = await navigator.serial.requestPort(); } catch (e) { return; }  // no port picked
+      // Chrome opens the port picker only right after a click: call this first in a click handler, before any
+      // other await or dialog.
+      try { port = await navigator.serial.requestPort(); } catch (e) {
+        if (e.name !== "NotFoundError") show(escapeHtml(e.message || e), "error");  // NotFoundError: none picked
+        return;
+      }
       for (const b of buttons) $(b).disabled = true;
       let lp = null;
       try {
@@ -132,13 +137,16 @@
              `${Object.keys(file.logos || {}).length} splash logo(s), the settings, passwords and keys (encrypted).`);
       });
     });
-    $("bk-restore").addEventListener("click", () => $("bk-file").click());
+    // The file is read when it is chosen, so that Restore's click opens the port picker at once.
+    let file = null;
     $("bk-file").addEventListener("change", async () => {
+      file = null;
       const f = $("bk-file").files[0];
-      $("bk-file").value = "";
       if (!f) return;
-      let file;
-      try { file = JSON.parse(await f.text()); } catch (e) { show("This file is not valid JSON.", "error"); return; }
+      try { file = JSON.parse(await f.text()); } catch (e) { show("This file is not valid JSON.", "error"); }
+    });
+    $("bk-restore").addEventListener("click", async () => {
+      if (!file) { show("Choose the backup file first.", "error"); return; }
       if (file.secrets && !$("bk-pass").value) {
         show("This backup holds passwords and keys: type its passphrase above, then restore again.", "error");
         return;
