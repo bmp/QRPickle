@@ -3,11 +3,12 @@
 
 Restarts the board over USB (to record every boot download's heap figures from the serial log), turns
 on screen cycling through every cycled screen at the shortest dwell with the screen kept awake, and for
-the given minutes also starts the update check (a verified HTTPS session) and keeps the web console
-busy (no splash preview: on the CYD it looks like a restart). At the end it puts the cycling and screen
-timeout settings back and prints a summary: the lowest free heap and largest block per download, the
-lowest overall, each page's LVGL peak, task stack headroom, and any crash. Run several times per build
-and compare the medians.
+the given minutes also starts the update check (a verified HTTPS session), keeps the web console
+busy (no splash preview: on the CYD it looks like a restart) and, every ~3 minutes, makes a backup with
+passwords and keys and restores it (same values; v0.3.7: PBKDF2 and AES-GCM on the CYD). At the end it
+puts the cycling and screen timeout settings back and prints a summary: the lowest free heap and largest
+block per download, the lowest overall, each page's LVGL peak, task stack headroom, and any crash. Run
+several times per build and compare the medians.
 
   QRP_ADMIN_PW=... ~/.platformio/penv/bin/python -I tools/mem_stress.py --ip 192.168.0.4 \\
       --port /dev/ttyUSB0 --minutes 5 [--json out.json] [--log serial.log]
@@ -18,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import sys
 import threading
 import time
@@ -120,6 +122,8 @@ def main():
         start = time.time()
         end = start + a.minutes * 60
         n = 0
+        backup_at = []  # uptime (s) at each backup step, to match against heap_min_where
+        backup_pw = "stress " + secrets.token_hex(6)  # a throwaway passphrase for the backup step
         while time.time() < end:
             n += 1
             try:
@@ -139,6 +143,12 @@ def main():
                     dev.get("/api/about")
                 if n % 15 == 0:
                     dev.get("/api/cloud_ota/check", timeout=30)
+                if n % 80 == 0:  # ~3 minutes
+                    backup_at.append(st.get("uptime"))
+                    env = json.loads(dev.post("/api/backup/secrets", {"passphrase": backup_pw}, 30))["secrets"]
+                    r = json.loads(dev.post("/api/backup/restore", {"passphrase": backup_pw, "secrets": env}, 30))
+                    if r.get("status") != "success":
+                        lines.append(f"[stress] backup restore answered {r.get('status')}")
             except Exception as e:  # a refused request under load is data too
                 lines.append(f"[stress] request failed: {e}")
             time.sleep(2)
@@ -166,6 +176,7 @@ def main():
     mem = final.get("mem", {})
     out = {
         "minutes": a.minutes,
+        "backup_at_s": backup_at,
         "jobs": jobs,
         "polled_low": low,
         "by_page": by_page,  # ui::LocalPage numbers (src/ui/ui.h)
