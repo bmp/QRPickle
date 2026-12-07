@@ -28,12 +28,12 @@ void test_b64_known() {  // RFC 4648 section 10
     TEST_ASSERT_EQUAL(4, b64_decode("Zm9vYg==", back, sizeof(back)));
     TEST_ASSERT_EQUAL_MEMORY("foob", back, 4);
     TEST_ASSERT_EQUAL(SIZE_MAX, b64_decode("Zm9v!g==", back, sizeof(back)));  // not base64
-    TEST_ASSERT_EQUAL(SIZE_MAX, b64_decode("Zm9vYmFy", back, 4));              // too long for the buffer
+    TEST_ASSERT_EQUAL(SIZE_MAX, b64_decode("Zm9vYmFy", back, 4));  // too long for the buffer
 }
 
 static Envelope sample(size_t ct_len) {
     Envelope e{};
-    e.iter = 100000;
+    e.iter = 20000;
     for (size_t i = 0; i < SALT; i++) e.salt[i] = (uint8_t)i;
     for (size_t i = 0; i < IV; i++) e.iv[i] = (uint8_t)(0xA0 + i);
     e.ct = (uint8_t*)malloc(ct_len);
@@ -86,7 +86,7 @@ void test_bad_fields() {
     expect_after([](JsonObject o) { o["iv"] = "not*base64!!"; }, Parse::BadField);
     expect_after([](JsonObject o) { o["ct"] = "AAECAwQFBgcICQoLDA0O"; }, Parse::BadField);  // shorter than the tag
     expect_after([](JsonObject o) { o["iter"] = 9999; }, Parse::BadField);
-    expect_after([](JsonObject o) { o["iter"] = 1000001; }, Parse::BadField);
+    expect_after([](JsonObject o) { o["iter"] = 40001; }, Parse::BadField);  // ~4 s on the CYD is the most it may block
     expect_after([](JsonObject o) { o["kdf"] = "argon2"; }, Parse::BadField);
     expect_after([](JsonObject o) { o["v"] = 2; }, Parse::BadField);
     expect_after([](JsonObject o) { o.remove("iv"); }, Parse::BadField);

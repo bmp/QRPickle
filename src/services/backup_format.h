@@ -12,7 +12,7 @@ namespace services {
 
         constexpr size_t SALT = 16, IV = 12, TAG = 16, KEY = 32;
         constexpr size_t MAX_PLAIN = 4096;  // every secret of the settings and 20 profiles fits in ~3 KB
-        constexpr uint32_t ITER_MIN = 10000, ITER_MAX = 1000000;
+        constexpr uint32_t ITER_MIN = 10000, ITER_MAX = 40000;  // ~4 s on the CYD: more would block it into the watchdog
 
         struct Envelope {
             uint32_t iter;
@@ -23,7 +23,7 @@ namespace services {
         };
 
         enum class Parse : uint8_t { Ok,
-                                     Missing,   // no envelope at all (a backup without secrets)
+                                     Missing,  // no envelope at all (a backup without secrets)
                                      BadField,  // a field missing, of the wrong size or kind
                                      TooBig };  // more than MAX_PLAIN + TAG bytes of ciphertext
 
