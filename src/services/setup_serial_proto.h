@@ -6,7 +6,7 @@
 //   TEST COLOURS <0-3>|OFF | TEST COLOURFIX <0-3> | TEST LED R|G|B|OFF                 (v0.3.4 board check)
 //   EXPORT | PUT SETTINGS <bytes> | PUT PROFILE <name> <bytes> | PUT LOGO left|right <bytes>, DATA
 //   lines, COMMIT                                                                    (v0.3.7 backups over USB)
-// The board answers READY, ACK BEGIN, ACK PUT, ACK <seq> or ERR length|seq|timeout|command|name. The JSON
+// The board answers READY, ACK BEGIN, ACK PUT, ACK <seq> or ERR length|seq|timeout|command|name|busy. The JSON
 // (at most MAX_JSON bytes, chunks of at most MAX_DATA) is malloc'd at BEGIN and freed by done(),
 // an error or the timeout, so the protocol costs no RAM while nobody is setting up.
 #include <stddef.h>
@@ -59,7 +59,9 @@ namespace services {
         class Proto {
         public:
             ~Proto();
-            Result line(const char* l, uint32_t now_ms);  // one complete line, without "\n"
+            // One complete line, without "\n". busy: a download holds the memory, so a PUT is answered "ERR busy"
+            // before its buffer is allocated (the page asks again).
+            Result line(const char* l, uint32_t now_ms, bool busy = false);
             Result tick(uint32_t now_ms);  // reports the timeout once
             void done();  // after Apply: frees the JSON
 

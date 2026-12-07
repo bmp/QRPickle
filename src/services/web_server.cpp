@@ -602,6 +602,7 @@ void web_server_init() {
                   String out;
                   const int code = services::backup_api::make(pass, device, out);
                   services::backup::wipe(pass, sizeof(pass));
+                  services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
                   request->send(code, "application/json", out);
               });
 
@@ -620,6 +621,7 @@ void web_server_init() {
                   String out;
                   const bool check = request->hasParam("check") && request->getParam("check")->value() == "1";
                   const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check);
+                  services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
                   request->send(code, "application/json", out);
               });
 

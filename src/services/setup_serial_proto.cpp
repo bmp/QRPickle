@@ -34,6 +34,10 @@ namespace services {
         Proto::~Proto() { free(buf); }
 
         void Proto::reset() {
+            if (buf) {  // the transfer can hold passwords and keys: cleared before the memory goes back
+                volatile char* v = buf;
+                for (size_t i = 0; i <= want; i++) v[i] = 0;
+            }
             free(buf);
             buf = nullptr;
             want = have = 0;
@@ -73,7 +77,7 @@ namespace services {
             return Result{};
         }
 
-        Result Proto::line(const char* l, uint32_t now_ms) {
+        Result Proto::line(const char* l, uint32_t now_ms, bool busy) {
             if (!l || strncmp(l, PREFIX, PREFIX_LEN) != 0) return Result{};
             const char* cmd = l + PREFIX_LEN;
             last_ms = now_ms;
@@ -96,6 +100,7 @@ namespace services {
             }
 
             if (strncmp(cmd, "PUT ", 4) == 0) {
+                if (busy) return reply("ERR busy");  // nothing allocated, nothing started
                 const char* p = cmd + 4;
                 Kind kind = Kind::None;
                 bool named = false;

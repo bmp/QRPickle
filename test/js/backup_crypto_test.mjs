@@ -67,4 +67,18 @@ const plain = { settings: { password: "wifipass1", apikey: "0123456789abcdef", w
     assert.equal(QRPBackup.passphraseProblem("é".repeat(32), "é".repeat(32)), null);  // 64 bytes
 }
 
+// ---- the constants are the firmware's: read from its headers, so a change on one side fails here ------------
+{
+    const { readFileSync } = await import("node:fs");
+    const src = ["backup_format.h", "backup_crypto.h", "backup_api.h"]
+        .map(f => readFileSync(new URL(`../../src/services/${f}`, import.meta.url), "utf8")).join("\n");
+    const c = name => {
+        const m = new RegExp(`\\b${name}\\s*=\\s*(\\d+)`).exec(src);
+        assert.ok(m, `${name} in the headers`);
+        return +m[1];
+    };
+    for (const k of ["ITER", "ITER_MIN", "ITER_MAX", "SALT", "IV", "TAG", "KEY", "MAX_PLAIN", "PASS_MIN", "PASS_MAX"])
+        assert.equal(QRPBackup.CONST[k], c(k), `${k}: the browser's value is the firmware's`);
+}
+
 console.log("backup_crypto_test: all passed");

@@ -214,6 +214,16 @@ void test_crc32() {
     TEST_ASSERT_EQUAL_HEX32(0u, crc32(0, "", 0));
 }
 
+// A download holds the memory: PUT is refused before its buffer is allocated (the page asks again).
+void test_put_busy() {
+    Proto p;
+    expect_reply(p.line("QRPSETUP PUT LOGO left 14000", 0, true), "QRPSETUP ERR busy");
+    expect_reply(p.line("QRPSETUP DATA 0 abc", 1), "QRPSETUP ERR seq");  // nothing was started
+    expect_reply(p.line("QRPSETUP PUT LOGO left 10", 2, false), "QRPSETUP ACK PUT");
+    p.done();
+    expect_reply(p.line("QRPSETUP HELLO", 3, true), "QRPSETUP READY");  // other lines aren't affected
+}
+
 void test_put_timeout() {
     Proto p;
     p.line("QRPSETUP PUT PROFILE Home 10", 1000);
@@ -240,6 +250,7 @@ int main(int, char**) {
     RUN_TEST(test_put_profile_bad_name);
     RUN_TEST(test_put_logo_side);
     RUN_TEST(test_put_timeout);
+    RUN_TEST(test_put_busy);
     RUN_TEST(test_crc32);
     return UNITY_END();
 }

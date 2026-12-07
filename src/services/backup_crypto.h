@@ -7,8 +7,8 @@
 namespace services {
     namespace backup {
 
-        // PBKDF2 iterations for new backups: about 100 us each on the CYD, so 20k is ~2 s (the most a web request
-        // may block: longer starves the async_tcp task into the watchdog). Files carry their own count.
+        // PBKDF2 iterations for new backups: about 100 us each on the CYD, so 20k is ~2 s, during which the web
+        // console answers nothing else (async_tcp is busy). Files carry their own count (at most ITER_MAX).
         constexpr uint32_t ITER = 20000;  // 1,992 ms on the CYD (2026-12-07); 10k took 997 ms
 
         bool derive_key(const char* passphrase, const uint8_t salt[SALT], uint32_t iter, uint8_t key[KEY]);

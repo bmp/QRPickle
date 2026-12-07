@@ -403,7 +403,8 @@ namespace services {
             if (c == '\n') {
                 if (!overlong) {
                     line[line_len] = '\0';
-                    handle(proto.line(line, millis()));
+                    const bool put_busy = strncmp(line, "QRPSETUP PUT ", 13) == 0 && busy();
+                    handle(proto.line(line, millis(), put_busy));
                 }
                 line_len = 0;
                 overlong = false;

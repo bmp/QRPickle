@@ -2,7 +2,8 @@
 // Backups with secrets (v0.3.7), the web console's side: /api/backup/secrets and /api/backup/restore
 // (registered in web_server.cpp). The CYD builds the plain secrets JSON (settings with the admin password, every
 // profile's own secrets), seals it with the passphrase or its own device key (the filesystem upload), and
-// opens it again on restore. Every buffer is freed and the plain text, key and passphrase wiped after use.
+// opens it again on restore. Wiped after use: the plain text, the key, the passphrase and the request body (the
+// routes). Copies inside ArduinoJson documents are freed but not wiped (as every other settings path).
 #include <Arduino.h>
 #include <ArduinoJson.h>
 

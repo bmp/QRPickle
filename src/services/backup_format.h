@@ -14,7 +14,9 @@ namespace services {
         // The plain secrets JSON: ~0.5 KB for settings or a profile with all 5 networks and every key, so about 8
         // such profiles (more with fewer secrets). One limit for every path: the CYD (413), the browser (seal).
         constexpr size_t MAX_PLAIN = 4096;
-        constexpr uint32_t ITER_MIN = 10000, ITER_MAX = 40000;  // ~4 s on the CYD: more would block it into the watchdog
+        // ITER_MAX: ~4 s on the CYD, during which the web console answers nothing else (PBKDF2 runs in async_tcp, which
+        // has no watchdog; the main loop's is 30 s). A file asking for more is refused, so it can't hold the CYD longer.
+        constexpr uint32_t ITER_MIN = 10000, ITER_MAX = 40000;
 
         struct Envelope {
             uint32_t iter;

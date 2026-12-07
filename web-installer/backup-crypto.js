@@ -4,7 +4,7 @@
 // tested by test/js/backup_crypto_test.mjs.
 const QRPBackup = (() => {
     const ITER = 20000;  // the CYD's count (backup_crypto.h: ~2 s there); files carry their own, read on open
-    const ITER_MIN = 10000, ITER_MAX = 40000, SALT = 16, IV = 12, TAG = 16;  // as the CYD (backup_format.h)
+    const ITER_MIN = 10000, ITER_MAX = 40000, SALT = 16, IV = 12, TAG = 16, KEY = 32;  // as the CYD (backup_format.h)
     const MAX_PLAIN = 4096, PASS_MIN = 8, PASS_MAX = 64;  // bytes, as the CYD (backup_format.h, backup_api.h)
     const bytes = s => new TextEncoder().encode(s).length;
 
@@ -60,7 +60,10 @@ const QRPBackup = (() => {
         return JSON.parse(text);
     }
 
-    return { ITER, seal, open, passphraseProblem };
+    // The firmware's values (backup_format.h, backup_crypto.h, backup_api.h); test/js/backup_crypto_test.mjs reads
+    // the headers and fails when one side changes alone.
+    const CONST = { ITER, ITER_MIN, ITER_MAX, SALT, IV, TAG, KEY, MAX_PLAIN, PASS_MIN, PASS_MAX };
+    return { ITER, CONST, seal, open, passphraseProblem };
 })();
 
 if (typeof module !== "undefined") module.exports = QRPBackup;
