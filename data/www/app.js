@@ -487,7 +487,7 @@ function fetchSystemTelemetry() {
             document.getElementById("sys-uptime").innerText = (data.uptime || 0) + "s";
             document.getElementById("sys-heap").innerText = (data.heap || 0).toLocaleString() + " B"; 
             document.getElementById("sys-rssi").innerText = (data.rssi || 0) + " dBm";
-            // The name in use (it may have -2 if another device had it) and the address, which always works.
+            // The name in use (it may end in -<mac> if another device had it) and the address, which always works.
             document.getElementById("sys-address").innerText =
                 (data.mdns_name ? `http://${data.mdns_name}.local  ` : "") +
                 `(${data.ip && data.ip !== "0.0.0.0" ? data.ip : location.hostname})`;  // on the hotspot: the address in use

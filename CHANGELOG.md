@@ -2,7 +2,12 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
-## v0.3.7 (in progress)
+## v0.3.7 (2026-12-07)
+
+Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes
+
+Update with Cloud OTA or the web console; your settings stay. Also update the web console files (littlefs.bin,
+System Info tab) for the Device Name setting and the busy retries.
 
 New
 - Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
@@ -15,6 +20,8 @@ New
   Profiles keep each CYD's own name.
 
 Changed
+- The Network screen shows the address to open (http://qrpickle.local, or the CYD's address until the name
+  is confirmed), with the web login in the box's title.
 - More memory for downloads while screens cycle: the DX cluster connection closes whenever the DX page goes,
   cycling included, and its list is kept in a separate memory, so the page still shows the last spots at once
   on the next visit.

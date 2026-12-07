@@ -194,6 +194,9 @@ Before the v0.4 hardware: the owner's CYD already has an SD card. SD support (mo
 
 Not planned (owner 2026-12-02): moon phase, swipe between screens (the menu and cycling cover it), screen flip, night dimming by the clock (every listed board has a light sensor), an indoor/outdoor sensor setting, news and stocks, other makers' cases (our own case comes after the v0.4 hardware), SOTA distance for now.
 
+## v0.3.7 (2026-12-05..07): qrpickle.local, downloads memory, TLS codes
+- [x] **Size review (RELEASING 1c, 2026-12-07):** v0.3.6 1,671 KB (91.1 %) -> 1,663,008 B (90.6 %), static DRAM headroom 58,904 B: TLS error texts off -16 KB (codes + generated list in docs/DEBUGGING.md), own mDNS responder + Device Name +6 KB (the component would have been +35 KB), DX keep-connected logic removed with cycling's DX exception. From the map file: Arduino core and ESP-IDF 385 KB, WiFi blobs 298 KB, LVGL 164 KB, our UI 152 KB (fonts included), services 147 KB, lwIP 66 KB, mbedTLS 42 KB, other framework parts 351 KB. No further candidates found this release without dropping a feature.
+
 ## v0.3.2 (owner 2026-11-24): board list, detection, reports
 Spec: docs/private/specs/2026-11-24-v0.3.2-board-support-design.md; plan: docs/private/plans/2026-11-24-v0.3.2-board-support.md (branch `release/v0.3.2`). Started from a user whose "3.5 inch" CYD showed QRPickle with the backlight off.
 - [x] **Board list (2026-11-24):** `boards/boards.toml` (10 boards; the owner's from today's code and its measured screen ID 81 81 B3, the others from the makers' pin data) generates the firmware table, `docs/BOARDS.md` and `boards.json`; `scripts/check_boards.py` (pre-build, CI) fails on drift or unsafe data and computes the pin-conflict table.
