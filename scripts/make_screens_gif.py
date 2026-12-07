@@ -14,7 +14,7 @@ OUT = os.path.join(ROOT, "docs", "pics", "qrpickle-tour.gif")
 ORDER = ["dashboard", "menu", "band-conditions", "band-solar", "band-vhf", "satellites", "satellites-pass",
          "map-greyline", "map-iss",
          "dx-cluster", "pota", "sota", "aprs-radar", "aprs-traffic", "hamalert", "psk", "weather-local",
-         "weather-online", "forecast", "weather-nearby", "cloud-ota", "settings", "touch-cal-check",
+         "weather-online", "forecast", "weather-nearby", "cloud-ota", "settings", "network", "touch-cal-check",
          "factory-reset", "board-check-pattern", "board-check-colours"]
 
 
