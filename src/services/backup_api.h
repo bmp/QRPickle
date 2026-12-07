@@ -1,0 +1,25 @@
+#pragma once
+// Backups with secrets (v0.3.7), the web console's side: /api/backup/secrets and /api/backup/restore
+// (registered in web_server.cpp). The CYD builds the plain secrets JSON (settings with the admin password, every
+// profile's own secrets), seals it with the passphrase or its own device key (the filesystem upload), and
+// opens it again on restore. Every buffer is freed and the plain text, key and passphrase wiped after use.
+#include <Arduino.h>
+#include <ArduinoJson.h>
+
+namespace services {
+    namespace backup_api {
+
+        // device: the CYD's own key (no passphrase). Answers the HTTP status and fills `out` with the JSON body:
+        // 200 {"secrets":{...}}, 400 {"status":"passphrase"} (under 8 characters), 413 {"status":"too_big"},
+        // 500 {"status":"failed"}.
+        int make(const char* passphrase, bool device, String& out);
+
+        // body: {"passphrase":"...","secrets":{...}}. 200 {"status":"success","admin_changed":b,"restart":b,
+        // "missing":[profile names not on this CYD]}, 400 {"status":"bad file"|"wrong passphrase"|"passphrase"},
+        // 500 {"status":"failed"}. Settings secrets are staged for the main loop; profiles written at once.
+        int restore(JsonObjectConst body, bool device, String& out);
+
+        constexpr size_t PASS_MIN = 8, PASS_MAX = 64;
+
+    }
+}

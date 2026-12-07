@@ -5,7 +5,9 @@
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
-#include "profile_manager.h"  
+#include "profile_manager.h"
+#include "backup_api.h"
+#include "backup_crypto.h"
 #include "ota_manager.h"  
 #include "display_manager.h"
 #include "cloud_ota.h"
@@ -561,6 +563,44 @@ void web_server_init() {
                  }
                  request->send(400, "application/json", "{\"status\":\"failed\"}");
              });
+
+    // Backups with secrets (v0.3.7): sealed and opened on the CYD (backup_api.h). ?device=1: the CYD's own key,
+    // used by the console's filesystem upload to keep the profiles' secrets. The restore route isn't under
+    // /api/backup/secrets/: the server matches routes by prefix, so the backup route would answer it.
+    server.on("/api/backup/secrets", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  if (deserializeJson(doc, body, total)) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
+                  char pass[services::backup_api::PASS_MAX + 2] = "";
+                  copy_secret(pass, doc["passphrase"]);
+                  String out;
+                  const int code = services::backup_api::make(pass, device, out);
+                  services::backup::wipe(pass, sizeof(pass));
+                  request->send(code, "application/json", out);
+              });
+
+    server.on("/api/backup/restore", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  if (deserializeJson(doc, body, total)) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
+                  String out;
+                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out);
+                  request->send(code, "application/json", out);
+              });
 
     server.on("/api/profiles/load", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);

@@ -273,6 +273,38 @@ try {
     await sleep(4000);
     check((await apiJson("/api/profiles")).includes(TEST_PROFILE), "restored profile is back");
     check((await api("/api/status")).status === 200, "device still reachable on WiFi after restoring");
+
+    // ---- 3b. Backups with secrets (v0.3.7): encrypted on the CYD -------------------------------------
+    // Only the test profile's key is changed and restored; the device's own secrets get a same-value round trip.
+    const PASS = "e2e backup " + randomBytes(3).toString("hex");
+    const tailOf = async () => (await apiJson(`/api/profiles/get?name=${TEST_PROFILE}`)).apikey_tail || "";
+    const liveTails = async () =>
+        JSON.stringify(Object.entries(await apiJson("/api/config")).filter(([k]) => k.endsWith("_tail") || k.endsWith("_set")));
+    check((await api("/api/backup/secrets", { method: "POST", body: { passphrase: "short" } })).status === 400,
+          "secrets backup: a passphrase under 8 characters is refused");
+    const sb = await api("/api/backup/secrets", { method: "POST", body: { passphrase: PASS } });
+    const env = sb.status === 200 ? (await sb.json()).secrets : null;
+    check(env?.v === 1 && env.kdf === "pbkdf2-sha256" && env.iter >= 10000 && env.ct?.length > 0, "secrets backup: envelope returned");
+    const tailBefore = await tailOf(), liveBefore = await liveTails();
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-123456" } } });
+    check(await tailOf() === "56", "secrets restore: test profile's key changed to a test value");
+    const wrong = await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS + "x", secrets: env } });
+    check(wrong.status === 400 && (await wrong.json()).status === "wrong passphrase", "secrets restore: wrong passphrase refused");
+    check(await tailOf() === "56" && await liveTails() === liveBefore, "secrets restore: nothing changed after a wrong passphrase");
+    const right = await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS, secrets: env } });
+    const rj = right.status === 200 ? await right.json() : {};
+    check(rj.status === "success" && rj.admin_changed === false, "secrets restore: right passphrase accepted, admin password the same");
+    await sleep(2000);
+    check(await tailOf() === tailBefore, "secrets restore: the test profile's own key is back");
+    check(await liveTails() === liveBefore, "secrets restore: the device's secrets unchanged (same values)");
+    const dv = await api("/api/backup/secrets?device=1", { method: "POST", body: {} });
+    const denv = dv.status === 200 ? (await dv.json()).secrets : null;
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-654321" } } });
+    const dr = await api("/api/backup/restore?device=1", { method: "POST", body: { secrets: denv } });
+    await sleep(1000);
+    check(dr.status === 200 && await tailOf() === tailBefore, "device-key round trip (filesystem upload): the profile's key is back");
+    check((await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS, secrets: { ...env, iter: 99999 } } })).status === 400,
+          "secrets restore: an envelope asking for too many iterations is refused");
 } finally {
     // ---- Clean up: original settings, admin password, no test profile ----------------------
     password = ORIGINAL_PW;

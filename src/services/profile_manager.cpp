@@ -71,6 +71,20 @@ namespace services {
             return write_profile(name, c);
         }
 
+        bool profile_secrets_to_json(const char* name, JsonObject out) {
+            config::Config c;
+            if (!read_profile(name, c, Secrets::Own)) return false;
+            config::secrets_to_json(c, out, false);
+            return true;
+        }
+
+        bool set_profile_secrets(const char* name, JsonObjectConst secrets) {
+            config::Config c;
+            if (!read_profile(name, c, Secrets::Own)) return false;
+            config::secrets_from_json(secrets, c, false);
+            return write_profile(name, c);
+        }
+
         bool delete_profile(const char* name) {
             if (!config::is_valid_profile_name(name)) return false;
             return LittleFS.remove(path_for(name));
