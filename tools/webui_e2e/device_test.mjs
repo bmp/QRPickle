@@ -4,6 +4,7 @@
 // are restored at the end. See README.md in this folder.
 //   QRP_ADMIN_PW=... node tools/webui_e2e/device_test.mjs <device-ip> [devtools-port]
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const IP = process.argv[2];
 const DEVTOOLS = `http://127.0.0.1:${process.argv[3] || 9223}`;
@@ -305,6 +306,62 @@ try {
     check(dr.status === 200 && await tailOf() === tailBefore, "device-key round trip (filesystem upload): the profile's key is back");
     check((await api("/api/backup/restore", { method: "POST", body: { passphrase: PASS, secrets: { ...env, iter: 99999 } } })).status === 400,
           "secrets restore: an envelope asking for too many iterations is refused");
+
+    // ---- 3c. The console's Backup and Restore box with passwords and keys -----------------------------
+    await open();
+    const grab = `window.__blob = null; if (!window.__oURL) window.__oURL = URL.createObjectURL;
+        URL.createObjectURL = b => { window.__blob = b; return window.__oURL.call(URL, b); };`;
+    const setPass = (a, b) => `document.getElementById("backup-secrets").checked = true;
+        document.getElementById("backup-pass").value = ${JSON.stringify(a)}; document.getElementById("backup-pass2").value = ${JSON.stringify(b)};`;
+    await js(`${grab} ${setPass(PASS, PASS + "x")} downloadBackup()`);
+    check(!!await dialog(/passphrases do not match/), "UI backup: passphrases that differ are refused");
+    await sleep(1500);
+    check(await js(`window.__blob === null`), "UI backup: nothing downloaded when they differ");
+    await js(`${grab} ${setPass(PASS, PASS)} downloadBackup()`);
+    await sleep(8000);
+    const uiText = await js(`window.__blob ? window.__blob.text() : null`);
+    const uiBackup = uiText && JSON.parse(uiText);
+    check(uiBackup?.version === 2 && uiBackup.secrets?.v === 1 && uiBackup.profiles?.[TEST_PROFILE], "UI backup: version 2 file with encrypted secrets");
+    check(uiText && !uiText.includes("_tail") && !uiText.includes(PASS), "UI backup: no secret endings, no passphrase in the file");
+
+    await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-123456" } } });
+    const cfgBefore = JSON.stringify(await apiJson("/api/config"));
+    await js(`${setPass(PASS + "x", "")} restoreBackup({ files: [new File([${JSON.stringify(uiText)}], "backup.json")], value: "" })`);
+    await dialog(/Restore the device settings/);
+    check(!!await dialog(/[Ww]rong passphrase/, 20000), "UI restore: wrong passphrase gives a message");
+    await sleep(2000);
+    check(await tailOf() === "56" && JSON.stringify(await apiJson("/api/config")) === cfgBefore,
+          "UI restore: settings and secrets unchanged after a wrong passphrase");
+
+    // The file holds the original admin password: change it first, so the restore brings it back.
+    await api("/api/config/save", { method: "POST", body: { admin_pw: TEST_PW, theme_id: (uiBackup.settings.theme_id + 1) % 7 } });
+    password = TEST_PW;
+    await sleep(2000);
+    await open();
+    await js(`${setPass(PASS, "")} restoreBackup({ files: [new File([${JSON.stringify(uiText)}], "backup.json")], value: "" })`);
+    await dialog(/Restore the device settings/);
+    // The page reloads 2 s after the message: from then on the browser logs in with the restored password.
+    check(!!await dialog(/admin password was restored: log in again with it/, 30000), "UI restore: says the admin password was restored");
+    password = ORIGINAL_PW;
+    await sleep(3000);
+    check((await api("/api/status", { pw: ORIGINAL_PW })).status === 200, "UI restore: the admin password from the file works");
+    check(await tailOf() === tailBefore, "UI restore: the test profile's own key is back");
+    check((await apiJson("/api/config")).theme_id === uiBackup.settings.theme_id, "UI restore: the file's settings applied with the secrets (theme)");
+
+    // Filesystem upload in the console keeps a profile's own key (the device-key envelope).
+    const fsPath = process.env.QRP_LITTLEFS;
+    if (fsPath) {
+        await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: { apikey: "e2e-key-777777" } } });
+        await open();
+        const fsB64 = readFileSync(fsPath).toString("base64");
+        await js(`{ const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob("${fsB64}"), c => c.charCodeAt(0))], "littlefs.bin"));
+                  document.getElementById("ota-file-input").files = dt.files; document.getElementById("ota-target").value = "filesystem"; executeWirelessOTA(); } true`);
+        check(!!await dialog(/Filesystem updated; 1 profile/, 240000), "filesystem upload: profiles restored after the restart");
+        await sleep(2000);
+        check(await tailOf() === "77", "filesystem upload: the profile's own key is kept");
+    } else {
+        console.log("SKIP  filesystem upload (set QRP_LITTLEFS=<littlefs.bin> to run it)");
+    }
 } finally {
     // ---- Clean up: original settings, admin password, no test profile ----------------------
     password = ORIGINAL_PW;

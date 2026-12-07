@@ -14,7 +14,8 @@ namespace services {
         // 500 {"status":"failed"}.
         int make(const char* passphrase, bool device, String& out);
 
-        // body: {"passphrase":"...","secrets":{...}}. 200 {"status":"success","admin_changed":b,"restart":b,
+        // body: {"passphrase":"...","secrets":{...},"settings":{...} (optional: the backup's settings, applied in the
+        // same staged change as the secrets)}. 200 {"status":"success","admin_changed":b,"restart":b,
         // "missing":[profile names not on this CYD]}, 400 {"status":"bad file"|"wrong passphrase"|"passphrase"},
         // 500 {"status":"failed"}. Settings secrets are staged for the main loop; profiles written at once.
         int restore(JsonObjectConst body, bool device, String& out);

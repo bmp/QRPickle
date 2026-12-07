@@ -362,7 +362,19 @@
                 <hr style="border:0; border-top:1px dashed #333; margin:25px 0;">
 
                 <h2>Backup and Restore</h2>
-                <p class="hint">The backup holds the current settings, all profiles and your splash logos, without passwords or keys. Restoring keeps the device's current secrets; restored profiles have none until you edit them.</p>
+                <p class="hint">The backup holds the current settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the device's current ones, and restored profiles have none until you edit them.</p>
+                <div class="form-group">
+                    <label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label>
+                </div>
+                <div class="form-group">
+                    <label for="backup-pass">Passphrase (8-64 characters; also asked for when restoring such a file)</label>
+                    <input type="password" id="backup-pass" maxlength="64" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="backup-pass2">Repeat passphrase</label>
+                    <input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password">
+                </div>
+                <p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>
                 <div class="profile-controls">
                     <button class="btn btn-secondary" onclick="downloadBackup()">Download Backup</button>
                     <button class="btn btn-secondary" onclick="document.getElementById('restore-file').click()">Restore from Backup...</button>
@@ -471,6 +483,7 @@
                     <option value="firmware">Application Binary Core (.bin Firmware)</option>
                     <option value="filesystem">LittleFS Storage Image (data.bin)</option>
                 </select>
+                <p class="hint">Before writing the filesystem, download a backup with passwords and keys (Profiles tab): <a href="https://quixotic.bharathpalavalli.com/QRPickle/manual.html#back-up-before-updating-the-files" target="_blank" rel="noopener">Back up before updating the files</a>.</p>
                 
                 <label>Upload Target Binary File</label>
                 <input type="file" id="ota-file-input" style="border: 1px dashed var(--border); padding: 10px; background: rgba(0,0,0,0.2); width:100%; box-sizing:border-box;">

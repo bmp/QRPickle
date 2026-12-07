@@ -88,6 +88,8 @@ namespace services {
 
             auto* c = new (std::nothrow) config::Config(config::get());
             if (!c) return answer(out, 500, "failed");
+            // The file's settings go in the same staged change: a second one would replace this (or restart first).
+            if (body["settings"].is<JsonObjectConst>()) config::from_json(*c, body["settings"].as<JsonObjectConst>());
             config::secrets_from_json(plain["settings"].as<JsonObjectConst>(), *c, true);
             config::sanitize(*c, config::get());  // an invalid admin password keeps the current one
             const bool admin_changed = strcmp(c->admin_password, config::get().admin_password) != 0;

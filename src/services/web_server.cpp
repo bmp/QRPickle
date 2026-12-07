@@ -84,8 +84,12 @@ static bool authorized(AsyncWebServerRequest* r) {
 }
 #define REQUIRE_AUTH(req) do { if (!authorized(req)) { (req)->requestAuthentication(); return; } } while (0)
 // For POST routes with a body handler: the body callback runs first and checks auth itself;
-// this completion callback only answers unauthenticated requests.
-static void auth_gate(AsyncWebServerRequest* r) { if (!authorized(r)) r->requestAuthentication(); }
+// this completion callback only answers unauthenticated requests. A body callback answers only after its
+// own check passed: don't check again, the request may just have changed the admin password (a restore
+// with the main loop applying it in between was answered 401, and the browser retried with the old one).
+static void auth_gate(AsyncWebServerRequest* r) {
+    if (!r->getResponse() && !authorized(r)) r->requestAuthentication();
+}
 
 // Request bodies can arrive in several TCP chunks (review 1.13). Collect them into the
 // request's _tempObject (freed by the library) and return the whole body once complete.
