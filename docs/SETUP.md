@@ -160,18 +160,40 @@ add it again.
 
 - **Profiles** tab → **Save Current Form as New Profile** (e.g. "Home", "Field"); switch between them
   later on the device or in the console.
-- **Profiles → Backup and Restore → Download Backup** keeps all settings, profiles and splash logos in a file, without passwords
-  and keys. Do this before a full install, which erases everything. A filesystem update in the web console keeps profiles and
-  logos, but passwords and keys saved in profiles have to be entered again.
+- **Profiles → Backup and Restore → Download Backup** keeps all settings, profiles and splash logos in a file; tick
+  **Include passwords and keys** to keep those too, encrypted with a passphrase. Make one before updating the web console
+  files or installing over USB: [Back up before updating the files](#back-up-before-updating-the-files).
 - Optional: **System Info → Splash Logos** puts your own logo (a club logo, your callsign badge) left and/or right of the title
   on the start screen. Any image works; a PNG with a transparent background looks best. It shows from the next restart;
   **Preview on the device** shows the start screen with your logos for 10 seconds now (tap it to close).
+
+### Back up before updating the files
+
+Writing the web console files (`littlefs.bin`) or installing over USB can lose your profiles, splash logos and the
+passwords and keys saved in them. Make a backup first, in one of two ways:
+
+- **Web console:** **Profiles → Backup and Restore**: tick **Include passwords and keys**, type a passphrase (8-64
+  characters) twice and click **Download Backup**. The CYD encrypts the passwords and keys with your passphrase.
+- **Over USB** (Chrome or Edge on a computer): the website's
+  [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/#backup) page → **Back up over USB**: type a
+  passphrase twice and click **Back up**. Your browser encrypts the passwords and keys; the passphrase never reaches the CYD.
+
+To restore, type the file's passphrase in the same place and click **Restore from Backup...** (web console) or
+**Restore...** (over USB). A file made one way restores the other way too.
+
+- Keep the passphrase safe: without it nobody can read the passwords and keys in the file, not even you, and it can't be
+  recovered.
+- The web console's filesystem upload keeps profiles, their passwords and keys, and logos by itself. The backup covers
+  a failed upload and USB installs, which erase them.
+- Anyone with the CYD and a USB cable can read its settings over USB, as with any ESP32 board: the USB backup asks for no
+  password.
 
 ## 8. Updates
 
 - **Cloud OTA** (device: menu → Cloud OTA, or the web console tab) checks for new releases and installs
   them over WiFi; your settings stay.
 - The release notes say when a release also needs the web console files (`littlefs.bin`, System Info tab).
+  [Back up](#back-up-before-updating-the-files) before uploading them.
 
 ## Troubleshooting
 

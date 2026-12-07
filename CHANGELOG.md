@@ -7,12 +7,17 @@ User-facing changes per release, newest first. Each section is also the release 
 Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes
 
 Update with Cloud OTA or the web console; your settings stay. Also update the web console files (littlefs.bin,
-System Info tab) for the Device Name setting and the busy retries. Download a backup first (Profiles, Download
-Backup): the web console keeps your profiles and logos during the update, but passwords and keys saved in
-profiles have to be entered again (backups don't hold them either), and installing over USB erases profiles
-and logos.
+System Info tab) for the Device Name setting, the busy retries and backups with passwords and keys. Back up
+first: [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files). For this update: install the firmware first, then
+back up over USB (the website's Set up over USB page), then upload littlefs.bin. The older web console doing
+this upload keeps profiles and logos but not the passwords and keys saved in profiles: restore them from the
+backup (Profiles tab, with its passphrase). Installing over USB erases profiles and logos.
 
 New
+- Backups with passwords and keys, encrypted with a passphrase: in the web console (Profiles, Backup and Restore,
+  "Include passwords and keys"; the CYD encrypts them) or over USB on the website's Set up over USB page (your
+  browser encrypts them; the passphrase never reaches the CYD). Files work both ways. The web console's
+  filesystem upload now keeps the passwords and keys saved in profiles too. Needs the web console files.
 - Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
   address (the address on the Network screen still works everywhere). It shows up in network device lists
   (Bonjour, Avahi) as a web page, and costs 6 KB and no memory while running. The CYD also tells your router
