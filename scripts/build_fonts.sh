@@ -59,7 +59,9 @@ generate_font() {
     fi
 
     echo "⚙️  Compiling $name..."
-    lv_font_conv --no-compress --no-prefilter --bpp 4 --size "$size" \
+    # Text fonts at 2 bits per pixel (4 grey levels): 13.7 KB less flash than 4 bpp, chosen by the owner
+    # from side-by-side screenshots (2026-12-07; docs/MEMORY.md). The icon fonts below stay at 4 bpp.
+    lv_font_conv --no-compress --no-prefilter --bpp 2 --size "$size" \
         --font "$font_path" -r "$range" \
         --format lvgl --lv-include lvgl.h -o "$out_path" && prepend_licence "$font_path" "$out_path" "$range"
 }

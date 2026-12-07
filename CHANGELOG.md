@@ -30,6 +30,8 @@ Changed
   on the next visit.
 - HTTPS errors show mbedTLS's code, for example "TLS -0x2700" (certificate check failed), instead of a
   sentence: the texts took 16 KB of the firmware. Every code is listed in the debugging guide.
+- Text is drawn with 4 shades per letter edge instead of 16: 14 KB smaller firmware (room for later
+  features), hardly visible on the screen.
 
 Fixed
 - The satellite feed no longer fails for days when one of GitHub's addresses is unreachable from your internet
