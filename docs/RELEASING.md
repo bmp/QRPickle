@@ -89,11 +89,26 @@ Summarise what changed since the last release for users: `git log <last tag>..HE
 
 One-line summary of the release (devices show "v0.2.2: <this line> ..." up to 127 characters)
 
-Updating from v0.2.1: ...
+Before you update
+- ...
 
 Fixed
 - ...
 ```
+**Before you update (owner rule 2026-12-08):** whenever a release changes something a user must know before or
+right after updating, the section starts (after the summary line) with a **Before you update** list, in plain words
+for users. It covers, when they apply:
+- which parts to update and in what order (firmware first, `littlefs.bin` once the trial boot has passed, when
+  `data/` changed), and the filesystem rules in "What devices do with a release" below (web console upload keeps profiles
+  and logos, a USB install erases them, back up first with the manual link);
+- what a rollback to the previous version would show with the new files (e.g. pictures it can't find);
+- anything the user has to do afterwards (reload the web console, re-enter a key, recalibrate touch);
+- controls that moved or disappeared (where to find them now);
+- behaviour that changes without the user doing anything (a data source switched, a default changed), and any use
+  limits that come with it (a non-commercial service);
+- settings that are reset, renamed or migrated, and partition or USB-only changes.
+Write it while working on the change, not at release time: each commit that brings such a change adds its line.
+
 **This section is the release notes**: the release workflow extracts it with `scripts/release_notes.py` for the GitHub Release and the Cloud OTA notes, and fails if it's missing. CI also checks on every push that the section for the current `FW_VERSION` exists.
 
 Then edit `src/core/metadata.h`:

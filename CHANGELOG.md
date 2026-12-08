@@ -6,6 +6,23 @@ User-facing changes per release, newest first. Each section is also the release 
 
 One status button instead of the row of icons, weather without an OpenWeather key, themed tick boxes
 
+Before you update
+- Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then, once
+  the CYD has run for a minute with WiFi, `littlefs.bin` (the web console files changed: icons, About,
+  System Info). Until the files are updated, the start-up and System screens show their version in amber.
+- Install `littlefs.bin` through the web console's filesystem upload (System Info, Wireless Maintenance): it
+  keeps profiles and logos. A USB install from the website erases saved profiles and uploaded logos (settings
+  stay unless "Erase device" is ticked): back up first, see
+  [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files).
+- After the file upload, reload the web console (Ctrl+F5, or Cmd+Shift+R on a Mac) so the browser doesn't
+  show the old page.
+- If the new firmware fails its start-up check and goes back to v0.3.7 after the new files were installed,
+  the weather icons show blank on v0.3.7. Updating the firmware first avoids this.
+- Settings has moved: the gear in the top bar is gone. Open Settings from the menu, or tap the status button
+  left of the clock.
+- OpenWeather chosen without a key now shows weather from Open-Meteo. Open-Meteo's free service is for
+  non-commercial use only: a device sold or used commercially should add its own OpenWeather key.
+
 New
 - One status button in the top bar, left of the clock, instead of the settings, WiFi, thunderstorm, sleep,
   cycling and update icons. It shows WiFi, and an amber dot when something needs a look (no WiFi, a
@@ -38,8 +55,6 @@ Changed
   and globe icons (they were dark blue and hard to see) and the splash screen's amateur radio symbol. The
   icons are now built into the firmware: the files partition holds 80 KB less.
 - Start-up screen: the weather line says "no key" when OpenWeather has no key (it was cut off).
-- `littlefs.bin` changed (About text, icons removed). Install it through the web console's filesystem upload, which keeps
-  profiles and logos.
 
 Fixed
 - Restarts when opening a dialog (the new status panel most often) over a busy screen such as Band
