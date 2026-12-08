@@ -191,7 +191,7 @@ available parts (a "switch" can be a checkbox; a "list" a flex column of buttons
 
 Every dialog uses `src/ui/msg_box.h` (sleep, Cloud OTA, the board notices, the factory reset countdown of
 `src/ui/factory_reset.cpp`) (one style: theme colours, black dimming overlay, 290 px wide;
-buttons Neutral, Primary = accent, Alert = red). It remembers the open dialogs so a page that must be on
+buttons Neutral = `COLOR_BG_BUTTON` with a 1 px border, Primary = accent, Alert = red). It remembers the open dialogs so a page that must be on
 top (touch calibration) can close them; `close_after()` closes a dialog on a board without touch.
 
 ## Board notices
