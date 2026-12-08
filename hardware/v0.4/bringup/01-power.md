@@ -343,8 +343,8 @@ When it passes, leave `hwtest` on: pages 2 and 3 use it. Unplug USB, then J1.
 | Battery on arrival (V) | 3.89 (2026-11-22) |
 | Charger output at the switch's + lug, set to (V); after 2 min | 5.46 rose to 5.52; reset to 5.42, steady at 5.41-5.42 (2026-11-23) |
 | 5 V rail, switch on, nothing connected (V) | 5.26 before setting; 5.35 at 5.42 V (2026-11-23) |
-| CYD input on the battery at full backlight (V), restarts in 10 min | 4.86-4.90 V across brightness levels, first run 2026-11-23 (10-minute run not done yet) |
-| Screen asleep 5 min: still running? | |
+| CYD input on the battery at full backlight (V), restarts in 10 min | 4.86-4.90 V across brightness levels, first run 2026-11-23; no restart: 15 min at backlight 255 and 1 h 3 min in all, no crash (2026-12-08, uptime over WiFi; rail not read with the meter during it) |
+| Screen asleep 5 min: still running? | Yes: kept running asleep, woke at once on touch (2026-12-08) |
 | Charging current, station off (A) | |
 | Charging while running: restarted? (yes/no) | |
 | Charger output at the + lug under load, 1.4c (V) | |
