@@ -705,6 +705,12 @@ namespace ui {
         return scr;
     }
 
+    bool settings_is_open() { return scr != nullptr; }
+
+    void settings_set_hidden(bool hide) {
+        if (scr) lv_obj_set_hidden(scr, hide);
+    }
+
     void settings_destroy() {
         if (scr) {
             // At once, not async: the next page is built right after, and Settings and that page together ran

@@ -29,8 +29,8 @@ Changed
   minutes).
 - Licences: the copyright line carries the owner's full name (licence, About, website). Every component's
   licence text is now in `LICENSES/`, which the release zip and the website (licenses/) include, with where
-  to find the LGPL libraries' exact sources. TFT_eSPI's licence is corrected (FreeBSD and MIT), and newlib
-  and the GCC runtime libraries are listed. The manual links to the CYD pinout picture instead of including
+  to find the LGPL libraries' exact sources. TFT_eSPI's licence is corrected (FreeBSD and MIT), and newlib,
+  the GCC runtime libraries and LittleFS are listed. The manual links to the CYD pinout picture instead of including
   it (its licence doesn't allow that). Forks and resellers build without the Bangalore Amateur Radio Club
   logo (`-DQRP_NO_CLUB_LOGO`); pull requests from others wait for a contributor agreement (CONTRIBUTING).
 - Weather icons: Erik Flowers' Weather Icons (open licence) replace OpenWeather's pictures. They follow the
@@ -50,6 +50,12 @@ Fixed
 - Settings: the tick boxes and the Calibrate button follow the theme (they were blue in every theme; E-Ink
   Dark showed ticked boxes empty).
 - Dialog buttons in E-Ink themes were blank.
+- Settings: tapping Settings in the Status panel while Settings was open built a second copy over the first
+  (a restart was likely); the panel now also hides Settings underneath it, as it does other screens.
+- Screen cycling: Resume no longer makes cycling leave Settings, the menu or APRS messages (unsaved edits
+  in Settings were lost).
+- The crash record now also keeps watchdog crashes.
+- System screen: the uptime counts past 49 days.
 
 ## v0.3.7 (2026-12-07)
 

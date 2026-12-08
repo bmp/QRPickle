@@ -11,6 +11,7 @@
 #include "../../services/weather_manager.h"
 #include <Arduino.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 #include <esp_heap_caps.h>
 #include <math.h>
 
@@ -61,7 +62,7 @@ namespace ui {
 
         show(WEATHER, buf, system_text::weather(buf, sizeof(buf), services::weather_manager::source_name(), config::wx_key_missing(c)));
 
-        system_text::uptime(buf, sizeof(buf), millis() / 1000);
+        system_text::uptime(buf, sizeof(buf), (uint32_t)(esp_timer_get_time() / 1000000));  // 64-bit: millis() wraps at 49.7 days
         show(UPTIME, buf, Tone::Main);
 
         snprintf(buf, sizeof(buf), "%u KB free", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_8BIT) / 1024));

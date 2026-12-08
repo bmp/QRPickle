@@ -141,11 +141,13 @@ namespace ui {
     }
 
     void status_bar_set_update_available(bool available) {
+        if (facts.update == available && lbl_status) return;  // called every second: redraw only on a change
         facts.update = available;
         refresh_status_button();
     }
 
     void status_bar_set_storm(bool shown, bool silenced) {
+        if (facts.storm == shown && facts.storm_silenced == silenced && lbl_status) return;
         facts.storm = shown;
         facts.storm_silenced = silenced;
         refresh_status_button();
@@ -174,6 +176,7 @@ namespace ui {
     }
 
     void status_bar_set_cycle(int state) {
+        if (facts.cycle == (uint8_t)state && lbl_status) return;
         facts.cycle = (uint8_t)state;
         refresh_status_button();
     }

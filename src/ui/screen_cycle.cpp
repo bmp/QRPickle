@@ -58,14 +58,17 @@ namespace ui {
             if (user_paused) return State::PAUSED_USER;
             // Resume (the Status panel) runs at once, until the next touch (a touch pause would otherwise win:
             // the Resume tap itself is a touch). A touch after it starts the usual 2-minute pause again.
-            if (run_now) {
-                if (lv_display_get_inactive_time(nullptr) + 300 < lv_tick_elaps(run_now_tick)) run_now = false;
-                else if (!services::display_manager::is_sleeping()) return State::RUNNING;
-            }
+            // Busy pages (Settings, the menu, APRS messages, touch calibration, the splash) pause it even after
+            // Resume: cycling away from Settings lost unsaved edits (review 2026-12-08).
             const bool busy = services::display_manager::is_sleeping() || ui_active_page() == PAGE_SETTINGS ||
                               sidebar_is_visible() || ui_active_page() == PAGE_APRS_MSG ||
                               ui_active_page() == PAGE_TOUCH_CAL || splash_preview_active();
-            if (busy || lv_display_get_inactive_time(nullptr) < RESUME_AFTER_MS) return State::PAUSED_TOUCH;
+            if (busy) return State::PAUSED_TOUCH;
+            if (run_now) {
+                if (lv_display_get_inactive_time(nullptr) + 300 < lv_tick_elaps(run_now_tick)) run_now = false;
+                else return State::RUNNING;
+            }
+            if (lv_display_get_inactive_time(nullptr) < RESUME_AFTER_MS) return State::PAUSED_TOUCH;
             return State::RUNNING;
         }
 

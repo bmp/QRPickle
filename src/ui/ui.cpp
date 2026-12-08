@@ -247,6 +247,9 @@ namespace ui {
         keyboard_hide();
         mem_stats::note_page((uint8_t)page);
         if (page == PAGE_SETTINGS) {
+            // Already open (the Status panel's Settings button on Settings): nothing to do. A second copy over the
+            // first ran LVGL's pool out (review 2026-12-08). The menu destroys it first, so it opens again.
+            if (active_page == PAGE_SETTINGS && settings_is_open()) return;
             // Settings is one of the heaviest pages: the page below it goes first (leaving Settings always opens
             // the dashboard), or both together ran LVGL's pool out and the board restarted (2026-12-03, the
             // owner's CYD: lv_draw_add_task on a failed allocation). From a full-screen page (touch
@@ -339,6 +342,7 @@ namespace ui {
 
     void ui_hide_page(bool hide) {
         if (view_container) lv_obj_set_hidden(view_container, hide);
+        settings_set_hidden(hide);  // Settings is its own screen above the container (no-op when closed)
     }
 
     void display_update() {

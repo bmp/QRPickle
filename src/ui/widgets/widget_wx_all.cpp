@@ -14,7 +14,7 @@
 namespace ui {
 
     static lv_obj_t* base_card = nullptr;
-    static lv_obj_t* area_s = nullptr;    
+    static lv_obj_t* area_s = nullptr;
     static lv_obj_t* area_w = nullptr;
     static lv_obj_t* ico_sensor = nullptr;
     static lv_obj_t* ico_web = nullptr;

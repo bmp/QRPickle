@@ -55,7 +55,10 @@ namespace crashlog {
         }
         memset(marks, 0, sizeof(marks));
         magic = MAGIC;
-        if (panic_magic == PANIC_MAGIC && r == ESP_RST_PANIC && panic_rec.depth <= 8) {
+        // A watchdog that fires goes through the same panic handler but restarts with its own reason (review
+        // 2026-12-08: those records were dropped).
+        const bool panicked = r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT;
+        if (panic_magic == PANIC_MAGIC && panicked && panic_rec.depth <= 8) {
             last_panic = panic_rec;
             have_panic = true;
             Serial.printf("[CRASHLOG] panic on core %u, backtrace:", last_panic.core);

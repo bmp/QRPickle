@@ -23,6 +23,8 @@ The licence text of every third-party component in QRPickle's firmware, copied f
 | FreeRTOS (in ESP-IDF) | [`FreeRTOS-MIT.txt`](FreeRTOS-MIT.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
 | lwIP (in ESP-IDF) | [`lwIP-BSD.txt`](lwIP-BSD.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
 | mbedTLS (in ESP-IDF) | [`mbedTLS-Apache-2.0.txt`](mbedTLS-Apache-2.0.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
+| littlefs (file system, in esp_littlefs) | [`littlefs-BSD-3-Clause.txt`](littlefs-BSD-3-Clause.txt) | 1.23.4, [github.com/joltwallet/esp_littlefs](https://github.com/joltwallet/esp_littlefs) |
+| esp_littlefs (littlefs for ESP-IDF) | [`esp_littlefs-MIT.txt`](esp_littlefs-MIT.txt) | 1.23.4, [github.com/joltwallet/esp_littlefs](https://github.com/joltwallet/esp_littlefs) |
 | newlib C library (toolchain) | [`newlib.txt`](newlib.txt) | 14.2.0+20260121, [github.com/espressif/crosstool-NG](https://github.com/espressif/crosstool-NG) |
 | GCC runtime libraries (libgcc, libstdc++; GPL-3.0 with this exception) | [`GCC-Runtime-Exception.txt`](GCC-Runtime-Exception.txt) | 14.2.0+20260121, [github.com/espressif/crosstool-NG](https://github.com/espressif/crosstool-NG) |
 

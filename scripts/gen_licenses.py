@@ -20,6 +20,7 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = "LICENSES"
 LIBDEPS = os.path.join(".pio", "libdeps", "cyd")
+MANAGED = "managed_components"  # ESP-IDF components the hybrid build fetches (LittleFS)
 TEST_ONLY = {"Unity"}  # native unit tests only, never in the firmware
 
 
@@ -32,7 +33,8 @@ TOOLCHAIN = "toolchain-xtensa-esp-elf/share/licenses"
 IDF = "framework-espidf"
 IDF_VERSION = ("pkg", "framework-arduinoespressif32-libs")  # the precompiled ESP-IDF the firmware links
 
-# (file in LICENSES/, component, where: "lib" = .pio/libdeps/cyd, "pkg" = PlatformIO packages, "kept" = only in
+# (file in LICENSES/, component, where: "lib" = .pio/libdeps/cyd, "pkg" = PlatformIO packages, "mc" =
+# managed_components/, "kept" = only in
 # LICENSES/, source path, "header" = take the file's leading comment, version from (lib folder or package))
 ENTRIES = [
     ("LVGL-MIT.txt", "LVGL", "lib", "lvgl/LICENCE.txt", False, ("lib", "lvgl")),
@@ -61,6 +63,11 @@ ENTRIES = [
     ("lwIP-BSD.txt", "lwIP (in ESP-IDF)", "pkg", f"{IDF}/components/lwip/lwip/COPYING", False, IDF_VERSION),
     ("mbedTLS-Apache-2.0.txt", "mbedTLS (in ESP-IDF)", "pkg", f"{IDF}/components/mbedtls/mbedtls/LICENSE", False,
      IDF_VERSION),
+    ("littlefs-BSD-3-Clause.txt", "littlefs (file system, in esp_littlefs)", "mc",
+     "joltwallet__littlefs/src/littlefs/LICENSE.md", False,
+     ("mc", "joltwallet__littlefs")),
+    ("esp_littlefs-MIT.txt", "esp_littlefs (littlefs for ESP-IDF)", "mc", "joltwallet__littlefs/LICENSE", False,
+     ("mc", "joltwallet__littlefs")),
     ("newlib.txt", "newlib C library (toolchain)", "pkg", f"{TOOLCHAIN}/newlib/COPYING.NEWLIB", False,
      ("pkg", "toolchain-xtensa-esp-elf")),
     ("GCC-Runtime-Exception.txt", "GCC runtime libraries (libgcc, libstdc++; GPL-3.0 with this exception)", "pkg",
@@ -73,6 +80,8 @@ def source_path(root, where, rel):
         return os.path.join(root, LIBDEPS, rel)
     if where == "pkg":
         return os.path.join(packages_dir(), rel)
+    if where == "mc":
+        return os.path.join(root, MANAGED, rel)
     return None
 
 
@@ -101,14 +110,20 @@ def version_and_url(root, ref):
     if not ref:
         return None
     where, name = ref
-    base = os.path.join(root, LIBDEPS, name) if where == "lib" else os.path.join(packages_dir(), name)
-    j = os.path.join(base, "library.json" if where == "lib" else "package.json")
+    base = {"lib": os.path.join(root, LIBDEPS, name), "mc": os.path.join(root, MANAGED, name)}.get(
+        where, os.path.join(packages_dir(), name))
+    j = os.path.join(base, "package.json" if where == "pkg" else "library.json")
     if os.path.isfile(j):
         with open(j, encoding="utf-8") as f:
             d = json.load(f)
         repo = d.get("repository") or {}
         url = repo.get("url", "") if isinstance(repo, dict) else str(repo)
         version, url = d.get("version", ""), re.sub(r"\.git$", "", url)
+        y = os.path.join(base, "idf_component.yml")  # managed components: the repository is in the manifest
+        if not url and os.path.isfile(y):
+            with open(y, encoding="utf-8") as f:
+                m = re.search(r"(?m)^url:\s*(\S+)", f.read())
+            url = m.group(1) if m else ""
         if name == "framework-arduinoespressif32-libs":  # ESP-IDF, precompiled: "5.5.5+sha.<commit>"
             version, url = "ESP-IDF " + version.split("+", 1)[0], "https://github.com/espressif/esp-idf"
         return version, url

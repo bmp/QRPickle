@@ -86,7 +86,7 @@ ui_navigate_local(PAGE_X)
 - Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
   only Touch calibration hides it.
 - **Status button** (owner 2026-12-08, v0.3.8; it replaced the row of settings, WiFi, thunderstorm, sleep,
-  cycling and update icons): one button left of the clock, the WiFi glyph (connected: `STATUS_OK`, else
+  cycling and update icons): one button left of the clock, the WiFi glyph (connected: `BAND_GOOD`, else
   muted) in the default font like the menu icon, and a 6 px amber dot when something needs a look
   (`status::attention()` in `status_summary.h`, host-tested in `test_status`: no WiFi, a thunderstorm whose
   LED isn't silenced, a firmware update). A tap opens the **Status panel** (`status_panel.cpp`, the
