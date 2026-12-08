@@ -1,11 +1,17 @@
 name: CI
 
-# Checks every push and pull request. Never publishes anything: releases are created only by
-# release.yml when a version tag is pushed (see docs/RELEASING.md).
+# Checks pull requests and pushes to main. Never publishes anything: releases are created only by
+# release.yml when a version tag is pushed (see docs/RELEASING.md). Branch pushes aren't checked on
+# their own: their pull request runs the same checks on the branch merged with main (one run, not two).
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+
+# A newer push to the same branch or pull request cancels the older run; main's runs all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Read-only: CI only checks code; it never needs to write to the repository.
 permissions:
