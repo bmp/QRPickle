@@ -33,8 +33,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | Sent (2026-11-23, before taping) |
 | `b1-2-switch.jpg` | The bench after 1.3 | Skipped (owner, 2026-11-23): the drawing stays |
 | `b1-3-cyd.jpg` | The bench with the CYD running on the battery | Sent (2026-11-24, interim: during 1.4, before 1.4c-e) |
-| `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | 1.5 a (or after the soldering session) |
-| `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | 1.5 b |
+| `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | Sent before soldering (2026-12-08: VIN+ and VIN− are holes on the header row; 0.1 Ω shunt R100; address 0x40); again after soldering |
+| `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | Sent (2026-12-08: 7SEMI board, 3V3 GND SDA SCL) |
 | `b1-4-ina.jpg` | The bench after 1.5 | After 1.5 |
 
 ## 1.1 The battery

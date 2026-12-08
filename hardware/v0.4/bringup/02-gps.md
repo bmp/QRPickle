@@ -22,7 +22,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 | File | What | When |
 |---|---|---|
-| `GPS-front.jpg`, `GPS-back.jpg` | The GPS module (GPS) with its antenna, both sides; the regulator by VCC readable | 2.1 |
+| `GPS-front.jpg`, `GPS-back.jpg` | The GPS module (GPS) with its antenna, both sides; the regulator by VCC readable | Sent (2026-12-08: GY-GPS6MV2 with a u-blox NEO-M8N-0-10, VCC RX TX GND holes; the regulator's marking is too small in the photo: read it with the magnifier) |
 | `P3-cable.jpg` | The P3 cable after 2.2: one berg pin, three covered ends | After 2.2 |
 | `b2-1-gps-power.jpg` | The bench after 2.3 | After 2.3 |
 | `b2-2-gps-tx.jpg` | The bench after 2.4 | After 2.4 |

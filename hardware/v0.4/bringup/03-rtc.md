@@ -20,8 +20,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 | File | What | When |
 |---|---|---|
-| `RTC-front-before.jpg` | The clock module (RTC), the side with the big chip, before 3.2 | Before 3.2 |
-| `RTC-back.jpg` | The other side (usually the coin-cell holder) | Before 3.2 |
+| `RTC-front-before.jpg` | The clock module (RTC), the side with the big chip, before 3.2 | Sent (2026-12-08: DS3231SN, the accurate one; the 201 resistor is below the POWER LED) |
+| `RTC-back.jpg` | The other side (usually the coin-cell holder) | Sent (2026-12-08; cell: Duracell CR2032, not rechargeable) |
 | `RTC-front-after.jpg` | The chip side after the part came off | After 3.2 |
 | `b3-rtc.jpg` | The bench after 3.7 | After 3.7 |
 
