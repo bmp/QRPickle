@@ -72,6 +72,25 @@ These come from `src/hw/User_Setup.h`, `src/hw/touch.cpp`, `src/hw/sensor.cpp`, 
 
 The micro-SD slot and the speaker connector are not used.
 
+## Auto-brightness (light sensor)
+
+With **Auto brightness** on (Settings), the CYD reads its light sensor every 15 seconds and sets the
+backlight from it, eased so that a passing shadow doesn't make the screen flicker.
+
+- **The sensor reads high in the dark and low in bright light**, and its response is strongly
+  non-linear: going from a dark room to a small bulb changes the reading far more than going from the
+  bulb to a tubelight. So the backlight follows the logarithm of the reading, inverted: full in a
+  bright room, a middle level under a small lamp, dim but readable in the dark.
+- **The curve, its three levels and the reading counted as "dark"** are constants in
+  [`src/services/auto_brightness.h`](../src/services/auto_brightness.h), with the measurements they
+  come from. Change them there; [`test/test_brightness`](../test/test_brightness/test_auto_brightness.cpp)
+  checks the levels (`pio test -e native -f test_brightness`). The 15-second interval and the easing
+  are in `src/services/display_manager.cpp`.
+- **To measure your own board:** with Auto brightness on, `/api/status` (web console login) has
+  `"light": {"raw": …, "backlight": …}`: the last reading (0-4095) and the level set from it (0-255).
+  Read it in the dark, under a lamp and in daylight. Boards differ: some read only a few hundred in the
+  dark, and then the dark level isn't reached (a per-board calibration is planned: `docs/TASKS.md`).
+
 ## Optional BME280 sensor
 
 The dashboard and weather screen show indoor temperature, humidity and pressure from a BME280 connected to **CN1**, the small 4-pin socket on the board's edge. Without a sensor, QRPickle shows `--` for these values.
