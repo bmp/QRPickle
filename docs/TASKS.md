@@ -296,13 +296,15 @@ Each slice: **bench** (checks before power, wiring, the guide page and its diagr
   0. Start: switch off, CYD USB unplugged, J1 plugged: the switch's + lug reads 5.37-5.46 V (to TN11).
   1. 1.4c full: P5 cable in (yellow TP29, black TN28), switch on, backlight full: rail TP25-TN11 >= 4.6 V
      and the NEW reading at the + lug under load (>= 5.2 V); 10 minutes, uptime > 10 min (CYD IP on its
-     Network screen; it was .4 on USB); switch, diode, charger, battery not warm.
+     Network screen; it was .4 on USB); switch, diode, charger, battery not warm. The MAS830L has no
+     MIN/MAX and the owner can't film it: rail read at the start and after 10 minutes, the uptime covers dips.
   2. 1.4d: shortest screen sleep, 5 minutes asleep, wakes on touch, uptime still counting.
   3. 1.4e: FIRST the charging current with the station off (wall charger via the USB meter, A-to-C
      cable, after 1 minute, < 1.1 A), then switched on while charging for a few minutes: no restart.
-  4. Iron on (switch off, J1 unplugged, USB unplugged): INA219 header pins (1.5a), then R2 on BAT+
-     with a female-ended jumper half, end taped (1.5a.4). Batch GPS headers and the P3 cable's berg
-     pin too if wanted (page 2: the second Robu cable; red is probably IO35 there).
+  4. Soldering session, all joints at once (owner 2026-12-08; guide: hardware/v0.4/bringup/soldering.md):
+     INA219 pins, GPS pins, the clock's charging part + pins, the P3 cable (identified against the BME280's
+     GND/SCL pins), R2 on BAT+ last. Before it: send GPS-front/back and RTC-front-before/back and wait
+     for the answer (regulator takes 5 V; which part comes off).
   5. 1.5b-d: wire the I2C rows (CN1 cable ends tagged by the BME280 pin first), beep table, then
      flash `hwtest`; `ina219 PASS` within 0.05 V of the meter at the INA219's VIN+; leave `hwtest` on.
   Photos still wanted: INA-front/back (1.5a), b1-4-ina.jpg (bench after 1.5); b1-3-cyd.jpg sent 2026-11-24 (interim, during 1.4).

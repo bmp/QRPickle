@@ -33,7 +33,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | Sent (2026-11-23, before taping) |
 | `b1-2-switch.jpg` | The bench after 1.3 | Skipped (owner, 2026-11-23): the drawing stays |
 | `b1-3-cyd.jpg` | The bench with the CYD running on the battery | Sent (2026-11-24, interim: during 1.4, before 1.4c-e) |
-| `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | 1.5 a |
+| `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | 1.5 a (or after the soldering session) |
 | `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | 1.5 b |
 | `b1-4-ina.jpg` | The bench after 1.5 | After 1.5 |
 
@@ -201,10 +201,12 @@ Set the backlight to full and let WiFi connect. DC volts across the spare pins i
 **4.6 to 5.3 V** (the design expects about 4.8 V; owner's first run: 4.86-4.90 V). Then, black probe
 still on TN11, red probe on the bare tip of the switch's **+** lug (the charger's output under load):
 **5.2 V or more** (the design assumes it sags at most 0.2 V from the 5.4 V setting; below 5.2 V,
-note it: the low-battery margin then needs re-checking). Leave it running for 10 minutes. Then check:
+note it: the low-battery margin then needs re-checking). Take the probes off and leave it running for 10 minutes; nobody needs to watch it. Then read the
+rail again at TP25-TN11 (still 4.6 V or more, backlight still full) and check:
 
 - It didn't restart: in the web console, **System Info** uptime is over 10 minutes (the CYD's IP is
-  on its Network screen).
+  on its Network screen). This is the continuous check: a dip between your two readings matters only
+  if it is deep enough to restart the CYD, and then the uptime starts again from 0.
 - The switch, the diode, the charger board and the battery aren't warm.
 
 If it restarted: note the voltage. The fix is the 100 ÂµF capacitor the design already plans (not
@@ -250,6 +252,9 @@ The INA219 measures only the battery's voltage here. It's wired through R2 (1 kÎ
 short the battery.
 
 ### a. Prepare
+
+Done in the [soldering session](soldering.md) (its steps 1 and 5)? Then only check step 5 below
+again and go on with 1.5b.
 
 1. Solder header pins to the INA219, pins pointing up (jumpers plug onto them). Beep test each pin
    to its pad: beep. Each pin to its neighbour: silent.

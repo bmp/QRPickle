@@ -32,6 +32,8 @@ accurate (it still works: note it). Anything else: stop, it's a return.
 
 ## 3.2 Remove the charging resistor
 
+Done in the [soldering session](soldering.md) (its step 3, with 3.3)? Skip to 3.4.
+
 On the usual ZS-042 board the coin-cell holder is on the **underside**, and the charging parts are
 on the **chip side, near the 6-pin header**: a tiny resistor marked **201** (200 Ω) with a small diode
 beside it. Boards differ, and the drawing in this guide is only a stand-in: **send both photos and

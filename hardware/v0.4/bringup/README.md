@@ -12,6 +12,7 @@ and wiring tables in this guide are drawn from [`../bringup.yaml`](../bringup.ya
 |---|---|---|
 | [0. The CYD and the bench](00-cyd-and-bench.md) | Learn the breadboard, measure the CYD, prepare the P5 cable, run the test firmware | You have the CYD's readings and `bme280 PASS` |
 | [1. Power](01-power.md) | Battery, charger, switch and diode, the CYD on the battery, the INA219 battery level | The CYD runs on the battery and `ina219 PASS` |
+| [Soldering session](soldering.md) | Every joint for pages 1 to 3 at once (INA219, GPS and clock pins, the clock's charging part, the P3 cable, R2), after 1.4 | All five joints done and beep-tested |
 | [2. GPS](02-gps.md) | Check the regulator and TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
 | [3. Real-time clock](03-rtc.md) | Remove the charging resistor, check it's gone, fit the coin cell | `rtc PASS`; keeps time with the power off |
 | 4. microSD card | (to come) | |

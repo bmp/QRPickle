@@ -35,7 +35,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
    stop and ask** (the module would need 3.3 V, not 5 V). Read its marking with the magnifier and
    note it, or send a photo. **Wait for the answer before 2.3:** the regulator must be confirmed to
    take at least 5.5 V, or the 5 V rail destroys the GPS.
-3. Solder header pins into the GPS's VCC, RX, TX and GND holes, pins pointing up. Beep test each
+3. (Skip if done in the [soldering session](soldering.md).) Solder header pins into the GPS's VCC, RX, TX and GND holes, pins pointing up. Beep test each
    pin to its pad: beep. Each pin to its neighbour: silent. If the board also has SDA and SCL holes
    (a compass on the board), leave them empty.
 4. Press the antenna's tiny round plug onto the GPS's socket until it clicks. It comes off easily.
@@ -43,6 +43,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 
 
 ## 2.2 Prepare the P3 cable
+
+Done in the [soldering session](soldering.md) (its step 4)? Skip to 2.3.
 
 ![The CYD's sockets, seen from the back](../generated/bringup/cyd-sockets.svg)
 
