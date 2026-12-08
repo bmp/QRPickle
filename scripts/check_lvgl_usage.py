@@ -13,6 +13,7 @@ import glob
 import os
 import re
 import sys
+from pathlib import Path
 
 # lv_conf.h switch -> the API prefixes it removes (default: lv_<name>_).
 PREFIXES = {
@@ -41,7 +42,7 @@ def strip_comments(text):
 
 
 def disabled_switches(root):
-    conf = open(os.path.join(root, "include", "lv_conf.h"), encoding="utf-8").read()
+    conf = Path(os.path.join(root, "include", "lv_conf.h")).read_text(encoding="utf-8")
     return sorted(set(re.findall(r"#define\s+LV_USE_([A-Z0-9_]+)\s+0\b", conf)))
 
 
@@ -57,7 +58,7 @@ def symbol_codepoints(lvgl):
     for cand in ("include/lvgl/font/lv_symbol_def.h", "src/font/lv_symbol_def.h"):
         p = os.path.join(lvgl, cand)
         if os.path.exists(p) and os.path.getsize(p) > 1000:
-            hdr = open(p, encoding="utf-8").read()
+            hdr = Path(p).read_text(encoding="utf-8")
             break
     if hdr is None:
         return {}
@@ -69,7 +70,7 @@ def symbol_codepoints(lvgl):
 
 
 def font_codepoints(root):
-    script = open(os.path.join(root, "scripts", "build_fonts.sh"), encoding="utf-8").read()
+    script = Path(os.path.join(root, "scripts", "build_fonts.sh")).read_text(encoding="utf-8")
     m = re.search(r'SYMBOLS="([^"]+)"', script)
     return {int(x, 16) for x in m.group(1).split(",")} | EXTRA_GLYPHS if m else set()
 
@@ -77,7 +78,7 @@ def font_codepoints(root):
 def check(root):
     errors = []
     switched_off = disabled_switches(root)
-    sources = {p: strip_comments(open(p, encoding="utf-8", errors="replace").read()) for p in code_files(root)}
+    sources = {p: strip_comments(Path(p).read_text(encoding="utf-8", errors="replace")) for p in code_files(root)}
 
     for sw in switched_off:
         prefixes = PREFIXES.get(sw, [f"lv_{sw.lower()}_"])
@@ -92,10 +93,10 @@ def check(root):
                     break
 
     # The generated icon fonts must hold the code points listed in the script (regenerated).
-    script = open(os.path.join(root, "scripts", "build_fonts.sh"), encoding="utf-8").read()
+    script = Path(os.path.join(root, "scripts", "build_fonts.sh")).read_text(encoding="utf-8")
     m = re.search(r'SYMBOLS="([^"]+)"', script)
     for path in sorted(glob.glob(os.path.join(root, "src", "ui", "fonts", "font_symbols_*_raw.c"))):
-        opts = re.search(r"Opts:.*?-r (\S+)", open(path, encoding="utf-8").read())
+        opts = re.search(r"Opts:.*?-r (\S+)", Path(path).read_text(encoding="utf-8"))
         if m and (not opts or opts.group(1) != m.group(1)):
             errors.append(f"{os.path.relpath(path, root)} does not match SYMBOLS in scripts/build_fonts.sh: "
                           "regenerate the icon fonts (scripts/build_fonts.sh)")
@@ -114,7 +115,7 @@ def check(root):
         if w.upper() in switched_off:
             continue
         for path in glob.glob(os.path.join(lvgl, "src", "widgets", w, "*.c")):
-            for name in re.findall(r"\bLV_SYMBOL_(\w+)", strip_comments(open(path, encoding="utf-8").read())):
+            for name in re.findall(r"\bLV_SYMBOL_(\w+)", strip_comments(Path(path).read_text(encoding="utf-8"))):
                 used.setdefault(name, f"LVGL widget {w}")
     for name, where in sorted(used.items()):
         if name not in cps:

@@ -8,6 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 import make_pages_site as site  # noqa: E402
+from pathlib import Path
 
 NAMES = ["bootloader.bin", "partitions.bin", "boot_app0.bin", "firmware.bin", "littlefs.bin"]
 
@@ -18,7 +19,7 @@ class Site(unittest.TestCase):
         for frag, _folder, _label in site.PAGES:
             path = os.path.join(site.SITE, "pages", frag)
             self.assertTrue(os.path.exists(path), frag)
-            text = open(path, encoding="utf-8").read()
+            text = Path(path).read_text(encoding="utf-8")
             for src in re.findall(r'<script src="\.\./([^"]+)"', text):
                 self.assertIn(src, site.SITE_FILES + site.WWW_FILES, f"{frag} loads {src}, which the site doesn't copy")
         self.assertIn(("setup.html", "setup", "Set up"), site.PAGES)
@@ -42,7 +43,7 @@ class Site(unittest.TestCase):
             entry = site.write_version(inst, "v9.9.9", files, "notes")
             self.assertEqual(entry["sizes"], {n: 1000 + i for i, n in enumerate(NAMES)})
             self.assertEqual(entry["manifest"], "v9.9.9/manifest.json")
-            man = json.load(open(os.path.join(inst, "v9.9.9", "manifest.json")))
+            man = json.loads(Path(inst, "v9.9.9", "manifest.json").read_text(encoding="utf-8"))
             self.assertTrue(man["new_install_prompt_erase"])  # never erase without asking
             self.assertEqual([(p["path"], p["offset"]) for p in man["builds"][0]["parts"]], site.PARTS)
 

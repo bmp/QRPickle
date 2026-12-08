@@ -7,7 +7,7 @@ extend-exclude = ["scripts/venv"]
 builtins = ["Import", "env", "DefaultEnvironment", "projenv"]
 
 [lint]
-select = ["E", "F", "W", "B"]
+select = ["E", "F", "W", "B", "SIM115"]   # SIM115: files opened without `with` stay open (ResourceWarning)
 # Compact one-liners ("if x: return") are used on purpose, as in the C++ code.
 ignore = ["E701", "E702"]
 
