@@ -1,3 +1,4 @@
+#include "../core/crashlog.h"
 #include "../hw/board.h"
 #include "web_server.h"
 #include "mdns_lite.h"
@@ -49,6 +50,8 @@
 #include "../ui/screenshot.h"
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
+#include "../ui/msg_box.h"
+#include "../ui/board_notice.h"
 #include "../core/mem_math.h"
 #include <esp_heap_caps.h>
 
@@ -75,6 +78,9 @@ static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -
 static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
 static std::atomic<int> reset_countdown{-1};
 static std::atomic<int> check_pattern{-2};  // POST /api/debug/pattern -> main loop (board check pattern)
+static std::atomic<bool> close_dialogs{false};  // POST /api/debug/close_dialogs -> main loop (Status panel shots)
+static std::atomic<int> board_dialog{-1};  // POST /api/debug/board_notice -> main loop (dialogs only, nothing saved)
+static std::atomic<bool> test_panic{false};  // POST /api/debug/panic -> main loop: checks the crash record
 static std::atomic<int> check_colours{-2};  // POST /api/debug/colours -> main loop (board check squares)  // POST /api/debug/factory_reset -> main loop (dialog only)
 #endif
 
@@ -365,6 +371,28 @@ void web_server_init() {
         JsonDocument doc;
         doc["uptime"] = millis() / 1000;
         doc["reset_reason"] = (int)esp_reset_reason();
+        {
+            // The previous boot's panic (src/core/crashlog.cpp): addresses for addr2line with that build's ELF,
+            // and the tasks' last breadcrumbs, as [CRASHLOG] printed them on serial.
+            crashlog::Panic p;
+            if (crashlog::previous_panic(p)) {
+                JsonObject crash = doc["crash"].to<JsonObject>();
+                crash["core"] = p.core;
+                JsonArray bt = crash["backtrace"].to<JsonArray>();
+                char hex[12];
+                for (int i = 0; i < p.depth; i++) {
+                    snprintf(hex, sizeof(hex), "0x%08lx", (unsigned long)p.pc[i]);
+                    bt.add(hex);
+                }
+            }
+            uint16_t step;
+            uint32_t ms;
+            if (crashlog::previous_step(0, step, ms)) {
+                JsonObject steps = doc["crash_steps"].to<JsonObject>();
+                for (int i = 0; i < crashlog::SLOT_COUNT; i++)
+                    if (crashlog::previous_step(i, step, ms) && step) steps[crashlog::slot_name(i)] = step;
+            }
+        }
         services::fresh::to_json(doc["fresh"].to<JsonObject>());  // per-source data age and state (fresh_registry.h)
         JsonObject links = doc["links"].to<JsonObject>();  // background connections (diagnostics)
         links["aprs"] = services::AprsManager::is_connected();
@@ -451,6 +479,7 @@ void web_server_init() {
             tz["in_use_min"] = local_time::offset_min();
             JsonObject wx = doc["wx"].to<JsonObject>();
             wx["source"] = services::weather_manager::source_name();
+            wx["key_missing"] = config::wx_key_missing(config::get());  // OpenWeather chosen, no key: Open-Meteo in use
             float elev;
             if (services::weather_manager::ground_elevation_m(elev)) wx["elevation_m"] = lroundf(elev);
             else wx["elevation_m"] = nullptr;
@@ -699,7 +728,7 @@ void web_server_init() {
         }
         int page = request->getParam("page")->value().toInt();
         int theme = request->hasParam("theme") ? request->getParam("theme")->value().toInt() : -1;
-        if (page < 0 || page > ui::PAGE_MAP || theme > config::THEME_ID_MAX) {
+        if (page < 0 || page > ui::PAGE_SYSTEM || theme > config::THEME_ID_MAX) {
             request->send(400);
             return;
         }
@@ -735,6 +764,18 @@ void web_server_init() {
                                                      : 0;
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
+    // Closes every open dialog (the Status panel between screenshots).
+    server.on("/api/debug/close_dialogs", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        close_dialogs = true;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // Crashes the board on purpose (a null write on the main loop) to check the crash record in /api/status.
+    server.on("/api/debug/panic", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        test_panic = true;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     // The board check's test pattern for screenshots (n=0..3, -1 closes it); nothing is saved.
     server.on("/api/debug/pattern", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -749,6 +790,14 @@ void web_server_init() {
         const int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : 0;
         check_colours = n < -1 ? -1 : n > 3 ? 3
                                             : n;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // The board check's dialogs for screenshots (n=0 confirm, 1 mismatch, 2 report code); nothing is saved.
+    server.on("/api/debug/board_notice", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : 0;
+        board_dialog = n < 0 ? 0 : n > 2 ? 2
+                                         : n;
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
     // The factory reset countdown dialog for screenshots (left=1..5); nothing is erased.
@@ -1135,6 +1184,13 @@ void web_server_update() {
     if (pat > -2) ui::board_check::pattern(pat);
     const int col = check_colours.exchange(-2);
     if (col > -2) ui::board_check::colours(col);
+    if (close_dialogs.exchange(false)) ui::msg_box::close_all();
+    const int dialog = board_dialog.exchange(-1);
+    if (dialog >= 0) ui::board_notice::debug_show(dialog);
+    if (test_panic.exchange(false)) {
+        delay(200);  // the answer goes out first
+        *(volatile uint32_t*)nullptr = 0;
+    }
 #endif
     if (pending_touch_reset.exchange(false)) {
         config::mutable_get().touch_cal[0] = '\0';

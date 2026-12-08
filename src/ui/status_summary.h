@@ -1,0 +1,24 @@
+#pragma once
+// What the status button and the Status panel show (owner 2026-12-08, v0.4: one button in the top bar instead
+// of a row of icons). Host-safe (test/test_status). The battery joins with the INA219 (v0.4 battery level).
+#include <stdint.h>
+
+namespace ui {
+    namespace status {
+
+        struct Facts {
+            bool wifi;  // connected
+            bool storm;  // a thunderstorm alert is on (services/storm_alert)
+            bool storm_silenced;  // its LED was silenced: seen
+            bool update;  // Cloud OTA found a newer firmware
+            uint8_t cycle;  // ui::cycle::State: 0 off, 1 running, 2 paused by a touch, 3 paused by the owner
+        };
+
+        // The amber dot on the status button: something the owner should look at.
+        inline bool attention(const Facts& f) { return !f.wifi || (f.storm && !f.storm_silenced) || f.update; }
+
+        // The panel's rows: WiFi always; the thunderstorm, the update and screen cycling only when they apply.
+        inline int row_count(const Facts& f) { return 1 + (f.storm ? 1 : 0) + (f.update ? 1 : 0) + (f.cycle ? 1 : 0); }
+
+    }  // namespace status
+}  // namespace ui

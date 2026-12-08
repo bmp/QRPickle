@@ -139,6 +139,8 @@ function showDeviceStatus() {
         }
         const n = document.getElementById("tz-auto-name");
         if (n) n.textContent = text;
+        const wx = document.getElementById("sys-wx");  // OpenWeather without a key: the CYD uses Open-Meteo
+        if (wx) wx.textContent = !s.wx ? "--" : s.wx.source + (s.wx.key_missing ? " (OpenWeather chosen, no key: add it in Advanced)" : "");
         const e = document.getElementById("alt-auto");
         if (e) e.textContent = s.wx && s.wx.elevation_m != null ? ` (${s.wx.elevation_m} m here)` : "";
     }).catch(() => {});

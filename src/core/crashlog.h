@@ -27,4 +27,18 @@ namespace crashlog {
     // Print the current breadcrumbs (diagnostics).
     void dump(const char* why);
 
+    // The previous boot's panic, kept over the restart (RTC memory) so /api/status can show it without a
+    // serial log (owner 2026-12-08: a restart with no USB attached): the core and the call chain's addresses
+    // (decode them with `xtensa-esp32-elf-addr2line -pfiaC -e firmware.elf` of the same build). False when
+    // the last reset wasn't a recorded panic. Recorded through Arduino's panic hook from report_previous() on.
+    struct Panic {
+        uint8_t core;
+        uint8_t depth;  // addresses in pc[]
+        uint32_t pc[8];  // pc[0]: where it stopped; then its callers
+    };
+    bool previous_panic(Panic& out);
+    // The previous boot's breadcrumbs after an abnormal reset (the same as [CRASHLOG] on serial).
+    const char* slot_name(int slot);
+    bool previous_step(int slot, uint16_t& step, uint32_t& ms);
+
 }  // namespace crashlog

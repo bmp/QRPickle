@@ -175,6 +175,24 @@ def render_pages(out, ref):
         if name.endswith(".jpg"):
             shutil.copy(os.path.join(REPO_ROOT, "boards", "img", name), os.path.join(out, "boards", name))
     shutil.copy(os.path.join(REPO_ROOT, "docs", "pics", "qrpickle-tour.gif"), os.path.join(out, "tour.gif"))
+    copy_licences(out)
+
+
+def copy_licences(out):
+    """licenses/: QRPickle's licence, the notices and every component's licence text (LICENSES/), so firmware
+    installed from this site or by Cloud OTA has them a link away (the About tab points here)."""
+    dest = os.path.join(out, "licenses")
+    os.makedirs(dest, exist_ok=True)
+    names = sorted(n for n in os.listdir(os.path.join(REPO_ROOT, "LICENSES")) if n.endswith(".txt"))
+    for name in names:
+        shutil.copy(os.path.join(REPO_ROOT, "LICENSES", name), os.path.join(dest, name))
+    shutil.copy(os.path.join(REPO_ROOT, "License"), os.path.join(dest, "License.txt"))
+    shutil.copy(os.path.join(REPO_ROOT, "THIRD_PARTY_NOTICES.md"), os.path.join(dest, "THIRD_PARTY_NOTICES.md"))
+    items = "\n".join(f'<li><a href="{n}">{n}</a></li>' for n in ["License.txt", "THIRD_PARTY_NOTICES.md"] + names)
+    with open(os.path.join(dest, "index.html"), "w", encoding="utf-8") as f:
+        f.write('<!doctype html><meta charset="utf-8"><title>QRPickle licences</title>\n'
+                "<h1>QRPickle licences</h1><p>QRPickle is MIT-licensed; the components it includes keep their own "
+                "licences.</p>\n<ul>\n" + items + "\n</ul>\n")
 
 
 def main():

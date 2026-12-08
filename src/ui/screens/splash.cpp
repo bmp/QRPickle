@@ -19,7 +19,15 @@
 #include <stdio.h>
 #include <string.h>
 
+// The built-in left logo is the Bangalore Amateur Radio Club's, used with the club's permission to the owner only
+// (assets/img/SOURCES.md): forks and resellers build with -DQRP_NO_CLUB_LOGO, which leaves it out of the firmware
+// (an uploaded left logo still shows).
+#ifndef QRP_NO_CLUB_LOGO
 LV_IMAGE_DECLARE(logo_splash_left_50x50);
+#define CLUB_LOGO (&logo_splash_left_50x50)
+#else
+#define CLUB_LOGO nullptr
+#endif
 LV_IMAGE_DECLARE(logo_splash_right_30x60);
 
 namespace ui {
@@ -53,7 +61,7 @@ namespace ui {
         if (lbl_wifi_status) lv_label_set_text(lbl_wifi_status, buf);
     }
 
-    // A custom logo (web console, /logos/<side>.bin) when present and valid, else the built-in one.
+    // A custom logo (web console, /logos/<side>.bin) when present and valid, else the built-in one (none: hidden).
     static void set_logo(lv_obj_t* img, const char* side, const lv_image_dsc_t* builtin) {
         static char path[2][24];
         const int slot = side[0] == 'l' ? 0 : 1;
@@ -71,7 +79,8 @@ namespace ui {
                 return;
             }
         }
-        lv_image_set_src(img, builtin);
+        if (builtin) lv_image_set_src(img, builtin);
+        else lv_obj_set_hidden(img, true);
     }
 
     // The splash page (title, logos, version, diagnostics, status line); returns the status label.
@@ -92,12 +101,18 @@ namespace ui {
 
         // 3. Left logo: centred where the built-in 50 x 50 logo is centred
         lv_obj_t* img_left = lv_image_create(page);
-        set_logo(img_left, "left", &logo_splash_left_50x50);
+        set_logo(img_left, "left", CLUB_LOGO);
         lv_obj_align_to(img_left, lbl_logo, LV_ALIGN_OUT_LEFT_MID, -36 - 25 + (int)lv_image_get_src_width(img_left) / 2, 0);
 
         // 4. Right logo: centred where the built-in 30 x 60 logo is centred
         lv_obj_t* img_right = lv_image_create(page);
         set_logo(img_right, "right", &logo_splash_right_30x60);
+        // The built-in amateur radio symbol is alpha only (scripts/img_to_c.py, ALPHA_ONLY): drawn in the accent
+        // colour; an uploaded logo keeps its own colours.
+        if (lv_image_get_src(img_right) == &logo_splash_right_30x60) {
+            lv_obj_set_style_image_recolor(img_right, theme_color(COLOR_ACCENT_PRIMARY), 0);
+            lv_obj_set_style_image_recolor_opa(img_right, LV_OPA_COVER, 0);
+        }
         lv_obj_align_to(img_right, lbl_logo, LV_ALIGN_OUT_RIGHT_MID, 42 + 15 - (int)lv_image_get_src_width(img_right) / 2, 0);
 
         // 5. Metadata Release Parameters

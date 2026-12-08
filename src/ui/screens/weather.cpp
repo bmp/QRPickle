@@ -13,6 +13,7 @@
 #include "../page_parts.h"
 #include "../corner.h"
 #include "../fonts.h"
+#include "../wx_glyph.h"
 #include "../../hw/sensor.h"
 #include "../../services/weather_manager.h"
 #include "../../config/config.h"
@@ -142,7 +143,7 @@ namespace ui {
     }
 
     // --- Tab 2 Layout (2B - Matrix) ---
-    static lv_obj_t* img_cur_icon = nullptr;
+    static lv_obj_t* lbl_cur_icon = nullptr;
     static lv_obj_t* lbl_cur_temp = nullptr; static lv_obj_t* lbl_cur_tunit = nullptr;
     static lv_obj_t* lbl_cur_desc = nullptr;
     static lv_obj_t* lbl_cur_loc = nullptr;
@@ -180,9 +181,15 @@ namespace ui {
         lv_obj_set_scrollable(top_deck, false);
 
         // Icon and Temp moved further to the right
-        img_cur_icon = lv_image_create(top_deck);
-        lv_obj_set_size(img_cur_icon, 36, 36);  // one 4 KB LittleFS block per icon (png_to_bin_lvgl9.py)
-        lv_obj_align(img_cur_icon, LV_ALIGN_LEFT_MID, 27, 0);  // same centre as the earlier 40 x 40
+        // The condition as a Weather Icons glyph in the accent colour (owner 2026-12-08: themed, 28 px, 2 bpp;
+        // wx_glyph.h), centred where the earlier 36 x 36 picture was.
+        lbl_cur_icon = lv_label_create(top_deck);
+        lv_obj_set_style_text_font(lbl_cur_icon, &font_weather_28_raw, 0);
+        lv_obj_set_style_text_color(lbl_cur_icon, theme_color(COLOR_ACCENT_PRIMARY), 0);
+        lv_obj_set_style_text_align(lbl_cur_icon, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_width(lbl_cur_icon, 36);
+        lv_label_set_text(lbl_cur_icon, "");
+        lv_obj_align(lbl_cur_icon, LV_ALIGN_LEFT_MID, 27, 0);
 
         lbl_cur_temp = lv_label_create(top_deck);
         lv_obj_set_style_text_font(lbl_cur_temp, &font_jetbrains_24, 0);
@@ -450,7 +457,7 @@ namespace ui {
             lbl_loc_dew = lbl_unit_dew = lbl_loc_alt = lbl_no_sensor = nullptr;
             pres_inhg_applied = -1;
         } else if (i == 1) {
-            img_cur_icon = lbl_cur_temp = lbl_cur_tunit = lbl_cur_desc = lbl_cur_loc = nullptr;
+            lbl_cur_icon = lbl_cur_temp = lbl_cur_tunit = lbl_cur_desc = lbl_cur_loc = nullptr;
             lbl_cur_sr = lbl_cur_ss = lbl_cur_wind = lbl_cur_cloud = lbl_cur_vis = lbl_cur_pres = nullptr;
         } else if (i == 2) {
             forecast_scroll_container = nullptr;
@@ -660,9 +667,10 @@ namespace ui {
                 lv_label_set_text(lbl_cur_pres, buf);
             }
 
-            if (img_cur_icon && lv_image_get_src(img_cur_icon) == nullptr) {
-                snprintf(buf, sizeof(buf), "L:/img/%s_36x36.bin", cur.icon);
-                lv_image_set_src(img_cur_icon, buf);
+            if (lbl_cur_icon) {
+                char glyph[4];
+                wx_glyph::utf8(cur.icon, glyph);
+                if (strcmp(lv_label_get_text(lbl_cur_icon), glyph) != 0) lv_label_set_text(lbl_cur_icon, glyph);
             }
         }
 

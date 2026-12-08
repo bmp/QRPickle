@@ -33,6 +33,10 @@ namespace ui {
             lv_obj_set_style_border_color(m, theme_color(COLOR_BORDER), 0);
             lv_obj_set_style_border_width(m, 1, 0);
             lv_obj_set_style_text_color(m, theme_color(COLOR_TEXT_MAIN), 0);
+            // The default theme clips the children at the rounded corners, which draws the whole box through an
+            // 8 KB layer from LVGL's pool: ~9 KB more while it draws, enough to run the pool out over Band
+            // Conditions or Settings (2026-12-08, the Status panel; found with the crash record).
+            lv_obj_set_style_clip_corner(m, false, 0);
             if (lv_obj_t* bg = lv_obj_get_parent(m)) {  // the overlay lv_msgbox_create() puts on the top layer
                 lv_obj_set_style_bg_color(bg, lv_color_hex(0x000000), 0);
                 lv_obj_set_style_bg_opa(bg, 180, 0);

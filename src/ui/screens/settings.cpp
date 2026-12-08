@@ -55,6 +55,7 @@ namespace ui {
     static lv_obj_t* lbl_timeout = nullptr;
 
     static lv_obj_t* btn_exit = nullptr;
+    static lv_obj_t* btn_calibrate = nullptr;  // resistive touch only
     static lv_obj_t* btn_reboot = nullptr;
     static bool pw_visible = false;
 
@@ -121,6 +122,11 @@ namespace ui {
             lv_obj_set_style_text_color(cb, txt_main, 0);
             lv_obj_set_style_bg_color(cb, bg_panel, LV_PART_INDICATOR);
             lv_obj_set_style_bg_color(cb, accent, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+            // LVGL's defaults (a blue box, a white tick) don't follow the theme: E-Ink Dark showed a blank box.
+            lv_obj_set_style_border_color(cb, border, LV_PART_INDICATOR);
+            lv_obj_set_style_border_color(cb, accent, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+            lv_obj_set_style_text_color(cb, theme_color(COLOR_TEXT_ON_ACCENT),
+                                        (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
         }
 
         if (slider_bright) {
@@ -145,6 +151,7 @@ namespace ui {
         style_btn_row(btn_timeout_minus);
         style_btn_row(btn_timeout_plus);
         style_btn_row(btn_exit);
+        style_btn_row(btn_calibrate);
 
         if (btn_reboot) {
             lv_obj_set_style_bg_color(btn_reboot, theme_color(COLOR_BAND_POOR), 0);
@@ -593,7 +600,7 @@ namespace ui {
             lv_obj_set_style_text_font(state, &font_atkinson_14, 0);
             lv_obj_set_style_text_color(state, theme_color(COLOR_TEXT_MUTED), 0);
             if (touch_resistive()) {
-                lv_obj_t* btn = lv_button_create(row);
+                lv_obj_t* btn = btn_calibrate = lv_button_create(row);
                 lv_obj_set_size(btn, 100, 26);
                 lv_obj_align(btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
                 lv_obj_add_event_cb(btn, [](lv_event_t*) {
@@ -698,6 +705,12 @@ namespace ui {
         return scr;
     }
 
+    bool settings_is_open() { return scr != nullptr; }
+
+    void settings_set_hidden(bool hide) {
+        if (scr) lv_obj_set_hidden(scr, hide);
+    }
+
     void settings_destroy() {
         if (scr) {
             // At once, not async: the next page is built right after, and Settings and that page together ran
@@ -716,6 +729,7 @@ namespace ui {
             btn_timeout_plus = nullptr;
             lbl_timeout = nullptr;
             btn_exit = nullptr;
+            btn_calibrate = nullptr;
             btn_reboot = nullptr;
             btn_profile = nullptr;
             lbl_profile = nullptr;

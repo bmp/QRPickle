@@ -82,10 +82,12 @@ namespace ui {
         lv_obj_t* btn = (lv_obj_t*)lv_event_get_target(e);
         lv_obj_t* modal = (lv_obj_t*)lv_event_get_user_data(e);
 
-        lv_obj_t* label = lv_obj_get_child(btn, 1);
+        lv_obj_t* label = lv_obj_get_child(btn, 0);  // "<wifi>  SSID (RSSI dBm)"
         if (label) {
             char extracted_ssid[64];
-            strncpy(extracted_ssid, lv_label_get_text(label), sizeof(extracted_ssid) - 1);
+            const char* text = lv_label_get_text(label);
+            const char* gap = strstr(text, "  ");  // after the WiFi symbol
+            strncpy(extracted_ssid, gap ? gap + 2 : text, sizeof(extracted_ssid) - 1);
             extracted_ssid[sizeof(extracted_ssid) - 1] = '\0';
 
             char* split = strstr(extracted_ssid, " (");
@@ -101,7 +103,11 @@ namespace ui {
     }
 
     static void btn_scan_cb(lv_event_t* e) {
-        lv_obj_t* modal = lv_obj_create(lv_screen_active());
+        // Inside the Network page, so it goes with the page (home, menu, cycling): on the screen itself it stayed
+        // after the page went, and every scan added another list until LVGL's pool ran out (2026-12-08, found
+        // with the crash record: lv_draw_add_task failed).
+        lv_obj_t* page = lv_obj_get_parent((lv_obj_t*)lv_event_get_target(e));
+        lv_obj_t* modal = lv_obj_create(page);
         lv_obj_set_size(modal, 280, 200);
         lv_obj_center(modal);
 
@@ -121,8 +127,8 @@ namespace ui {
         int n = WiFi.scanNetworks();
         lv_obj_del(lbl_loading);
 
-        // A scrolling flex column (lv_list is deprecated in LVGL 9.6). Each entry is a button with
-        // an icon label (child 0) and the "SSID (RSSI dBm)" label (child 1) that the click handler reads.
+        // A scrolling flex column (lv_list is deprecated in LVGL 9.6). Each entry is a button with one label,
+        // "<wifi>  SSID (RSSI dBm)" (child 0), that the click handler reads.
         lv_obj_t* list = lv_obj_create(modal);
         lv_obj_set_size(list, 260, 140);
         lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 0);
@@ -140,31 +146,63 @@ namespace ui {
             lv_label_set_text(txt, n < 0 ? "Busy scanning: try again in a few seconds" : "No Access Points Found");
             lv_obj_set_style_text_color(txt, theme_color(COLOR_TEXT_MUTED), 0); // THEMED
         } else {
-            for (int i = 0; i < n; ++i) {
+            // The strongest MAX_ROWS only: every row costs LVGL pool (a button and two labels with their own
+            // styles), and a crowded band ran the pool out while drawing the list (2026-12-08: lv_draw_add_task
+            // failed, the board restarted; found with the crash record).
+            // One shared style for the rows instead of six local properties each (they come from the same pool).
+            static lv_style_t row_style, row_pressed;
+            static bool styles_ready = false;
+            if (!styles_ready) {
+                lv_style_init(&row_style);
+                lv_style_init(&row_pressed);
+                styles_ready = true;
+            }
+            // Set again each time (the theme may have changed); setting a property replaces it, nothing grows.
+            lv_style_set_width(&row_style, lv_pct(100));
+            lv_style_set_bg_color(&row_style, theme_color(COLOR_BG_PANEL));
+            lv_style_set_text_color(&row_style, theme_color(COLOR_TEXT_MAIN));
+            lv_style_set_shadow_width(&row_style, 0);
+            lv_style_set_radius(&row_style, 0);
+            lv_style_set_bg_color(&row_pressed, theme_color(COLOR_BG_BAR));
+            constexpr int MAX_ROWS = 10;
+            int order[MAX_ROWS];
+            int shown = 0;
+            for (int i = 0; i < n; ++i) {  // insertion into the top MAX_ROWS by signal
+                const int32_t r = WiFi.RSSI(i);
+                int at = shown;
+                while (at > 0 && WiFi.RSSI(order[at - 1]) < r) at--;
+                if (at >= MAX_ROWS) continue;
+                for (int k = (shown < MAX_ROWS ? shown : MAX_ROWS - 1); k > at; k--) order[k] = order[k - 1];
+                order[at] = i;
+                if (shown < MAX_ROWS) shown++;
+            }
+            for (int j = 0; j < shown; ++j) {
+                const int i = order[j];
                 char buf[64];
                 // Screenshot builds hide the neighbours' network names.
-                char demo[16];
+                char demo[24];
                 snprintf(demo, sizeof(demo), "Network %d", i + 1);
                 snprintf(buf, sizeof(buf), "%s (%d dBm)", privacy::SCREENSHOT_BUILD ? demo : WiFi.SSID(i).c_str(),
                          (int)WiFi.RSSI(i));
 
                 lv_obj_t* list_btn = lv_button_create(list);
-                lv_obj_set_width(list_btn, lv_pct(100));
-                lv_obj_set_flex_flow(list_btn, LV_FLEX_FLOW_ROW);
-                lv_obj_set_flex_align(list_btn, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-                lv_obj_set_style_pad_column(list_btn, 8, 0);
-                lv_obj_set_style_bg_color(list_btn, theme_color(COLOR_BG_PANEL), 0);
-                lv_obj_set_style_bg_color(list_btn, theme_color(COLOR_BG_BAR), LV_STATE_PRESSED);
-                lv_obj_set_style_shadow_width(list_btn, 0, 0);
-                lv_obj_set_style_radius(list_btn, 0, 0);
-                lv_obj_t* icon = lv_label_create(list_btn);
-                lv_label_set_text(icon, LV_SYMBOL_WIFI);
-                lv_obj_t* name = lv_label_create(list_btn);
-                lv_label_set_text(name, buf);
-                lv_obj_set_style_text_color(list_btn, theme_color(COLOR_TEXT_MAIN), 0); // THEMED
+                lv_obj_add_style(list_btn, &row_style, 0);
+                lv_obj_add_style(list_btn, &row_pressed, LV_STATE_PRESSED);
+                lv_obj_t* name = lv_label_create(list_btn);  // "<wifi>  SSID (RSSI dBm)": the click handler reads it
+                char row[80];
+                snprintf(row, sizeof(row), LV_SYMBOL_WIFI "  %s", buf);
+                lv_label_set_text(name, row);
                 lv_obj_add_event_cb(list_btn, network_list_btn_cb, LV_EVENT_CLICKED, modal);
             }
+            if (n > shown) {
+                char more[40];
+                snprintf(more, sizeof(more), "%d weaker networks not shown", n - shown);
+                lv_obj_t* txt = lv_label_create(list);
+                lv_label_set_text(txt, more);
+                lv_obj_set_style_text_color(txt, theme_color(COLOR_TEXT_MUTED), 0);
+            }
         }
+        WiFi.scanDelete();  // the results' heap: the rows hold their own text
 
         lv_obj_t* btn_close = lv_btn_create(modal);
         lv_obj_align(btn_close, LV_ALIGN_BOTTOM_MID, 0, 0);

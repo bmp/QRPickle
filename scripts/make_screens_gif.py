@@ -11,11 +11,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCREENS = os.path.join(ROOT, "docs", "pics", "screens")
 OUT = os.path.join(ROOT, "docs", "pics", "qrpickle-tour.gif")
 # The tour, in order (file names without .png); each shows for 2 seconds.
-ORDER = ["dashboard", "menu", "band-conditions", "band-solar", "band-vhf", "satellites", "satellites-pass",
+ORDER = ["dashboard", "status-panel", "menu", "band-conditions", "band-solar", "band-vhf", "satellites",
+         "satellites-pass",
          "map-greyline", "map-iss",
          "dx-cluster", "pota", "sota", "aprs-radar", "aprs-traffic", "hamalert", "psk", "weather-local",
-         "weather-online", "forecast", "weather-nearby", "cloud-ota", "settings", "network", "touch-cal-check",
-         "factory-reset", "board-check-pattern", "board-check-colours"]
+         "weather-online", "forecast", "weather-nearby", "cloud-ota", "settings", "system", "network",
+         "touch-cal-check", "factory-reset", "board-check-pattern", "board-check-colours"]
 
 
 def main():

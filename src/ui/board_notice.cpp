@@ -252,6 +252,14 @@ namespace ui {
             lv_obj_align(qr, LV_ALIGN_RIGHT_MID, -8, 0);
         }
 
+#ifdef QRP_SCREEN_TOOLS
+        void debug_show(int which) {
+            if (which == 0) show_confirm();
+            else if (which == 1) show_mismatch();
+            else show_report_code();
+        }
+#endif
+
         int add_network_line(lv_obj_t* page, int y) {
             if (!untested()) return 0;
             // One line, tappable when the board has touch: the Reconnect/Scan buttons start ~16 px below.

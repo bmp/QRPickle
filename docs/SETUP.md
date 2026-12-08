@@ -12,7 +12,7 @@ need free accounts, listed first so you can get them ready.
 | A USB **data** cable and Chrome or Edge on a computer | installing | some cables only charge |
 | A 2.4 GHz WiFi network (name and password) | everything online | the CYD can't use 5 GHz networks |
 | Your callsign and Maidenhead grid square (e.g. `MK82tw`) | spots, band conditions, satellites | |
-| *Optional:* an OpenWeather API key | only to use OpenWeather instead of Open-Meteo, which needs no key | free account at [openweathermap.org](https://openweathermap.org); a new key can take a while (up to a couple of hours) to start working |
+| *Optional:* an OpenWeather API key | only to use OpenWeather instead of Open-Meteo, which needs no key; Open-Meteo's free service is for non-commercial use only, so a device sold or used commercially needs OpenWeather (its terms apply) | free account at [openweathermap.org](https://openweathermap.org); a new key can take a while (up to a couple of hours) to start working |
 | *Optional:* a HamAlert account and telnet password | your own spot alerts | [hamalert.org](https://hamalert.org): set a telnet password in your account, and give your triggers the *Telnet* action |
 | *Optional:* your APRS-IS passcode | APRS (beacon, messages) | a 5-digit number computed from your callsign; APRS apps and passcode generators give it |
 
@@ -133,7 +133,7 @@ Network screen always shows the current one, so you can't lock yourself out.
 
 | Service | In the web console | Notes |
 | :--- | :--- | :--- |
-| Weather | Advanced → Weather Source: Open-Meteo (no key, the default) or OpenWeather with your API token; pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; a lightning icon in the status bar (and an amber LED blink) means a thunderstorm now or soon: tap it to silence the LED |
+| Weather | Advanced → Weather Source: Open-Meteo (no key, the default; non-commercial use only) or OpenWeather with your API token (without a token the device uses Open-Meteo: the weather tile and screen name the source in use, and the web console's System Info tab says the key is missing); pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; an amber dot on the status button (top right; and an amber LED blink) can mean a thunderstorm now or soon: tap the button, then Weather in its THUNDERSTORM row, to silence the LED |
 | PSKReporter | Advanced → PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |
 | HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
 | APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
@@ -205,7 +205,7 @@ choose the file under **Backup file** and click **Restore** (over USB). A file m
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
 | Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
-| No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo |
+| No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo; Open-Meteo shown although you chose OpenWeather: no key is saved (System Info says so), so Open-Meteo is used until you add one |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |
 | Start again from scratch (forgotten settings, giving the CYD away) | **factory reset:** hold the **BOOT** button for 6 seconds. After 1 second the screen counts down from 5 ("Release BOOT to cancel"); then the settings, saved profiles (with their WiFi passwords and keys) and uploaded logos are erased and the CYD restarts as new. Firmware and web console stay. Download a backup first if you may want it back (Profiles) |
 | Lost everything after a full install | restore your backup (Profiles), then enter the passwords and keys again (Profiles → Restore from Backup) |

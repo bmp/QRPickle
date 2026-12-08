@@ -16,7 +16,7 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
 ```
  0                                                         319
  ┌───────────────────────────────────────────────────────────┐ 0
- │ ☰  Title                              ⊘  wifi  ⚙  HH:MM   │ status bar
+ │ ☰  Title                                     [wifi•]  HH:MM │ status bar
  ├───────────────────────────────────────────────────────────┤ 24
  │                                                           │
  │             page content: view_container                  │
@@ -29,9 +29,9 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
                                     home button, ~40 x 24 px
 ```
 
-- **Status bar** (`status_bar.cpp`): menu button, page title, the icons (their order: "Status-bar icons"
-  below) and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
-  title ends 4 px before the leftmost icon, in dots when longer. The result of a screenshot ("Screenshot saved",
+- **Status bar** (`status_bar.cpp`): menu button, page title, the status button ("Status button" below)
+  and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
+  title ends 4 px before the status button, in dots when longer. The result of a screenshot ("Screenshot saved",
   "No SD card", ...) replaces the title for 3 s (`status_bar_flash()`; on a full-screen page a bar of the same
   style shows it). Screenshots: hold the home button 2 s (below).
 - **Content area**: a page gets `view_container` (320 x 216, below the bar) as its parent. Page
@@ -85,9 +85,16 @@ ui_navigate_local(PAGE_X)
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
 - Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
   only Touch calibration hides it.
-- **Status-bar icons** all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
-  one size; differences are the glyphs' own widths. From the right after the clock: settings, WiFi,
-  thunderstorm, sleep, cycling, update; hidden ones take no place (`layout_icons()` in `status_bar.cpp`).
+- **Status button** (owner 2026-12-08, v0.3.8; it replaced the row of settings, WiFi, thunderstorm, sleep,
+  cycling and update icons): one button left of the clock, the WiFi glyph (connected: `BAND_GOOD`, else
+  muted) in the default font like the menu icon, and a 6 px amber dot when something needs a look
+  (`status::attention()` in `status_summary.h`, host-tested in `test_status`: no WiFi, a thunderstorm whose
+  LED isn't silenced, a firmware update). A tap opens the **Status panel** (`status_panel.cpp`, the
+  message-box style) over any page: one row per item with its own button (WiFi -> Network, thunderstorm
+  -> Weather, which silences the LED, update -> Cloud OTA, screen cycling -> Pause/Resume), then Sleep,
+  Settings and Close. **A new status item is a panel row (and, if the owner should look, part of
+  `attention()`), never another bar icon.** Measured 2026-12-08: the icons and the text are centred within
+  1 px of the bar's middle in every theme.
 - Check: enlarged crops of the corner from a capture of every page and tab (`device_screens.py`).
 
 ## Pages
@@ -273,9 +280,10 @@ and the web console (`GET /api/cycle_list`) all use it.
 
 - It pauses while LVGL has seen a touch in the last 2 minutes (`lv_display_get_inactive_time()`;
   at boot this also means it starts 2 minutes after the UI), while the backlight sleeps, and while
-  Settings, the menu or APRS messages are open. The loop icon in the status bar (next to sleep and
-  WiFi) is accent-coloured while cycling, muted while paused; tapping it holds the current screen
-  until tapped again.
+  Settings, the menu or APRS messages are open. The Status panel's SCREEN CYCLING row says "on,
+  every N s" with Pause, or "paused" with Resume: Pause holds the current screen until Resume; Resume
+  starts cycling at once and closes the panel (the tap itself doesn't count as the touch that pauses; a
+  later touch does, `screen_cycle.cpp`).
 - **A screen that starts network work on open uses one rule for both kinds of visit**, with only
   the age limit differing (xOTA: `src/ui/xota_fetch.h`, tested in `test_parsers`). A cycling visit
   shows the data already held and refreshes only old data; DX connects on every visit and closes when
@@ -431,7 +439,7 @@ so take it once, not per theme.
 1. Draw it at 320 x 240 on the current screen (from its screenshot), then check it against this guide:
    glyphs (ASCII, Latin-1 letters, `LV_SYMBOL_` icons in the icons font only), the corner (nothing in
    x 256-319 of the bottom 22 px; footers end at x 250), about 50 characters per JetBrains 10 line,
-   status-bar items are icons, header buttons in the page's own style, values through `core/units.h`
+   new status items are Status panel rows (not bar icons), header buttons in the page's own style, values through `core/units.h`
    (units in headers where space is short), tabs at least as wide as their longest label, privacy in
    screenshots.
 2. Show it to the owner with the checks listed; build only after the owner's approval.
@@ -441,7 +449,8 @@ so take it once, not per theme.
 **New page**
 1. `src/ui/screens/x.{h,cpp}` with `draw_x_page(parent)`; state in one static struct; timers deleted
    on `LV_EVENT_DELETE`.
-2. Add `PAGE_X` to `enum LocalPage` (at the end: the screenshot tool uses the numbers) and a branch
+2. Add `PAGE_X` to `enum LocalPage` (after the last page, before `PAGE_TOUCH_CAL`, which tools open by
+   name: the screenshot tool uses the numbers) and a branch
    with a title in `ui_navigate_local()`.
 3. If it belongs in the menu: `DEST_X` in `sidebar.h`, an entry in `sidebar.cpp`, a case in
    `sidebar_selection_cb()`.

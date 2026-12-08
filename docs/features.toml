@@ -69,8 +69,8 @@ home = "the greyline, the ISS track and who heard you, on one world map."
 
 [[screen]]
 name = "Weather"
-shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (status-bar icon and LED) when one is reported now or expected within 3 hours"
-data = "BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0) or [OpenWeather](https://openweathermap.org) (your free API key); nearby stations from APRS-IS (needs APRS on)"
+shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (an amber dot on the status button, a row in its panel, and the LED) when one is reported now or expected within 3 hours"
+data = "BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0; non-commercial use only) or [OpenWeather](https://openweathermap.org) (your free API key; needed on a device sold or used commercially; without a key the device uses Open-Meteo); nearby stations from APRS-IS (needs APRS on)"
 home_name = "Weather and clock"
 home = "local and UTC time with the time zone set from your location, an optional sensor, current weather and forecast (no key needed), nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock."
 
@@ -79,12 +79,17 @@ name = "Network, Settings, Cloud OTA"
 shows = "WiFi, station and display settings on the device; updates"
 data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org`"
 
+[[screen]]
+name = "System"
+shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts (battery, clock, GPS) as \"not checked yet\""
+data = "the CYD itself (menu, System)"
+
 [[group]]
 title = "On the device"
 
 [[group.item]]
 name = "Screen cycling"
-text = "chosen screens and tabs in turn, in your order (10 s each by default); a touch pauses it, a status-bar icon shows and toggles it."
+text = "chosen screens and tabs in turn, in your order (10 s each by default); a touch pauses it; the status button's panel shows it and pauses or resumes it."
 home_name = "Made for the field"
 home = "screen cycling in your order, 7 themes including red and E-Ink styles, automatic brightness, a status LED."
 

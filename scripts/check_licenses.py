@@ -9,6 +9,7 @@ Checks that THIRD_PARTY_NOTICES.md covers:
   - every font in assets/fonts/ (with its OFL text) and the LVGL built-in fonts enabled in
     include/lv_conf.h;
   - every source/data file carrying a copyright or SPDX line (its path or glob must be listed);
+that LICENSES/ holds every component's licence text (scripts/gen_licenses.py),
 and that every image in assets/img/ is listed in assets/img/SOURCES.md and every file in
 docs/pics/third-party/ in that folder's README.md.
 """
@@ -186,6 +187,10 @@ def check(root):
         if pending:
             print(f"[check_licenses] WARNING: {pending} entr{'y' if pending == 1 else 'ies'} in {folder}/{manifest} "
                   "still UNCONFIRMED (source/licence unknown)")
+    # LICENSES/: every component's licence text, copied from the component (scripts/gen_licenses.py)
+    sys.path.insert(0, os.path.join(root, "scripts"))
+    import gen_licenses
+    errors.extend(gen_licenses.run(root, check=True))
     return errors
 
 

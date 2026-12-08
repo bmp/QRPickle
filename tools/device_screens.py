@@ -25,7 +25,7 @@ import zlib
 
 W, H = 320, 240
 PAGES = ["dashboard", "weather", "network", "settings", "spots", "xota", "aprs", "aprs_radar",
-         "aprs_msg", "band_cond", "hamalert", "cloud_ota", "satellites", "psk", "map"]
+         "aprs_msg", "band_cond", "hamalert", "cloud_ota", "satellites", "psk", "map", "system"]
 THEMES = ["classic", "field_red", "slate_dark", "light", "terminal_green", "eink_light", "eink_dark"]
 
 # Screens beyond the pages: (page, taps, settle seconds). Taps are screen coordinates (320 x 240,
@@ -46,7 +46,11 @@ SHOTS = {
     "map_greyline": (14, [(53, 36)], 3),  # the page keeps its last tab: capture each one
     "map_iss": (14, [(160, 36)], 3),  # world map tabs (v0.3.6): three of 106 px
     "map_psk": (14, [(267, 36)], 3),
-    "menu": (0, [(14, 12)], 2),  # closed again with its X (CLOSE_MENU) before the next shot
+    "menu": (0, [(14, 12)], 2),
+    # The Status panel (v0.4): the status button, 28 px wide, 35 px left of the right edge; closed again with
+    # /api/debug/close_dialogs. status_storm shows the thunderstorm row and the amber dot too.
+    "status_panel": (0, [(271, 12)], 2),  # closed again with its X (CLOSE_MENU) before the next shot
+    "status_panel_band": (9, [(271, 12)], 3),  # over the heaviest page (LVGL pool check, 2026-12-08)
     "network_scan": (2, [(245, 200)], 10),
     "settings_keyboard": (3, [(130, 72)], 3),
     "splash": (None, [], 0),
@@ -59,6 +63,11 @@ SHOTS = {
     "factory_reset": (None, [], 2),  # the BOOT countdown dialog over the dashboard (v0.3.3; nothing erased)
     "board_check_pattern": (None, [], 2),  # the board check's test pattern (v0.3.4; set from the USB page)
     "board_check_colours": (None, [], 2),  # and its colour squares
+    "status_storm": (None, [], 3),  # the Status panel with a forced thunderstorm alert (v0.4)
+    # The board check's dialogs over the dashboard (v0.3.2; opened by /api/debug/board_notice, nothing saved).
+    "board_confirm": (None, [], 2),
+    "board_mismatch": (None, [], 2),
+    "board_report_code": (None, [], 2),
 }
 # Shots opened by debug calls after the theme is set (dashboard first, so Settings starts fresh).
 CALLS = {
@@ -67,12 +76,21 @@ CALLS = {
     "settings_touch": ["/api/debug/screen?page=3", "/api/debug/settings_touch"],
     "weather_storm": ["/api/debug/storm?state=soon", "/api/debug/screen?page=1", "/api/debug/tap?x=120&y=35"],
     "factory_reset": ["/api/debug/screen?page=0", "/api/debug/factory_reset?left=4"],
+    "status_storm": ["/api/debug/storm?state=soon", "/api/debug/screen?page=0", "/api/debug/tap?x=271&y=12"],
     "board_check_pattern": ["/api/debug/screen?page=0", "/api/debug/pattern?n=0"],
     "board_check_colours": ["/api/debug/screen?page=0", "/api/debug/colours?n=0"],
+    "board_confirm": ["/api/debug/screen?page=0", "/api/debug/board_notice?n=0"],
+    "board_mismatch": ["/api/debug/screen?page=0", "/api/debug/board_notice?n=1"],
+    "board_report_code": ["/api/debug/screen?page=0", "/api/debug/board_notice?n=2"],
 }
 # Calls after a CALLS shot, so later shots start clean.
-CALLS_AFTER = {"weather_storm": ["/api/debug/storm?state=none"], "board_check_pattern": ["/api/debug/pattern?n=-1"],
-               "board_check_colours": ["/api/debug/colours?n=-1"]}
+CALLS_AFTER = {"weather_storm": ["/api/debug/storm?state=none"],
+               "status_storm": ["/api/debug/close_dialogs", "/api/debug/storm?state=none"],
+               "board_check_pattern": ["/api/debug/pattern?n=-1"],
+               "board_check_colours": ["/api/debug/colours?n=-1"],
+               "board_confirm": ["/api/debug/close_dialogs"],
+               "board_mismatch": ["/api/debug/close_dialogs"],
+               "board_report_code": ["/api/debug/close_dialogs"]}
 CLOSE_MENU = (310, 14)  # the menu's X
 # Pages whose tab (or state) the shots change: reset afterwards so later captures start clean.
 RESETS = [(1, (53, 35)), (5, (80, 35)), (6, (53, 35)), (9, (53, 36)), (12, (53, 36))]
@@ -285,7 +303,10 @@ def main():
                         if s == "menu":  # the menu stays open across page changes: close it
                             dev.call(f"/api/debug/tap?x={CLOSE_MENU[0]}&y={CLOSE_MENU[1]}", "POST")
                             time.sleep(1)
-                        if s in ("menu", "network_scan", "settings_keyboard"):  # close overlays
+                        if s.startswith("status_panel"):  # a dialog stays over every page: close it
+                            dev.call("/api/debug/close_dialogs", "POST")
+                        overlay = s in ("menu", "network_scan", "settings_keyboard") or s.startswith("status_panel")
+                        if overlay:  # close overlays
                             dev.call("/api/debug/screen?page=0", "POST")
                             time.sleep(1)
                 except OSError as e:

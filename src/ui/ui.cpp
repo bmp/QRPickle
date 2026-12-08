@@ -24,6 +24,7 @@
 #include "screens/satellites.h"
 #include "screens/psk_view.h"
 #include "screens/world_map.h"
+#include "screens/system.h"
 #include "../core/mem_stats.h"
 
 static_assert(mem_stats::PAGES == ui::PAGE_TOUCH_CAL + 1, "mem_stats::PAGES: one per ui::LocalPage");
@@ -76,6 +77,7 @@ namespace ui {
         status_bar_set_wifi(WiFi.isConnected());
         status_bar_set_storm(services::storm_alert::state() != services::storm::State::None,
                              services::storm_alert::silenced());
+        status_bar_set_update_available(services::cloud_ota::is_update_available());  // was never set before v0.4
     }
 
     static void sidebar_selection_cb(DestScreen dest) {
@@ -109,6 +111,8 @@ namespace ui {
             ui_navigate_local(PAGE_PSK);
         } else if (dest == DEST_MAP) {
             ui_navigate_local(PAGE_MAP);
+        } else if (dest == DEST_SYSTEM) {
+            ui_navigate_local(PAGE_SYSTEM);
         }
     }
 
@@ -161,6 +165,7 @@ namespace ui {
         sb_cb.on_menu = []() { sidebar_toggle(); };
         sb_cb.on_settings = []() { ui_navigate_local(PAGE_SETTINGS); };
         sb_cb.on_network = []() { ui_navigate_local(PAGE_NETWORK); };
+        sb_cb.on_update = []() { ui_navigate_local(PAGE_CLOUD_OTA); };
         sb_cb.on_storm = []() {  // silence the LED, show the weather (ONLINE says when)
             services::storm_alert::silence();
             weather_open_tab(1);
@@ -242,6 +247,9 @@ namespace ui {
         keyboard_hide();
         mem_stats::note_page((uint8_t)page);
         if (page == PAGE_SETTINGS) {
+            // Already open (the Status panel's Settings button on Settings): nothing to do. A second copy over the
+            // first ran LVGL's pool out (review 2026-12-08). The menu destroys it first, so it opens again.
+            if (active_page == PAGE_SETTINGS && settings_is_open()) return;
             // Settings is one of the heaviest pages: the page below it goes first (leaving Settings always opens
             // the dashboard), or both together ran LVGL's pool out and the board restarted (2026-12-03, the
             // owner's CYD: lv_draw_add_task on a failed allocation). From a full-screen page (touch
@@ -323,11 +331,19 @@ namespace ui {
             } else if (page == PAGE_MAP) {
                 status_bar_set_title(menu_label(DEST_MAP));
                 draw_world_map_page(view_container);
+            } else if (page == PAGE_SYSTEM) {
+                status_bar_set_title(menu_label(DEST_SYSTEM));
+                draw_system_page(view_container);
             }
         }
     }
 
     LocalPage ui_active_page() { return active_page; }
+
+    void ui_hide_page(bool hide) {
+        if (view_container) lv_obj_set_hidden(view_container, hide);
+        settings_set_hidden(hide);  // Settings is its own screen above the container (no-op when closed)
+    }
 
     void display_update() {
         static uint32_t last_tick = millis();
