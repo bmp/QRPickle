@@ -2,9 +2,9 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
-## v0.3.8 (unreleased)
+## v0.3.8 (2026-12-08)
 
-One status button instead of the row of icons, weather without an OpenWeather key, themed tick boxes
+One status button, a System screen, weather without an OpenWeather key, icons in the theme's colours, two restart fixes
 
 Before you update
 - Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then, once
