@@ -76,6 +76,7 @@ namespace ui {
         status_bar_set_wifi(WiFi.isConnected());
         status_bar_set_storm(services::storm_alert::state() != services::storm::State::None,
                              services::storm_alert::silenced());
+        status_bar_set_update_available(services::cloud_ota::is_update_available());  // was never set before v0.4
     }
 
     static void sidebar_selection_cb(DestScreen dest) {
@@ -161,6 +162,7 @@ namespace ui {
         sb_cb.on_menu = []() { sidebar_toggle(); };
         sb_cb.on_settings = []() { ui_navigate_local(PAGE_SETTINGS); };
         sb_cb.on_network = []() { ui_navigate_local(PAGE_NETWORK); };
+        sb_cb.on_update = []() { ui_navigate_local(PAGE_CLOUD_OTA); };
         sb_cb.on_storm = []() {  // silence the LED, show the weather (ONLINE says when)
             services::storm_alert::silence();
             weather_open_tab(1);

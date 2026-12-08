@@ -4,7 +4,7 @@
 #include "theme.h"
 #include "fonts.h"
 #include "msg_box.h"
-#include "../services/display_manager.h" 
+#include "status_panel.h"
 #include <lvgl.h>
 #include <string.h>
 
@@ -15,49 +15,29 @@ namespace ui {
     static lv_obj_t* lbl_title = nullptr;
     static char page_title[48] = "Dashboard";  // the page's title (a flashed message gives way to it)
     static lv_timer_t* flash_timer = nullptr;
-    static lv_obj_t* btn_wifi = nullptr;
-    static lv_obj_t* lbl_wifi = nullptr;
-    static lv_obj_t* btn_sleep = nullptr; 
-    static lv_obj_t* lbl_sleep = nullptr; 
-    static lv_obj_t* btn_settings = nullptr;
+    // One status button instead of a row of icons (owner 2026-12-08, v0.4): its glyph and colour say WiFi (the
+    // battery joins with the INA219), an amber dot says "look inside"; a tap opens the Status panel (status_panel.h).
+    static lv_obj_t* btn_status = nullptr;
+    static lv_obj_t* lbl_status = nullptr;
+    static lv_obj_t* dot_status = nullptr;
     static lv_obj_t* lbl_clock = nullptr;
-    static lv_obj_t* lbl_update = nullptr;
-    static lv_obj_t* btn_cycle = nullptr;
-    static lv_obj_t* lbl_cycle = nullptr;
-    static lv_obj_t* btn_storm = nullptr;
-    static lv_obj_t* lbl_storm = nullptr;
+    static status::Facts facts{};
+    static StatusBarCallbacks callbacks;
 
-    // The icons from the right, after the clock: settings, WiFi, storm, sleep, cycling, update; hidden ones
-    // take no place (v0.3.3: fixed offsets left gaps, and the storm icon had to sit next to WiFi).
-    // The title ends 4 px before the leftmost icon, in dots when longer (review 2026-12-03: "VU2XYZ @ MK82ab"
-    // ran under the update arrow with the storm, cycling and update icons showing).
-    static void layout_icons() {
-        lv_obj_t* order[] = {btn_settings, btn_wifi, btn_storm, btn_sleep, btn_cycle, lbl_update};
-        lv_obj_t* leftmost = nullptr;
-        int x = -35;
-        for (lv_obj_t* o : order) {
-            if (!o || lv_obj_is_hidden(o)) continue;
-            lv_obj_align(o, LV_ALIGN_RIGHT_MID, x, 0);
-            x -= 24;
-            leftmost = o;
-        }
-        if (!lbl_title || !leftmost) return;
+    static void refresh_status_button() {
+        if (!lbl_status) return;
+        lv_obj_set_style_text_color(lbl_status, theme_color(facts.wifi ? COLOR_BAND_GOOD : COLOR_TEXT_MUTED), 0);
+        lv_obj_set_hidden(dot_status, !status::attention(facts));
+    }
+
+    // The title ends 4 px before the status button, in dots when longer.
+    static void layout_title() {
+        if (!lbl_title || !btn_status) return;
         lv_obj_update_layout(bg_panel);
         lv_area_t title, icon;
         lv_obj_get_coords(lbl_title, &title);
-        lv_obj_get_coords(leftmost, &icon);
+        lv_obj_get_coords(btn_status, &icon);
         lv_obj_set_width(lbl_title, LV_MAX(icon.x1 - 4 - title.x1, 40));
-    }
-    static int cycle_state = 0;
-    static StatusBarCallbacks callbacks;
-
-    static void show_sleep_modal() {
-        lv_obj_t* m = msg_box::open("Power Management", "Enter display sleep mode?");
-        msg_box::button(m, "Sleep", msg_box::Button::Alert, [](lv_event_t* e) {
-            msg_box::close_cb(e);
-            services::display_manager::sleep();
-        });
-        msg_box::button(m, "Cancel", msg_box::Button::Neutral, msg_box::close_cb);
     }
 
     lv_obj_t* status_bar_create(lv_obj_t* parent, StatusBarCallbacks cb) {
@@ -82,7 +62,7 @@ namespace ui {
 
         lbl_title = lv_label_create(bg_panel);
         lv_obj_set_style_text_font(lbl_title, &font_atkinson_14, 0);
-        lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);  // width: layout_icons()
+        lv_label_set_long_mode(lbl_title, LV_LABEL_LONG_DOT);  // width: layout_title()
         lv_label_set_text(lbl_title, "Dashboard");
         lv_obj_align(lbl_title, LV_ALIGN_LEFT_MID, 20, 0);
 
@@ -91,63 +71,23 @@ namespace ui {
         lv_label_set_text(lbl_clock, "--:--");
         lv_obj_align(lbl_clock, LV_ALIGN_RIGHT_MID, 4, 0);
 
-        btn_settings = lv_btn_create(bg_panel);
-        lv_obj_set_size(btn_settings, 24, 24);
-        lv_obj_align(btn_settings, LV_ALIGN_RIGHT_MID, -35, 0);
-        lv_obj_set_style_radius(btn_settings, 0, 0);
-        lv_obj_add_event_cb(btn_settings, [](lv_event_t*) { if(callbacks.on_settings) callbacks.on_settings(); }, LV_EVENT_CLICKED, NULL);
-
-        lv_obj_t* lbl_set = lv_label_create(btn_settings);
-        lv_label_set_text(lbl_set, LV_SYMBOL_SETTINGS);
-        lv_obj_center(lbl_set);
-
-        btn_wifi = lv_btn_create(bg_panel);
-        lv_obj_set_size(btn_wifi, 24, 24);
-        lv_obj_align(btn_wifi, LV_ALIGN_RIGHT_MID, -59, 0);
-        lv_obj_set_style_radius(btn_wifi, 0, 0);
-        lv_obj_add_event_cb(btn_wifi, [](lv_event_t*) { if(callbacks.on_network) callbacks.on_network(); }, LV_EVENT_CLICKED, NULL);
-
-        lbl_wifi = lv_label_create(btn_wifi);
-        lv_label_set_text(lbl_wifi, LV_SYMBOL_WIFI);
-        lv_obj_center(lbl_wifi);
-
-        btn_sleep = lv_btn_create(bg_panel);
-        lv_obj_set_size(btn_sleep, 24, 24);
-        lv_obj_align(btn_sleep, LV_ALIGN_RIGHT_MID, -83, 0);
-        lv_obj_set_style_radius(btn_sleep, 0, 0);
-        lv_obj_add_event_cb(btn_sleep, [](lv_event_t*) { show_sleep_modal(); }, LV_EVENT_CLICKED, NULL);
-
-        lbl_sleep = lv_label_create(btn_sleep);
-        // Replaced Power symbol with the Eye-Closed symbol for sleep/privacy mode
-        lv_label_set_text(lbl_sleep, LV_SYMBOL_EYE_CLOSE);
-        lv_obj_center(lbl_sleep);
-
-        // Screen cycling: next to the sleep and WiFi icons; tap pauses/resumes (ui/screen_cycle.h).
-        btn_cycle = lv_btn_create(bg_panel);
-        lv_obj_set_size(btn_cycle, 24, 24);
-        lv_obj_align(btn_cycle, LV_ALIGN_RIGHT_MID, -107, 0);
-        lv_obj_set_style_radius(btn_cycle, 0, 0);
-        lv_obj_add_event_cb(btn_cycle, [](lv_event_t*) { cycle::toggle_pause(); }, LV_EVENT_CLICKED, NULL);
-        lbl_cycle = lv_label_create(btn_cycle);
-        lv_label_set_text(lbl_cycle, LV_SYMBOL_LOOP);
-        lv_obj_center(lbl_cycle);
-        lv_obj_set_hidden(btn_cycle, true);
-
-        lbl_update = lv_label_create(bg_panel);
-        lv_label_set_text(lbl_update, LV_SYMBOL_UPLOAD); // Visual up-arrow indicator
-        lv_obj_set_style_text_color(lbl_update, theme_color(COLOR_ACCENT_PRIMARY), 0);
-        lv_obj_set_hidden(lbl_update, true);  // Hidden by default
-
-        // Thunderstorm: hidden until the weather says so (services/storm_alert.h).
-        btn_storm = lv_btn_create(bg_panel);
-        lv_obj_set_size(btn_storm, 24, 24);
-        lv_obj_set_style_radius(btn_storm, 0, 0);
-        lv_obj_add_event_cb(btn_storm, [](lv_event_t*) { if (callbacks.on_storm) callbacks.on_storm(); }, LV_EVENT_CLICKED, NULL);
-        lbl_storm = lv_label_create(btn_storm);
-        lv_label_set_text(lbl_storm, LV_SYMBOL_CHARGE);
-        lv_obj_center(lbl_storm);
-        lv_obj_set_hidden(btn_storm, true);
-        layout_icons();
+        btn_status = lv_btn_create(bg_panel);
+        lv_obj_set_size(btn_status, 28, 24);
+        lv_obj_align(btn_status, LV_ALIGN_RIGHT_MID, -35, 0);
+        lv_obj_set_style_radius(btn_status, 0, 0);
+        lv_obj_set_style_shadow_width(btn_status, 0, 0);
+        lv_obj_add_event_cb(btn_status, [](lv_event_t*) { status_panel_open(facts, callbacks); }, LV_EVENT_CLICKED, NULL);
+        lbl_status = lv_label_create(btn_status);
+        lv_label_set_text(lbl_status, LV_SYMBOL_WIFI);
+        lv_obj_center(lbl_status);
+        dot_status = lv_obj_create(btn_status);  // the "look inside" dot, top right
+        lv_obj_set_size(dot_status, 6, 6);
+        lv_obj_set_style_radius(dot_status, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(dot_status, 0, 0);
+        lv_obj_align(dot_status, LV_ALIGN_TOP_RIGHT, 2, -3);
+        lv_obj_set_clickable(dot_status, false);
+        lv_obj_set_hidden(dot_status, true);
+        layout_title();
 
         status_bar_refresh_theme();
         return bg_panel;
@@ -191,10 +131,9 @@ namespace ui {
     }
 
     void status_bar_set_wifi(bool connected) {
-        if (lbl_wifi) {
-            lv_color_t color = connected ? theme_color(COLOR_BAND_GOOD) : theme_color(COLOR_TEXT_MUTED);
-            lv_obj_set_style_text_color(lbl_wifi, color, 0);
-        }
+        if (facts.wifi == connected && lbl_status) return;
+        facts.wifi = connected;
+        refresh_status_button();
     }
 
     void status_bar_set_clock(const char* time_str) {
@@ -202,19 +141,14 @@ namespace ui {
     }
 
     void status_bar_set_update_available(bool available) {
-        if (lbl_update && lv_obj_is_hidden(lbl_update) == available) {
-            lv_obj_set_hidden(lbl_update, !available);
-            layout_icons();
-        }
+        facts.update = available;
+        refresh_status_button();
     }
 
     void status_bar_set_storm(bool shown, bool silenced) {
-        if (!btn_storm) return;
-        lv_obj_set_style_text_color(lbl_storm, theme_color(silenced ? COLOR_TEXT_MUTED : COLOR_STATUS_WARN), 0);
-        if (lv_obj_is_hidden(btn_storm) == shown) {
-            lv_obj_set_hidden(btn_storm, !shown);
-            layout_icons();
-        }
+        facts.storm = shown;
+        facts.storm_silenced = silenced;
+        refresh_status_button();
     }
 
     void status_bar_refresh_theme() {
@@ -228,34 +162,20 @@ namespace ui {
         lv_obj_set_style_border_color(bg_panel, border_col, 0);
 
         if (btn_menu) lv_obj_set_style_bg_color(btn_menu, bg_col, 0);
-        if (btn_settings) lv_obj_set_style_bg_color(btn_settings, bg_col, 0);
-        if (btn_wifi) lv_obj_set_style_bg_color(btn_wifi, bg_col, 0);
-        if (btn_sleep) lv_obj_set_style_bg_color(btn_sleep, bg_col, 0);
-        if (btn_cycle) lv_obj_set_style_bg_color(btn_cycle, bg_col, 0);
-        if (btn_storm) lv_obj_set_style_bg_color(btn_storm, bg_col, 0);
-        status_bar_set_cycle(cycle_state);
+        if (btn_status) lv_obj_set_style_bg_color(btn_status, bg_col, 0);
+        if (dot_status) lv_obj_set_style_bg_color(dot_status, theme_color(COLOR_STATUS_WARN), 0);
+        refresh_status_button();
 
         if (lbl_title) lv_obj_set_style_text_color(lbl_title, text_col, 0);
         if (lbl_clock) lv_obj_set_style_text_color(lbl_clock, text_col, 0);
 
         lv_obj_t* lbl_menu = lv_obj_get_child(btn_menu, 0);
         if (lbl_menu) lv_obj_set_style_text_color(lbl_menu, text_col, 0);
-
-        lv_obj_t* lbl_set = lv_obj_get_child(btn_settings, 0);
-        if (lbl_set) lv_obj_set_style_text_color(lbl_set, text_col, 0);
-        
-        if (lbl_sleep) lv_obj_set_style_text_color(lbl_sleep, text_col, 0); 
     }
 
     void status_bar_set_cycle(int state) {
-        cycle_state = state;
-        if (!btn_cycle) return;
-        if (lv_obj_is_hidden(btn_cycle) != (state == 0)) {
-            lv_obj_set_hidden(btn_cycle, state == 0);
-            layout_icons();
-        }
-        // Running: accent colour; paused (touch or tap): muted.
-        lv_obj_set_style_text_color(lbl_cycle, theme_color(state == 1 ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED), 0);
+        facts.cycle = (uint8_t)state;
+        refresh_status_button();
     }
 
 } // namespace ui

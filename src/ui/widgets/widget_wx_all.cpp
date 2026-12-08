@@ -20,6 +20,7 @@ namespace ui {
     static lv_obj_t* img_sensor = nullptr; 
     static lv_obj_t* img_owm = nullptr;    
     static lv_obj_t* lbl_data = nullptr;
+    static lv_obj_t* lbl_key = nullptr;  // "No OpenWeather key": OpenWeather chosen without a key (Open-Meteo is used)
     static bool use_owm_source = false;
 
     static const char* PATH_ICON_SENSOR = "L:/img/icon_sensor_20x20.bin";
@@ -98,20 +99,18 @@ namespace ui {
             if (dsc_web.data)    lv_obj_set_style_image_opa(img_owm, LV_OPA_COVER, 0);
             if (dsc_sensor.data) lv_obj_set_style_image_opa(img_sensor, LV_OPA_30, 0);
 
-            if (config::get().wx_source == config::WX_OPENWEATHER && strlen(config::get().openweather_api_key) == 0) {
-                lv_obj_set_style_text_font(lbl_data, &font_atkinson_10, 0);
-                snprintf(buf, sizeof(buf), "API KEY MISSING\n\nConfigure OpenWeather\ntoken in Web UI.");
+            // OpenWeather without a key: Open-Meteo's values (config::wx_source_in_use) and a line asking for the key.
+            lv_obj_set_style_text_font(lbl_data, &font_jetbrains_14, 0);
+            const auto& cur = services::weather_manager::get_current();
+            if (cur.valid) {
+                three_lines(buf, sizeof(buf), cur.temp, cur.humidity, cur.pressure);
             } else {
-                lv_obj_set_style_text_font(lbl_data, &font_jetbrains_14, 0);
-                
-                const auto& cur = services::weather_manager::get_current();
-                if (cur.valid) {
-                    three_lines(buf, sizeof(buf), cur.temp, cur.humidity, cur.pressure);
-                } else {
-                    three_lines(buf, sizeof(buf), NAN, -1, NAN);
-                }
+                three_lines(buf, sizeof(buf), NAN, -1, NAN);
             }
         }
+        const bool ask_key = use_owm_source && config::wx_key_missing(config::get());
+        lv_obj_set_hidden(lbl_key, !ask_key);
+        lv_obj_align(lbl_data, LV_ALIGN_RIGHT_MID, 0, ask_key ? -7 : 0);
         lv_label_set_text(lbl_data, buf);
     }
 
@@ -194,7 +193,16 @@ namespace ui {
         lv_obj_set_width(lbl_data, 120);
         lv_obj_set_style_text_align(lbl_data, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_line_space(lbl_data, 8, 0); 
-        lv_obj_align(lbl_data, LV_ALIGN_RIGHT_MID, 0, 0); 
+        lv_obj_align(lbl_data, LV_ALIGN_RIGHT_MID, 0, 0);
+
+        lbl_key = lv_label_create(base_card);
+        lv_obj_set_style_text_font(lbl_key, &font_atkinson_10, 0);
+        lv_obj_set_style_text_color(lbl_key, theme_color(COLOR_STATUS_WARN), 0);
+        lv_obj_set_width(lbl_key, 120);
+        lv_obj_set_style_text_align(lbl_key, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text(lbl_key, "No OpenWeather key");
+        lv_obj_align(lbl_key, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+        lv_obj_set_hidden(lbl_key, true);
 
         // Since everything is safely in RAM, we paint instantly with zero lag!
         repaint_widget_metrics();
@@ -214,6 +222,7 @@ namespace ui {
         if (base_card) {
             lv_obj_set_style_bg_color(base_card, theme_color(COLOR_BG_PANEL), 0);
             lv_obj_set_style_border_color(base_card, theme_color(COLOR_BORDER), 0);
+            if (lbl_key) lv_obj_set_style_text_color(lbl_key, theme_color(COLOR_STATUS_WARN), 0);
             repaint_widget_metrics();
         }
     }

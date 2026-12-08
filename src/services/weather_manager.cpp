@@ -226,9 +226,8 @@ namespace services {
                 last_fetch_ms = now;
                 initial_fetch_done = true;
                 const auto& cfg = config::get();
-                const bool om = cfg.wx_source == config::WX_OPEN_METEO;
+                const bool om = config::wx_source_in_use(cfg) == config::WX_OPEN_METEO;
                 fetched_for = config::weather_key(cfg);
-                if (!om && strlen(cfg.openweather_api_key) == 0) return;
                 // The main loop must never wait for the network (30 s loop watchdog): a download in a
                 // task can hold NetLock for 20 s or more, and each fetch below waited up to 20 s for
                 // it; two such waits reset the board (stress run, 2026-11-06). Take the lock without
@@ -275,6 +274,6 @@ namespace services {
             return true;
         }
 
-        const char* source_name() { return config::get().wx_source == config::WX_OPEN_METEO ? open_meteo::NAME : "OpenWeather"; }
+        const char* source_name() { return config::wx_source_in_use(config::get()) == config::WX_OPEN_METEO ? open_meteo::NAME : "OpenWeather"; }
     }
 }

@@ -2,6 +2,33 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.8 (unreleased)
+
+One status button instead of the row of icons, weather without an OpenWeather key, themed tick boxes
+
+New
+- One status button in the top bar, left of the clock, instead of the settings, WiFi, thunderstorm, sleep,
+  cycling and update icons. It shows WiFi, and an amber dot when something needs a look (no WiFi, a
+  thunderstorm, a firmware update). Tap it for the Status panel: WiFi (Network), a thunderstorm (Weather,
+  which silences the LED), an update (Cloud OTA), screen cycling (Pause or Resume), and Sleep, Settings and
+  Close.
+- After a crash, System Info's status data (`/api/status`) shows where the firmware stopped, so a restart
+  can be traced without a USB cable.
+
+Changed
+- OpenWeather chosen without a key: the weather now comes from Open-Meteo instead of staying empty. The
+  dashboard's weather tile says "No OpenWeather key", the Weather screen "Open-Meteo (no key)" and System
+  Info "no key: Open-Meteo" until you add one.
+- Open-Meteo's free service is for non-commercial use only: a CYD sold or used commercially should use
+  OpenWeather with its own key (web console, setup guide, README).
+- Screen cycling: Resume in the Status panel starts cycling at once (before, the tap itself paused it for 2
+  minutes).
+
+Fixed
+- Settings: the tick boxes and the Calibrate button follow the theme (they were blue in every theme; E-Ink
+  Dark showed ticked boxes empty).
+- Dialog buttons in E-Ink themes were blank.
+
 ## v0.3.7 (2026-12-07)
 
 Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes

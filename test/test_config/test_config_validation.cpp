@@ -447,6 +447,21 @@ void test_weather_key() {
     TEST_ASSERT_NOT_EQUAL(k, weather_key(b));
 }
 
+// OpenWeather without a key uses Open-Meteo (owner 2026-12-08: the weather stayed empty), with a key OpenWeather.
+void test_weather_source_in_use() {
+    Config c = base();
+    c.wx_source = WX_OPEN_METEO;
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, wx_source_in_use(c));
+    TEST_ASSERT_FALSE(wx_key_missing(c));
+    c.wx_source = WX_OPENWEATHER;
+    c.openweather_api_key[0] = 0;
+    TEST_ASSERT_EQUAL_UINT8(WX_OPEN_METEO, wx_source_in_use(c));
+    TEST_ASSERT_TRUE(wx_key_missing(c));
+    strcpy(c.openweather_api_key, "abc");
+    TEST_ASSERT_EQUAL_UINT8(WX_OPENWEATHER, wx_source_in_use(c));
+    TEST_ASSERT_FALSE(wx_key_missing(c));
+}
+
 void test_aprs_login_key() {
     Config a = base();
     const uint32_t k = aprs_login_key(a);
@@ -1031,6 +1046,7 @@ int main(int, char**) {
     RUN_TEST(test_host_name);
     RUN_TEST(test_aprs_login_key);
     RUN_TEST(test_weather_key);
+    RUN_TEST(test_weather_source_in_use);
     RUN_TEST(test_board_setting_valid_values_kept);
     RUN_TEST(test_board_setting_unknown_becomes_auto);
     RUN_TEST(test_altitude_validation);

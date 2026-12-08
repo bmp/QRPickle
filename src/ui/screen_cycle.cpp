@@ -23,6 +23,8 @@ namespace ui {
     namespace cycle {
 
         static bool user_paused = false;
+        static bool run_now = false;  // Resume tapped: running until the next touch
+        static uint32_t run_now_tick = 0;
         static State current = State::OFF;
         static uint32_t last_switch_ms = 0;
         static int index = -1;  // the position in the cycling order shown last
@@ -54,6 +56,12 @@ namespace ui {
             const auto& cfg = config::get();
             if (!cfg.cycle_enabled) return State::OFF;
             if (user_paused) return State::PAUSED_USER;
+            // Resume (the Status panel) runs at once, until the next touch (a touch pause would otherwise win:
+            // the Resume tap itself is a touch). A touch after it starts the usual 2-minute pause again.
+            if (run_now) {
+                if (lv_display_get_inactive_time(nullptr) + 300 < lv_tick_elaps(run_now_tick)) run_now = false;
+                else if (!services::display_manager::is_sleeping()) return State::RUNNING;
+            }
             const bool busy = services::display_manager::is_sleeping() || ui_active_page() == PAGE_SETTINGS ||
                               sidebar_is_visible() || ui_active_page() == PAGE_APRS_MSG ||
                               ui_active_page() == PAGE_TOUCH_CAL || splash_preview_active();
@@ -113,8 +121,12 @@ namespace ui {
 
         State state() { return current; }
 
+        bool paused_by_user() { return user_paused; }
+
         void toggle_pause() {
             user_paused = !user_paused;
+            run_now = !user_paused;  // Resume: run now, not after 2 minutes without a touch
+            run_now_tick = lv_tick_get();
             current = compute();
             status_bar_set_cycle(static_cast<int>(current));
             last_switch_ms = millis();
