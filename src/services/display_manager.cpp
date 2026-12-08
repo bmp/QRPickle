@@ -3,7 +3,6 @@
 #include "../hw/board.h"
 #include "../hw/touch.h"
 #include <lvgl.h>
-#include <driver/adc.h>
 
 namespace services {
     namespace display_manager {
@@ -18,14 +17,13 @@ namespace services {
         static bool ready = false;  // the panel is cleared: the backlight may come on
         static int8_t bl_pin = -1;  // -1: this board's backlight must stay off (board selection)
         static bool bl_active_high = true;
-        static int ldr_channel = -1;  // ADC1 channel of the light sensor, -1 if the board has none
+        // The light sensor's pin, -1 if the board has none. Read with Arduino's analogRead(), which uses
+        // ESP-IDF's adc_oneshot driver: every ADC reading in the firmware must go through it (the legacy
+        // driver/adc.h and adc_oneshot can't both be linked: boot stops with a driver conflict).
+        static int8_t ldr_pin = -1;
 
-        // GPIO -> ADC1 channel (ESP32): 36..39 -> 0..3, 32..35 -> 4..7.
-        static int adc1_channel(int8_t gpio) {
-            if (gpio >= 36 && gpio <= 39) return gpio - 36;
-            if (gpio >= 32 && gpio <= 35) return gpio - 28;
-            return -1;
-        }
+        // ADC1 only (GPIO 32-39): ADC2 doesn't work while WiFi is on.
+        static bool on_adc1(int8_t gpio) { return gpio >= 32 && gpio <= 39; }
 
         // Every backlight write goes through here: off until the panel is ready, never on a pin the
         // board selection keeps off, inverted for boards whose backlight is active low.
@@ -43,10 +41,10 @@ namespace services {
             if (bl_pin >= 0) pinMode(bl_pin, OUTPUT);
             write_bl(0);
 
-            ldr_channel = adc1_channel(b.ldr_gpio);
-            if (ldr_channel >= 0) {
-                adc1_config_width(ADC_WIDTH_BIT_12);
-                adc1_config_channel_atten((adc1_channel_t)ldr_channel, ADC_ATTEN_DB_12);
+            ldr_pin = on_adc1(b.ldr_gpio) ? b.ldr_gpio : -1;
+            if (ldr_pin >= 0) {
+                analogReadResolution(12);  // 0..4095, as the brightness curve expects
+                analogSetPinAttenuation(ldr_pin, ADC_11db);  // 12 dB (the 11db name is the old one): up to ~3.1 V
             }
             smoothed_pwm = (float)config::get().brightness;
         }
@@ -89,12 +87,11 @@ namespace services {
             }
 
             // LDR Auto-Brightness Logic (Runs every 15 seconds)
-            if (config::get().auto_brightness && ldr_channel >= 0) {
+            if (config::get().auto_brightness && ldr_pin >= 0) {
                 if (millis() - last_ldr_read_ms > 15000) {
                     last_ldr_read_ms = millis();
 
-                    int raw_ldr = adc1_get_raw((adc1_channel_t)ldr_channel);
-                    if (raw_ldr < 0) return;
+                    const int raw_ldr = analogRead(ldr_pin);
 
                     float target_pwm = map(raw_ldr, 0, 4095, 10, 255);
                     if (target_pwm < 10) target_pwm = 10;

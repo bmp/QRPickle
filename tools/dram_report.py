@@ -6,7 +6,8 @@ Usage: python3 -I tools/dram_report.py .pio/build/cyd/firmware.map [top_n]
 """
 import re
 import sys
-t = open(sys.argv[1], errors='replace').read()
+from pathlib import Path
+t = Path(sys.argv[1]).read_text(errors='replace')
 seg = re.search(r'^dram0_0_seg\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)', t, re.M)
 org, ln = int(seg.group(1), 16), int(seg.group(2), 16)
 end = int(re.search(r'0x([0-9a-f]+)\s+_heap_start = ', t).group(1), 16)
