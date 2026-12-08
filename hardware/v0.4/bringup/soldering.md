@@ -89,6 +89,10 @@ cables **red** is probably IO35).
 
 ## 5. R2 on the charger's BAT+ pad (last)
 
+**ON HOLD: don't solder this joint** (owner 2026-12-08). The INA219 will measure the battery's current
+too, through its own shunt, which changes how the battery reaches it; R2 may not be needed at all. This
+step is rewritten, simulated and reviewed before it is used. Stop after joint 4.
+
 1. Check again: **J1 unplugged**.
 2. Solder one leg of R2 to the charger's **BAT+** pad, next to the J1 wire, **leg cut short and
    sleeved with heat-shrink right up to the pad**: bare, it could touch BAT− and short the battery.

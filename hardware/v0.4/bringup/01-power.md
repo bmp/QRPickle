@@ -253,6 +253,10 @@ short the battery.
 
 ### a. Prepare
 
+**ON HOLD from step 4 on (owner 2026-12-08):** the INA219 will measure the battery's current too, so
+the R2 tap (step 4) and the wiring in 1.5b change. Do steps 1-3 (or the soldering session's joint 1)
+only; 1.5 is rewritten, simulated and reviewed before it is used.
+
 Done in the [soldering session](soldering.md) (its steps 1 and 5)? Then only check step 5 below
 again and go on with 1.5b.
 
