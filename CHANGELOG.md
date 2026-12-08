@@ -2,6 +2,12 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.4.0 (not released)
+
+Before you update
+- Auto brightness now works the right way round: brighter in a bright room, dim in the dark (until v0.3.8 the
+  screen got brighter in the dark). If you set it to suit the old behaviour, check it once after updating.
+
 ## v0.3.8 (2026-12-08)
 
 One status button, a System screen, weather without an OpenWeather key, icons in the theme's colours, two restart fixes

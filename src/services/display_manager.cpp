@@ -1,4 +1,5 @@
 #include "display_manager.h"
+#include "auto_brightness.h"
 #include "../config/config.h"
 #include "../hw/board.h"
 #include "../hw/touch.h"
@@ -98,9 +99,7 @@ namespace services {
 
                     const int raw_ldr = analogRead(ldr_pin);
 
-                    float target_pwm = map(raw_ldr, 0, 4095, 10, 255);
-                    if (target_pwm < 10) target_pwm = 10;
-                    if (target_pwm > 255) target_pwm = 255;
+                    const float target_pwm = auto_brightness::level(raw_ldr);  // dark reads high: inverted, logarithmic
 
                     smoothed_pwm = (0.3f * target_pwm) + (0.7f * smoothed_pwm);
 
