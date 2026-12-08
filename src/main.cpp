@@ -9,6 +9,7 @@
 #include "hw/display.h"
 #include "hw/touch.h"
 #include "hw/sensor.h"
+#include "hw/addons.h"
 #include "hw/led_rgb.h"
 #include "ui/factory_reset.h"
 #include "config/config.h"
@@ -72,6 +73,7 @@ void setup() {
     Serial.println("[Boot Check] Initializing Sensors...");
     Serial.flush();
     sensor_init();
+    hw::addons::probe();  // INA219, DS3231 on the same bus (v0.4)
     heap_step("sensor");
     Serial.println("[Boot Check] Sensors OK.");
     Serial.flush();

@@ -3,6 +3,7 @@
 #include "../theme.h"
 #include "../system_text.h"
 #include "../../hw/inventory.h"
+#include "../../hw/addons.h"
 #include "../../hw/sensor.h"
 #include "../../hw/sdcard.h"
 #include "../../config/config.h"
@@ -48,6 +49,10 @@ namespace ui {
     static void refresh(lv_timer_t*) {
         char buf[40];
         const config::Config& c = config::get();
+
+        float volts = 0, ma = 0;
+        const bool battery_read = hw::addons::ina219_read(volts, ma);
+        show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
 
         if (sensor_is_online()) {
             char t[16], p[16];
@@ -104,9 +109,10 @@ namespace ui {
         for (int i = 0; i < BOXES; i++)
             values[i] = parts::value_box(list, X + (i % 2) * (W2 + GAP), 6 + (i / 2) * (H + 4), W2, H, titles[i]);
 
-        // Set once: what the boot probes found (v0.4's parts aren't probed yet: docs/TASKS.md).
-        show(BATTERY, system_text::NOT_CHECKED, Tone::Muted);
-        show(CLOCK, system_text::NOT_CHECKED, Tone::Muted);
+        // Set once: what the boot probes found (the battery is read in refresh(); the GPS isn't probed yet:
+        // docs/TASKS.md). The clock's time comes with its slice.
+        if (inv.ds3231_addr) show(CLOCK, "found", Tone::Main);
+        else show(CLOCK, system_text::NOT_FITTED, Tone::Warn);
         show(GPS, system_text::NOT_CHECKED, Tone::Muted);
         if (!inv.bme280_addr) show(SENSOR, "not found", Tone::Warn);
         char buf[40];

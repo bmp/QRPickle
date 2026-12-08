@@ -1,6 +1,7 @@
 #include "inventory.h"
 #include "board.h"
 #include "sensor.h"
+#include "addons.h"
 #include "touch.h"
 #include "../config/config.h"
 #include <LittleFS.h>
@@ -19,6 +20,8 @@ namespace hw {
                                                                              : Touch::None;
             i.touch_calibrated = touch_calibrated();
             i.bme280_addr = sensor_address();
+            i.ina219_addr = addons::ina219_address();
+            i.ds3231_addr = addons::ds3231_address();
             i.ldr_gpio = b.ldr_gpio;
             switch (b.init) {
                 case PanelInit::ILI9341_2:

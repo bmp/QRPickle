@@ -1,0 +1,19 @@
+#pragma once
+// v0.4's add-on parts on the module connector's I2C bus (the BME280's bus): the INA219 battery monitor and
+// the DS3231 clock. Probed once at boot after sensor_init() (owner rule 2026-12-04: a safe probe, no pin driven
+// beyond the bus the BME280 already uses, a time limit; hw/inventory lists the result). Main loop only (the bus
+// has no lock; the BME280 is read there too).
+#include <stdint.h>
+
+namespace hw {
+    namespace addons {
+        void probe();  // after sensor_init(): needs Wire started; does nothing on boards whose connector is off
+
+        uint8_t ina219_address();  // 0x40, or 0 when not fitted
+        uint8_t ds3231_address();  // 0x68, or 0 when not fitted
+
+        // The INA219's bus voltage (VIN- to GND) and current through its 0.1 ohm shunt (VIN+ -> VIN- positive).
+        // False when not fitted or the read failed.
+        bool ina219_read(float& volts, float& milliamps);
+    }  // namespace addons
+}  // namespace hw
