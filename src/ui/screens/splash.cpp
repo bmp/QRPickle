@@ -107,6 +107,12 @@ namespace ui {
         // 4. Right logo: centred where the built-in 30 x 60 logo is centred
         lv_obj_t* img_right = lv_image_create(page);
         set_logo(img_right, "right", &logo_splash_right_30x60);
+        // The built-in amateur radio symbol is alpha only (scripts/img_to_c.py, ALPHA_ONLY): drawn in the accent
+        // colour; an uploaded logo keeps its own colours.
+        if (lv_image_get_src(img_right) == &logo_splash_right_30x60) {
+            lv_obj_set_style_image_recolor(img_right, theme_color(COLOR_ACCENT_PRIMARY), 0);
+            lv_obj_set_style_image_recolor_opa(img_right, LV_OPA_COVER, 0);
+        }
         lv_obj_align_to(img_right, lbl_logo, LV_ALIGN_OUT_RIGHT_MID, 42 + 15 - (int)lv_image_get_src_width(img_right) / 2, 0);
 
         // 5. Metadata Release Parameters

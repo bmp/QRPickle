@@ -10,53 +10,22 @@
 #include <cstring>
 #include <math.h>
 #include <Arduino.h>
-#include <LittleFS.h> // Included to read files directly to RAM
 
 namespace ui {
 
     static lv_obj_t* base_card = nullptr;
     static lv_obj_t* area_s = nullptr;    
-    static lv_obj_t* area_w = nullptr;    
-    static lv_obj_t* img_sensor = nullptr; 
-    static lv_obj_t* img_owm = nullptr;    
+    static lv_obj_t* area_w = nullptr;
+    static lv_obj_t* ico_sensor = nullptr;
+    static lv_obj_t* ico_web = nullptr;
     static lv_obj_t* lbl_data = nullptr;
     static lv_obj_t* lbl_src = nullptr;  // the online weather's source (Open-Meteo or OpenWeather), under its values
     static bool use_owm_source = false;
 
-    static const char* PATH_ICON_SENSOR = "L:/img/icon_sensor_20x20.bin";
-    static const char* PATH_ICON_WEB    = "L:/img/icon_web_20x20.bin";
-
-    // --- High-Speed RAM Caching Engine ---
-    static lv_image_dsc_t dsc_sensor = {};
-    static lv_image_dsc_t dsc_web = {};
-    static bool icons_in_ram = false;
-
-    static void cache_bin_to_ram(const char* path, lv_image_dsc_t* dsc) {
-        if (dsc->data != nullptr) return; // Already cached
-
-        // Strip "L:" prefix so standard LittleFS can find the path (e.g., L:/img/... -> /img/...)
-        const char* native_path = path;
-        if (strncmp(path, "L:", 2) == 0) native_path += 2;
-
-        File f = LittleFS.open(native_path, "r");
-        if (!f) return;
-
-        size_t sz = f.size();
-        if (sz <= 12) { f.close(); return; }
-
-        // Allocate a permanent block of RAM to hold the icon
-        uint8_t* raw_buf = (uint8_t*)malloc(sz);
-        if (!raw_buf) { f.close(); return; }
-
-        f.read(raw_buf, sz);
-        f.close();
-
-        // Trick LVGL by mapping the binary header directly into the native C-struct
-        memcpy(&dsc->header, raw_buf, 12);
-        dsc->data_size = sz - 12;
-        dsc->data = raw_buf + 12; // Point directly to the payload
-    }
-    // -------------------------------------
+    // The source buttons: Font Awesome 5 microchip (sensor) and globe (online) in font_tile_icons_20_raw, in the
+    // accent colour; the source shown is full strength, the other faint (owner 2026-12-08: themed, no image files).
+    static const char* GLYPH_SENSOR = "\xEF\x8B\x9B";  // U+F2DB microchip
+    static const char* GLYPH_WEB = "\xEF\x82\xAC";  // U+F0AC globe
 
     // "27.1 °C\n66 %\n1013 hPa" in the chosen units; NAN gives "--".
     static void three_lines(char* buf, size_t len, float temp_c, int humidity, float hpa) {
@@ -73,17 +42,9 @@ namespace ui {
         if (!lbl_data) return;
         char buf[128];
 
-        // Instantly assign the RAM-backed struct instead of the slow LittleFS path
-        if (dsc_sensor.data && lv_image_get_src(img_sensor) != &dsc_sensor) {
-            lv_image_set_src(img_sensor, &dsc_sensor);
-        }
-        if (dsc_web.data && lv_image_get_src(img_owm) != &dsc_web) {
-            lv_image_set_src(img_owm, &dsc_web);
-        }
-
         if (!use_owm_source) {
-            if (dsc_sensor.data) lv_obj_set_style_image_opa(img_sensor, LV_OPA_COVER, 0); 
-            if (dsc_web.data)    lv_obj_set_style_image_opa(img_owm, LV_OPA_30, 0); 
+            lv_obj_set_style_text_opa(ico_sensor, LV_OPA_COVER, 0);
+            lv_obj_set_style_text_opa(ico_web, LV_OPA_30, 0);
 
             float p = sensor_get_pressure();
             if (p > 200.0f) {
@@ -96,8 +57,8 @@ namespace ui {
                 snprintf(buf, sizeof(buf), "No sensor fitted\n\nBME280 on CN1,\nsee Hardware");
             }
         } else {
-            if (dsc_web.data)    lv_obj_set_style_image_opa(img_owm, LV_OPA_COVER, 0);
-            if (dsc_sensor.data) lv_obj_set_style_image_opa(img_sensor, LV_OPA_30, 0);
+            lv_obj_set_style_text_opa(ico_web, LV_OPA_COVER, 0);
+            lv_obj_set_style_text_opa(ico_sensor, LV_OPA_30, 0);
 
             // The service in use (config::wx_source_in_use: OpenWeather without a key uses Open-Meteo) under the values.
             lv_obj_set_style_text_font(lbl_data, &font_jetbrains_14, 0);
@@ -132,13 +93,6 @@ namespace ui {
     }
 
     lv_obj_t* widget_wx_all_create(lv_obj_t* parent, uint8_t size_type) {
-        // Cache the icons immediately to RAM on the very first load
-        if (!icons_in_ram) {
-            cache_bin_to_ram(PATH_ICON_SENSOR, &dsc_sensor);
-            cache_bin_to_ram(PATH_ICON_WEB, &dsc_web);
-            icons_in_ram = true;
-        }
-
         base_card = lv_obj_create(parent);
         
         lv_obj_set_size(base_card, 154, 104); 
@@ -172,9 +126,12 @@ namespace ui {
         lv_obj_set_clickable(area_s, true);
         lv_obj_add_event_cb(area_s, click_handler, LV_EVENT_CLICKED, nullptr);
 
-        img_sensor = lv_image_create(area_s); 
-        lv_obj_center(img_sensor);
-        lv_obj_set_event_bubble(img_sensor, true);
+        ico_sensor = lv_label_create(area_s);
+        lv_obj_set_style_text_font(ico_sensor, &font_tile_icons_20_raw, 0);
+        lv_obj_set_style_text_color(ico_sensor, theme_color(COLOR_ACCENT_PRIMARY), 0);
+        lv_label_set_text(ico_sensor, GLYPH_SENSOR);
+        lv_obj_center(ico_sensor);
+        lv_obj_set_event_bubble(ico_sensor, true);
 
         area_w = lv_obj_create(side_bar);
         lv_obj_set_size(area_w, 30, 38);
@@ -184,9 +141,12 @@ namespace ui {
         lv_obj_set_clickable(area_w, true);
         lv_obj_add_event_cb(area_w, click_handler, LV_EVENT_CLICKED, nullptr);
 
-        img_owm = lv_image_create(area_w); 
-        lv_obj_center(img_owm);
-        lv_obj_set_event_bubble(img_owm, true);
+        ico_web = lv_label_create(area_w);
+        lv_obj_set_style_text_font(ico_web, &font_tile_icons_20_raw, 0);
+        lv_obj_set_style_text_color(ico_web, theme_color(COLOR_ACCENT_PRIMARY), 0);
+        lv_label_set_text(ico_web, GLYPH_WEB);
+        lv_obj_center(ico_web);
+        lv_obj_set_event_bubble(ico_web, true);
 
         lbl_data = lv_label_create(base_card);
         lv_obj_set_style_text_color(lbl_data, theme_color(COLOR_TEXT_MAIN), 0);

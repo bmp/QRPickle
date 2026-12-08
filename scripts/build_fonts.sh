@@ -15,6 +15,8 @@ licence_header() {
     case "$1" in
         *Atkinson*)  echo "Copyright 2020 Braille Institute of America, Inc.|assets/fonts/OFL-AtkinsonHyperlegible.txt" ;;
         *JetBrains*) echo "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)|assets/fonts/OFL-JetBrainsMono.txt" ;;
+        *WeatherIcons*) echo "Copyright 2015 Erik Flowers, Lukas Bischoff (v1 art) (https://github.com/erikflowers/weather-icons)|assets/fonts/OFL-WeatherIcons.txt" ;;
+        *FontAwesome5*) echo "Copyright Fonticons, Inc. (https://fontawesome.com)|assets/fonts/OFL-LVGL-builtin.txt" ;;
     esac
 }
 
@@ -111,5 +113,24 @@ generate_symbols() {
 }
 generate_symbols 10
 generate_symbols 14
+
+# --- Picture icons at 2 bits per pixel (owner 2026-12-08), drawn in the theme's colours ---
+# Weather conditions (Weather screen): Erik Flowers' Weather Icons, one glyph per OpenWeather icon code
+# (src/ui/wx_glyph.h maps them; add a code point there and here together).
+WX_GLYPHS="0xf00d,0xf02e,0xf002,0xf086,0xf041,0xf013,0xf009,0xf029,0xf008,0xf028,0xf010,0xf02d,0xf00a,0xf02a,0xf003,0xf04a"
+# The weather tile's sources: Font Awesome 5 globe (online) and microchip (sensor).
+TILE_GLYPHS="0xf0ac,0xf2db"
+generate_icons() {
+    local size="$1" out_path="$2" font_path="$3" range="$4"
+    if [ -f "$out_path" ]; then
+        read -p "⚠️  $out_path already exists. Overwrite? (y/n): " choice
+        case "$choice" in [Yy]*) ;; *) echo "⏭️  Skipping $out_path..."; return 0 ;; esac
+    fi
+    echo "⚙️  Compiling $out_path..."
+    lv_font_conv --no-compress --no-prefilter --bpp 2 --size "$size" --font "$font_path" -r "$range" \
+        --format lvgl --lv-include lvgl.h -o "$out_path" && prepend_licence "$font_path" "$out_path" "$range"
+}
+generate_icons 28 src/ui/fonts/font_weather_28_raw.c assets/fonts/WeatherIcons-Regular.ttf "$WX_GLYPHS"
+generate_icons 20 src/ui/fonts/font_tile_icons_20_raw.c assets/fonts/FontAwesome5-Solid+Brands+Regular.woff "$TILE_GLYPHS"
 
 echo "✅ Font checking and building process complete!"

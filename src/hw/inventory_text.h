@@ -76,7 +76,7 @@ namespace hw {
             add("WIFI", !i.wifi_set, "%s", i.wifi_set ? "set" : "not set");
             if (!i.weather_openweather) add("WEATHER", false, "%s", "Open-Meteo");
             else if (i.weather_key_set) add("WEATHER", false, "%s", "OpenWeather");
-            else add("WEATHER", true, "%s", "no key: Open-Meteo");  // falls back (config::wx_source_in_use); amber: add the key
+            else add("WEATHER", true, "%s", "no key");  // falls back to Open-Meteo (config::wx_source_in_use); amber: add the key. Short: the splash cut "no key: Open-Meteo" off; the System screen names the service
             return n;
         }
 

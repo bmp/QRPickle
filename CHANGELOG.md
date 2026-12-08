@@ -33,7 +33,12 @@ Changed
   and the GCC runtime libraries are listed. The manual links to the CYD pinout picture instead of including
   it (its licence doesn't allow that). Forks and resellers build without the Bangalore Amateur Radio Club
   logo (`-DQRP_NO_CLUB_LOGO`); pull requests from others wait for a contributor agreement (CONTRIBUTING).
-- `littlefs.bin` changed (About text). Install it through the web console's filesystem upload, which keeps
+- Weather icons: Erik Flowers' Weather Icons (open licence) replace OpenWeather's pictures. They follow the
+  theme's colours like the rest of the screen (Field Red and E-Ink included), as do the weather tile's sensor
+  and globe icons (they were dark blue and hard to see) and the splash screen's amateur radio symbol. The
+  icons are now built into the firmware: the files partition holds 80 KB less.
+- Start-up screen: the weather line says "no key" when OpenWeather has no key (it was cut off).
+- `littlefs.bin` changed (About text, icons removed). Install it through the web console's filesystem upload, which keeps
   profiles and logos.
 
 Fixed

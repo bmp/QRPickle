@@ -63,7 +63,7 @@ static void test_inventory_weather_cell() {
     TEST_ASSERT_FALSE(c[10].missing);
     i.weather_key_set = false;
     cells(i, c);
-    TEST_ASSERT_EQUAL_STRING("no key: Open-Meteo", c[10].value);  // the weather falls back (owner 2026-12-08)
+    TEST_ASSERT_EQUAL_STRING("no key", c[10].value);  // the weather falls back (owner 2026-12-08); fits the splash cell
     TEST_ASSERT_TRUE(c[10].missing);  // amber: the key the owner chose is missing
 }
 

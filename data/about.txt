@@ -25,9 +25,6 @@ Data:
 - Solar-terrestrial data courtesy of HAMQSL.com, Paul L Herrman, N0NBH
   (www.hamqsl.com/solar.html)
 Images:
-- Weather condition icons by OpenWeather (openweathermap.org)
-- Globe and microchip icons: Font Awesome Free by Fonticons, Inc.
-  (CC BY 4.0, creativecommons.org/licenses/by/4.0), recoloured
 - International amateur radio symbol by Denelson83, Wikimedia Commons
   (public domain)
 - Bangalore Amateur Radio Club (VU2ARC) logo, (c) Bangalore Amateur
@@ -36,6 +33,7 @@ Fonts (SIL Open Font License 1.1):
 - Atkinson Hyperlegible, (c) Braille Institute of America
 - JetBrains Mono, (c) The JetBrains Mono Project Authors
 - Font Awesome 5 Free symbols (icons font), (c) Fonticons, Inc.
+- Weather Icons, (c) Erik Flowers, Lukas Bischoff
 Full list: THIRD_PARTY_NOTICES.md (github.com/bmp/QRPickle)
 Licence texts: bmp.github.io/QRPickle/licenses/ (also LICENSES/ in
   the source and the release zip)
