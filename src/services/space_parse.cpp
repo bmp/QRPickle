@@ -1,4 +1,7 @@
 #include "space_parse.h"
+#include "../core/geo.h"
+#include <stdio.h>
+#include <math.h>
 #include "../core/utf8_trim.h"
 #include <string.h>
 
@@ -97,10 +100,34 @@ namespace services {
             return best;
         }
 
-        const char* compass(uint16_t az) {
-            static const char* const DIRS[16] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-                                                 "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-            return DIRS[((az % 360) * 16 + 180) / 360 % 16];
+        const char* compass(uint16_t az) { return geo::compass16(az); }
+
+        int32_t doppler_hz(uint32_t f_hz, float rr) {
+            return (int32_t)lroundf(-(float)f_hz * rr / 299792.458f);
+        }
+
+        namespace {
+            // "437.494": the tuned frequency in MHz to the kHz.
+            void mhz(char* out, size_t len, int64_t hz) {
+                const int64_t khz = (hz + 500) / 1000;
+                snprintf(out, len, "%lld.%03lld", (long long)(khz / 1000), (long long)(khz % 1000));
+            }
+        }  // namespace
+
+        void doppler_text(uint32_t f_hz, const float rr[3], const char* t_aos, const char* t_tca, const char* t_los,
+                          char* out, size_t len) {
+            const int32_t d[3] = {doppler_hz(f_hz, rr[0]), doppler_hz(f_hz, rr[1]), doppler_hz(f_hz, rr[2])};
+            char f[3][16];
+            for (int i = 0; i < 3; i++) mhz(f[i], sizeof(f[i]), (int64_t)f_hz + d[i]);
+            snprintf(out, len, "Doppler %+.1f kHz at rise, %+.1f kHz at set\nTune %s (%s), %s (%s),\n     %s (%s)", d[0] / 1000.0,
+                     d[2] / 1000.0, f[0], t_aos, f[1], t_tca, f[2], t_los);
+        }
+
+        void doppler_now_text(uint32_t f_hz, float rr, char* out, size_t len) {
+            const int32_t d = doppler_hz(f_hz, rr);
+            char f[16];
+            mhz(f, sizeof(f), (int64_t)f_hz + d);
+            snprintf(out, len, "Now %s MHz (%+.1f kHz)", f, d / 1000.0);
         }
 
     }  // namespace space

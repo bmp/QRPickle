@@ -29,12 +29,16 @@ namespace hw {
                                          NOW };
         constexpr uint32_t PASS_SOON_PERIOD_MS = 10000;
         constexpr uint32_t PASS_NOW_PERIOD_MS = 4000;
+        // APRS watch list: a watched station was heard (three green blinks, once). Thunderstorm: amber
+        // blink every 5 s while the alert lasts (docs/LEDColours.md).
+        constexpr uint32_t WATCH_MS = 500;
+        constexpr uint32_t STORM_PERIOD_MS = 5000;
 
         // Colour for `state` at `now_ms`. An age is the time since that effect was triggered,
-        // or -1 when it isn't active; the strobe overrides the pulse, which overrides the pass
-        // alert, which overrides the state.
+        // or -1 when it isn't active. Priority: strobe, pulse, watch blink, storm blink, pass alert, state;
+        // the storm blink takes the LED only for its 150 ms (docs/LEDColours.md).
         Rgb pattern_color(LEDState state, uint32_t now_ms, int32_t strobe_age_ms, int32_t pulse_age_ms,
-                          PassAlert pass = PassAlert::NONE);
+                          PassAlert pass = PassAlert::NONE, int32_t watch_age_ms = -1, bool storm = false);
 
         // The state to show when boot finishes and wants `wanted` (off or the "ready" green): amber
         // stays while the setup hotspot is up (docs/LEDColours.md), whichever ends first.

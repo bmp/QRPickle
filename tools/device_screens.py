@@ -25,27 +25,54 @@ import zlib
 
 W, H = 320, 240
 PAGES = ["dashboard", "weather", "network", "settings", "spots", "xota", "aprs", "aprs_radar",
-         "aprs_msg", "band_cond", "hamalert", "cloud_ota", "satellites"]
+         "aprs_msg", "band_cond", "hamalert", "cloud_ota", "satellites", "psk", "map"]
 THEMES = ["classic", "field_red", "slate_dark", "light", "terminal_green", "eink_light", "eink_dark"]
 
 # Screens beyond the pages: (page, taps, settle seconds). Taps are screen coordinates (320 x 240,
 # status bar included) sent to /api/debug/tap. "splash" is special (see capture_splash).
 SHOTS = {
-    "weather_openweather": (1, [(160, 35)], 3),
-    "weather_forecast": (1, [(267, 35)], 3),
+    "weather_openweather": (1, [(120, 35)], 3),  # the ONLINE tab (four tabs of 80 px since v0.3.3)
+    "weather_forecast": (1, [(200, 35)], 3),
+    "weather_nearby": (1, [(280, 35)], 3),
     "xota_sota": (5, [(240, 35)], 8),
     "aprs_messages": (6, [(160, 35)], 3),
     "aprs_beacon": (6, [(267, 35)], 3),
-    "band_solar": (9, [(160, 36)], 3),
-    "band_guide": (9, [(267, 36)], 3),
+    "band_solar": (9, [(120, 36)], 3),  # four tabs of 80 px since v0.3.3
+    "band_vhf": (9, [(200, 36)], 3),
+    "band_guide": (9, [(280, 36)], 3),
     "satellites_pass": (12, [(100, 70)], 3),  # the first pass row
     "satellites_events": (12, [(160, 36)], 3),
     "satellites_guide": (12, [(267, 36)], 3),
+    "map_greyline": (14, [(53, 36)], 3),  # the page keeps its last tab: capture each one
+    "map_iss": (14, [(160, 36)], 3),  # world map tabs (v0.3.6): three of 106 px
+    "map_psk": (14, [(267, 36)], 3),
     "menu": (0, [(14, 12)], 2),  # closed again with its X (CLOSE_MENU) before the next shot
     "network_scan": (2, [(245, 200)], 10),
     "settings_keyboard": (3, [(130, 72)], 3),
     "splash": (None, [], 0),
+    # Touch calibration (v0.3.3): opened by its own debug calls (CALLS), not by taps; the screenshot build
+    # opens the check step with sample taps, as real taps on the crosses can't be simulated.
+    "touch_cal_cross": (None, [], 2),
+    "touch_cal_check": (None, [], 2),
+    "settings_touch": (None, [], 2),
+    "weather_storm": (None, [], 3),  # a forced thunderstorm alert on the ONLINE tab (v0.3.3)
+    "factory_reset": (None, [], 2),  # the BOOT countdown dialog over the dashboard (v0.3.3; nothing erased)
+    "board_check_pattern": (None, [], 2),  # the board check's test pattern (v0.3.4; set from the USB page)
+    "board_check_colours": (None, [], 2),  # and its colour squares
 }
+# Shots opened by debug calls after the theme is set (dashboard first, so Settings starts fresh).
+CALLS = {
+    "touch_cal_cross": ["/api/debug/touch_cal?step=cross"],
+    "touch_cal_check": ["/api/debug/touch_cal?step=check"],
+    "settings_touch": ["/api/debug/screen?page=3", "/api/debug/settings_touch"],
+    "weather_storm": ["/api/debug/storm?state=soon", "/api/debug/screen?page=1", "/api/debug/tap?x=120&y=35"],
+    "factory_reset": ["/api/debug/screen?page=0", "/api/debug/factory_reset?left=4"],
+    "board_check_pattern": ["/api/debug/screen?page=0", "/api/debug/pattern?n=0"],
+    "board_check_colours": ["/api/debug/screen?page=0", "/api/debug/colours?n=0"],
+}
+# Calls after a CALLS shot, so later shots start clean.
+CALLS_AFTER = {"weather_storm": ["/api/debug/storm?state=none"], "board_check_pattern": ["/api/debug/pattern?n=-1"],
+               "board_check_colours": ["/api/debug/colours?n=-1"]}
 CLOSE_MENU = (310, 14)  # the menu's X
 # Pages whose tab (or state) the shots change: reset afterwards so later captures start clean.
 RESETS = [(1, (53, 35)), (5, (80, 35)), (6, (53, 35)), (9, (53, 36)), (12, (53, 36))]
@@ -90,7 +117,21 @@ class Device:
                 + (f', opaque="{self.opaque}"' if self.opaque else ""))
 
     def call(self, path, method="GET"):
-        """(status, body). A 401 refreshes the nonce once."""
+        """(status, body). A 401 refreshes the nonce once. A 503 or a closed connection (the web server is
+        holding back while a download runs, v0.3.6) is asked again a moment later, as the browser does."""
+        for attempt in range(10):
+            try:
+                status, body = self._call(path, method)
+            except (ConnectionResetError, http.client.RemoteDisconnected):
+                if method != "GET":  # a POST (a tap, a screenshot) may have run: never send it twice
+                    raise
+                status, body = 503, b""
+            if status != 503 or attempt == 9:
+                return status, body
+            time.sleep(1)
+        return status, body
+
+    def _call(self, path, method):
         if self.requests >= self.max_requests:
             raise RuntimeError(f"request budget of {self.max_requests} used up")
         for _ in range(2):
@@ -223,6 +264,17 @@ def main():
                 try:
                     if s == "splash":
                         px = capture_splash(dev, t)
+                    elif s in CALLS:
+                        dev.call(f"/api/debug/screen?page=0&theme={t}", "POST")
+                        time.sleep(a.settle)
+                        for url in CALLS[s]:
+                            dev.call(url, "POST")
+                            time.sleep(settle)
+                        px = capture(dev)
+                        for url in CALLS_AFTER.get(s, []):
+                            dev.call(url, "POST")
+                        dev.call("/api/debug/screen?page=0", "POST")  # leave calibration / Settings
+                        time.sleep(1)
                     else:
                         dev.call(f"/api/debug/screen?page={page}&theme={t}", "POST")
                         time.sleep(a.settle)

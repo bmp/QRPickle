@@ -18,11 +18,19 @@ namespace ui {
         {"DX Cluster", DEST_SPOTS},
         {"xOTA", DEST_XOTA},
         {"APRS", DEST_APRS},  // Now routes to unified module
-        {"Propagation", DEST_PROP},
+        {"Bands", DEST_PROP},  // Band Conditions (was "Propagation" before v0.3.3); the title too (menu_label)
         {"HamAlert", DEST_HAMALERT},
         {"Cloud OTA", DEST_CLOUD_OTA},
-        {"Satellites", DEST_SATELLITES}};
+        {"Satellites", DEST_SATELLITES},
+        {"PSK", DEST_PSK},  // PSKReporter: who hears me (v0.3.5)
+        {"Map", DEST_MAP}};  // world map: greyline, ISS, PSK (v0.3.6)
     static constexpr int ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
+
+    const char* menu_label(DestScreen dest) {
+        for (const auto& it : ITEMS)
+            if (it.dest == dest) return it.label;
+        return "";
+    }
 
     static void item_clicked(lv_event_t* e) {
         DestScreen dest = (DestScreen)(intptr_t)lv_event_get_user_data(e);
@@ -87,8 +95,8 @@ namespace ui {
         lv_obj_align(grid, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(grid, 0, 0);
-        
-        int cols = 2;
+
+        int cols = 3;  // 96 px buttons: room for the screens v0.3.4/v0.3.5 add (owner 2026-12-03)
         int rows = (ITEM_COUNT + cols - 1) / cols; 
         int grid_pad = 8;
         int grid_gap = rows > 5 ? 6 : 8;

@@ -2,6 +2,219 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.7 (2026-12-07)
+
+Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes
+
+Update with Cloud OTA or the web console; your settings stay. Also update the web console files (littlefs.bin,
+System Info tab) for the Device Name setting, the busy retries and backups with passwords and keys. Back up
+first: [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files). For this update: install the firmware first, then
+back up over USB (the website's Set up over USB page), then upload littlefs.bin. The older web console doing
+this upload keeps profiles and logos but not the passwords and keys saved in profiles: restore them from the
+backup (Profiles tab, with its passphrase). Installing over USB erases profiles and logos.
+
+New
+- Backups with passwords and keys, encrypted with a passphrase: in the web console (Profiles, Backup and Restore,
+  "Include passwords and keys"; the CYD encrypts them) or over USB on the website's Set up over USB page (your
+  browser encrypts them; the passphrase never reaches the CYD). Files work both ways. The web console's
+  filesystem upload now keeps the passwords and keys saved in profiles too. Needs the web console files.
+- Open the web console at http://qrpickle.local on most computers and many phones, instead of typing the
+  address (the address on the Network screen still works everywhere). It shows up in network device lists
+  (Bonjour, Avahi) as a web page, and costs 6 KB and no memory while running. The CYD also tells your router
+  its name. Where `.local` can't work (some Android phones, Flatpak browsers): the setup guide.
+- Device Name (Basic Settings): your own name instead of qrpickle, for example shack-cyd. Two CYDs with the
+  same name on one network sort it out: each later one adds the end of its hardware address, for example
+  qrpickle-3f2a, the same on every start (System Info shows the address in use).
+  Profiles keep each CYD's own name.
+
+Changed
+- The Network screen shows the address to open (http://qrpickle.local, or the CYD's address until the name
+  is confirmed), with the web login in the box's title.
+- More memory for downloads while screens cycle: the DX cluster connection closes whenever the DX page goes,
+  cycling included, and its list is kept in a separate memory, so the page still shows the last spots at once
+  on the next visit.
+- HTTPS errors show mbedTLS's code, for example "TLS -0x2700" (certificate check failed), instead of a
+  sentence: the texts took 16 KB of the firmware. Every code is listed in the debugging guide.
+- Text is drawn with 4 shades per letter edge instead of 16: 14 KB smaller firmware (room for later
+  features), hardly visible on the screen.
+
+Fixed
+- The satellite feed no longer fails for days when one of GitHub's addresses is unreachable from your internet
+  provider: each name lookup now returns up to four addresses, and the next one is tried.
+- The web console asks again by itself when the CYD is busy with a download (it answers "busy" more often now:
+  the satellite feed's download needs more memory than allowed for). Needs the web console files (littlefs.bin).
+- A theme chosen in the web console or by a profile now recolours the page on the screen too, not only the top bar
+  and menu.
+
+## v0.3.6 (2026-12-05)
+
+Screenshots to the SD card, a world map, one look on every screen, steadier memory during downloads
+
+Update with Cloud OTA or the web console; your settings stay. The web console's new SD card section also needs
+the web console files (littlefs.bin, System Info tab).
+
+New
+- Screenshots to the SD card: hold the home button for 2 seconds on any page, or use the web console's System
+  Info tab (Take screenshot, Download latest, List). They are saved as
+  /qrpickle/screenshots/qrpickle-20261204T200923-v0.3.6.bmp (local time) on the card (FAT32).
+- World map (menu Map): night and twilight, the sun and your station (GREYLINE), the ISS's track for the
+  next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter by band (PSK).
+  The land outlines come from Natural Earth and are built in: no card needed.
+- When the screen doesn't answer its ID read, the start screen, the web console and the Check your board page
+  name the boards to try.
+- The board list names who reported each board first.
+
+Changed
+- One look on every screen: the same tabs, table header buttons, striped rows and footer (what and where on
+  the left, how old on the right). The Network screen shows its details in boxes; HamAlert and Cloud OTA say
+  plainly what is happening ("No alerts yet", "Up to date", "Install update").
+- Screen titles are the menu's names (APRS, HamAlert, Cloud OTA, PSK, Bands, Map).
+- The home button is on every page, the dashboard, the APRS radar and APRS messages included, always in the
+  same corner.
+- Screen cycling waits while a download is running, then moves on.
+
+Fixed
+- The web console no longer lets a request in just as a download starts when the download would then run
+  short of memory (the update check fell below 1 KB in a stress test); it answers "busy" and the browser asks
+  again. The satellite feed waits for more free memory before it starts.
+
+## v0.3.5 (2026-12-04)
+
+Weather without a key (Open-Meteo), automatic time zone, PSK "who hears me", several WiFi networks, DX spots at once
+
+Update with Cloud OTA or the web console; your settings stay. The web console's new settings (weather source,
+time zone, WiFi networks, PSK) also need the web console files (littlefs.bin, System Info tab): the Cloud
+Updates screen now says when those files are older than the firmware.
+
+New
+- Weather from Open-Meteo, no API key needed (the default for new installs; a CYD that already uses an
+  OpenWeather key keeps it). The forecast starts at the current hour.
+- Time zone from your location, summer time included (web console: Automatic from my location; on for new
+  installs). Offsets like +5:45 work.
+- Station altitude (web console, Station): your sensor's sea-level pressure on Weather NEARBY and the altitude
+  on LOCAL; when empty, the ground height from Open-Meteo.
+- PSK screen (menu): who heard your signal on PSKReporter in the last 15, 30 or 60 minutes, with band, mode,
+  signal report, distance and age. Only your callsign is sent, at most every 5 minutes.
+- Up to 5 WiFi networks (home, phone hotspot, club): the CYD joins the first one in range, in your order, and
+  moves on when one refuses the password.
+- The DX list fills with the cluster's latest spots (up to 2 hours old) as soon as it connects.
+- The web console warns when its files don't match the firmware.
+- Board list: the ESP32-2432S028R with only a USB-C port, e.g. Elegoo's (issues #31, #34; it reads like the
+  original, so choose it on the Check your board page).
+- The start screen shows the screen controller QRPickle drives (PANEL), with "?" when the screen doesn't
+  answer, so a wrong board choice is easier to spot.
+
+Fixed
+- Weather for a station set up with a grid square only used the factory position (Bengaluru).
+- A thunderstorm forecast 2 hours ahead could raise the alert as "now".
+- The start screen said "SCREEN no answer" for ILI9341 screens, which answer only one of the three ID reads.
+- Capacitive touch (GT911 boards): the touch test on the Check your board page works now, and touch follows the
+  chip's own range and the orientation saved for the picture (issue #30; not yet tried on such a board: please
+  report how it behaves).
+
+Changed
+- About 42 KB smaller firmware (C++ exceptions off), leaving room for the new features.
+
+## v0.3.4 (2026-12-04)
+
+Check your board from the website: backlight, picture, colours, touch and LED, with a fix for mirrored or miscoloured screens
+
+Update with Cloud OTA or the web console. The checks run from the website's Check your board page with the CYD
+connected by USB (Chrome or Edge). The web console's board report includes the orientation once its files
+are updated too (littlefs.bin, System Info tab).
+
+New
+- Check your board (a new page on the website, next to Set up over USB): switch the backlight off and on; show a test pattern and try
+  the four orientations until TOP reads right, then save it for the board (fixes a mirrored or upside-down
+  picture); colour squares with four colour settings (red and blue swapped, inverted), saved the same way;
+  a touch test shows where the CYD reads each tap; each LED pin lit on its own. A failed check lists the
+  boards of the same size to try. The board report includes the answers and the saved settings.
+- Factory reset clears the saved orientation and colours too.
+
+## v0.3.3 (2026-12-03)
+
+Spots sorted by distance, nearby APRS weather, thunderstorm alerts, touch calibration, more memory and a factory reset
+
+Update with Cloud OTA or the web console; your settings, profiles and logos
+stay. The web console's new cycling list and touch calibration card also need
+the web console files (littlefs.bin, System Info tab).
+
+New
+- DX, POTA, HamAlert and APRS lists sort NEW (newest first) or CLOSE
+  (closest first). POTA lists the 30 newest spots.
+- SOTA fills its list with the spots of the last 2 hours as soon as it
+  connects, instead of waiting for new ones.
+- APRS watch list: callsigns you follow are listed first, heard from
+  anywhere, and the LED blinks green when one is heard.
+- Weather NEARBY tab: the nearest APRS weather stations next to your sensor
+  and the online weather.
+- Thunderstorm alert: a lightning icon in the status bar and an amber LED
+  blink when a storm is reported or expected soon; tap the icon to silence it.
+- Band Conditions VHF tab (aurora, E-skip), with whether HAMQSL covers your
+  area.
+- Doppler in the satellite pass details: what to tune at rise, overhead and
+  set, and now during a pass.
+- Touch calibration for resistive boards: Settings, Touch, Calibrate, or the
+  web console; untested boards offer it at their first start.
+- Screen cycling can show every screen and tab (HamAlert, APRS stations,
+  Satellites, each Weather and Band Conditions tab).
+- Factory reset: hold the BOOT button; a 5-second countdown on screen
+  (release to cancel), then settings, profiles and logos are erased.
+- The start screen lists the hardware it found, and the screens adapt to it
+  (no sensor, no light sensor).
+- The LCDWIKI E32R28T (ESP32-32E 2.8") is in the board list; choose it on the
+  Set up over USB page (it reads like the ESP32-2432S028R).
+- The menu has three columns; Propagation is now Bands.
+
+Fixes
+- Opening Settings, or switching Weather tabs, could restart the board (out
+  of display memory).
+- More free memory during downloads (IPv6 off, TLS buffers allocated as
+  needed, smaller file buffers), so downloads fail less on a busy CYD.
+- APRS: a long station list could crash the board; positions set by grid
+  square only were ignored for distances and the range filter; 9-character
+  calls were cut; the RADIOS filter never matched.
+- The fallback DX cluster (dxc.w6bgr.com) no longer exists: devices still
+  using it switch to gb7djk.dxcluster.net.
+- A watch list or location change reaches APRS-IS at once.
+- The APRS beacon no longer sends empty sensor values without a sensor.
+- Compass directions between 341 and 348 degrees were wrong.
+
+## v0.3.2 (2026-11-25)
+
+QRPickle knows which CYD it runs on: one board list, detection at start-up or your choice, reports for untested boards
+
+Update with Cloud OTA or the web console; your settings, profiles and logos
+stay, and the 2.8" board looks exactly as before. On the first start it asks
+once whether the detected board matches the number printed on the back. The
+web console's new Board section also needs the web console files
+(littlefs.bin, System Info tab).
+
+New
+- Boards: QRPickle reads the screen's ID at start-up and drives that board's
+  own pins: tested on the ESP32-2432S028R (2.8"), and listed from the makers'
+  data for the 2.8" one-USB and ST7789 versions, the 2.4" and 3.2" CYDs (R and
+  C), the 3.5" ESP32-3248S035 (R and C) and the Guition JC2432W328C. Bigger
+  screens show the dashboard centred. The board list: docs/BOARDS.md.
+- Choose the board yourself (check the number on the back): in the web
+  console (System Info, Board), on the website's Set up over USB page, or on
+  the CYD when it asks. If your choice doesn't match the screen, QRPickle warns
+  and lets you keep it.
+- Untested boards ask once for a short report: the web console, the Set up
+  over USB page or a QR code on the CYD opens GitHub's board report form with
+  the board's details filled in.
+- The installer asks you to check the number on the back before installing.
+- The SOTA tab says it's live and waiting for spots (the SOTA cluster only
+  sends spots posted after you open the tab).
+- The web console's About tab lists the software QRPickle is built from.
+
+Fixes
+- With the screen timeout at 0 (manual sleep only), automatic brightness from
+  the light sensor never ran.
+- No stripes or leftover pictures on the screen while the CYD starts.
+- The original one-USB 2.8" CYD gets its own colour settings: v0.3.1 used
+  the USB-C version's inverted colours on every board.
+
 ## v0.3.1 (2026-11-20)
 
 Set up over USB, your own units and clock (°F, inHg, mph or knots, miles, 12-hour time), accented names

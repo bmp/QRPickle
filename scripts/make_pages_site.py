@@ -26,6 +26,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_features  # noqa: E402  (the feature list: docs/features.toml)
+
 PARTITIONS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "partitions.csv")
 
 
@@ -91,16 +94,19 @@ def find_boot_app0(explicit):
 
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web-installer")
 REPO_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-# The microsite's pages: (fragment in web-installer/pages, output folder, menu label).
-PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install"), ("setup.html", "setup", "Set up over USB"),
+# The microsite's pages: (fragment in web-installer/pages, output folder, menu label; None = not in the menu).
+# Owner 2026-12-04: a short menu; Releases and the Space feed are linked from the manual (INSTALL.md, the
+# Satellites row of the features table).
+PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install"), ("setup.html", "setup", "Set up"),
+         ("check.html", "check", "Check board"),
          ("manual.html", "manual", "Manual"),
-         ("space.html", "space", "Space feed")]
+         ("space.html", "space", None)]
 # Files next to the pages (web-installer/), copied as they are; pages load them as "../<name>".
-SITE_FILES = ("site.css", "site.js", "install-plan.js", "setup-usb.js")
+SITE_FILES = ("site.css", "site.js", "install-plan.js", "setup-usb.js", "backup-crypto.js")
+WWW_FILES = ("board_report.js", "boards.json")  # shared with the web console (data/www)
 # mailto with the address as HTML entities, as on bharathpalavalli.com (fewer harvesters).
 CONTACT = "".join(f"&#{ord(c)};" for c in "mailto:vu3glj@disroot.org")
-EXTERNAL_NAV = [("Releases", "https://github.com/bmp/QRPickle/releases"),
-                ("Source", "https://github.com/bmp/QRPickle"),
+EXTERNAL_NAV = [("Source", "https://github.com/bmp/QRPickle"),
                 ("Getting On The Air", "https://ham.bharathpalavalli.com/"),
                 ("Contact", CONTACT)]
 
@@ -143,12 +149,14 @@ def render_pages(out, ref):
         if m:
             head, text = m.group(1).rstrip(), text.replace(m.group(0), "")
         body, _, scripts = text.partition("<!-- scripts -->\n")
+        if "{{FEATURES}}" in body:  # the feature list's single source: docs/features.toml
+            body = body.replace("{{FEATURES}}", gen_features.home_html(gen_features.load(REPO_ROOT)))
         if "{{MANUAL}}" in body:
             body = body.replace("{{MANUAL}}", manual_html(ref))
         root = "../" if folder else ""
         active = ' class="active"'
         nav = [f'      <a href="{root}{f + "/" if f else ""}"{active if f == folder else ""}>{label}</a>'
-               for _, f, label in PAGES]
+               for _, f, label in PAGES if label]
         nav += [f'      <a href="{url}">{label}</a>' for label, url in EXTERNAL_NAV]
         page = (layout.replace("{{TITLE}}", title).replace("{{ROOT}}", root).replace("{{HEAD}}", head)
                 .replace("{{NAV}}", "\n".join(nav)).replace("{{BODY}}", body.rstrip())
@@ -159,6 +167,13 @@ def render_pages(out, ref):
             f.write(page)
     for name in SITE_FILES:
         shutil.copy(os.path.join(SITE, name), os.path.join(out, name))
+    # v0.3.2: the board list, report links and board photos (Set up over USB, Install)
+    for name in WWW_FILES:
+        shutil.copy(os.path.join(REPO_ROOT, "data", "www", name), os.path.join(out, name))
+    os.makedirs(os.path.join(out, "boards"), exist_ok=True)
+    for name in sorted(os.listdir(os.path.join(REPO_ROOT, "boards", "img"))):
+        if name.endswith(".jpg"):
+            shutil.copy(os.path.join(REPO_ROOT, "boards", "img", name), os.path.join(out, "boards", name))
     shutil.copy(os.path.join(REPO_ROOT, "docs", "pics", "qrpickle-tour.gif"), os.path.join(out, "tour.gif"))
 
 

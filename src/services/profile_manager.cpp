@@ -71,6 +71,20 @@ namespace services {
             return write_profile(name, c);
         }
 
+        bool profile_secrets_to_json(const char* name, JsonObject out) {
+            config::Config c;
+            if (!read_profile(name, c, Secrets::Own)) return false;
+            config::secrets_to_json(c, out, false);
+            return true;
+        }
+
+        bool set_profile_secrets(const char* name, JsonObjectConst secrets) {
+            config::Config c;
+            if (!read_profile(name, c, Secrets::Own)) return false;
+            config::secrets_from_json(secrets, c, false);
+            return write_profile(name, c);
+        }
+
         bool delete_profile(const char* name) {
             if (!config::is_valid_profile_name(name)) return false;
             return LittleFS.remove(path_for(name));
@@ -79,6 +93,9 @@ namespace services {
         bool apply_profile_to_live(const char* name, bool* wifi_changed) {
             config::Config c;
             if (!read_profile(name, c, Secrets::LiveFallback)) return false;
+            // The device's own name stays, like the admin password: a profile or a restored backup from another CYD
+            // would clone it (review 2026-12-06).
+            memcpy(c.host_name, config::get().host_name, sizeof(c.host_name));
             if (wifi_changed) *wifi_changed = config::wifi_changed(config::get(), c);
             config::mutable_get() = c;  // admin password: read_profile starts from the live one
             config::save();

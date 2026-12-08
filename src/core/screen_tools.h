@@ -25,6 +25,11 @@ namespace screen_tools {
     // Display flush hook: copies the rows of the band being captured.
     void on_flush(int32_t x1, int32_t y1, int32_t x2, int32_t y2, const uint8_t* px);
 
+    // Touch calibration screen at the crosses (check = false) or at the check step; Settings scrolled
+    // to its Touch row.
+    void request_touch_cal(bool check);
+    void request_settings_touch();
+
     // A tap at x/y, as if a finger touched the screen (tabs, menu, buttons).
     void request_tap(int x, int y);
     // Touch driver hook: true while a requested tap is being reported (x/y/pressed filled in).

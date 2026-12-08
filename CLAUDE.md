@@ -15,7 +15,7 @@ pio run -t buildfs             # build littlefs.bin from data/
 pio run -t upload              # flash firmware over USB (needs device attached)
 pio run -t uploadfs            # flash data/ (web UI, images) to LittleFS
 pio device monitor             # serial log @ 115200
-pio test -e native             # host-side unit tests (Unity): test_parsers, test_config, test_led, test_units, test_setup_serial
+pio test -e native             # host-side unit tests (Unity): test_parsers, test_config, test_led, test_units, test_setup_serial, test_boards, test_screenshot, test_home_hold, test_mdns, test_backup
 pio test -e native -f test_config    # run a single test folder
 ruff check                     # Python lint (scripts/, tools/; config ruff.toml)
 scripts/dev.sh all             # everything above in a container with CI's exact tools (docs/DEVELOPMENT.md)
@@ -28,13 +28,35 @@ Linters are pinned in CI: `pip install "clang-format==19.1.7" "ruff==0.16.10"` (
 Every build runs `extra_scripts` from `platformio.ini`. `scripts/release_copy.py` copies the built binaries into `release/` for convenience. That folder is **gitignored**: published binaries come only from CI on GitHub Releases.
 
 Build guards and tests:
-- `scripts/check_secrets.py` (pre-build) fails the build on credential-like literals in `src/`, `include/` and `data/`.
+- `scripts/check_secrets.py` (pre-build) fails the build on credential-like literals in `src/`, `include/` and `data/`, and on anything secret-looking in `.claude/settings.json`.
 - `scripts/check_licenses.py` (pre-build, also standalone) fails the build when a library, platform version, font, image or file with a foreign copyright line isn't recorded in `THIRD_PARTY_NOTICES.md`, `assets/img/SOURCES.md` or `docs/pics/third-party/README.md`. It warns while image entries are UNCONFIRMED.
-- `scripts/gzip_data.py` (pre-build) builds the LittleFS image from a staged copy of `data/` with `www/*.html|js|css` gzipped (56KB → 13KB); the server sends the `.gz` files with `Content-Encoding: gzip`. Edit the plain files in `data/`; never commit `.gz`.
+- `scripts/gzip_data.py` (pre-build) builds the LittleFS image from a staged copy of `data/` with `www/*.html|js|css|svg|json` gzipped (103KB → 26KB); the server sends the `.gz` files with `Content-Encoding: gzip`. It also appends the About tab's software list generated from `THIRD_PARTY_NOTICES.md` (`scripts/about_credits.py`) to the staged `about.txt`. Edit the plain files in `data/`; never commit `.gz`.
+- `scripts/check_boards.py` (pre-build, also standalone) fails the build when `boards/boards.toml` breaks a rule (ids, required values, flash/input-only pins, pins used twice, statuses, sources, photos; identical LED and screen pins on every board, which start before detection) or a generated file is out of date (run `python3 -I scripts/gen_boards.py`). It also computes the pin-conflict table. Tests: `scripts/test_check_boards.py`.
+- `scripts/check_flash_docs.py` (pre-build, also standalone) fails the build when the flash layout in README.md or docs/RELEASING.md differs from `partitions.csv` (run `python3 -I scripts/gen_flash_docs.py`). Tests: `scripts/test_flash_docs.py`.
+- `scripts/check_features.py` (pre-build, also standalone) fails the build when README.md's feature section differs from `docs/features.toml` (run `python3 -I scripts/gen_features.py`). Tests: `scripts/test_features.py`.
+- `scripts/check_tls_errors.py` (pre-build, also standalone) fails the build when the TLS error-code table in `docs/DEBUGGING.md` differs from mbedTLS's headers (run `python3 -I scripts/gen_tls_errors.py`). The firmware has no mbedTLS error texts (`CONFIG_MBEDTLS_ERROR_STRINGS=n`); show errors with `services::tls_error_text()`. Tests: `scripts/test_tls_errors.py`.
 - `scripts/check_lvgl_usage.py` (pre-build, also standalone) fails the build when code uses an LVGL widget switched off in `include/lv_conf.h`, or an `LV_SYMBOL_*` missing from the icons-only font (`scripts/build_fonts.sh`). What is switched off: `docs/UI_GUIDE.md`.
 - `scripts/check_size.py` (post-build) fails if static DRAM headroom is under 4KB or the image is over 95% of the OTA slot.
-- Native unit tests (host): `test/test_parsers` (SOTA cluster, APRS parsing, version compare, solarxml + fetch schedule, sun/grid, band rating model, HamAlert spot lines) `test/test_config` (validation, profile names, the JSON field table) `test/test_led` (status LED colours and timings from `src/hw/led_pattern`) `test/test_units` (display units and local time, `src/core/units`) and `test/test_setup_serial` (the Setup over USB line protocol, `src/services/setup_serial_proto`). The native env compiles only the host-safe sources in `build_src_filter`; tests may `#include` other host-safe `.cpp` files directly. `test_filter` takes one pattern per line.
+- Native unit tests (host): `test/test_parsers` (SOTA cluster, APRS parsing, version compare, solarxml + fetch schedule, sun/grid, band rating model, HamAlert spot lines) `test/test_config` (validation, profile names, the JSON field table) `test/test_led` (status LED colours and timings from `src/hw/led_pattern`) `test/test_units` (display units and local time, `src/core/units`), `test/test_setup_serial` (the Setup over USB line protocol, `src/services/setup_serial_proto`) `test/test_boards` (board selection rules, `src/hw/board_rules`) `test/test_screenshot` (the SD card screenshot's BMP header, names and order, `src/ui/screenshot_bmp.h`) `test/test_home_hold` (the home button's tap / 2 s hold with the contact-drop grace, `src/ui/home_hold.h`) `test/test_mdns` (the `qrpickle.local` responder's queries and answers, `src/services/mdns_proto.h`) and `test/test_backup` (the encrypted backup's envelope and base64, `src/services/backup_format.h`). The native env compiles only the host-safe sources in `build_src_filter`; tests may `#include` other host-safe `.cpp` files directly. `test_filter` takes one pattern per line.
 - `pio check -e cyd --severity=high --severity=medium` (cppcheck) must report no defects. CI (`.github/workflows/ci.yml`) runs all of the above, plus `ruff check` and `scripts/check_format.sh` (changed lines only).
+
+## Single source of truth (every change, every release)
+
+Each fact lives in one file; every other place is generated from it or only links to it. Never copy a fact into a second doc by hand.
+
+| Fact | Source | Generated / checked by |
+|---|---|---|
+| Boards: pins, screens, touch, status (tested or not) | `boards/boards.toml` | `gen_boards.py` → `boards_gen.h`, `docs/BOARDS.md`, `boards.json`, README + HARDWARE tables; `check_boards.py` |
+| Flash layout and install addresses | `partitions.csv` | `gen_flash_docs.py` → README partition table and offsets, RELEASING offsets; `check_flash_docs.py` also checks every `0x… file.bin` in the docs; the installer reads the CSV |
+| Downloads, background jobs, refreshes | `src/services/sources.h` | `gen_data_flow.py` → `docs/DATA_FLOW.md`; `check_data_flow.py` |
+| Libraries, versions, licences | `THIRD_PARTY_NOTICES.md` (versions = `platformio.ini` pins) | `check_licenses.py` (names, licences, versions); About tab via `about_credits.py`. Other docs link to it, no own lists |
+| Firmware version | `FW_VERSION` in `src/core/metadata.h` | CI checks the tag and the CHANGELOG section |
+| Features (README section, website home list) | `docs/features.toml` | `gen_features.py` → README section; `make_pages_site.py` builds the home list from it; `check_features.py` |
+| Settings | `config_json` field table | `/api/config` and profiles |
+
+Rules:
+- Prose names no generated fact (which board is tested, versions, addresses, sizes): link to the source or its generated doc.
+- A new fact that more than one doc needs gets a source and a generator with a `--check` (pre-build + CI) before it is used twice.
 
 Open work, owner checks and known gaps: `docs/TASKS.md` (the single tracker; don't add new TODO files).
 
@@ -45,10 +67,10 @@ Current gaps (don't assume these work):
 
 - `python3 -I tools/device_check.py --cycles 5` (run with PlatformIO's Python: `~/.platformio/penv/bin/python`) resets the CYD over USB N times and reports per boot: WiFi, NTP, watchdog resets and panics. It exits 0 on PASS. Expected result: 0 watchdog resets (30/30 boots after the 3.14 fix).
 - Screenshots: `pio run -e cyd-screens -t upload`, then `QRP_ADMIN_PW=... python3 -I tools/device_screens.py --ip <ip> --out <dir> [--themes 0] [--pages 9] [--shots band_solar,...]` (tabs, menu, keyboard, splash via debug taps). Capture only new or changed screens (docs/UI_GUIDE.md). The `cyd-screens` build is short of heap: judge network behaviour on `cyd`.
-- Opening the serial port can reset the board. For a boot log, reset deliberately (pyserial: `rts=True` then `False`) and read; for a running board, `stty -F <port> -hupcl raw` then `cat`. The port may be `/dev/ttyUSB0` or `ttyUSB1`.
+- Opening the serial port can reset the board, and **DTR drives IO0 (BOOT): held 5 s at start it is the factory reset** (it erased the owner's settings once, 2026-12-04). In pyserial set `dtr = False` and `rts = False` *before* `open()` (`tools/serial_soak.py`), then pulse `rts` for a boot log; release both before closing. For a running board, `stty -F <port> -hupcl raw` then `cat`. The port may be `/dev/ttyUSB0` or `ttyUSB1`. Back up NVS first (`esptool read_flash 0x9000 0x5000`).
 - `tools/dram_report.py <map>` lists the largest static DRAM users. Static DRAM (`dram0_0_seg`, 124,580 B) is separate from heap; PlatformIO's "RAM %" does not show it. Build a map with `PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`.
 - **Changes to `include/lv_conf.h` need `pio run -t clean`.** The `LV_CONF_PATH` include isn't dependency-tracked, so LVGL won't rebuild otherwise.
-- LVGL's 64KB pool is heap-allocated at `lv_init()` (`LV_MEM_POOL_ALLOC`). Don't add large static buffers; allocate them at init.
+- LVGL's 48KB pool is heap-allocated at `lv_init()` (`LV_MEM_POOL_ALLOC`). Don't add large static buffers; allocate them at init.
 
 ## OTA
 
@@ -60,7 +82,7 @@ Current gaps (don't assume these work):
 
 ## Release process (important)
 
-Work happens on a branch per release from `main` (`release/vX.Y.Z`), merged by pull request; personal notes stay in the gitignored `docs/private/` (never commit them, never rewrite history to hide files). Release notes are the `CHANGELOG.md` section for the version (`scripts/release_notes.py`). When a feature is added, changed or removed, update the README's **Features and Data Sources** table, the website's feature list (`web-installer/pages/home.html`) and the first-time setup guide (`docs/SETUP.md`) where settings, accounts or first-start steps change; new or changed screens also need their screenshots and the screen tour (checklist: `docs/RELEASING.md` step 1b). Releases happen **only** when a `v*` tag matching `FW_VERSION` (`src/core/metadata.h`) is pushed. CI checks the tag, runs the tests, builds, publishes `firmware.bin`, `firmware.bin.sha256` and `littlefs.bin` to the Release, and deploys GitHub Pages (`ota/`, `install/`). Pushing to `main` does not release; `ci.yml` checks every push and PR. Never push tags without explicit confirmation. Full procedure: `docs/RELEASING.md`.
+Work happens on a branch per release from `main` (`release/vX.Y.Z`), merged by pull request; personal notes stay in the gitignored `docs/private/` (never commit them, never rewrite history to hide files). Release notes are the `CHANGELOG.md` section for the version (`scripts/release_notes.py`). When a feature is added, changed or removed, edit `docs/features.toml` (it generates the README's **Features and Data Sources** section and the website's feature list) and the first-time setup guide (`docs/SETUP.md`) where settings, accounts or first-start steps change; new or changed screens also need their screenshots and the screen tour (checklist: `docs/RELEASING.md` step 1b). Releases happen **only** when a `v*` tag matching `FW_VERSION` (`src/core/metadata.h`) is pushed. CI checks the tag, runs the tests, builds, publishes `firmware.bin`, `firmware.bin.sha256` and `littlefs.bin` to the Release, and deploys GitHub Pages (`ota/`, `install/`). Pushing to `main` does not release; `ci.yml` checks every push and PR. Never push tags without explicit confirmation. Full procedure: `docs/RELEASING.md`.
 
 ## Architecture
 
@@ -83,9 +105,10 @@ Out-of-memory panics during HTTPS fetches and OTA are a recurring bug class (see
 **DNS:** never call `WiFi.hostByName()` or `WiFiClient::connect(hostname, …)` from tasks. Arduino 2.0.17's implementation wasn't thread-safe and caused boot-time watchdog resets (review 3.14); keep using one way to connect on core 3 too. Use `services::connect_host()` (`src/services/net_connect.h`), which uses `getaddrinfo()`. After an abnormal reset, `[CRASHLOG]` lines at boot show each task's last breadcrumb (`src/core/crashlog.h`). When adding a network feature, check the heap: TLS needs byte-addressable memory, so use `heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)` (or `mem` in `/api/status`); `ESP.getMaxAllocHeap()` also counts 32-bit-only IRAM and overstates it. Don't start a TLS request while another is in flight.
 
 **Layers:**
-- `src/hw/`: board drivers (display, touch, BME280 sensor, RGB status LED). `User_Setup.h` holds the TFT_eSPI pin config, force-included via `build_flags`. LED state meanings are documented in `docs/LEDColours.md`.
+- `src/hw/`: board drivers (display, touch, BME280 sensor, RGB status LED). Since v0.3.2 every pin comes from the **board list**: `boards/boards.toml` → `scripts/gen_boards.py` → `src/hw/boards_gen.h` (+ `docs/BOARDS.md`, `data/www/boards.json`); `hw::board::select_at_boot()` (right after `config::load()`, before any board pin is driven) reads the screen's ID, probes touch chips when several boards fit and applies the host-tested rules in `board_rules` (setting `board` = `auto` | id | `<id>!`, NVS only). `display.cpp` starts the panel with the board's list (`display_init_seq.h`) and sends LVGL's pixels with `writePixels`; TFT_eSPI no longer draws. LED state meanings are documented in `docs/LEDColours.md`.
+- **New hardware (owner rule 2026-12-04):** every part QRPickle adds (v0.4: GPS, RTC, battery monitor, SD card) is probed at boot, safely (no pin driven against a chip of the detected board: the pin-conflict table; a time limit), and listed in `hw/inventory` — the one source for the splash, System Info, `/api/board` and the board report — and every screen that uses it adapts when it is missing.
 - `src/core/`: `metadata.h` (version and identity), `timekeeper`, and `lvgl_fs` (maps the LVGL filesystem to LittleFS so images in `data/img/*.bin` load at runtime).
-- `src/config/`: a single `config::Config` struct persisted to NVS through `Preferences`. Read it with `config::get()`; mutate with `mutable_get()` then `save()`. **All credentials are entered at runtime** through the setup AP or web UI and stored in NVS, not compiled in: WiFi, the OpenWeather key, the APRS passcode and the HamAlert password. `config_validation` sanitises input. `config_json` is the one JSON field table shared by `/api/config` and profiles: add a new setting there (and to the NVS table in `config.cpp`) and both pick it up. Profiles (`profile_manager`) hold every setting except the admin password, as JSON under `/profiles` in LittleFS; writing `littlefs.bin` erases them (the web console has backup/restore, without secrets).
+- `src/config/`: a single `config::Config` struct persisted to NVS through `Preferences`. Read it with `config::get()`; mutate with `mutable_get()` then `save()`. **All credentials are entered at runtime** through the setup AP or web UI and stored in NVS, not compiled in: WiFi, the OpenWeather key, the APRS passcode and the HamAlert password. `config_validation` sanitises input. `config_json` is the one JSON field table shared by `/api/config` and profiles: add a new setting there (and to the NVS table in `config.cpp`) and both pick it up. Profiles (`profile_manager`) hold every setting except the admin password, as JSON under `/profiles` in LittleFS; writing `littlefs.bin` erases them: the web console's filesystem upload keeps profiles and logos (it reads them first and writes them back, without the profiles' own secrets), a USB install or a direct `/api/system/update?target=filesystem` call doesn't (the web console also has backup/restore, without secrets). Release notes say so whenever `data/` changes (`docs/RELEASING.md`).
 - `src/services/`: one manager per data source (weather, POTA, SOTA, DX cluster, HamAlert telnet, APRS-IS, propagation), plus wifi, web_server, OTA (manual upload), cloud_ota (GitHub pull) and display_manager (backlight, sleep, LDR auto-brightness).
 - `src/ui/`: `ui.cpp` owns the persistent shell (status bar, sidebar, home button) and swaps page content into a single `view_container` via `ui_navigate_local(LocalPage)`. Each page lives in `screens/` with create/destroy lifecycle functions. Dashboard tiles live in `widgets/` and are sized by `WidgetSize`.
 
@@ -107,10 +130,13 @@ Out-of-memory panics during HTTPS fetches and OTA are a recurring bug class (see
 
 Generated assets are committed; regenerate them only when the sources change:
 - `assets/img/*.png` → `data/img/*.bin` (LVGL 9 RGB565A8) via `scripts/png_to_bin_lvgl9.py`. Filenames must end in `_WxH.png`.
+- World map: `assets/map/ne_110m_land.geojson` (Natural Earth, public domain) → `src/ui/world_map_data.cpp` (1-bit 320 x 160 land mask) via `scripts/gen_world_map.py`; CI runs its `--check` and `scripts/test_world_map.py`.
 - Fonts: `assets/fonts/*.ttf` → `src/ui/fonts/*_raw.c` via `scripts/build_fonts.sh`. This needs `lv_font_conv` and prompts interactively before overwriting. It prepends the OFL copyright header to each generated file. New third-party components go in `THIRD_PARTY_NOTICES.md` (the release zip ships it with the OFL texts).
 
 See `docs/AssetGenerationPipeline.md` for details.
 
 ## Secrets
 
-`src/config/secrets_default.h` is gitignored and not referenced by the code. Never commit real credentials. Keep log output that prints config values masked (see `config::log_summary()`).
+`src/config/secrets_default.h` is gitignored and not referenced by the code. Never commit real credentials.
+
+`.claude/settings.json` is committed (shared permission rules) and must **never hold a secret**: no password, key, token or `user:password` in a rule; name the variable instead (`-u admin:$QRP_ADMIN_PW`). Personal rules and anything secret go in the gitignored `.claude/settings.local.json` or the environment. `check_secrets.py` enforces it. Keep log output that prints config values masked (see `config::log_summary()`).

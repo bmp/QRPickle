@@ -45,14 +45,23 @@ jobs:
 
       - name: Image converter tests (Python and the web console's JS)
         run: |
-          pip install pillow
+          pip install "pillow==13.0.0"  # pinned like the Containerfile (PILLOW_VERSION); bump both together
           python3 -m unittest scripts/test_png_to_bin_lvgl9.py
           node test/js/logo_test.mjs
           node test/js/install_plan_test.mjs
           node test/js/setup_usb_test.mjs
+          node test/js/backup_crypto_test.mjs
+          node test/js/board_report_test.mjs
           python3 -m unittest scripts/test_make_pages_site.py
+          python3 -m unittest scripts/test_about_credits.py
           python3 -m unittest scripts/test_source_tables.py
           python3 -m unittest scripts/test_data_flow.py
+          python3 -I scripts/test_check_boards.py
+          python3 -I scripts/test_check_board_report.py
+          python3 -m unittest scripts/test_flash_docs.py
+          python3 -m unittest scripts/test_features.py
+          python3 -m unittest scripts/test_world_map.py
+          python3 -m unittest scripts/test_tls_errors.py
 
       - name: Data-flow doc matches the code (docs/DATA_FLOW.md vs src/services/sources.h)
         run: python3 scripts/check_data_flow.py
@@ -66,6 +75,18 @@ jobs:
           python3 scripts/hw/gen_hardware.py --check
           python3 scripts/hw/draw_bringup.py --check
           python3 scripts/hw/sim_hardware.py
+
+      - name: Board list and its generated files agree (boards/boards.toml)
+        run: python3 scripts/check_boards.py
+
+      - name: Flash layout in the docs matches partitions.csv
+        run: python3 scripts/check_flash_docs.py
+
+      - name: README feature list matches docs/features.toml
+        run: python3 scripts/check_features.py
+
+      - name: World map data matches assets/map (v0.3.6)
+        run: python3 -I scripts/gen_world_map.py --check
 
       - name: Release notes exist for FW_VERSION (CHANGELOG.md)
         run: python3 scripts/release_notes.py "$(grep FW_VERSION src/core/metadata.h | cut -d'"' -f2)" > /dev/null
@@ -94,6 +115,10 @@ jobs:
           if grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" build.log; then
             echo "::error::compiler warnings in src/ (listed above)"; exit 1
           fi
+
+      # Needs the framework the build just installed (mbedTLS's headers).
+      - name: TLS error list matches mbedTLS (docs/DEBUGGING.md, v0.3.7)
+        run: python3 scripts/check_tls_errors.py
 
       - name: Debug firmware still builds
         run: pio run -e cyd-debug

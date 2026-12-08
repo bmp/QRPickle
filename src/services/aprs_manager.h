@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "aprs_parse.h"
 
 namespace services {
 
@@ -14,6 +15,15 @@ namespace services {
         uint32_t last_seen_millis;
         float lat;
         float lon;
+        uint32_t watch_blink_millis;  // last LED blink for this watched station (once per 10 min), 0 = none
+    };
+
+    // An APRS weather station's latest report (Weather NEARBY tab).
+    struct AprsWeatherReport {
+        char callsign[16];
+        float distance_km;
+        uint32_t heard_millis;
+        aprs::Weather wx;
     };
 
     struct AprsMessage {
@@ -25,21 +35,32 @@ namespace services {
     public:
         static void start();
         static void stop();
+        // Log in again with the current settings (the login carries the filter; config::aprs_login_key).
+        static void relogin();
         // True once the background task has fully exited (stop() only requests the exit).
         static bool is_stopped();
-        
+
+        // The station list is written by the APRS task and read on the main loop: hold a Lock while
+        // reading it (v0.3.3; before, the screen could show half-updated rows and its sort could lose
+        // entries).
+        struct Lock {
+            Lock();
+            ~Lock();
+            Lock(const Lock&) = delete;
+            Lock& operator=(const Lock&) = delete;
+        };
         static const AprsStation* get_stations();
         static size_t get_station_count();
         static bool is_connected();
         static bool is_dirty();
         static void clear_dirty();
 
-        // Message Handling Endpoints
-        static const AprsMessage* get_messages();
-        static size_t get_message_count();
+        // The messages (newest last, at most 10), copied under the lock: the APRS task, the device's compose
+        // page and the web console add them (review 2026-12-03: unlocked, the count could pass 10). Clears
+        // the dirty flag before copying, so a message added meanwhile marks the list again.
+        static size_t copy_messages(AprsMessage* out, size_t max);
         static bool is_msg_dirty();
-        static void clear_msg_dirty();
-        
+
         // Thread-safe injection into the TX socket queue
         static void send_message(const char* target_callsign, const char* message_body, bool silent = false);
 
@@ -48,9 +69,12 @@ namespace services {
         static uint32_t get_last_tx_time() { return last_tx_time; }
         static void get_current_payload(char* buf, size_t max_len);
         static void trigger_manual_beacon();
-        
+
         // Sorting and Filtering Methods
-        static void sort_stations(bool ascending);
+        // The nearest APRS weather stations heard (at most `max`, nearest first); copies under the lock.
+        static size_t weather_reports(AprsWeatherReport* out, size_t max);
+        // The newest watched station heard (watch list, config aprs_watch): false if none since boot.
+        static bool last_watched(char* call, size_t len, uint32_t& heard_millis, float& dist_km, int& bearing_deg);
 
     private:
         static AprsStation* stations;
@@ -71,9 +95,8 @@ namespace services {
         static void parse_uncompressed_position(const char* call, const char* info);
         static void parse_incoming_message(const char* call, const char* info);
         static void update_or_add_station(const char* call, float lat, float lon, const char* table_char, const char* symbol_char, const char* cmt);
-        
-        static void calc_distance_bearing(float lat1, float lon1, float lat2, float lon2, float& out_dist, int& out_bearing);
-        static void get_cardinal(int bearing, char* out_str);
+        static void add_message(const char* from, const char* text, bool sent);
+
         static void convert_decimal_to_aprs(float lat, float lon, char* out_str, char& table, char& symbol);
     };
 

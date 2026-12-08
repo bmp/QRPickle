@@ -105,6 +105,48 @@ void test_setup_hotspot_keeps_amber_after_boot() {
     TEST_ASSERT_EQUAL(STATE_BOOT_READY, boot_done_state(STATE_BOOT_READY, false));
 }
 
+
+// v0.3.3: APRS watch list (owner 2026-12-03): three 100 ms green blinks, 200 ms apart, once.
+void test_watch_blink_is_three_green_blinks() {
+    const uint32_t on[] = {0, 50, 99, 200, 299, 400, 499}, off[] = {100, 150, 199, 300, 399, 500};
+    for (uint32_t age : on)
+        assert_rgb(0, 120, 0, pattern_color(STATE_OFF, 1000 + age, -1, -1, PassAlert::NONE, (int32_t)age), "watch: green");
+    for (uint32_t age : off)
+        assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 1000 + age, -1, -1, PassAlert::NONE, (int32_t)age), "watch: dark between");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 2000, -1, -1, PassAlert::NONE, (int32_t)WATCH_MS + 1), "watch: over");
+}
+
+// v0.3.3: thunderstorm (owner 2026-12-03): a 150 ms amber blink every 5 s while the alert lasts, half a
+// period after the pass alert's double blink (which starts each 10 s), so both stay readable.
+void test_storm_is_an_amber_blink_every_5s() {
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 2500, -1, -1, PassAlert::NONE, -1, true), "storm: amber");
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 2649, -1, -1, PassAlert::NONE, -1, true), "storm: 150 ms");
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 7500, -1, -1, PassAlert::NONE, -1, true), "storm: next period");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 2650, -1, -1, PassAlert::NONE, -1, true), "storm: dark after");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::NONE, -1, true), "storm: dark before");
+    assert_rgb(0, 0, 0, pattern_color(STATE_OFF, 2499, -1, -1, PassAlert::NONE, -1, true), "storm: dark until 2.5 s");
+}
+
+// The storm blink is an overlay: between its blinks the pass alert and the status colours show (review
+// 2026-12-03: it used to keep the LED dark, hiding the pass alert and the fault flashes for hours).
+void test_storm_blink_leaves_other_signals_visible() {
+    assert_rgb(90, 0, 160, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::SOON, -1, true), "pass blink during a storm");
+    assert_rgb(90, 0, 160, pattern_color(STATE_OFF, 300, -1, -1, PassAlert::SOON, -1, true), "second pass blink");
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 2500, -1, -1, PassAlert::SOON, -1, true), "storm blink between");
+    const Rgb now = pattern_color(STATE_OFF, 1000, -1, -1, PassAlert::NOW, -1, false);
+    assert_rgb(now.r, now.g, now.b, pattern_color(STATE_OFF, 1000, -1, -1, PassAlert::NOW, -1, true), "breathing kept");
+    assert_rgb(200, 0, 0, pattern_color(STATE_FAULT, 0, -1, -1, PassAlert::NONE, -1, true), "fault flash kept");
+}
+
+void test_priorities_with_watch_and_storm() {
+    // strobe > pulse > watch > storm blink > pass > state
+    assert_rgb(120, 120, 120, pattern_color(STATE_OFF, 2500, 0, 0, PassAlert::SOON, 0, true), "strobe first");
+    assert_rgb(0, 40, 60, pattern_color(STATE_OFF, 2501, -1, 1, PassAlert::SOON, 0, true), "pulse over watch");
+    assert_rgb(0, 120, 0, pattern_color(STATE_OFF, 2500, -1, -1, PassAlert::SOON, 0, true), "watch over storm");
+    assert_rgb(180, 45, 0, pattern_color(STATE_OFF, 2500, -1, -1, PassAlert::NOW, -1, true), "storm blink over the pass");
+    assert_rgb(90, 0, 160, pattern_color(STATE_OFF, 0, -1, -1, PassAlert::SOON, -1, false), "pass when no storm");
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_boot_sequence_colours);
@@ -117,5 +159,9 @@ int main(int, char**) {
     RUN_TEST(test_pass_alert_soon_is_a_purple_double_blink_every_10s);
     RUN_TEST(test_pass_alert_now_breathes_purple);
     RUN_TEST(test_setup_hotspot_keeps_amber_after_boot);
+    RUN_TEST(test_watch_blink_is_three_green_blinks);
+    RUN_TEST(test_storm_is_an_amber_blink_every_5s);
+    RUN_TEST(test_storm_blink_leaves_other_signals_visible);
+    RUN_TEST(test_priorities_with_watch_and_storm);
     return UNITY_END();
 }

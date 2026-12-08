@@ -9,14 +9,7 @@
 namespace ui {
     namespace cycle {
 
-        enum Screen : uint8_t { DASHBOARD,
-                                BAND,
-                                WEATHER,
-                                DX,
-                                POTA,
-                                SOTA,
-                                APRS_RADAR,
-                                SCREEN_COUNT };
+        // What can cycle: core/cycle_list.h (the one list; the settings and the web console use it too).
         constexpr uint32_t RESUME_AFTER_MS = 120000;
 
         enum class State : uint8_t { OFF,
@@ -27,9 +20,6 @@ namespace ui {
         void init();  // after the UI shell exists
         State state();
         void toggle_pause();  // status-bar icon
-        // While cycling is on and the DX screen is part of it, leaving the DX screen keeps the
-        // cluster connected (no new login every round).
-        bool keeps_dx_connected();
 
     }  // namespace cycle
 }  // namespace ui

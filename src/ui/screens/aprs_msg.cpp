@@ -1,6 +1,8 @@
 #include "aprs_msg.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
+#include "../corner.h"
 #include "../fonts.h"
 #include "../ui.h"
 #include "../../services/aprs_manager.h"
@@ -39,18 +41,17 @@ namespace ui {
         lv_obj_set_hidden(panel_qwerty, true);
         if (kb_input) lv_obj_set_hidden(kb_input, true);
 
-        lv_obj_set_style_bg_color(btn_tab_mac, theme_color(COLOR_BG_PANEL), 0);
-        lv_obj_set_style_bg_color(btn_tab_wiz, theme_color(COLOR_BG_PANEL), 0);
-        lv_obj_set_style_bg_color(btn_tab_qwr, theme_color(COLOR_BG_PANEL), 0);
+        // One tab style (page_parts.h): the selected one underlined in the accent colour.
+        parts::tab_style(btn_tab_mac, lv_obj_get_child(btn_tab_mac, 0), mode_idx == 0);
+        parts::tab_style(btn_tab_wiz, lv_obj_get_child(btn_tab_wiz, 0), mode_idx == 1);
+        parts::tab_style(btn_tab_qwr, lv_obj_get_child(btn_tab_qwr, 0), mode_idx == 2);
 
         switch (mode_idx) {
             case 0:
                 lv_obj_set_hidden(panel_macros, false);
-                lv_obj_set_style_bg_color(btn_tab_mac, theme_color(COLOR_BG_APP), 0);
                 break;
             case 1:
                 lv_obj_set_hidden(panel_wizard, false);
-                lv_obj_set_style_bg_color(btn_tab_wiz, theme_color(COLOR_BG_APP), 0);
                 // Use the industry standard live target gateway callsigns
                 if (dd_wiz_net && ta_target) {
                     uint16_t opt = lv_dropdown_get_selected(dd_wiz_net);
@@ -59,7 +60,6 @@ namespace ui {
                 break;
             case 2:
                 lv_obj_set_hidden(panel_qwerty, false);
-                lv_obj_set_style_bg_color(btn_tab_qwr, theme_color(COLOR_BG_APP), 0);
                 if (kb_input && ta_body) {
                     lv_obj_set_hidden(kb_input, false);
                     lv_keyboard_set_textarea(kb_input, ta_body);
@@ -342,8 +342,10 @@ namespace ui {
         lv_obj_set_hidden(kb_input, true);
 
         lv_obj_t* footer_nav = lv_obj_create(page_root);
+        // The tabs end before the corner: the home button sits there on every page (page_parts.h).
         lv_obj_set_size(footer_nav, SCREEN_W, 32);
         lv_obj_align(footer_nav, LV_ALIGN_BOTTOM_MID, 0, 0);
+        constexpr int TAB_W = CORNER_X / 3;
         lv_obj_set_style_bg_color(footer_nav, theme_color(COLOR_BG_PANEL), 0);
         lv_obj_set_style_border_side(footer_nav, LV_BORDER_SIDE_TOP, 0);
         lv_obj_set_style_border_color(footer_nav, theme_color(COLOR_BORDER), 0);
@@ -352,9 +354,11 @@ namespace ui {
         lv_obj_set_scrollable(footer_nav, false);
 
         btn_tab_mac = lv_button_create(footer_nav);
-        lv_obj_set_size(btn_tab_mac, 106, 30);
+        lv_obj_set_size(btn_tab_mac, TAB_W, 30);
         lv_obj_align(btn_tab_mac, LV_ALIGN_LEFT_MID, 0, 0);
         lv_obj_set_style_radius(btn_tab_mac, 0, 0);
+        lv_obj_set_style_bg_color(btn_tab_mac, theme_color(COLOR_BG_PANEL), 0);
+        lv_obj_set_style_shadow_width(btn_tab_mac, 0, 0);
         lv_obj_add_event_cb(btn_tab_mac, [](lv_event_t*){ switch_messaging_view(0); }, LV_EVENT_CLICKED, nullptr);
         
         lv_obj_t* lbl_t1 = lv_label_create(btn_tab_mac);
@@ -364,9 +368,11 @@ namespace ui {
         lv_obj_center(lbl_t1);
 
         btn_tab_wiz = lv_button_create(footer_nav);
-        lv_obj_set_size(btn_tab_wiz, 108, 30);
-        lv_obj_align(btn_tab_wiz, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_set_size(btn_tab_wiz, TAB_W, 30);
+        lv_obj_align(btn_tab_wiz, LV_ALIGN_LEFT_MID, TAB_W, 0);
         lv_obj_set_style_radius(btn_tab_wiz, 0, 0);
+        lv_obj_set_style_bg_color(btn_tab_wiz, theme_color(COLOR_BG_PANEL), 0);
+        lv_obj_set_style_shadow_width(btn_tab_wiz, 0, 0);
         lv_obj_add_event_cb(btn_tab_wiz, [](lv_event_t*){ switch_messaging_view(1); }, LV_EVENT_CLICKED, nullptr);
 
         lv_obj_t* lbl_t2 = lv_label_create(btn_tab_wiz);
@@ -376,9 +382,11 @@ namespace ui {
         lv_obj_center(lbl_t2);
 
         btn_tab_qwr = lv_button_create(footer_nav);
-        lv_obj_set_size(btn_tab_qwr, 106, 30);
-        lv_obj_align(btn_tab_qwr, LV_ALIGN_RIGHT_MID, 0, 0);
+        lv_obj_set_size(btn_tab_qwr, TAB_W, 30);
+        lv_obj_align(btn_tab_qwr, LV_ALIGN_LEFT_MID, 2 * TAB_W, 0);
         lv_obj_set_style_radius(btn_tab_qwr, 0, 0);
+        lv_obj_set_style_bg_color(btn_tab_qwr, theme_color(COLOR_BG_PANEL), 0);
+        lv_obj_set_style_shadow_width(btn_tab_qwr, 0, 0);
         lv_obj_add_event_cb(btn_tab_qwr, [](lv_event_t*){ switch_messaging_view(2); }, LV_EVENT_CLICKED, nullptr);
 
         lv_obj_t* lbl_t3 = lv_label_create(btn_tab_qwr);

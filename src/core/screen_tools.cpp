@@ -5,6 +5,8 @@
 #include "../config/config.h"
 #include "../ui/status_bar.h"
 #include "../ui/ui.h"
+#include "../ui/screens/settings.h"
+#include "../ui/screens/touch_cal.h"
 #include <Arduino.h>
 #include <atomic>
 #include <lvgl.h>
@@ -16,12 +18,17 @@ namespace screen_tools {
     static std::atomic<int> pending_theme{-1};
     static std::atomic<int> pending_band{-1};
     static std::atomic<int> ready_band{-1};
+    static std::atomic<int> pending_tcal{-1};  // 0 crosses, 1 check step
+    static std::atomic<bool> pending_settings_touch{false};
     // Allocated once, at the first band request, and never freed. Not per capture: that ran the heap
     // down to ~1 KB blocks with xOTA's downloads and the web server stopped answering. Not static
     // either: static DRAM comes out of the heap, and 5 KB less left this build ~100-400 B at the
     // boot-time TLS peak (docs/TASKS.md, "Screenshot build heap").
     static uint8_t* band_buf = nullptr;
     static int capture_band = -1;  // main loop only
+
+    void request_touch_cal(bool check) { pending_tcal = check ? 1 : 0; }
+    void request_settings_touch() { pending_settings_touch = true; }
 
     void request_page(int page, int theme) {
         ready_band = -1;
@@ -95,6 +102,9 @@ namespace screen_tools {
             }
             ui::ui_navigate_local(static_cast<ui::LocalPage>(page));
         }
+        const int tcal = pending_tcal.exchange(-1);
+        if (tcal >= 0) ui::touch_cal_debug(tcal == 1);
+        if (pending_settings_touch.exchange(false)) ui::settings_debug_show_touch();
         int band = pending_band.exchange(-1);
         if (band >= 0) {
             lv_area_t area = {0, (int32_t)(band * BAND_ROWS), 319, (int32_t)(band * BAND_ROWS + BAND_ROWS - 1)};

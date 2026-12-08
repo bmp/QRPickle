@@ -29,7 +29,14 @@ CHECKS = {
 def open_port(port):
     for _ in range(40):
         try:
-            return serial.Serial(port, 115200, timeout=0.2)
+            # DTR/RTS low BEFORE opening: on the CYD they drive EN and IO0 (BOOT), and BOOT held 5 s at start
+            # is QRPickle's factory reset (a capture with DTR left on erased the owner's settings, 2026-12-04).
+            s = serial.Serial()
+            s.port, s.baudrate, s.timeout = port, 115200, 0.2
+            s.dtr = False
+            s.rts = False
+            s.open()
+            return s
         except Exception:
             time.sleep(0.5)
     sys.exit(f'port {port} unavailable')

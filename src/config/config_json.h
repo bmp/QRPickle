@@ -24,4 +24,10 @@ namespace config {
     // Blanks WiFi password, API key, APRS passcode and HamAlert password.
     void clear_secrets(Config& c);
 
+    // Backups with secrets (v0.3.7): every secret of c (the table's SECRET fields, networks 2-5's passwords as
+    // "wifi_list", and with with_admin the admin password as "admin_password") in out, and back. A key missing
+    // from `in` keeps c's value; an empty string clears it.
+    void secrets_to_json(const Config& c, JsonObject out, bool with_admin);
+    void secrets_from_json(JsonObjectConst in, Config& c, bool with_admin);
+
 }  // namespace config

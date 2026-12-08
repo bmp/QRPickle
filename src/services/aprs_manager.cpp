@@ -7,6 +7,12 @@
 #include "net_connect.h"
 #include "../core/crashlog.h"
 #include "aprs_manager.h"
+#include "aprs_watch.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include "sun_calc.h"
+#include "../core/geo.h"
+#include "../core/top_n.h"
 #include "../config/config.h"
 #include <atomic>
 #include "../core/metadata.h" // Pulls dynamic version
@@ -34,11 +40,14 @@ namespace services {
     // stop/start doesn't move the stack around the heap (docs/MEMORY.md, v0.2.5 coordinator).
     static std::atomic<bool> task_alive{false};
     static std::atomic<bool> parked{false};
+    static std::atomic<bool> relogin_wanted{false};
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h)
 
     uint32_t AprsManager::tx_count = 0;
     uint32_t AprsManager::last_tx_time = 0;
     static uint32_t loop_last_beacon_millis = 0;
+
+    static constexpr size_t MSG_MAX = 10;  // messages kept (AprsManager::copy_messages)
 
     // Outgoing packets (messages and acks) from any task; drained by the APRS task (review 3.7).
     static QueueHandle_t tx_queue = nullptr;
@@ -48,7 +57,7 @@ namespace services {
         if (running || !config::get().aprs_enabled) return;
 
         if (!stations) stations = (AprsStation*)calloc(30, sizeof(AprsStation));
-        if (!messages) messages = (AprsMessage*)calloc(10, sizeof(AprsMessage));
+        if (!messages) messages = (AprsMessage*)calloc(MSG_MAX, sizeof(AprsMessage));
         if (!tx_queue) tx_queue = xQueueCreate(4, TX_LEN);
         
         if (!stations || !messages || !tx_queue) return;
@@ -77,16 +86,37 @@ namespace services {
 
     bool AprsManager::is_stopped() { return !task_alive || parked; }
 
+    void AprsManager::relogin() { relogin_wanted = true; }
+
     const AprsStation* AprsManager::get_stations() { return stations; }
     size_t AprsManager::get_station_count() { return station_count; }
     bool AprsManager::is_connected() { return connected; }
     bool AprsManager::is_dirty() { return dirty; }
     void AprsManager::clear_dirty() { dirty = false; }
 
-    const AprsMessage* AprsManager::get_messages() { return messages; }
-    size_t AprsManager::get_message_count() { return message_count; }
     bool AprsManager::is_msg_dirty() { return msg_dirty; }
-    void AprsManager::clear_msg_dirty() { msg_dirty = false; }
+
+    void AprsManager::add_message(const char* from, const char* text, bool sent) {
+        Lock lock;
+        if (!messages) return;
+        if (message_count == MSG_MAX) {  // full: the oldest goes
+            memmove(messages, messages + 1, (MSG_MAX - 1) * sizeof(AprsMessage));
+            message_count--;
+        }
+        AprsMessage& m = messages[message_count++];
+        strlcpy(m.from, from, sizeof(m.from));
+        snprintf(m.text, sizeof(m.text), "%s%s", sent ? "[TX] " : "", text);
+        utf8_trim_partial(m.text);
+        msg_dirty = true;
+    }
+
+    size_t AprsManager::copy_messages(AprsMessage* out, size_t max) {
+        Lock lock;
+        msg_dirty = false;
+        const size_t n = message_count < max ? message_count : max;
+        if (messages && n) memcpy(out, messages, n * sizeof(AprsMessage));
+        return n;
+    }
 
     void AprsManager::trigger_manual_beacon() {
         loop_last_beacon_millis = 0;  
@@ -115,59 +145,76 @@ namespace services {
         }
         Serial.printf("[APRS-TX] Queued for network stream: %s", packet);
 
-        if (!silent) {
-            if (message_count < 10) {
-                strncpy(messages[message_count].from, target, 15);
-                snprintf(messages[message_count].text, 63, "[TX] %s", message);
-                message_count++;
-            } else {
-                for(int i=0; i<9; i++) messages[i] = messages[i+1];
-                strncpy(messages[9].from, target, 15);
-                snprintf(messages[9].text, 63, "[TX] %s", message);
-            }
-            msg_dirty = true;
+        if (!silent) add_message(target, message, true);
+    }
+
+    static SemaphoreHandle_t stations_mutex() {
+        static SemaphoreHandle_t m = xSemaphoreCreateMutex();
+        return m;
+    }
+    AprsManager::Lock::Lock() { xSemaphoreTake(stations_mutex(), portMAX_DELAY); }
+    AprsManager::Lock::~Lock() { xSemaphoreGive(stations_mutex()); }
+
+    // The newest watched station heard (status line of the APRS page); written under the lock.
+    static char watched_call[16] = "";
+    static uint32_t watched_millis = 0;
+    static float watched_dist = 0;
+    static int watched_brg = 0;
+
+    // The nearest weather stations' latest reports (Weather NEARBY); written under the lock.
+    static constexpr size_t WX_MAX = 6;
+    static AprsWeatherReport wx_reports[WX_MAX];
+    static size_t wx_count = 0;
+
+    static void keep_weather(const char* call, float dist, const aprs::Weather& w) {
+        AprsManager::Lock lock;
+        size_t slot = WX_MAX;
+        for (size_t i = 0; i < wx_count; i++) {
+            if (strcmp(wx_reports[i].callsign, call) == 0) slot = i;  // the same station again
         }
-    }
-
-    void AprsManager::sort_stations(bool ascending) {
-        if (station_count < 2 || !stations) return;
-        
-        for (size_t i = 0; i < station_count - 1; i++) {
-            for (size_t j = 0; j < station_count - i - 1; j++) {
-                bool swap_needed = ascending ?  
-                    (stations[j].distance_km > stations[j+1].distance_km) :  
-                    (stations[j].distance_km < stations[j+1].distance_km);
-                
-                if (swap_needed) {
-                    AprsStation temp = stations[j];
-                    stations[j] = stations[j+1];
-                    stations[j+1] = temp;
-                }
+        if (slot == WX_MAX && wx_count < WX_MAX) slot = wx_count++;
+        if (slot == WX_MAX) {  // full: replace the farthest if this one is nearer
+            size_t far = 0;
+            for (size_t i = 1; i < wx_count; i++) {
+                if (wx_reports[i].distance_km > wx_reports[far].distance_km) far = i;
             }
+            if (dist >= wx_reports[far].distance_km) return;
+            slot = far;
         }
-        dirty = true;
+        strlcpy(wx_reports[slot].callsign, call, sizeof(wx_reports[slot].callsign));
+        wx_reports[slot].distance_km = dist;
+        wx_reports[slot].heard_millis = millis();
+        wx_reports[slot].wx = w;
     }
 
-    void AprsManager::calc_distance_bearing(float lat1, float lon1, float lat2, float lon2, float& out_dist, int& out_bearing) {
-        float R = 6371.0f;  
-        float dLat = (lat2 - lat1) * PI / 180.0f;
-        float dLon = (lon2 - lon1) * PI / 180.0f;
-        float rLat1 = lat1 * PI / 180.0f;
-        float rLat2 = lat2 * PI / 180.0f;
-
-        float a = sin(dLat/2) * sin(dLat/2) + cos(rLat1) * cos(rLat2) * sin(dLon/2) * sin(dLon/2);
-        float c = 2 * atan2(sqrt(a), sqrt(1-a));
-        out_dist = R * c;
-
-        float y = sin(dLon) * cos(rLat2);
-        float x = cos(rLat1) * sin(rLat2) - sin(rLat1) * cos(rLat2) * cos(dLon);
-        float brg = atan2(y, x) * 180.0f / PI;
-        out_bearing = ((int)brg + 360) % 360;
+    size_t AprsManager::weather_reports(AprsWeatherReport* out, size_t max) {
+        Lock lock;
+        size_t n = 0;  // the nearest max of all kept reports, nearest first
+        for (size_t i = 0; i < wx_count; i++) {
+            n = top_n::insert(out, n, max, wx_reports[i], [](const AprsWeatherReport& a, const AprsWeatherReport& b) {
+                return a.distance_km < b.distance_km;
+            });
+        }
+        return n;
     }
 
-    void AprsManager::get_cardinal(int bearing, char* out_str) {
-        const char* dirs[] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-        strcpy(out_str, dirs[((bearing + 11) % 360) / 22]);
+    bool AprsManager::last_watched(char* call, size_t len, uint32_t& heard_millis, float& dist_km, int& bearing_deg) {
+        Lock lock;
+        if (!watched_call[0]) return false;
+        strlcpy(call, watched_call, len);
+        heard_millis = watched_millis;
+        dist_km = watched_dist;
+        bearing_deg = watched_brg;
+        return true;
+    }
+
+    // The station's position: lat/lon from Settings, or the centre of the grid square when only the grid
+    // was entered (sun_calc.h), as for satellites and band conditions. Used for distances, the APRS-IS
+    // range filter and the beacon (before v0.3.3 APRS used the raw lat/lon, i.e. the factory default
+    // position when only a grid had been entered).
+    static void station_position(float& lat, float& lon) {
+        const auto& c = config::get();
+        sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
     }
 
     void AprsManager::convert_decimal_to_aprs(float lat, float lon, char* out_str, char& table, char& symbol) {
@@ -191,18 +238,22 @@ namespace services {
 
     void AprsManager::get_current_payload(char* buf, size_t max_len) {
         auto& cfg = config::get();
-        float t = sensor_get_temp();
-        float h = sensor_get_humidity();
-        float p = sensor_get_pressure();
-        
-        snprintf(buf, max_len, "%s | T:%.1fC H:%.0f%% P:%.0fhPa", cfg.aprs_comment, t, h, p);
+        // Without a sensor the comment alone (it sent "T:0.0C H:0% P:0hPa" before v0.3.3).
+        if (!sensor_is_online()) {
+            snprintf(buf, max_len, "%s", cfg.aprs_comment);
+            return;
+        }
+        snprintf(buf, max_len, "%s | T:%.1fC H:%.0f%% P:%.0fhPa", cfg.aprs_comment, sensor_get_temp(), sensor_get_humidity(),
+                 sensor_get_pressure());
     }
 
     void AprsManager::update_or_add_station(const char* call, float lat, float lon, const char* table_char, const char* symbol_char, const char* cmt) {
-        auto& cfg = config::get();
-        float dist; int brg;
-        calc_distance_bearing(cfg.lat, cfg.lon, lat, lon, dist, brg);
+        float my_lat, my_lon;
+        station_position(my_lat, my_lon);
+        const float dist = geo::distance_km(my_lat, my_lon, lat, lon);
+        const int brg = geo::bearing_deg(my_lat, my_lon, lat, lon);
 
+        Lock lock;
         int target_idx = -1;
         for (size_t i = 0; i < station_count; i++) {
             if (strcmp(stations[i].callsign, call) == 0) {
@@ -226,6 +277,7 @@ namespace services {
         }
 
         if (target_idx != -1) {
+            if (strcmp(stations[target_idx].callsign, call) != 0) stations[target_idx].watch_blink_millis = 0;
             strncpy(stations[target_idx].callsign, call, sizeof(stations[0].callsign)-1);
             stations[target_idx].lat = lat;
             stations[target_idx].lon = lon;
@@ -251,6 +303,20 @@ namespace services {
             }
             dirty = true;
             hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
+
+            // Watch list: remember the newest one heard; green triple blink at most every 10 min per station
+            // (a car beaconing every minute would blink every minute otherwise).
+            if (aprs_watch::matches(config::get().aprs_watch, call)) {
+                AprsStation& s = stations[target_idx];
+                strlcpy(watched_call, call, sizeof(watched_call));
+                watched_millis = s.last_seen_millis;
+                watched_dist = dist;
+                watched_brg = brg;
+                if (!s.watch_blink_millis || s.last_seen_millis - s.watch_blink_millis >= 10UL * 60 * 1000) {
+                    s.watch_blink_millis = s.last_seen_millis | 1;
+                    hw::led_rgb::trigger_watch_blink();
+                }
+            }
         }
     }
 
@@ -261,6 +327,13 @@ namespace services {
         char table_char[2] = {table, '\0'};
         char symbol_char[2] = {symbol, '\0'};
         update_or_add_station(call, lat, lon, table_char, symbol_char, info + 20);
+        // A weather station: its report follows the "_" symbol (Weather NEARBY tab).
+        aprs::Weather w;
+        if (symbol == '_' && aprs::parse_weather(info + 20, w)) {
+            float my_lat, my_lon;
+            station_position(my_lat, my_lon);
+            keep_weather(call, geo::distance_km(my_lat, my_lon, lat, lon), w);
+        }
     }
 
     void AprsManager::parse_incoming_message(const char* call, const char* info) {
@@ -296,18 +369,7 @@ namespace services {
 
             if (strncasecmp(msg_body, "ack", 3) == 0) return;
 
-            if (message_count < 10) {
-                strncpy(messages[message_count].from, call, 15);
-                strncpy(messages[message_count].text, msg_body, 63);
-                utf8_trim_partial(messages[message_count].text);
-                message_count++;
-            } else {
-                for(int i=0; i<9; i++) messages[i] = messages[i+1];
-                strncpy(messages[9].from, call, 15);
-                strncpy(messages[9].text, msg_body, 63);
-                utf8_trim_partial(messages[9].text);
-            }
-            msg_dirty = true;
+            add_message(call, msg_body, false);
 
             hw::led_rgb::trigger_priority_strobe();
         }
@@ -342,6 +404,20 @@ namespace services {
         WiFiClient client;
         char buffer[256];
         size_t buf_idx = 0;
+        // The login with the watch list's buddy filter runs to about 330 characters: allocated once when the
+        // task starts (not on this task's stack; not static: docs/MEMORY.md rules 1, 3).
+        constexpr size_t LOGIN_MAX = 160 + aprs_watch::BUDDY_FILTER_MAX;
+        struct LoginBuffers {
+            char login[LOGIN_MAX];
+            char buddies[aprs_watch::BUDDY_FILTER_MAX];  // watched stations beyond the 50 km range
+        };
+        LoginBuffers* lb = (LoginBuffers*)malloc(sizeof(LoginBuffers));
+        while (!lb) {  // only possible at boot with the heap exhausted: try again later
+            vTaskDelay(pdMS_TO_TICKS(10000));
+            lb = (LoginBuffers*)malloc(sizeof(LoginBuffers));
+        }
+        char* login = lb->login;
+        char* buddies = lb->buddies;
 
         for (;;) {
             while (running) {
@@ -351,20 +427,26 @@ namespace services {
                     continue;
                 }
 
+                if (relogin_wanted.exchange(false) && client.connected()) {
+                    Serial.println("[APRS] Settings changed: logging in again");
+                    client.stop();
+                }
                 if (!client.connected()) {
                     connected = false;
                     crashlog::mark(crashlog::SLOT_APRS, 2);
                     const bool conn = connect_host(client, "rotate.aprs.net", 14580, 3000, crashlog::SLOT_APRS);
                     if (!conn) fresh::fail(fresh::APRS);
                     if (conn) {
-                        char login[128];
                         char src_call[20];
                         if (cfg.aprs_ssid == 0) snprintf(src_call, sizeof(src_call), "%s", cfg.callsign);
                         else snprintf(src_call, sizeof(src_call), "%s-%d", cfg.callsign, cfg.aprs_ssid);
 
-                        // DYNAMIC VERSION INSERTION
-                        snprintf(login, sizeof(login), "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s\r\n",
-                                 src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, cfg.lat, cfg.lon, cfg.callsign);
+                        float my_lat, my_lon;
+                        station_position(my_lat, my_lon);
+                        aprs_watch::buddy_filter(cfg.aprs_watch, buddies, aprs_watch::BUDDY_FILTER_MAX);
+                        snprintf(login, LOGIN_MAX, "user %s pass %s vers %s %s filter r/%.2f/%.2f/50 p/%s%s\r\n",
+                                 src_call, cfg.aprs_passcode, meta::FW_NAME, meta::FW_VERSION, my_lat, my_lon, cfg.callsign,
+                                 buddies);
 
                         crashlog::mark(crashlog::SLOT_APRS, 3);
                         client.print(login);
@@ -382,7 +464,9 @@ namespace services {
                     char coord_str[24];
                     char table_c;
                     char symbol_c;
-                    convert_decimal_to_aprs(cfg.lat, cfg.lon, coord_str, table_c, symbol_c);
+                    float my_lat, my_lon;
+                    station_position(my_lat, my_lon);
+                    convert_decimal_to_aprs(my_lat, my_lon, coord_str, table_c, symbol_c);
 
                     char dynamic_cmt[70];
                     get_current_payload(dynamic_cmt, sizeof(dynamic_cmt));

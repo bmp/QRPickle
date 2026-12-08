@@ -16,6 +16,7 @@ namespace ui {
         inline const char* ssid(const char* real) { return SCREENSHOT_BUILD ? "HomeWiFi" : real; }
         inline const char* ip(const char* real) { return SCREENSHOT_BUILD ? "192.168.1.50" : real; }
         inline const char* mac(const char* real) { return SCREENSHOT_BUILD ? "AA:BB:CC:DD:EE:FF" : real; }
+        inline const char* host(const char* real) { return SCREENSHOT_BUILD ? "qrpickle" : real; }  // a Device name
         // Distances and bearings to other APRS stations reveal the station's position.
         constexpr bool HIDE_POSITIONS = SCREENSHOT_BUILD;
 

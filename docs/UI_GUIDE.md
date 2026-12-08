@@ -29,16 +29,23 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
                                     home button, ~40 x 24 px
 ```
 
-- **Status bar** (`status_bar.cpp`): menu button, page title, sleep, WiFi, settings and clock. Pages
-  set the title through `ui_navigate_local()`; they never draw in the bar.
+- **Status bar** (`status_bar.cpp`): menu button, page title, the icons (their order: "Status-bar icons"
+  below) and the clock. Pages set the title through `ui_navigate_local()`; they never draw in the bar. The
+  title ends 4 px before the leftmost icon, in dots when longer. The result of a screenshot ("Screenshot saved",
+  "No SD card", ...) replaces the title for 3 s (`status_bar_flash()`; on a full-screen page a bar of the same
+  style shows it). Screenshots: hold the home button 2 s (below).
 - **Content area**: a page gets `view_container` (320 x 216, below the bar) as its parent. Page
   coordinates start at the top-left of this area.
 - **Home button** (`home_button.cpp`): a global button pinned 8 px from the bottom-right corner on
-  every page except the dashboard. Leave the bottom-right ~40 x 24 px empty; put page buttons left of
-  it (the xOTA and band-conditions refresh buttons sit 40 px or more from the right edge).
+  every page, the dashboard and the full-screen pages included (not touch calibration). A tap goes home;
+  holding it 2 s saves a screenshot to the SD card (`ui/screenshot.cpp`, v0.3.6). A release starts a 250 ms
+  grace: a resistive panel loses contact for a moment during a firm press, so a new press within it continues
+  the hold, and a tap goes home only after the grace (`ui/home_hold.h`, host-tested; touch area +5 px). Leave the bottom-right
+  ~40 x 24 px empty; put page buttons left of it (the xOTA and band-conditions refresh buttons sit 40 px or
+  more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
-- **Full-screen pages** (APRS radar, APRS messages) hide the status bar and the home button and get
-  320 x 240; they must offer their own way back.
+- **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and get 320 x 240;
+  the home button stays in its corner (touch calibration hides it); they must offer their own way back.
 
 ## The shell and navigation
 
@@ -76,9 +83,11 @@ ui_navigate_local(PAGE_X)
   x 262). The same place on every page: Band Conditions, Satellites, xOTA, Cloud OTA.
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
-- Full-screen pages that hide home (APRS Radar, APRS Messages) are exempt.
-- Status-bar icons all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
-  one size; differences are the glyphs' own widths.
+- Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
+  only Touch calibration hides it.
+- **Status-bar icons** all use the default font (`LV_FONT_DEFAULT` with the icons fallback), so they are
+  one size; differences are the glyphs' own widths. From the right after the clock: settings, WiFi,
+  thunderstorm, sleep, cycling, update; hidden ones take no place (`layout_icons()` in `status_bar.cpp`).
 - Check: enlarged crops of the corner from a capture of every page and tab (`device_screens.py`).
 
 ## Pages
@@ -109,6 +118,9 @@ delete. A stale pointer to a deleted label is the classic crash.
   an LVGL timer (1-5 s). The band screen compares `PropagationManager::get_view().version` with the
   version it last drew, so several screens can follow the same data without clearing each other's
   "dirty" flag (older managers use `is_dirty()/clear_dirty()`).
+- A list that a background task writes and a page reads needs a lock around both (e.g.
+  `services::AprsManager::Lock` for the APRS stations); a page orders its rows in its own index array
+  instead of sorting the shared list.
 - Redraw only what changed: update label texts and colours; don't rebuild the page on every tick.
 - Show temperatures, pressures, wind speeds, distances and local times through `core/units.h`
   (`fmt_temp`, `fmt_pres`, `fmt_wind`, `fmt_dist`, `fmt_clock`, `utc_to_local`) with the user's
@@ -130,7 +142,7 @@ regenerated, or it renders as nothing. Don't use other Unicode characters (☀, 
 | `font_jetbrains_10` | dense tables and status lines (monospace: columns line up) |
 | `font_jetbrains_14` | larger table text (the tile with 3 groups or fewer) |
 | `font_jetbrains_24` | big numbers (clock) |
-| `font_atkinson_10/14/18` | prose, buttons, titles (`font_atkinson_14` is LVGL's default) |
+| `font_atkinson_10/14` | prose, buttons, titles (`font_atkinson_14` is LVGL's default) |
 
 At 10 px a JetBrains Mono character is about 6 px wide: a 320 px line holds about 50 characters.
 Count before adding text to a crowded row; the band screen's footer keeps each half under 25.
@@ -138,6 +150,22 @@ Count before adding text to a crowded row; the band screen's footer keeps each h
 **Touch.** Make tap targets at least ~28 x 16 px. Badges, labels and decorations inside a tappable
 tile must not swallow the tap: `lv_obj_set_clickable(obj, false)` and
 `lv_obj_set_event_bubble(obj, true)` (see `band_badge_create()`).
+
+## Page parts
+
+Every page builds its tabs, table headers, rows and footer from `src/ui/page_parts.h` (owner-approved
+mockups, 2026-12-04), so all screens look the same in every theme. Pages never restyle these parts.
+
+| Part | Rule | Code |
+|---|---|---|
+| Title | the menu's name for the page (APRS, HamAlert, Cloud OTA, PSK, Bands, Map); the dashboard shows `CALL @ GRID` | `menu_label()` (`sidebar.h`) |
+| Tabs | 24 px bar in `COLOR_BG_PANEL`, Atkinson 14 in muted text; the selected tab in accent text with a 2 px accent underline, never filled | `parts::tab_style()`, `parts::tabview_style()` (LVGL's tabview otherwise fills it blue) |
+| Table header | 20 px row, column names in JetBrains 10 muted; sort and filter buttons 18 px with a 1 px border over their column; filters say what they filter (`FREQ: ALL`, `MODE: ALL` where the column is wide enough), the sort button says `NEW` or `CLOSE` (`sort_label()`, short so it fits every list) | `parts::header_button()` |
+| Rows | 20 px each in JetBrains 10, no gaps; every second row `COLOR_BG_PANEL` (`COLOR_BG_SUNKEN` is too close to the page in the dark themes) | `parts::row_bg()`, `parts::ROW_H` |
+| Footer | 20 px strip with a 1 px line above: left, what and where (source, count, state; amber when stale or failing); right, the age, as wide as its text (the left text gets the rest); both end at `CONTENT_RIGHT`, before the corner (refresh if the page fetches, home). Every page's footer, Band Conditions, Satellites, Map and Weather included, comes from here | `parts::footer_create()`, `parts::footer_set()` (set the age through it: it sizes the right text) |
+| Home | the same button in the same corner on every page, full-screen ones included (not touch calibration); hold 2 s for a screenshot | `home_button_create()` |
+| Hints | "tap a row ..." belongs in the empty-list text or the GUIDE tab, not the footer | |
+| Wording | plain words in empty states and buttons ("No alerts yet", "Up to date", "Install update") | |
 
 ## LVGL: what is switched on
 
@@ -147,7 +175,7 @@ switched off, or an `LV_SYMBOL_*` the icons font lacks.
 
 | Available | Switched off |
 |---|---|
-| label, button, image, textarea, keyboard (+ buttonmatrix), dropdown, checkbox, slider (+ bar), msgbox, tabview | arc, spinner, switch, list, menu, win, tileview, LED, line, canvas, span, imagebutton, animimg, arclabel, chart, scale, calendar, table, roller, spinbox |
+| label, button, image, textarea, keyboard (+ buttonmatrix), dropdown, checkbox, slider (+ bar), msgbox, tabview, QR code (+ canvas) | arc, spinner, switch, list, menu, win, tileview, LED, line, span, imagebutton, animimg, arclabel, chart, scale, calendar, table, roller, spinbox |
 | flex layout | grid layout, observer (subjects) |
 | fonts in `fonts.h` + icons-only fallback (`font_symbols_10/14`) | LVGL's Montserrat fonts |
 | RGB565 screen, RGB565A8 images, A8 masks | other colour formats (ARGB8888 layers among them) |
@@ -158,6 +186,53 @@ switched off, or an `LV_SYMBOL_*` the icons font lacks.
 (`/api/status` → `mem`, `docs/MEMORY.md`). A widget often brings theme styles and icons with it:
 the guard tells you which icons to add to `scripts/build_fonts.sh`. Prefer composing the
 available parts (a "switch" can be a checkbox; a "list" a flex column of buttons, as the WiFi scan does).
+
+## Dialogs
+
+Every dialog uses `src/ui/msg_box.h` (sleep, Cloud OTA, the board notices, the factory reset countdown of
+`src/ui/factory_reset.cpp`) (one style: theme colours, black dimming overlay, 290 px wide;
+buttons Neutral, Primary = accent, Alert = red). It remembers the open dialogs so a page that must be on
+top (touch calibration) can close them; `close_after()` closes a dialog on a board without touch.
+
+## Board notices
+
+On the splash, when the screen didn't answer its ID read and the board wasn't chosen by hand, two amber lines
+under the details box name up to two boards to try (`hw::board::unread_alternatives()`, the same list as
+`/api/board` `unread_try`) and the Check your board page; the box shrinks to 113 px to make room.
+
+Shown once after the splash, when needed (`src/ui/board_notice.cpp`):
+
+| Screen | When | Buttons |
+|---|---|---|
+| **Board** | first start, board detected | Correct · Choose another |
+| **Board check** | the chosen board doesn't match the screen | Use it anyway · Use detected |
+| **Untested board** | once per firmware version on an untested board | Show report code · Later |
+| **Report code** | from the untested-board notice or the Network screen | tap to close |
+| **Touch calibration** | first start of an untested resistive board, once (before the board questions and the untested-board notice: their buttons may be out of reach) | four crosses, then Save · Redo · Cancel |
+
+Boards without touch get the text only. Untested boards also show a "tap to report" line on the Network screen.
+
+## Touch calibration
+
+Resistive (XPT2046) boards only; a capacitive chip reports pixels itself. `src/ui/screens/touch_cal.cpp`
+(page `PAGE_TOUCH_CAL`, full screen), maths in `src/hw/touch_cal.cpp` (host-tested in `test/test_boards`).
+
+- Opened from Settings (Touch → Calibrate), the web console (`POST /api/touch/calibrate`) or, once, the
+  first start of an untested resistive board. It returns to the page it came from. Opening it closes any
+  dialog and the menu (`msg_box::close_all()`): nothing may cover the crosses or the buttons.
+- Four crosses, 20 px inside the UI's corners (on a bigger panel, inside the centred 320 x 240 area). Each
+  tap is the median of the readings while pressed. While the crosses show, LVGL sees no presses
+  (`touch_set_capture`), so a tap never presses anything behind them.
+- `solve()` finds the four raw limits and whether the raw axes are exchanged; taps too close together or
+  out of line start again from the first cross.
+- Check step: the new values are tried (`touch_set_trial`) for the circle tap and the buttons; the screen
+  shows how far off the tap was (up to `kGoodPx`: good; beyond `kSaveMaxPx` **Save** is disabled, so a tap
+  aimed at Redo can't store unusable values). **Save** writes the setting `touch_cal` (NVS only, per board:
+  not in profiles, backups or `/api/config`); **Redo** starts again; **Cancel** keeps the old values.
+- Without a touch for `kCrossTimeoutMs` (crosses) or `kCheckTimeoutMs` (check step) it leaves: nothing is
+  saved. The texts on the screen are built from these constants (`touch_cal.cpp`), the docs don't repeat them.
+- Screen cycling never leaves this page. Opening it counts as activity, the screen doesn't sleep while it is
+  being tapped, and a tap on a sleeping screen only wakes it.
 
 ## Dashboard and tiles
 
@@ -188,8 +263,13 @@ Tile rules:
 
 ## Screen cycling
 
-`src/ui/screen_cycle.cpp` shows the screens chosen in the settings (`cycle_enabled`,
-`cycle_screens`, `cycle_seconds`; default off, all seven screens, 10 s) one after another.
+Cycling holds the current screen while a download has the network (`net_lock_busy()`): opening PSK or DX takes
+14-16 KB of heap (their task, list and connection), which a TLS session in progress needs (2026-12-05).
+
+`src/ui/screen_cycle.cpp` shows the screens and tabs chosen in the settings (`cycle_enabled`,
+`cycle_screens`, `cycle_order`, `cycle_seconds`; default off, the seven screens cycling had before v0.3.3,
+10 s) one after another. **What can cycle is one list, `src/core/cycle_list.h`**: the settings, cycling
+and the web console (`GET /api/cycle_list`) all use it.
 
 - It pauses while LVGL has seen a touch in the last 2 minutes (`lv_display_get_inactive_time()`;
   at boot this also means it starts 2 minutes after the UI), while the backlight sleeps, and while
@@ -198,13 +278,14 @@ Tile rules:
   until tapped again.
 - **A screen that starts network work on open uses one rule for both kinds of visit**, with only
   the age limit differing (xOTA: `src/ui/xota_fetch.h`, tested in `test_parsers`). A cycling visit
-  shows the data already held and refreshes only old data; DX stays connected while it is cycled
-  (`cycle::keeps_dx_connected()`). Test both a visit by hand and a cycling visit: v0.2.8 shipped a
+  shows the data already held and refreshes only old data; DX connects on every visit and closes when
+  the page goes (its list stays in RTC memory). Test both a visit by hand and a cycling visit: v0.2.8 shipped a
   bug only the visit by hand had. When, how and how often each screen's data refreshes:
   `docs/DATA_FLOW.md`.
-- **Adding a screen to the cycle:** a value in `cycle::Screen` (keep the order: it is the bit in
-  `config::cycle_screens`), raise `CYCLE_SCREENS_ALL`, a case in `show()`, a tick box in the web
-  console, and a passive visit if the screen fetches or connects when opened.
+- **A new screen or tab: ask the owner whether it cycles** (owner 2026-12-03). If so, add one entry to
+  `cycle_list.h` with the next free id (ids are stored: never renumber), a `Target` case in `show()` if it
+  is a new page, and a passive visit if the screen fetches or connects when opened. Nothing else lists the
+  screens: the web console and the settings follow the table.
 
 ## Satellites screen
 
@@ -223,6 +304,41 @@ refresh).
 - Data: `services::SpaceManager` (`view().version`); hold `lock()` while reading the arrays, with a
   short timeout (never block the main loop on it).
 - LVGL pool on any tab or the pass view: 33-38 % (measured 2026-10-12).
+
+## Map screen
+
+`src/ui/screens/world_map.cpp` (menu: Map, `PAGE_MAP`; not in cycling), laid out like Band Conditions: tabs
+GREYLINE / ISS / PSK, a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
+the corner; the PSK tab adds a band legend above it.
+
+- The land is 803 horizontal runs built into the firmware (`src/ui/world_map_data.cpp` from
+  `scripts/gen_world_map.py`, Natural Earth 1:110m), drawn as rectangles in `COLOR_TEXT_MUTED` at half opacity
+  over a `COLOR_BG_SUNKEN` sea: every theme colours it, and no image buffer is needed. (A 1-bit LVGL image would be
+  decoded to ARGB8888, which `lv_conf.h` leaves out.) The panel is drawn in strips and the draw event runs
+  once per strip, so rectangles outside the strip are skipped before LVGL makes a task of them.
+- Night (sun more than 6 degrees down) and twilight are shaded in 4 px columns, worked out once a minute
+  (`services::sun::subsolar()`); the sun is an amber dot, the station a cross (hidden in screenshots).
+- ISS: a dot every 2 minutes for the next 90 minutes and a larger dot where it is now, from the track the pass
+  run keeps (`SpaceManager::iss_track()`); the footer gives the next pass.
+- PSK: one dot per station that heard you, in six band colours (160-60, 40, 30-20, 17-15, 12-10, 6+;
+  hidden in screenshots); the tab keeps the PSK list and its 5-minute downloads like the PSK screen.
+- Everything on the map is drawn in its `LV_EVENT_DRAW_POST` from a ~1.3 KB model in the LVGL pool: no
+  object per dot. Nothing but the land shows until the clock is set.
+
+## PSK screen
+
+`src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15), laid out like the DX list: a summary
+line ("HEARD YOU (60 min): 23 reports, 14 countries"; "N+" when the reply was longer than the firmware
+reads), a 24 px column header with the SORT button over the distance column (NEW / CLOSE), up to 20 rows
+of one `font_jetbrains_10` label each (CALL, BAND, MODE, SNR, distance, AGE) and a footer with the source
+and its age ("pskreporter.info, updated ..."), ending before the corner.
+
+- When the list is empty the screen says why: off in Settings, no callsign, asking, refused (HTTP 429, with
+  the wait), unreachable, waiting for the next update (PSKReporter's 5 minutes), or nobody heard you.
+- Data: `services::PskManager` (`copy_rows()` under its lock, `is_dirty()`); the list is freed when no
+  screen shows it, the 5-minute spacing stays.
+- The screenshot build fills an empty list with made-up stations and hides distances.
+- LVGL pool: about 30 KB at its peak, like the DX list (32 KB; measured 2026-12-04).
 
 ## Splash logos
 
@@ -310,6 +426,17 @@ behaviour on the `cyd` build. The splash shot restarts the device and always sho
 so take it once, not per theme.
 
 ## Checklists
+
+**Mockup of a new or changed screen** (before any code; owner 2026-12-03)
+1. Draw it at 320 x 240 on the current screen (from its screenshot), then check it against this guide:
+   glyphs (ASCII, Latin-1 letters, `LV_SYMBOL_` icons in the icons font only), the corner (nothing in
+   x 256-319 of the bottom 22 px; footers end at x 250), about 50 characters per JetBrains 10 line,
+   status-bar items are icons, header buttons in the page's own style, values through `core/units.h`
+   (units in headers where space is short), tabs at least as wide as their longest label, privacy in
+   screenshots.
+2. Show it to the owner with the checks listed; build only after the owner's approval.
+3. When it is built: screenshots of the new or changed screens, the README gallery and the screen tour
+   (`docs/RELEASING.md` step 1b) in the same change.
 
 **New page**
 1. `src/ui/screens/x.{h,cpp}` with `draw_x_page(parent)`; state in one static struct; timers deleted

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { buildSettings, chunks, parseReply, runSetup, MAX_DATA, openLinePort, closeLinePort, resultText } =
     require("../../web-installer/setup-usb.js");
-const { serialSupport } = require("../../web-installer/setup-usb.js");
+const { serialSupport, readBoard, boardTest, couldMatch, checkPins } = require("../../web-installer/setup-usb.js");
 
 const bytes = s => new TextEncoder().encode(s).length;
 
@@ -16,7 +16,7 @@ assert.deepEqual(s, { callsign: "vu2abc", ssid: "Home", offset: 5.5, clock_12h: 
                       unit_temp: 0, unit_pres: 0, unit_wind: 0, unit_dist: 0 });
 s = buildSettings({ lat: "12.9", lon: "77.6", metric: false, unit_temp: "1", unit_pres: "1", unit_wind: "2",
                     unit_dist: "1", clock_12h: false, apikey: "k" });
-assert.deepEqual(s, { lat: 12.9, lon: 77.6, latlon_set: true, apikey: "k", clock_12h: false,
+assert.deepEqual(s, { lat: 12.9, lon: 77.6, latlon_set: true, apikey: "k", wx_src: 1, clock_12h: false,
                       unit_temp: 1, unit_pres: 1, unit_wind: 2, unit_dist: 1 });
 
 // ---- chunks: at most 160 bytes, whole UTF-8 letters, rejoin exactly ---------------------------
@@ -43,7 +43,7 @@ assert.equal(parseReply("[Wi-Fi] Disconnected, reason 8"), null);
 // ---- runSetup against a fake board ------------------------------------------------------------
 // The fake answers like the firmware; time is simulated (readLine with nothing to read advances
 // the clock by its timeout instead of waiting).
-function fakeBoard({ readyAfterMs = 0, busyTimes = 0, silent = false, restart = false } = {}) {
+function fakeBoard({ readyAfterMs = 0, busyTimes = 0, silent = false, restart = false, info = undefined } = {}) {
     let clock = 0, busy = busyTimes, json = "", want = 0, seq = 0;
     const out = [], sent = [];
     return {
@@ -52,7 +52,8 @@ function fakeBoard({ readyAfterMs = 0, busyTimes = 0, silent = false, restart = 
             sent.push(line);
             if (silent) return;
             const m = line.match(/^QRPSETUP (\w+) ?(\d+)? ?(.*)$/s);
-            if (m[1] === "HELLO") { if (clock >= readyAfterMs) out.push("[boot log line]", "QRPSETUP READY v0.3.1"); }
+            if (m[1] === "HELLO") { if (clock >= readyAfterMs) out.push("[boot log line]", `QRPSETUP READY ${info ? "v0.3.2" : "v0.3.1"}`); }
+            else if (m[1] === "INFO") out.push(info ? `QRPSETUP BOARD ${JSON.stringify(info)}` : "QRPSETUP ERR command");
             else if (m[1] === "BEGIN") { want = +m[2]; json = ""; seq = 0; out.push("QRPSETUP ACK BEGIN"); }
             else if (m[1] === "DATA") {
                 if (+m[2] !== seq) { out.push("QRPSETUP ERR seq"); return; }
@@ -93,6 +94,26 @@ await assert.rejects(runSetup(b, { unit_temp: 1 }, opts(b)), /too old|no answer/
 
 b = fakeBoard({ busyTimes: 100 });  // busy for more than 30 s
 await assert.rejects(runSetup(b, { unit_temp: 1 }, opts(b)), /busy/i);
+
+// ---- v0.3.2: the board's details (INFO) and the board choice --------------------------------------
+const INFO = { id: "2432S028R-2USB", name: "ESP32-2432S028R (2.8\", USB-C + micro-USB)", status: "tested",
+               decision_code: "detected", rddid: "8181B3", rdid4: "FFFFFF", rdid4_indexed: "FFFFFF", fw: "v0.3.2" };
+assert.deepEqual(parseReply(`QRPSETUP BOARD ${JSON.stringify(INFO)}`), { type: "board", info: INFO });
+assert.equal(parseReply("QRPSETUP BOARD {not json"), null);
+b = fakeBoard({ info: INFO, readyAfterMs: 2000 });
+assert.deepEqual(await readBoard(b, opts(b)), { version: "v0.3.2", info: INFO });
+assert.ok(b.sent.includes("QRPSETUP INFO"));
+b = fakeBoard();  // v0.3.1: doesn't know INFO
+assert.deepEqual(await readBoard(b, opts(b)), { version: "v0.3.1", info: null });
+b = fakeBoard({ silent: true });
+await assert.rejects(readBoard(b, opts(b)), /too old|no answer/i);
+// The choice goes with the other settings; "auto" and "" are left out unless chosen explicitly.
+assert.equal(buildSettings({ board: "3248S035R" }).board, "3248S035R");
+assert.equal(buildSettings({ board: "auto" }).board, "auto");
+assert.equal("board" in buildSettings({ board: "" }), false);
+b = fakeBoard({ info: INFO });
+r = await runSetup(b, buildSettings({ callsign: "VU2ABC", board: "3248S035R" }), opts(b));
+assert.equal(b.applied.board, "3248S035R");
 
 // ---- the Web Serial port: lines in, lines out, and a clean close ------------------------------
 // Like Chrome's SerialPort: open() twice throws, close() throws while a stream is locked.
@@ -146,5 +167,138 @@ assert.match(resultText({ version: "v0.3.1", saved: ["grid"], kept: ["offset"], 
 assert.equal(serialSupport({ isSecureContext: true, navigator: { serial: {} } }), "ok");
 assert.equal(serialSupport({ isSecureContext: false, navigator: {} }), "insecure");
 assert.equal(serialSupport({ isSecureContext: true, navigator: {} }), "unsupported");
+
+// ---- v0.3.4 board check -------------------------------------------------------------------------
+assert.deepEqual(parseReply("QRPSETUP OK BL 128"), { type: "ok", what: "BL 128" });
+assert.deepEqual(parseReply("QRPSETUP TOUCH 412 3720 18 220"), { type: "touch", up: false, raw: [412, 3720], ui: [18, 220] });
+assert.deepEqual(parseReply("QRPSETUP TOUCH -"), { type: "touch", up: true });
+assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
+
+// boardTest: sends "QRPSETUP TEST <cmd>", skips log and touch lines, answers {ok, what} or {ok: false, code}
+{
+    let clock = 0;
+    const out = ["[Check] Test pattern, orientation 1", "QRPSETUP TOUCH -", "QRPSETUP OK PATTERN 1"], sent = [];
+    const port = { async write(l) { sent.push(l); }, async readLine(t) { if (out.length) return out.shift(); clock += t; return null; } };
+    assert.deepEqual(await boardTest(port, "PATTERN 1", { now: () => clock }), { ok: true, what: "PATTERN 1" });
+    assert.deepEqual(sent, ["QRPSETUP TEST PATTERN 1"]);
+    out.push("QRPSETUP ERR touch capacitive");
+    assert.deepEqual(await boardTest(port, "TOUCH ON", { now: () => clock }), { ok: false, code: "touch capacitive" });
+    assert.deepEqual(await boardTest(port, "BL 0", { now: () => clock }), { ok: false, code: "no answer" });  // old firmware
+}
+
+// couldMatch: the other selectable boards with the same screen size; checkPins: the pins each check tests
+{
+    const boards = [
+        { id: "A", name: "A", size: '2.8"', selectable: true, screen_px: [320, 240], backlight: { pin: 21, active_high: true },
+          touch: { type: "xpt2046_own", pins: { sclk: 25, mosi: 32, miso: 39, cs: 33, irq: 36 } }, led: [4, 16, 17] },
+        { id: "B", name: "B", size: '2.8"', selectable: true, screen_px: [320, 240], backlight: { pin: 27, active_high: true },
+          touch: { type: "xpt2046_shared", pins: { cs: 33, irq: 36 } }, led: [4, 16, 17] },
+        { id: "C", name: "C", size: '3.5"', selectable: true, screen_px: [480, 320], backlight: { pin: 27, active_high: true },
+          touch: { type: "gt911", pins: { sda: 33, scl: 32 } }, led: [4, 16, 17] },
+        { id: "D", name: "D", size: '2.8"', selectable: false, screen_px: [320, 240], backlight: { pin: 21 }, touch: { type: "none", pins: {} } },
+    ];
+    assert.deepEqual(couldMatch(boards, "A").map(b => b.id), ["B"]);
+    assert.deepEqual(couldMatch(boards, "nope").map(b => b.id), []);
+    boards.push({ id: "E", name: "E", size: '2.4"', selectable: true, screen_px: [320, 240] });
+    assert.deepEqual(couldMatch(boards, "A").map(b => b.id), ["B"]);  // 2.4" has the same pixels, not the same size
+    // the real list: #31's board offers the other 2.8" boards
+    const real = JSON.parse(require("node:fs").readFileSync(new URL("../../data/www/boards.json", import.meta.url))).boards;
+    assert.deepEqual(couldMatch(real, "E32R28T").map(b => b.id).sort(),
+                     ["2432S028R", "2432S028R-2USB", "2432S028R-ST7789", "2432S028R-USBC", "JC2432W328C"]);
+    // the screen didn't answer: the boards whose screens can't be read come first, the rest keep their order
+    const unread = couldMatch(real, "2432S028R", false).map(b => b.id);
+    assert.deepEqual(unread.slice(0, 3).sort(), ["2432S028R-ST7789", "2432S028R-USBC", "E32R28T"]);
+    assert.deepEqual([...unread].sort(), couldMatch(real, "2432S028R").map(b => b.id).sort());
+    assert.deepEqual(couldMatch(real, "2432S028R", true), couldMatch(real, "2432S028R"));
+    boards.push({ id: "F", name: "F", size: '2.8"', selectable: true, screen_px: [320, 240], reads_id: false });
+    assert.deepEqual(couldMatch(boards, "A", false).map(b => b.id), ["F", "B"]);
+    assert.deepEqual(couldMatch(boards, "A").map(b => b.id), ["B", "F"]);
+    const p = checkPins(boards[0]);
+    assert.equal(p.backlight, "pin 21, on when high");
+    assert.equal(p.touch, "XPT2046: SCLK 25 · MOSI 32 · MISO 39 · CS 33 · IRQ 36");
+    assert.equal(checkPins(boards[2]).touch, "GT911 (capacitive): SDA 33 · SCL 32");
+    assert.equal(checkPins(boards[3]).touch, "no touch");
+}
+
+// ---- v0.3.7 backups over USB: EXPORT (sealed in the browser) and PUT ------------------------------
+{
+    const { exportBackup, restoreBackup, crc32 } = require("../../web-installer/setup-usb.js");
+    const QRPBackup = require("../../web-installer/backup-crypto.js");
+    assert.equal(crc32(new TextEncoder().encode("123456789")), 0xCBF43926);
+
+    const PLAIN = { settings: { password: "wifi-pw", apikey: "k1", admin_password: "Admin123" },
+                    profiles: { Home: { apikey: "k2" } } };
+    const FILE = { format: "qrpickle-backup", version: 2, settings: { callsign: "VU2ABC", theme_id: 1 },
+                   profiles: { Home: { theme_id: 2 }, Field: { theme_id: 3 } }, logos: { left: "GRQAAAIAAgAEAAAAAAECAwQFBgf/////" },
+                   secrets_plain: PLAIN };
+    // A board with EXPORT and PUT, simulated time; badCrc: the END line's CRC is wrong.
+    function backupBoard({ badCrc = false, busyTimes = 0,
+                           settingsReply = 'QRPSETUP OK PUT {"status":"success","admin_changed":true,"restart":false,"missing":[]}' } = {}) {
+        let clock = 0, busy = busyTimes, put = null;
+        const out = [], sent = [], puts = [];
+        return {
+            sent, puts, now: () => clock, advance: ms => { clock += ms; },
+            async write(line) {
+                sent.push(line);
+                let m;
+                if (line === "QRPSETUP HELLO") out.push("QRPSETUP READY v0.3.7");
+                else if (line === "QRPSETUP EXPORT") {
+                    if (busy > 0) { busy--; out.push("QRPSETUP ERR busy"); return; }
+                    const bytes = new TextEncoder().encode(JSON.stringify(FILE));
+                    out.push(`QRPSETUP EXPORT BEGIN ${bytes.length}`);
+                    for (let i = 0, n = 0; i < bytes.length; i += 120, n++)
+                        out.push(`[log line]`, `QRPSETUP EXPORT DATA ${n} ${Buffer.from(bytes.slice(i, i + 120)).toString("base64")}`);
+                    out.push(`QRPSETUP EXPORT END ${(badCrc ? crc32(bytes) ^ 1 : crc32(bytes)).toString(16).padStart(8, "0")}`);
+                } else if ((m = /^QRPSETUP PUT (.+) (\d+)$/.exec(line))) {
+                    put = { head: m[1], want: +m[2], text: "", seq: 0 };
+                    out.push("QRPSETUP ACK PUT");
+                } else if ((m = /^QRPSETUP DATA (\d+) (.*)$/s.exec(line))) {
+                    put.text += m[2]; out.push(`QRPSETUP ACK ${put.seq++}`);
+                } else if (line === "QRPSETUP COMMIT") {
+                    if (busy > 0) { busy--; out.push("QRPSETUP ERR busy"); return; }
+                    assert.equal(new TextEncoder().encode(put.text).length, put.want);
+                    puts.push({ head: put.head, body: JSON.parse(put.head.startsWith("LOGO") ? `"${put.text}"` : put.text) });
+                    out.push(put.head === "SETTINGS" ? settingsReply : "QRPSETUP OK PUT");
+                }
+            },
+            async readLine(ms) { if (out.length) return out.shift(); clock += ms; return null; },
+        };
+    }
+    const bopts = b => ({ now: b.now, sleep: async ms => b.advance(ms) });
+
+    // export: the file has no plain secrets, and its envelope opens with the passphrase
+    let b = backupBoard({ busyTimes: 1 });
+    const file = await exportBackup(b, "correct horse", bopts(b));
+    assert.equal(file.secrets_plain, undefined, "no plain secrets in the file");
+    assert.deepEqual(file.profiles, FILE.profiles);
+    assert.equal(file.version, 2);
+    assert.deepEqual(await QRPBackup.open("correct horse", file.secrets), PLAIN, "the envelope opens");
+    b = backupBoard({ badCrc: true });
+    await assert.rejects(exportBackup(b, "correct horse", bopts(b)), /check/i, "a bad CRC is an error");
+
+    // restore: profiles, logos, then settings with the secrets in one PUT
+    b = backupBoard({ busyTimes: 1 });
+    const res = await restoreBackup(b, file, "correct horse", bopts(b));
+    assert.deepEqual(b.puts.map(x => x.head), ["PROFILE Home", "PROFILE Field", "LOGO left", "SETTINGS"]);
+    assert.deepEqual(b.puts[3].body, { settings: FILE.settings, secrets: PLAIN });
+    assert.equal(b.puts[2].body, FILE.logos.left);
+    assert.equal(res.admin_changed, true);
+    assert.equal(res.profiles, 2);
+    // a wrong passphrase: nothing is sent to the board
+    b = backupBoard();
+    await assert.rejects(restoreBackup(b, file, "wrong horse", bopts(b)), /passphrase/);
+    assert.equal(b.sent.length, 0, "nothing sent after a wrong passphrase");
+    // a file without secrets (the web console's, without passwords): settings alone
+    b = backupBoard();
+    const { secrets, ...plainFile } = file;
+    await restoreBackup(b, plainFile, "", bopts(b));
+    assert.deepEqual(b.puts.at(-1).body, { settings: FILE.settings });
+    await assert.rejects(restoreBackup(backupBoard(), { format: "other" }, "", {}), /not a QRPickle backup/);
+    // the board couldn't apply the settings: an error, not "restored"
+    b = backupBoard({ settingsReply: 'QRPSETUP OK PUT {"status":"failed"}' });
+    await assert.rejects(restoreBackup(b, file, "correct horse", bopts(b)), /settings/);
+    b = backupBoard({ settingsReply: "QRPSETUP ERR failed" });
+    await assert.rejects(restoreBackup(b, file, "correct horse", bopts(b)), /settings/);
+}
 
 console.log("setup_usb_test: all passed");

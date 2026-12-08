@@ -6,6 +6,12 @@
 #include "../core/mem_stats.h"
 #include "../hw/led_rgb.h"
 #include "pota_manager.h"
+#include "../core/json_field.h"
+#include "../config/config.h"
+#include "sun_calc.h"
+#include <math.h>
+#include "../core/geo.h"
+#include "../core/top_n.h"
 #include "../core/metadata.h" 
 #include <Arduino.h>
 #include <WiFiClientSecure.h>
@@ -35,27 +41,13 @@ namespace services {
         strncpy(out_mode, "OTHER", max_len);
     }
 
+    // One field of a spot object (core/json_field.h, shared with HamAlert); comments are cut to the field
+    // on a whole UTF-8 letter. A missing or null field gives "" (the old reader copied "null").
     static void extract_json_value(const char* json, const char* key, char* out, size_t max_len) {
-        out[0] = '\0';
-        char search[64];
-        snprintf(search, sizeof(search), "\"%s\"", key);
-        const char* ptr = strstr(json, search);
-        if (!ptr) return;
-        
-        ptr += strlen(search);
-        while (*ptr && (*ptr == ' ' || *ptr == ':' || *ptr == '"')) ptr++;
-        
-        size_t idx = 0;
-        while (*ptr && *ptr != '"' && *ptr != ',' && *ptr != '}' && idx < max_len - 1) {
-            out[idx++] = *ptr++;
-        }
-        out[idx] = '\0';
-        utf8_trim_partial(out);  // park comments are cut to the field
-        out[idx] = '\0';
-
-        while (idx > 0 && (out[idx - 1] == ' ' || out[idx - 1] == '\r' || out[idx - 1] == '\n')) {
-            out[--idx] = '\0';
-        }
+        json_field::get(json, key, out, max_len);
+        utf8_trim_partial(out);
+        size_t idx = strlen(out);
+        while (idx > 0 && (out[idx - 1] == ' ' || out[idx - 1] == '\r' || out[idx - 1] == '\n')) out[--idx] = '\0';
     }
 
     static bool read_next_json_object(Stream& stream, char* buffer, size_t max_len) {
@@ -165,14 +157,24 @@ namespace services {
 
             if (stream.find('[')) {
                 spot_count = 0;
-                char chunk[512]; 
+                char chunk[512];
 
-                while (spot_count < 30) {
+                float my_lat, my_lon;  // the station (Settings lat/lon, else the grid centre)
+                {
+                    const auto& c = config::get();
+                    sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
+                }
+                // The API lists one spot per activator in no time order: keep the 30 newest, newest first
+                // (owner 2026-12-03: NEW must mean newest first; the first 30 sent weren't the newest).
+                for (int objects = 0; objects < 400; objects++) {
                     if (!read_next_json_object(stream, chunk, sizeof(chunk))) break;
 
                     PotaSpot s{};
                     char time_buf[24] = {0};
                     extract_json_value(chunk, "spotTime", time_buf, sizeof(time_buf));
+                    char id_buf[16] = {0};
+                    extract_json_value(chunk, "spotId", id_buf, sizeof(id_buf));
+                    s.id = (uint32_t)strtoul(id_buf, nullptr, 10);
                     if (strlen(time_buf) >= 16) snprintf(s.time, sizeof(s.time), "%.5s", time_buf + 11);
 
                     extract_json_value(chunk, "reference", s.reference, sizeof(s.reference));
@@ -192,7 +194,17 @@ namespace services {
                     }
                     
                     s.is_qrp = (strcasestr(s.comment, "QRP") != nullptr);
-                    spots[spot_count++] = s;
+
+                    // The park's position comes with every spot: an exact distance for SORT FAR.
+                    s.dist_km = -1;
+                    char lat_buf[16] = {0}, lon_buf[16] = {0};
+                    extract_json_value(chunk, "latitude", lat_buf, sizeof(lat_buf));
+                    extract_json_value(chunk, "longitude", lon_buf, sizeof(lon_buf));
+                    if (lat_buf[0] && lon_buf[0]) {
+                        s.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, (float)atof(lat_buf), (float)atof(lon_buf)));
+                    }
+                    spot_count = top_n::insert(spots, spot_count, 30, s,
+                                               [](const PotaSpot& a, const PotaSpot& b) { return a.id > b.id; });
                 }
                 dirty = true;
                 failed = false;

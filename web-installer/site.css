@@ -77,3 +77,34 @@ form.setup input:not([type=checkbox]) { font:inherit; width:100%; max-width:22re
   background:var(--input-bg); color:var(--input-color); border:1px solid var(--td-border); }
 form.setup select { display:block; }
 #status { margin:1rem 0; }
+form.setup textarea { font:inherit; width:100%; max-width:32rem; display:block; padding:.25em .4em; box-sizing:border-box;
+  background:var(--input-bg); color:var(--input-color); border:1px solid var(--td-border); }
+form.setup .board-works { margin:.45rem 0; }
+.board-works { display:grid; grid-template-columns:repeat(auto-fill, minmax(15rem, 1fr)); gap:.3rem 1rem; }
+.board-works p { grid-column:1 / -1; margin:0; }
+.board-works .board-answer.board-answer-wide { grid-column:1 / -1; justify-content:flex-start; }
+.board-works .board-answer { display:flex; gap:.5rem; align-items:center; justify-content:space-between; margin:0; }
+.board-photo { display:block; max-width:min(100%, 520px); margin:.5rem 0; border:1px solid var(--td-border); }
+#board-found { margin:.6rem 0; }
+/* Install: "Before installing" board check (pages/install.html) */
+dialog.board-check { max-width:min(92vw, 44rem); background:var(--bg-color); color:var(--text-color);
+  border:1px solid var(--td-border); border-radius:6px; padding:1rem 1.2rem; }
+dialog.board-check::backdrop { background:rgba(0,0,0,.6); }
+dialog.board-check .board-list { width:100%; margin:.5rem 0; }
+.board-check-buttons { display:flex; gap:.8rem; justify-content:flex-end; }
+.board-card { border:1px solid var(--td-border); padding:.5rem .9rem .8rem; margin:1.5rem 0; }
+.board-card h3 { margin:.3rem 0 .5rem; }
+.board-card input:not([type=checkbox]), .board-card textarea { font:inherit; width:100%; max-width:32rem; display:block;
+  padding:.25em .4em; box-sizing:border-box; background:var(--input-bg); color:var(--input-color); border:1px solid var(--td-border); }
+.board-card label { display:block; margin:.45rem 0; }
+.board-card label.check { display:inline-flex; gap:.4em; align-items:center; margin:.2rem 1rem .2rem 0; }
+#board-msg { margin:.6rem 0; }
+/* Check your board (v0.3.4, Set up over USB) */
+.board-card h4 { margin:1rem 0 .3rem; }
+.board-card .check-q label { display:inline-block; margin:.2rem 1rem .2rem 0; }
+.touch-test { display:flex; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+.touch-pad { position:relative; width:240px; height:180px; border:2px solid var(--td-border); background:var(--row-odd); }
+.touch-dot { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--link-color); }
+.led-check td { padding:.15rem .6rem .15rem 0; }
+.led-check label { margin-right:.6rem; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }

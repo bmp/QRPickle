@@ -7,10 +7,12 @@
 #include "../hw/led_rgb.h"
 #include "../core/crashlog.h"
 #include "sota_manager.h"
+#include "../core/spot_time.h"
 #include "../config/config.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <atomic>
+#include <time.h>
 #include <cstring>
 #include <strings.h>
 
@@ -29,6 +31,8 @@ namespace services {
 
     // Set before the task is created, cleared by the task as its last action.
     static std::atomic<bool> task_alive{false};
+    static std::atomic<bool> link_up{false};  // logged in (task writes, UI reads)
+    static std::atomic<uint32_t> link_since{0};  // UTC epoch of the login, 0 if the clock isn't set
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h); task only
     // Guards the spot list while the task reorders it; the UI reads it from loop().
     static portMUX_TYPE spots_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -99,6 +103,7 @@ namespace services {
         hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
     }
 
+
     void SotaManager::task_loop(void* param) {
         WiFiClient client;
         char line[192];
@@ -112,6 +117,7 @@ namespace services {
             }
 
             if (!client.connected()) {
+                link_up = false;
                 Serial.printf("[SOTA] Connecting to %s:%u...\n", CLUSTER_HOST, CLUSTER_PORT);
                 crashlog::mark(crashlog::SLOT_SOTA, 1);
                 // Milliseconds: core 3 uses Stream::setTimeout(); core 2's WiFiClient took seconds, and
@@ -125,9 +131,17 @@ namespace services {
                     continue;
                 }
                 client.printf("%s\r\n", config::get().callsign);
+                // The cluster sends only spots posted after login: sh/dx replays the ones it knows (SOTA's
+                // advice, 2026-12-03), so the list isn't empty after a restart. After its prompt.
+                if (client.find((char*)">")) client.print("sh/dx\r\n");
                 idx = 0;
                 fetching = false;
                 Serial.println("[SOTA] Logged in to SOTA cluster.");
+                {
+                    const time_t now = time(nullptr);
+                    link_since = now > 1700000000 ? (uint32_t)now : 0;  // before NTP: no time to show
+                    link_up = true;
+                }
                 last_rx = millis();
             }
 
@@ -138,7 +152,10 @@ namespace services {
                     line[idx] = '\0';
                     fresh::ok(fresh::SOTA);
                     sota_cluster::ParsedSpot p;
-                    crashlog::mark(crashlog::SLOT_SOTA, 2); if (sota_cluster::parse_line(line, p)) store_spot(p);
+                    crashlog::mark(crashlog::SLOT_SOTA, 2);
+                    // Replayed spots go back hours: only the last spot_time::REPLAY_MAX_AGE_MIN minutes count as on air.
+                    if (sota_cluster::parse_line(line, p) && sota_cluster::spot_recent(p.time, spot_time::utc_now_min(), spot_time::REPLAY_MAX_AGE_MIN))
+                        store_spot(p);
                     idx = 0;
                 } else if (c != '\r' && idx < sizeof(line) - 1) {
                     line[idx++] = c;
@@ -156,9 +173,13 @@ namespace services {
 
         client.stop();
         fetching = false;
+        link_up = false;
         Serial.println("[SOTA] Cluster session closed.");
         task_alive = false;
         vTaskDelete(NULL);
     }
+
+    bool SotaManager::is_connected() { return link_up; }
+    uint32_t SotaManager::connected_since() { return link_since; }
 
 } // namespace services

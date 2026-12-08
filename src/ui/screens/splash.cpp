@@ -2,6 +2,9 @@
 #include "../layout.h"
 #include "../theme.h"
 #include "../../hw/sensor.h"
+#include "../../hw/inventory.h"
+#include "../../hw/board.h"
+#include "../../hw/boards_gen.h"
 #include "../../services/wifi_manager.h"
 #include "../../config/config.h"
 #include "../../core/metadata.h" 
@@ -107,12 +110,28 @@ namespace ui {
         lv_label_set_text(lbl_meta, meta_buf);
         lv_obj_align(lbl_meta, LV_ALIGN_TOP_MID, 0, 58);
 
-        // 6. Hardware Diagnostic Trace Window Box
+        // 6. What this CYD has (hw/inventory.h; owner 2026-12-03): real checks in two columns, missing parts
+        // in amber. Rows: [BOARD, TOUCH], [SCREEN, SENSOR], [LIGHT, PANEL], [FILES, HEAP], then STATION/WIFI/WEATHER.
+        // The board suggestion (v0.3.6, owner 2026-12-03): only when the screen didn't answer its ID read, the
+        // same-size boards whose screens can't be read either, in amber under the box. Two lines of Atkinson 10
+        // need 22 px, so the box shrinks to its rows (5 x 21 - 8 + 16) and moves up 6 px.
+        char hint[136] = "";  // the first line (< 80) and "\nor check " + CHECK_PAGE
+        const hw::inventory::Info inv = hw::inventory::snapshot();
+        int8_t alt[2];
+        size_t n_alt = hw::board::unread_alternatives(alt, 2);  // 0 when the screen answered or was chosen
+        for (; n_alt; n_alt--) {  // two names when they fit on the line, else one
+            char first[80];
+            snprintf(first, sizeof(first), "Screen unread: wrong picture? Try %s%s%s", hw::BOARDS[alt[0]].id,
+                     n_alt > 1 ? " or " : "", n_alt > 1 ? hw::BOARDS[alt[1]].id : "");
+            lv_point_t size;
+            lv_text_get_size(&size, first, &font_atkinson_10, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (n_alt > 1 && size.x > 310) continue;
+            snprintf(hint, sizeof(hint), "%s\nor check %s", first, meta::CHECK_PAGE);
+            break;
+        }
         lv_obj_t* diag_box = lv_obj_create(page);
-        // Expanded height to 125px to accommodate the text data comfortably
-        lv_obj_set_size(diag_box, 260, 125);
-        // Shifted slightly downward to center the larger container beautifully
-        lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, 26);
+        lv_obj_set_size(diag_box, 300, hint[0] ? 113 : 125);  // 47 characters of JetBrains 10 inside
+        lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, hint[0] ? 20 : 26);
         lv_obj_set_style_bg_color(diag_box, theme_color(COLOR_BG_BAR), 0);
         lv_obj_set_style_border_color(diag_box, theme_color(COLOR_BORDER), 0);
         lv_obj_set_style_border_width(diag_box, 1, 0);
@@ -120,34 +139,36 @@ namespace ui {
         lv_obj_set_style_pad_all(diag_box, 8, 0);
         lv_obj_set_scrollable(diag_box, false);
 
-        lv_obj_t* lbl_diag = lv_label_create(diag_box);
-        lv_obj_set_style_text_font(lbl_diag, &font_jetbrains_10, 0);
-        lv_obj_set_style_text_color(lbl_diag, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_set_style_text_line_space(lbl_diag, 4, 0);
+        hw::inventory::Cell cell[hw::inventory::CELLS];
+        const size_t n_cells = hw::inventory::cells(inv, cell);
+        // {cell, row, x of the key, x of the value}; 6 px per character
+        static const struct {
+            uint8_t row;
+            uint8_t key_x, value_x;
+        } place[hw::inventory::CELLS] = {
+            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {2, 144, 186}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 96, 126}, {4, 174, 222}};  // "not set" values end 6 px before the next key
+        for (size_t i = 0; i < n_cells; i++) {
+            const int y = place[i].row * 21;
+            lv_obj_t* k = lv_label_create(diag_box);
+            lv_obj_set_style_text_font(k, &font_jetbrains_10, 0);
+            lv_obj_set_style_text_color(k, theme_color(COLOR_TEXT_MUTED), 0);
+            lv_label_set_text(k, cell[i].key);
+            lv_obj_set_pos(k, place[i].key_x, y);
+            lv_obj_t* v = lv_label_create(diag_box);
+            lv_obj_set_style_text_font(v, &font_jetbrains_10, 0);
+            lv_obj_set_style_text_color(v, theme_color(cell[i].missing ? COLOR_STATUS_WARN : COLOR_TEXT_MAIN), 0);
+            lv_label_set_text(v, cell[i].value);
+            lv_obj_set_pos(v, place[i].value_x, y);
+        }
 
-        // Query configuration parameter states
-        const auto& c = config::get();
-        bool bme_status = (sensor_get_pressure() > 200.0f);
-        bool station_set = (strlen(c.callsign) > 0 && strlen(c.grid) > 0);
-        bool wifi_set = (strlen(c.wifi_ssid) > 0);
-        bool owm_set = (strlen(c.openweather_api_key) > 0);
-
-        char diag_buf[384];
-        snprintf(diag_buf, sizeof(diag_buf),
-                 "SYS CORE:         ONLINE\n"
-                 "NVS FLASH:        SECURE READY\n"
-                 "I2C MASTER:       ACTIVE OK\n"
-                 "BME280 SENSOR:    %s\n"
-                 "STATION INFO:     %s\n"
-                 "WIFI CREDENTIALS: %s\n"
-                 "OPENWEATHER API:  %s",
-                 bme_status ? "DETECTED OK" : "MISSING/ERR",
-                 station_set ? "SET" : "NOT SET",
-                 wifi_set ? "SET" : "NOT SET",
-                 owm_set ? "SET" : "NOT SET");
-                 
-        lv_label_set_text(lbl_diag, diag_buf);
-        lv_obj_align(lbl_diag, LV_ALIGN_TOP_LEFT, 0, 0);
+        if (hint[0]) {
+            lv_obj_t* h = lv_label_create(page);
+            lv_obj_set_style_text_font(h, &font_atkinson_10, 0);
+            lv_obj_set_style_text_color(h, theme_color(COLOR_STATUS_WARN), 0);
+            lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_text(h, hint);
+            lv_obj_align(h, LV_ALIGN_BOTTOM_MID, 0, -19);  // 2 lines ending just above the status line
+        }
 
         // 7. Network Handshaking Dynamic Output Status Line
         lv_obj_t* status = lv_label_create(page);

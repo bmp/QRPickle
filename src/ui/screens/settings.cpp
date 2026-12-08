@@ -2,14 +2,20 @@
 #include "../layout.h"
 #include "../keyboard.h"
 #include "../status_bar.h"
+#include "../sidebar.h"
+#include "../corner.h"
 #include "../ui.h"
 #include "../theme.h"
 #include "../privacy.h"
 #include "../fonts.h"
+#include "../../core/local_time.h"
 #include "../../config/config.h"
 #include "../../config/config_validation.h"
 #include "../../services/aprs_manager.h"
 #include "../../hw/display.h"
+#include "../../hw/touch.h"
+#include "../../hw/board.h"
+#include "touch_cal.h"
 #include "../../services/display_manager.h" 
 #include "../../services/profile_manager.h"
 #include <Arduino.h>
@@ -165,9 +171,18 @@ namespace ui {
 
     static void render_tz(int8_t hh) {
         char buf[12];
-        int whole = hh / 2;
-        int half  = abs(hh % 2) * 5;
-        snprintf(buf, sizeof(buf), "%+d.%d", whole, half);
+        if (config::get().tz_auto) {
+            // Automatic (web console): the offset in use, from the weather service once it has reported one
+            // (+5.5, +5.75 for Nepal); -/+ are disabled and the row says "(Auto)".
+            const int m = local_time::offset_min(), a = abs(m);
+            if (a % 60 == 0) snprintf(buf, sizeof(buf), "%c%d", m < 0 ? '-' : '+', a / 60);
+            else if (a % 30 == 0) snprintf(buf, sizeof(buf), "%c%d.5", m < 0 ? '-' : '+', a / 60);
+            else snprintf(buf, sizeof(buf), "%c%d.%02d", m < 0 ? '-' : '+', a / 60, (a % 60) * 100 / 60);
+        } else {
+            int whole = hh / 2;
+            int half = abs(hh % 2) * 5;
+            snprintf(buf, sizeof(buf), "%+d.%d", whole, half);
+        }
         if (lbl_tz) lv_label_set_text(lbl_tz, buf);
     }
 
@@ -364,8 +379,19 @@ namespace ui {
         }
     }
 
-    static void exit_clicked(lv_event_t*) { if (callbacks.on_exit) callbacks.on_exit(); }
+    // Leaving deletes this page: not from inside its own button's event, so after it (lv_async_call).
+    static void exit_clicked(lv_event_t*) {
+        lv_async_call([](void*) { if (callbacks.on_exit) callbacks.on_exit(); }, nullptr);
+    }
     static void reboot_clicked(lv_event_t*) { if (callbacks.on_reboot) callbacks.on_reboot(); }
+
+    static lv_obj_t* touch_row = nullptr;  // the Touch row (screenshot build scrolls to it)
+
+#ifdef QRP_SCREEN_TOOLS
+    void settings_debug_show_touch() {
+        if (scr && touch_row) lv_obj_scroll_to_view(touch_row, LV_ANIM_OFF);
+    }
+#endif
 
     static lv_obj_t* make_label(lv_obj_t* parent, const char* text) {
         lv_obj_t* l = lv_label_create(parent);
@@ -391,13 +417,14 @@ namespace ui {
         lv_obj_set_style_pad_all(scr, 0, 0);
         lv_obj_set_scrollable(scr, false);
 
-        status_bar_set_title("Settings");
+        status_bar_set_title(menu_label(DEST_SETTINGS));
 
         form = lv_obj_create(scr);
         lv_obj_set_size(form, SCREEN_W, CONTENT_H);
         lv_obj_align(form, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_set_style_border_width(form, 0, 0);
         lv_obj_set_style_pad_all(form, 8, 0);
+        lv_obj_set_style_pad_bottom(form, CORNER_H + 8, 0);  // the last row scrolls clear of the home corner
         lv_obj_set_flex_flow(form, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_scroll_dir(form, LV_DIR_VER);
 
@@ -465,7 +492,8 @@ namespace ui {
             lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
             lv_obj_set_style_border_width(row, 0, 0);
             lv_obj_set_style_pad_all(row, 0, 0);
-            make_label(row, "UTC Offset (Hours)");
+            const bool tz_auto = config::get().tz_auto;
+            make_label(row, tz_auto ? "UTC Offset (Auto)" : "UTC Offset (Hours)");
 
             btn_minus = lv_button_create(row);
             lv_obj_set_size(btn_minus, 36, 26);
@@ -485,6 +513,12 @@ namespace ui {
             lv_obj_add_event_cb(btn_plus, tz_plus, LV_EVENT_CLICKED, NULL);
             lv_obj_t* plbl = lv_label_create(btn_plus); lv_label_set_text(plbl, "+"); lv_obj_center(plbl);
             lv_obj_set_style_text_font(plbl, &font_atkinson_14, 0);
+            if (tz_auto) {  // set in the web console: the station's time zone
+                for (lv_obj_t* b : {btn_minus, btn_plus}) {
+                    lv_obj_add_state(b, LV_STATE_DISABLED);
+                    lv_obj_set_style_opa(b, LV_OPA_40, LV_STATE_DISABLED);
+                }
+            }
         }
 
         {
@@ -515,7 +549,9 @@ namespace ui {
             lv_obj_set_style_text_font(plbl, &font_atkinson_14, 0);
         }
 
-        pending_auto_brightness = c.auto_brightness;
+        // Without a light sensor auto brightness can't work (display_manager ignores it): off here, so the slider
+        // works even when a profile from another board turned it on (review 2026-12-03: both were locked).
+        pending_auto_brightness = c.auto_brightness && hw::board::active().ldr_gpio >= 0;
 
         // Container row for label and checkbox
         lv_obj_t* br_row = lv_obj_create(form);
@@ -532,6 +568,10 @@ namespace ui {
         lv_obj_align(cb_auto_bright, LV_ALIGN_RIGHT_MID, 0, 0);
         if (pending_auto_brightness) lv_obj_add_state(cb_auto_bright, LV_STATE_CHECKED);
         lv_obj_add_event_cb(cb_auto_bright, auto_bright_changed, LV_EVENT_VALUE_CHANGED, NULL);
+        if (hw::board::active().ldr_gpio < 0) {  // hw/inventory: this board has no light sensor
+            lv_checkbox_set_text(cb_auto_bright, " no light sensor");
+            lv_obj_add_state(cb_auto_bright, LV_STATE_DISABLED);
+        }
 
         slider_bright = lv_slider_create(form);
         lv_slider_set_range(slider_bright, 10, 255);
@@ -539,6 +579,38 @@ namespace ui {
         lv_obj_set_width(slider_bright, 250);
         if (pending_auto_brightness) lv_obj_add_state(slider_bright, LV_STATE_DISABLED);
         lv_obj_add_event_cb(slider_bright, bright_changed, LV_EVENT_VALUE_CHANGED, NULL);
+
+        // Touch calibration (resistive boards); opens its own full screen and comes back here.
+        {
+            lv_obj_t* row = lv_obj_create(form);
+            touch_row = row;
+            lv_obj_set_size(row, 250, 44);
+            lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(row, 0, 0);
+            lv_obj_set_style_pad_all(row, 0, 0);
+            make_label(row, "Touch");
+            lv_obj_t* state = lv_label_create(row);
+            lv_obj_set_style_text_font(state, &font_atkinson_14, 0);
+            lv_obj_set_style_text_color(state, theme_color(COLOR_TEXT_MUTED), 0);
+            if (touch_resistive()) {
+                lv_obj_t* btn = lv_button_create(row);
+                lv_obj_set_size(btn, 100, 26);
+                lv_obj_align(btn, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+                lv_obj_add_event_cb(btn, [](lv_event_t*) {
+                    lv_async_call([](void*) { ui::touch_cal_open(ui::PAGE_SETTINGS); }, nullptr);  // deletes this page
+                },
+                                    LV_EVENT_CLICKED, NULL);
+                lv_obj_t* bl = lv_label_create(btn);
+                lv_label_set_text(bl, "Calibrate");
+                lv_obj_set_style_text_font(bl, &font_atkinson_14, 0);
+                lv_obj_center(bl);
+                lv_label_set_text(state, touch_calibrated() ? "calibrated" : "board values");
+                lv_obj_align(state, LV_ALIGN_BOTTOM_LEFT, 112, -4);
+            } else {
+                lv_label_set_text(state, touch_available() ? "not needed (capacitive)" : "no touch chip");
+                lv_obj_align(state, LV_ALIGN_BOTTOM_LEFT, 0, -4);
+            }
+        }
 
         // Services: switched in the field without the web console.
         lv_obj_t* svc_row = lv_obj_create(form);
@@ -628,11 +700,13 @@ namespace ui {
 
     void settings_destroy() {
         if (scr) {
-            lv_obj_set_hidden(scr, true);
-            lv_obj_delete_async(scr);
+            // At once, not async: the next page is built right after, and Settings and that page together ran
+            // LVGL's pool out (2026-12-03). Callers inside this page's own events go through lv_async_call.
+            lv_obj_delete(scr);
 
             scr = nullptr;
             form = nullptr;
+            touch_row = nullptr;
             btn_minus = nullptr;
             btn_plus = nullptr;
             btn_timeout_minus = nullptr;

@@ -25,5 +25,8 @@ void wifi_manager_start_ap();
 bool wifi_manager_is_connected();
 bool wifi_manager_setup_hotspot();  // the QRPickle-Setup hotspot is up (AP only or fallback)
 const char * wifi_manager_get_status_text();
+// Several saved networks (v0.3.5): which one is joined or being tried (1 = network 1), and how many are saved.
+int wifi_manager_network_number();
+int wifi_manager_saved_networks();
 
 #endif // WIFI_MANAGER_H

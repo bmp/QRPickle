@@ -1,3 +1,4 @@
+#include "hw/board.h"
 #include "services/ota_manager.h"
 #include "services/setup_serial.h"
 #include "core/crashlog.h"
@@ -9,10 +10,15 @@
 #include "hw/touch.h"
 #include "hw/sensor.h"
 #include "hw/led_rgb.h"
+#include "ui/factory_reset.h"
 #include "config/config.h"
 #include "core/timekeeper.h"
 #include "core/lvgl_fs.h"
+#include "core/web_files.h"
+#include "hw/sdcard.h"
+#include "ui/screenshot.h"
 #include "services/wifi_manager.h"
+#include "services/mdns_lite.h"
 #include "services/web_server.h"
 #include "services/display_manager.h"
 #include "services/weather_manager.h"
@@ -21,6 +27,7 @@
 #include "services/cloud_ota.h"
 #include "services/net_lock.h"
 #include "services/aprs_manager.h"
+#include "services/storm_alert.h"
 #include "ui/ui.h"
 #include "ui/fonts.h"
 #ifdef QRP_SCREEN_TOOLS
@@ -57,6 +64,9 @@ void setup() {
     config::load();
     config::log_summary();
     Serial.flush();
+    // Before any board pin is driven (the LED's early pins are safe on every board: check_boards.py).
+    hw::board::select_at_boot();
+    hw::led_rgb::use_pins(hw::board::active().led_r, hw::board::active().led_g, hw::board::active().led_b);
     services::SpaceManager::init();
 
     Serial.println("[Boot Check] Initializing Sensors...");
@@ -72,6 +82,7 @@ void setup() {
     heap_step("display");
 
     core::lvgl_fs_init();
+    web_files::init();  // the web console files' version (Cloud OTA screen, /api/status)
     heap_step("fs");
 
     Serial.println("[Boot Check] Display Driver OK.");
@@ -80,6 +91,7 @@ void setup() {
     Serial.println("[Boot Check] Initializing Touch Controller...");
     Serial.flush();
     touch_init();
+    hw::sdcard::refresh();  // the SD card's details (v0.3.6; mounted only for the time)
     Serial.println("[Boot Check] Touch Controller OK.");
     Serial.flush();
 
@@ -90,6 +102,7 @@ void setup() {
 
     fonts_init();
     ui::ui_init();
+    ui::factory_reset::init();  // BOOT held: countdown, then settings erased (ui/factory_reset.h)
     heap_step("ui");
     web_server_init();
     heap_step("web");
@@ -114,12 +127,17 @@ void setup() {
 void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 1); wifi_manager_update();
     crashlog::mark(crashlog::SLOT_LOOP, 2); timekeeper_update();
+    services::mdns_lite::update();  // qrpickle.local: probing, announcing, a new name after a conflict
     crashlog::mark(crashlog::SLOT_LOOP, 3); ui::display_update();
+    hw::sdcard::update();  // a refresh the web console asked for (v0.3.6)
+    ui::screenshot::update();  // a requested SD card screenshot, outside LVGL's own refresh (v0.3.6)
     crashlog::mark(crashlog::SLOT_LOOP, 4);
     services::setup_serial_update();  // Setup over USB; queues settings that
     web_server_update();  // web_server_update() applies in this same pass
     crashlog::mark(crashlog::SLOT_LOOP, 5); services::display_manager::update();
     crashlog::mark(crashlog::SLOT_LOOP, 6); services::weather_manager::update();
+    services::storm_alert::update();  // thunderstorm: status-bar icon, LED (owner 2026-12-03)
+    ui::factory_reset::update();  // BOOT held: factory reset countdown
     crashlog::mark(crashlog::SLOT_LOOP, 8);
     services::net_lock_watch();  // a download that never returns: warn, then restart (lock_watch.h)
     services::PropagationManager::update();

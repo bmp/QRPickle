@@ -2,11 +2,13 @@
 #include "../band_badge.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../../config/config.h"
 #include "../../services/space_manager.h"
 #include "../../core/units.h"
+#include "../../core/local_time.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -47,6 +49,7 @@ namespace ui {
             lv_obj_t* hdr;  // the passes header; its time column follows the clock setting
             lv_obj_t* status;
             lv_obj_t* age;
+            parts::Footer foot;  // page_parts.h: the age goes through footer_set
             lv_obj_t* refresh_btn;
             uint32_t drawn_version;
             uint32_t drawn_minute;
@@ -84,7 +87,7 @@ namespace ui {
                                                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
             const config::Config& c = config::get();
             struct tm tm{};
-            if (!units::utc_to_local(utc, c.tz_offset_hh, &tm)) {
+            if (!units::utc_to_local(utc, local_time::offset_min(), &tm)) {
                 snprintf(out, len, "--");
                 return;
             }
@@ -112,8 +115,12 @@ namespace ui {
         void draw_passes_tab(lv_obj_t* body) {
             s.hdr = text(body, COLOR_TEXT_MUTED, 6, 1);
             for (int i = 0; i < ROWS; i++) {
-                s.row[i] = text(body, COLOR_TEXT_MAIN, 6, ROW_Y + i * ROW_H);
-                lv_obj_set_size(s.row[i], SCREEN_W - 12, ROW_H);
+                // Striped like every list (page_parts.h); 15 px rows here so nine passes fit.
+                s.row[i] = text(body, COLOR_TEXT_MAIN, 0, ROW_Y + i * ROW_H);
+                lv_obj_set_size(s.row[i], SCREEN_W, ROW_H);
+                lv_obj_set_style_pad_left(s.row[i], 6, 0);
+                lv_obj_set_style_bg_color(s.row[i], parts::row_bg(i), 0);
+                lv_obj_set_style_bg_opa(s.row[i], LV_OPA_COVER, 0);
                 lv_obj_set_clickable(s.row[i], true);
                 lv_obj_add_event_cb(
                     s.row[i],
@@ -178,6 +185,36 @@ namespace ui {
             lv_label_set_text(s.geo, geo);
         }
 
+        // The pass in detail while its Doppler "Now" line can still change: the text around that line and what the
+        // line needs, ~1.1 KB on the heap while the detail is open. Every 10 s only the label's text changes
+        // (review 2026-12-03: the page reloaded the satellite from the feed file and rebuilt the text, ~7 KB of
+        // allocations each time, lost a tap or drag, and found the pass again by an index that could move).
+        struct LiveDetail {
+            uint32_t aos, los, down_hz;
+            char name[16], tle1[70], tle2[70];
+            char text[904];  // the text before the Now line, '\0', the text after it
+            uint16_t tail;  // where the text after it starts
+            lv_obj_t* label;
+        };
+        LiveDetail* live = nullptr;
+
+        void live_free() {
+            free(live);
+            live = nullptr;
+        }
+
+        void live_show() {
+            char now_line[96] = "";
+            const uint32_t now = (uint32_t)time(nullptr);
+            float rr;
+            if (now >= live->aos && now < live->los &&
+                SpaceManager::range_rates(live->name, live->tle1, live->tle2, &now, 1, &rr)) {
+                space::doppler_now_text(live->down_hz, rr, now_line, sizeof(now_line));
+            }
+            lv_label_set_text_fmt(live->label, "%s%s%s%s", live->text, now_line[0] ? "\n" : "", now_line,
+                                  live->text + live->tail);
+        }
+
         void show_detail(int pass_index) {
             if (!SpaceManager::lock(20)) return;
             const space::Pass p = SpaceManager::passes()[pass_index];
@@ -188,6 +225,7 @@ namespace ui {
             SpaceManager::unlock();
 
             s.detail = pass_index;
+            live_free();
             lv_obj_clean(s.body);
             for (auto& r : s.row) r = nullptr;
             s.geo = nullptr;
@@ -203,6 +241,7 @@ namespace ui {
                              info.name, (unsigned long)info.norad, aos, space::compass(p.az_aos), p.max_el, tca, los,
                              space::compass(p.az_los));
             space::Sat sat;
+            uint32_t down_hz = 0;  // the downlink the Doppler lines are for
             if (SpaceManager::load_sat(p.sat, sat) && sat.norad == info.norad) {
                 for (int i = 0; i < sat.tx_count && n < 820; i++) {
                     const space::Tx& t = sat.tx[i];
@@ -216,9 +255,25 @@ namespace ui {
                     }
                 }
                 if (!sat.tx_count) n += snprintf(buf + n, 900 - n, "\nNo frequencies listed.");
+                // Doppler on the first downlink (owner 2026-12-03): what to tune at rise, overhead and set, and
+                // during the pass now (live_show).
+                for (int i = 0; i < sat.tx_count && n < 700; i++) {
+                    if (!sat.tx[i].down_hz) continue;
+                    const uint32_t when[3] = {p.aos, p.tca, p.los};
+                    float rr[3];
+                    if (SpaceManager::range_rates(sat, when, 3, rr)) {
+                        char t_aos[12], line[128];
+                        band_local_hhmm(t_aos, sizeof(t_aos), p.aos);
+                        space::doppler_text(sat.tx[i].down_hz, rr, t_aos, tca, los, line, sizeof(line));
+                        n += snprintf(buf + n, 900 - n, "\n%s", line);
+                        down_hz = sat.tx[i].down_hz;
+                    }
+                    break;
+                }
             } else {
                 n += snprintf(buf + n, 900 - n, "\nFrequencies: the feed is being updated.");
             }
+            const int now_at = n;  // the Now line goes here during the pass
             for (int e = 0; e < n_ev && n < 820; e++) {
                 if (!(p.aos < ev[e].end && p.los > ev[e].start)) continue;
                 if (info.norad != space::ISS) break;
@@ -233,11 +288,31 @@ namespace ui {
             }
             snprintf(buf + n, 900 - n, "\n\nTap to go back.");
             make_scrolling_text(s.body, buf);
-            free(buf);
             lv_obj_t* label = lv_obj_get_child(s.body, 0);
             lv_obj_set_clickable(label, true);
             lv_obj_add_event_cb(label, [](lv_event_t*) { show_tab(TAB_PASSES); }, LV_EVENT_CLICKED, nullptr);
+
+            // Not over yet: keep what the Now line needs (it appears when the pass starts).
+            if (down_hz && (uint32_t)time(nullptr) < p.los && now_at < 900) {
+                live = static_cast<LiveDetail*>(malloc(sizeof(LiveDetail)));
+                if (live) {
+                    live->aos = p.aos;
+                    live->los = p.los;
+                    live->down_hz = down_hz;
+                    strlcpy(live->name, sat.name, sizeof(live->name));
+                    strlcpy(live->tle1, sat.tle1, sizeof(live->tle1));
+                    strlcpy(live->tle2, sat.tle2, sizeof(live->tle2));
+                    memcpy(live->text, buf, (size_t)now_at);
+                    live->text[now_at] = '\0';
+                    live->tail = (uint16_t)(now_at + 1);
+                    strlcpy(live->text + live->tail, buf + now_at, sizeof(live->text) - live->tail);
+                    live->label = label;
+                    live_show();
+                }
+            }
+            free(buf);
         }
+
 
         // ---- EVENTS tab ------------------------------------------------------------------------
 
@@ -343,7 +418,7 @@ namespace ui {
             } else {
                 buf[0] = '\0';
             }
-            lv_label_set_text(s.age, buf);
+            parts::footer_set(s.foot, nullptr, buf);
             lv_obj_set_style_text_color(s.age, theme_color(warn ? COLOR_BAND_FAIR : COLOR_TEXT_MUTED), 0);
         }
 
@@ -362,9 +437,24 @@ namespace ui {
             draw_footer();
         }
 
+        // During the pass in detail its "Now" Doppler line moves: every 10 s only the label's text changes, once
+        // more after the pass (without it), then nothing.
+        void refresh_detail_doppler() {
+            static uint32_t shown = 0;
+            if (!live || active_tab != TAB_PASSES || s.detail < 0 || millis() - shown < 10000) return;
+            const uint32_t now = (uint32_t)time(nullptr);
+            if (now < live->aos) return;
+            shown = millis();
+            const int32_t y = lv_obj_get_scroll_y(s.body);
+            live_show();
+            lv_obj_scroll_to_y(s.body, y, LV_ANIM_OFF);  // a line more or less must not move the view
+            if (now >= live->los) live_free();
+        }
+
         void show_tab(Tab t) {
             active_tab = t;
             s.detail = -1;
+            live_free();
             for (int i = 0; i < TAB_COUNT; i++) {
                 const bool on = i == t;
                 lv_obj_set_style_text_color(s.tab_lbl[i], theme_color(on ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED), 0);
@@ -418,25 +508,26 @@ namespace ui {
 
         s.body = rect(s.root, 0, BODY_Y, SCREEN_W, BODY_H, COLOR_BG_APP);
 
-        rect(s.root, 0, FOOTER_Y, SCREEN_W, 1, COLOR_BORDER);
-        s.status = text(s.root, COLOR_TEXT_MAIN, 6, FOOTER_Y + 5);
-        lv_obj_set_width(s.status, 150);
-        lv_label_set_long_mode(s.status, LV_LABEL_LONG_CLIP);
-        s.age = text(s.root, COLOR_TEXT_MUTED, CONTENT_RIGHT - 84, FOOTER_Y + 5);
-        lv_obj_set_width(s.age, 84);
-        lv_label_set_long_mode(s.age, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(s.age, LV_TEXT_ALIGN_RIGHT, 0);
+        s.foot = parts::footer_create(s.root, true);  // page_parts.h
+        s.status = s.foot.left;
+        s.age = s.foot.right;
         s.refresh_btn = refresh_button_create(s.root, [](lv_event_t*) {
             s.busy_tap = !SpaceManager::refresh_now();
             refresh(true);
         });
 
         show_tab(active_tab);
-        s.timer = lv_timer_create([](lv_timer_t*) { refresh(false); }, 2000, nullptr);
+        s.timer = lv_timer_create(
+            [](lv_timer_t*) {
+                refresh(false);
+                refresh_detail_doppler();
+            },
+            2000, nullptr);
         lv_obj_add_event_cb(
             s.root,
             [](lv_event_t*) {
                 if (s.timer) lv_timer_delete(s.timer);
+                live_free();
                 s = Screen{};
             },
             LV_EVENT_DELETE, nullptr);

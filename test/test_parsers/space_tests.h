@@ -100,3 +100,18 @@ inline void test_space_retry_backs_off() {
     TEST_ASSERT_EQUAL_UINT32(15 * 60000u, services::space_retry_ms(3));
     TEST_ASSERT_EQUAL_UINT32(15 * 60000u, services::space_retry_ms(255));
 }
+
+// Doppler (owner 2026-12-03): range rate km/s (negative = coming closer) to the shift on the downlink.
+inline void test_space_doppler() {
+    using services::space::doppler_hz;
+    TEST_ASSERT_INT_WITHIN(5, 9194, doppler_hz(437485000, -6.3f));  // approaching: higher
+    TEST_ASSERT_INT_WITHIN(5, -9194, doppler_hz(437485000, 6.3f));  // receding: lower
+    TEST_ASSERT_EQUAL_INT32(0, doppler_hz(437485000, 0.0f));
+    TEST_ASSERT_INT_WITHIN(2, 3087, doppler_hz(145800000, -6.35f));  // 2 m: about a third
+    char out[160];
+    const float rr[3] = {-6.3f, 0.0f, 6.3f};
+    services::space::doppler_text(437485000, rr, "17:13", "17:18", "17:22", out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING("Doppler +9.2 kHz at rise, -9.2 kHz at set\nTune 437.494 (17:13), 437.485 (17:18),\n     437.476 (17:22)", out);  // own break: LVGL may break at "."
+    services::space::doppler_now_text(437485000, -4.2f, out, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING("Now 437.491 MHz (+6.1 kHz)", out);
+}

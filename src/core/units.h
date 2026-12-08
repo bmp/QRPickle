@@ -21,16 +21,28 @@ namespace units {
     // "14:05" / "2:05 PM", with seconds "14:05:33" / "2:05:33 PM"; h < 0 gives "--:--".
     size_t fmt_clock(char* buf, size_t len, bool h12, int h, int m, int s, bool with_seconds);
 
-    // A distance in the chosen unit (km or miles), for labels with their own format.
+    // A value in the chosen unit, for labels with their own format (tables with the unit in a header).
+    // The one place for the conversion factors; the fmt_* functions use them.
     float dist_in(uint8_t unit, float km);
+    float temp_in(uint8_t unit, float celsius);
+    float pres_in(uint8_t unit, float hpa);
+    // Sea-level pressure (hPa) from station pressure, station altitude (m) and air temperature (C): the
+    // barometric formula with the standard lapse rate. NAN in, NAN out.
+    float sea_level_hpa(float station_hpa, float alt_m, float temp_c);
+    float wind_in(uint8_t unit, float mps);
 
     const char* temp_unit(uint8_t unit);  // "°C" / "°F"
     const char* pres_unit(uint8_t unit);  // "hPa" / "inHg"
     const char* wind_unit(uint8_t unit);  // "m/s" / "km/h" / "mph" / "kn"
     const char* dist_unit(uint8_t unit);  // "km" / "mi"
 
-    // UTC seconds plus the UTC offset in half-hours (config tz_offset_hh) as a broken-down
-    // local time. False (out untouched) when utc is 0, i.e. no time yet.
-    bool utc_to_local(uint32_t utc, int8_t tz_half_hours, struct tm* out);
+    // UTC seconds plus the UTC offset in minutes (offset_min()) as a broken-down local time. False (out
+    // untouched) when utc is 0, i.e. no time yet.
+    bool utc_to_local(uint32_t utc, int16_t offset_min, struct tm* out);
+
+    // The UTC offset in use, in minutes: the weather service's (auto_s seconds, summer time included) when the
+    // automatic time zone is on and one has arrived (known), else the manual setting (config tz_offset_hh,
+    // half-hours). An offset beyond -12..+14 hours from the service counts as not known.
+    int16_t offset_min(bool tz_auto, bool known, int32_t auto_s, int8_t manual_half_hours);
 
 }  // namespace units

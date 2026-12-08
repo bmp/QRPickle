@@ -6,20 +6,158 @@ function esc(v) {
 
 // Secrets are never sent to the browser (review 1.3). Show that one is stored; leaving the
 // field blank keeps it.
-// Screen cycling order: the list's rows carry the screen ids (0..6); the device checks the order.
-function renderCycleOrder(order) {
+// Screen cycling: what can cycle comes from the CYD (GET /api/cycle_list, from core/cycle_list.h: the one
+// list), [{id, name}] in its default order. A saved order lists ids; the entries it doesn't list follow in
+// that default order (as config::parse_cycle_order on the device). Bit i of cycle_screens = id i.
+let cycleList = [];
+const cycleListReady = fetch("/api/cycle_list").then(r => r.json()).then(l => { cycleList = l; })
+    .catch(err => console.error("Could not fetch the cycle list:", err));
+
+function renderCycle(order, mask) {
     const ol = document.getElementById("cyc-order");
     if (!ol) return;
-    const ids = /^[0-6](,[0-6]){6}$/.test(order || "") ? order.split(",") : ["0", "1", "2", "3", "4", "5", "6"];
-    for (const id of ids) {
-        const li = ol.querySelector(`li[data-id="${id}"]`);
-        if (li) ol.appendChild(li);
-    }
+    const known = new Set(cycleList.map(e => e.id));
+    const listed = String(order || "").split(",").filter(x => x !== "").map(Number).filter(id => known.has(id));
+    const ids = [...new Set(listed), ...cycleList.map(e => e.id).filter(id => !listed.includes(id))];
+    ol.innerHTML = ids.map(id => {
+        const e = cycleList.find(x => x.id === id);
+        return `<li data-id="${id}"><label><input type="checkbox"${mask & (1 << id) ? " checked" : ""}> ${esc(e.name)}</label>` +
+            `<button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button>` +
+            `<button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>`;
+    }).join("");
+}
+
+// WiFi networks (v0.3.5): up to 5 in the order the CYD tries them. Passwords are write-only: an empty one keeps
+// the password the CYD has saved for the same network name.
+const WIFI_MAX = 5;
+let wifiRows = [];
+
+function renderWifiList(list) {
+    wifiRows = list.map(n => ({ ssid: n.ssid || "", password: "", set: !!n.password_set }));
+    if (!wifiRows.length) wifiRows.push({ ssid: "", password: "", set: false });
+    drawWifiRows();
+}
+
+function drawWifiRows() {
+    const box = document.getElementById("wifi-list");
+    if (!box) return;
+    box.replaceChildren();
+    wifiRows.forEach((r, i) => {
+        const row = document.createElement("div");
+        row.className = "wifi-row";
+        const ssid = document.createElement("input");
+        ssid.type = "text"; ssid.maxLength = 32; ssid.placeholder = `Network ${i + 1} name (SSID)`; ssid.value = r.ssid;
+        ssid.oninput = () => { r.ssid = ssid.value; };
+        const pw = document.createElement("input");
+        pw.type = "password"; pw.maxLength = 63; pw.value = r.password;
+        pw.placeholder = r.set ? "saved (leave blank to keep)" : "password";
+        pw.oninput = () => { r.password = pw.value; };
+        const button = (text, title, fn, off) => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "btn btn-secondary"; b.textContent = text; b.title = title;
+            b.disabled = !!off; b.onclick = fn;
+            return b;
+        };
+        row.append(ssid, pw,
+            button("↑", "Try earlier", () => moveWifiRow(i, -1), i === 0),
+            button("↓", "Try later", () => moveWifiRow(i, 1), i === wifiRows.length - 1),
+            button("Remove", "Remove this network", () => { wifiRows.splice(i, 1); drawWifiRows(); }, wifiRows.length === 1));
+        box.append(row);
+    });
+    const add = document.getElementById("wifi-add");
+    if (add) add.disabled = wifiRows.length >= WIFI_MAX;
+}
+
+function moveWifiRow(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= wifiRows.length) return;
+    [wifiRows[i], wifiRows[j]] = [wifiRows[j], wifiRows[i]];
+    drawWifiRows();
+}
+
+function addWifiRow() {
+    if (wifiRows.length >= WIFI_MAX) return;
+    wifiRows.push({ ssid: "", password: "", set: false });
+    drawWifiRows();
+}
+
+function wifiFirstValue() {
+    const first = wifiRows.find(r => r.ssid.trim());
+    return first ? { ssid: first.ssid, password: first.password } : {};
+}
+
+function wifiListValue() {
+    // Names as typed (an SSID may start or end with a space); empty rows are left out.
+    return wifiRows.filter(r => r.ssid.trim()).map(r => ({ ssid: r.ssid, password: r.password }));
+}
+
+// Weather source (v0.3.5): the OpenWeather key only matters with OpenWeather.
+function onWxSourceChange() {
+    const ow = getElementValue("cfg-wx-ow", true);
+    const group = document.getElementById("apikey-group");
+    if (group) group.style.opacity = ow ? "" : "0.5";
+}
+
+// Automatic time zone: the manual offset is only a fallback while ticked.
+function onTzAutoToggle() {
+    const el = document.getElementById("cfg-offset");
+    if (el) el.disabled = getElementValue("cfg-tz-auto", true);
+}
+
+// The web console files against the firmware (v0.3.5): the filesystem build stamps the files with the firmware
+// version (/api/status web_files; "" = files from before v0.3.5). Same rule as the CYD (core/web_files_rule.h).
+function webFilesText(files, fw) {
+    if (files == null || files === fw) return "";
+    if (files === "") return `Web console files are from before v0.3.5, the firmware is ${fw}. Update littlefs.bin (System Info → Update).`;
+    const [a, b] = [files, fw].map(v => v.replace(/^v/, "").split(".").map(Number));
+    const newer = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+    return newer > 0 ? `Web console files are from ${files}, newer than the firmware ${fw}. Update the firmware (System Info → Update).`
+                     : `Web console files are from ${files}, the firmware is ${fw}. Update littlefs.bin (System Info → Update).`;
+}
+
+function openSystemTab() {
+    const b = document.querySelector('.tab-btn[data-tab="system"]');
+    if (b) b.click();
+}
+
+// What the device reports once per page load (GET /api/status): the web files banner and System Info card, the
+// weather service's time zone next to its box and the ground height in the altitude hint.
+function showDeviceStatus() {
+    fetch("/api/status").then(r => r.json()).then(s => {
+        const warn = webFilesText(s.web_files, s.fw_version || "");
+        document.getElementById("web-files-banner")?.classList.toggle("hidden", !warn);
+        const wt = document.getElementById("web-files-text");
+        if (wt) wt.textContent = warn ? "⚠ " + warn : "";
+        const wc = document.getElementById("sys-web-files");
+        if (wc) wc.textContent = s.web_files == null ? "--" : (s.web_files || "before v0.3.5") + (warn ? " (doesn't match the firmware)" : "");
+        const tz = s.tz || {};
+        let text = "";
+        if (tz.known) {
+            const m = Math.round((tz.offset_s || 0) / 60), a = Math.abs(m);
+            const off = `UTC${m < 0 ? "-" : "+"}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+            text = `: ${tz.name ? tz.name + " " : ""}(${off})`;
+        }
+        const n = document.getElementById("tz-auto-name");
+        if (n) n.textContent = text;
+        const e = document.getElementById("alt-auto");
+        if (e) e.textContent = s.wx && s.wx.elevation_m != null ? ` (${s.wx.elevation_m} m here)` : "";
+    }).catch(() => {});
+}
+
+// Station altitude: an empty field means "not entered" (the CYD then estimates it); the device range-checks it.
+function altitudeValue() {
+    const v = String(getElementValue("cfg-alt") ?? "").trim();
+    return v === "" ? { alt_set: false } : { alt_set: true, alt_m: Math.round(Number(v)) };
 }
 
 function cycleOrderValue() {
     const ol = document.getElementById("cyc-order");
-    return ol ? [...ol.children].map(li => li.dataset.id).join(",") : "0,1,2,3,4,5,6";
+    return ol ? [...ol.children].map(li => li.dataset.id).join(",") : "";
+}
+
+function cycleMaskValue() {
+    const ol = document.getElementById("cyc-order");
+    return ol ? [...ol.children].reduce((m, li) => m | (li.querySelector("input").checked ? 1 << +li.dataset.id : 0), 0) : 0;
 }
 
 function moveCycle(btn, dir) {
@@ -30,7 +168,7 @@ function moveCycle(btn, dir) {
 
 // Secrets are write-only (review 1.3): the device says whether one is saved and, for 6+
 // characters, its last 2 ("<key>_tail"); Clear sends "<key>_clear".
-const SECRET_FIELDS = [["cfg-password", "password"], ["cfg-apikey", "apikey"],
+const SECRET_FIELDS = [["cfg-apikey", "apikey"],
                        ["cfg-hamalert-pass", "hamalert_pass"], ["cfg-aprs-pass", "aprs_pass"]];
 const pendingClear = {};
 
@@ -119,7 +257,7 @@ function initTabsEngine() {
                 }
             });
             
-            if (targetTab === "system") { fetchSystemTelemetry(); refreshLogos(); }
+            if (targetTab === "system") { fetchSystemTelemetry(); refreshLogos(); fetchBoard(); fetchSd(true); }
             if (targetTab === "about") fetchAboutDetails();
             if (targetTab === "cloudota") fetchCloudOTADetails();
         });
@@ -133,8 +271,10 @@ let editingProfile = null;
 
 function fillForm(data) {
     setElementValue("cfg-callsign", data.callsign || "");
+    setElementValue("cfg-host-name", data.host_name || "qrpickle");
     setElementValue("cfg-grid", data.grid || "");
-    setElementValue("cfg-ssid", data.ssid || "");
+    // Several WiFi networks (v0.3.5): the list in order; older firmware sends network 1 only.
+    renderWifiList(data.wifi_list || (data.ssid ? [{ ssid: data.ssid, password_set: !!data.password_set }] : []));
     setElementValue("cfg-lat", data.lat ?? 12.97);
     setElementValue("cfg-lon", data.lon ?? 77.59);
     setElementValue("cfg-offset", data.offset ?? 5.5);
@@ -143,9 +283,7 @@ function fillForm(data) {
     setElementValue("cfg-timeout", data.timeout ?? 5);
     setElementValue("cfg-cycle-en", !!data.cycle_en, true);
     setElementValue("cfg-cycle-s", data.cycle_s ?? 10);
-    const cycleMask = data.cycle_screens ?? 127;
-    for (let i = 0; i < 7; i++) setElementValue(`cyc-bit${i}`, (cycleMask & (1 << i)) !== 0, true);
-    renderCycleOrder(data.cycle_order);
+    cycleListReady.then(() => renderCycle(data.cycle_order, data.cycle_screens ?? 127));
     setElementValue("cfg-theme", data.theme_id ?? 0);
 
     // Secrets are never sent to the browser (review 1.3): blank fields keep the stored value.
@@ -157,9 +295,12 @@ function fillForm(data) {
     setElementValue("cfg-admin-pw2", "");
 
     setElementValue("cfg-aprs-en", data.aprs_en ? "1" : "0");
+    setElementValue("cfg-psk-en", data.psk_en === false ? "0" : "1");
+    setElementValue("cfg-psk-win", String(data.psk_win ?? 60));
     setElementValue("cfg-aprs-ssid", data.aprs_ssid ?? 0);
     setElementValue("cfg-aprs-icon", data.aprs_icn || "/[");
     setElementValue("cfg-aprs-cmt", data.aprs_cmt || "");
+    setElementValue("cfg-aprs-watch", data.aprs_watch || "");
 
     const mask = data.fc_slots ?? 15;
     for (let i = 0; i < 8; i++) setElementValue(`fc-bit${i}`, (mask & (1 << i)) !== 0, true);
@@ -170,9 +311,15 @@ function fillForm(data) {
     setElementValue("dx_url_p", data.dx_url_p || "");
     setElementValue("dx_port_p", data.dx_port_p ?? 7300);
     setElementValue("dx_url_s", data.dx_url_s || "");
-    setElementValue("dx_port_s", data.dx_port_s ?? 7373);
+    setElementValue("dx_port_s", data.dx_port_s ?? 7300);
     setElementValue("solar_url", data.solar_url || "");
     setElementValue("cfg-latlon-set", !!data.latlon_set, true);
+    setElementValue("cfg-alt", data.alt_set ? data.alt_m : "");
+    setElementValue(data.wx_src === 1 ? "cfg-wx-ow" : "cfg-wx-om", true, true);
+    onWxSourceChange();
+    setElementValue("cfg-tz-auto", !!data.tz_auto, true);
+    onTzAutoToggle();
+    showDeviceStatus();
     const groups = data.band_groups ?? 31;
     for (let i = 0; i < 5; i++) setElementValue(`bg-bit${i}`, (groups & (1 << i)) !== 0, true);
     const satCats = data.sat_categories ?? 15;
@@ -230,9 +377,10 @@ function collectForm() {
 
     const form = {
         callsign: getElementValue("cfg-callsign"),
+        host_name: getElementValue("cfg-host-name").trim().toLowerCase(),
         grid: getElementValue("cfg-grid"),
-        ssid: getElementValue("cfg-ssid"),
-        password: getElementValue("cfg-password"),
+        wifi_list: wifiListValue(),
+        ...wifiFirstValue(),  // older firmware knows only network 1 (new web files first); wifi_list wins on v0.3.5
         apikey: getElementValue("cfg-apikey"),
         lat: parseFloat(getElementValue("cfg-lat")),
         lon: parseFloat(getElementValue("cfg-lon")),
@@ -243,7 +391,7 @@ function collectForm() {
         timeout: parseInt(getElementValue("cfg-timeout")),
         cycle_en: getElementValue("cfg-cycle-en", true),
         cycle_s: parseInt(getElementValue("cfg-cycle-s")) || 10,
-        cycle_screens: [0, 1, 2, 3, 4, 5, 6].reduce((m, i) => m | (getElementValue(`cyc-bit${i}`, true) ? 1 << i : 0), 0) || 127,
+        cycle_screens: cycleMaskValue() || 127,
         cycle_order: cycleOrderValue(),
         fc_slots: forecastMask,
         dx_url_p: getElementValue("dx_url_p"),
@@ -252,6 +400,9 @@ function collectForm() {
         dx_port_s: parseInt(getElementValue("dx_port_s")),
         solar_url: getElementValue("solar_url").trim(),
         latlon_set: getElementValue("cfg-latlon-set", true),
+        ...altitudeValue(),
+        wx_src: getElementValue("cfg-wx-ow", true) ? 1 : 0,
+        tz_auto: getElementValue("cfg-tz-auto", true),
         band_groups: bandGroups || 31,  // the device also refuses "none"
         sat_categories: [0, 1, 2, 3, 4].reduce((m, i) => m | (getElementValue(`sat-bit${i}`, true) ? 1 << i : 0), 0) || 15,
         sat_min_el: parseInt(getElementValue("sat-min-el")) || 0,
@@ -259,10 +410,13 @@ function collectForm() {
         pass_alert_min: parseInt(getElementValue("pass-alert-min")) || 30,
         space_url: getElementValue("space_url").trim(),
         aprs_en: getElementValue("cfg-aprs-en") === "1",
+        psk_en: getElementValue("cfg-psk-en") === "1",
+        psk_win: parseInt(getElementValue("cfg-psk-win")) || 60,
         aprs_pass: getElementValue("cfg-aprs-pass"),
         aprs_ssid: parseInt(getElementValue("cfg-aprs-ssid")),
         aprs_icn: getElementValue("cfg-aprs-icon"),
         aprs_cmt: getElementValue("cfg-aprs-cmt"),
+        aprs_watch: getElementValue("cfg-aprs-watch"),
         aprs_macros: macros,
         hamalert_pass: getElementValue("cfg-hamalert-pass"),
         clock_12h: getElementValue("cfg-clock") === "1"
@@ -287,6 +441,12 @@ function loadCurrentConfig() {
 function saveActiveConfig() {
     if (editingProfile) { saveFormToProfile(); return; }
     const payload = collectForm();
+
+    // The device name: the firmware would quietly keep the old one (config::normalize_host_name), so say why.
+    if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(payload.host_name || "qrpickle")) {
+        alert('Device name: 1-32 letters, digits and "-" (not first or last), for example shack-cyd.');
+        return;
+    }
 
     // Same rules as config::sanitize(): 8-16 printable characters, no spaces.
     const adminPw = getElementValue("cfg-admin-pw");
@@ -327,6 +487,10 @@ function fetchSystemTelemetry() {
             document.getElementById("sys-uptime").innerText = (data.uptime || 0) + "s";
             document.getElementById("sys-heap").innerText = (data.heap || 0).toLocaleString() + " B"; 
             document.getElementById("sys-rssi").innerText = (data.rssi || 0) + " dBm";
+            // The name in use (it may end in -<mac> if another device had it) and the address, which always works.
+            document.getElementById("sys-address").innerText =
+                (data.mdns_name ? `http://${data.mdns_name}.local  ` : "") +
+                `(${data.ip && data.ip !== "0.0.0.0" ? data.ip : location.hostname})`;  // on the hotspot: the address in use
             document.getElementById("sys-temp").innerText = tempText(data.temp);
             document.getElementById("sys-humidity").innerText = (data.humidity ?? "--.-") + " %";
             document.getElementById("sys-pressure").innerText = presText(data.pressure);
@@ -337,6 +501,263 @@ function fetchSystemTelemetry() {
             document.getElementById("sys-lib-idf").innerText = data.ver_idf || "v5.x";
         })
         .catch(err => console.warn("Polling dropped telemetry. Re-syncing line link...", err));
+}
+
+// --- BOARD (System Info) ---
+// /api/board says which board this is and how it was found; /boards.json is the board list
+// (boards/boards.toml). The choice is saved with POST /api/board and restarts the CYD.
+let boardInfo = null;
+let boardList = null;
+
+function boardStatusText(s) {
+    return s === "tested" ? "Tested" : s === "reported" ? "Reported working" : "Untested";
+}
+
+const BOARD_DECISIONS = {
+    detected: "Detected from the screen",
+    chosen: "Your choice",
+    anyway: "Your choice (kept despite the warning)",
+    mismatch: "Your choice (the screen disagrees)",
+    upgrade: "Kept from v0.3.1 (confirm on the CYD)",
+    ambiguous: "Not sure: several boards possible",
+    unknown: "Not recognised",
+};
+
+// SD card (v0.3.6): /api/sd (cached details), /api/sd/screenshot, /api/sd/list, /api/sd/file?name=
+let sdLast = "";
+function sdSizeText(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }
+async function fetchSd(refresh) {
+    const el = document.getElementById("sd-summary");
+    try {
+        if (refresh) {  // the CYD reads the card on its main loop: ask, then read the result a moment later
+            await fetch("/api/sd?refresh=1");
+            await new Promise(res => setTimeout(res, 1500));
+        }
+        const s = await (await fetch("/api/sd")).json();
+        const ok = s.slot && s.present;
+        el.textContent = !s.slot ? "This board has no SD card slot" : !s.present ? "No card found (QRPickle reads FAT32 cards)" :
+            `${sdSizeText(s.free_mb)} free of ${sdSizeText(s.total_mb)}${s.fat ? " (" + s.fat + ")" : ""}, ` +
+            `${s.files} screenshot${s.files === 1 ? "" : "s"}`;
+        sdLast = s.last_ok ? s.last : "";
+        document.getElementById("sd-shot").disabled = !ok;
+        document.getElementById("sd-list-btn").disabled = !ok;
+        document.getElementById("sd-latest").disabled = !ok || !(s.files > 0);
+        return s;
+    } catch (e) {
+        el.textContent = "--";
+        return null;
+    }
+}
+function sdDownload(name) {
+    const a = document.createElement("a");
+    a.href = "/api/sd/file?name=" + encodeURIComponent(name);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+async function sdScreenshot() {
+    const msg = document.getElementById("sd-msg");
+    const before = sdLast;
+    msg.textContent = "Taking a screenshot...";
+    const r = await fetch("/api/sd/screenshot", { method: "POST" }).catch(() => null);
+    if (!r || !r.ok) { msg.textContent = "The CYD didn't take the request."; return; }
+    for (let i = 0; i < 10; i++) {  // the main loop takes it within a second or two
+        await new Promise(res => setTimeout(res, 1000));
+        const s = await fetchSd();
+        if (s && s.last_ok && s.last !== before) { msg.textContent = `Saved ${s.last}`; return; }
+    }
+    msg.textContent = "No new screenshot: see the CYD's title bar.";
+}
+async function sdList() {
+    const ul = document.getElementById("sd-list"), msg = document.getElementById("sd-msg");
+    const r = await fetch("/api/sd/list").catch(() => null);
+    if (!r || !r.ok) { msg.textContent = r && r.status === 503 ? "The card is busy or memory is short: try again in a minute." : "The card couldn't be read."; return; }
+    const d = await r.json();
+    // Newest first; each link shows the time from the name (qrpickle-20261204T200923-v0.3.6.bmp).
+    const label = f => {
+        const m = /^qrpickle-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(-\d+)?-(.+)\.bmp$/i.exec(f);
+        return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}${m[7] || ""} <span class="hint">${esc(m[8])}</span>` : esc(f);
+    };
+    ul.innerHTML = d.files.length ? d.files.slice().reverse().map(f => `<li><a href="/api/sd/file?name=${encodeURIComponent(f)}" ` +
+        `download="${esc(f)}" title="${esc(f)}">${label(f)}</a></li>`).join("") : "<li>No screenshots yet</li>";
+    if (d.total > d.files.length) ul.innerHTML += `<li class="hint">${d.total - d.files.length} older ones are on the card</li>`;
+    ul.classList.remove("hidden");
+    msg.textContent = "";
+}
+async function sdDownloadLatest() {
+    if (sdLast) return sdDownload(sdLast);
+    const r = await fetch("/api/sd/list").catch(() => null);
+    const d = r && r.ok ? await r.json() : null;
+    if (d && d.files.length) sdDownload(d.files[d.files.length - 1]);
+    else document.getElementById("sd-msg").textContent = "No screenshot found.";
+}
+
+async function fetchBoard() {
+    try {
+        const [b, list] = await Promise.all([
+            fetch("/api/board", { cache: "no-store" }).then(r => r.json()),
+            boardList ? boardList : fetch("/boards.json").then(r => r.json()).catch(() => ({ boards: [] })),
+        ]);
+        boardInfo = b;
+        boardList = list;
+        renderBoard();
+    } catch (e) {
+        console.warn("Board details unavailable", e);
+    }
+}
+
+function renderBoard() {
+    const b = boardInfo;
+    if (!b) return;
+    document.getElementById("board-model").innerText = b.name || b.model || "--";
+    document.getElementById("board-status").innerText = boardStatusText(b.status);
+    document.getElementById("board-decision").innerText = BOARD_DECISIONS[b.decision_code] || b.decision || "--";
+    document.getElementById("board-ids").innerText = b.readable ? [b.rddid, b.rdid4, b.rdid4_indexed].join(" / ") : "No answer";
+    // What the CYD found at boot (hw/inventory): "bme280-76" -> "BME280 at 0x76".
+    const sensor = String(b.sensor || "");
+    document.getElementById("board-sensor").innerText =
+        sensor.startsWith("bme280-") ? `BME280 at 0x${sensor.slice(7)}` : sensor === "none" ? "not found" : "--";
+
+    const sel = document.getElementById("board-select");
+    sel.innerHTML = '<option value="auto">Auto-detect (recommended)</option>' +
+        (boardList.boards || []).filter(x => x.selectable !== false)
+            .map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(boardStatusText(x.status).toLowerCase())})</option>`).join("");
+    const setting = (b.setting || "auto").replace(/!$/, "");
+    sel.value = [...sel.options].some(o => o.value === setting) ? setting : "auto";
+
+    const report = '<button class="btn" onclick="toggleBoardReport(true)">Report this board</button>';
+    let html = "";
+    if (b.warn_mismatch) {
+        html = `You chose <b>${esc(b.name)}</b>, but the screen reports a different chip. It may not work: check the number ` +
+               `printed on the back of the board.<br><button class="btn" onclick="postBoard('${esc(b.id)}!')">Use it anyway</button>` +
+               `<button class="btn" onclick="postBoard('auto')">Use the detected board</button>`;
+    } else if (b.decision_code === "ambiguous" || b.decision_code === "unknown") {
+        const maybe = (b.candidates || []).length ? ` It could be: ${b.candidates.map(esc).join(", ")}.` : "";
+        html = `This board wasn't recognised for certain, so touch and the sensor are off.${maybe} Choose it below ` +
+               `(check the number on the back), then please report how it works.<br>${report}`;
+    } else if (b.status !== "tested") {
+        html = `This board hasn't been tested yet. Please tell us how it works: it takes a minute.<br>${report}`;
+    }
+    if ((b.unread_try || []).length)  // the splash's suggestion (v0.3.6)
+        html += (html ? "<br>" : "") + `The screen didn't answer its ID read, so QRPickle can't tell some boards apart. ` +
+                `If the picture is wrong, try ${b.unread_try.map(esc).join(" or ")} below, then please report which one works.`;
+    if (b.setting_unknown) html += (html ? "<br>" : "") + "The saved board setting named a board this firmware doesn't know; it was ignored.";
+    if (b.touch_note) html += (html ? "<br>" : "") + `${esc(b.touch_note)}: use this web console for settings.`;
+    const note = document.getElementById("board-note");
+    note.innerHTML = html;
+    note.classList.toggle("hidden", !html);
+    renderTouchCal(b.touch_cal);
+}
+
+// Touch calibration (resistive boards only): the values in use and the two actions.
+function renderTouchCal(tc) {
+    const card = document.getElementById("board-touch");
+    card.classList.toggle("hidden", !(tc && tc.resistive));
+    if (!tc || !tc.resistive) return;
+    const swap = tc.swap ? ", axes exchanged" : "";
+    document.getElementById("board-touch-val").innerText =
+        `x ${tc.x_min}…${tc.x_max}   y ${tc.y_min}…${tc.y_max}${swap}   (${tc.calibrated ? "calibrated" : "board values"})`;
+    document.getElementById("board-touch-reset-btn").disabled = !tc.calibrated;
+}
+
+async function touchPost(path, okText) {
+    const msg = document.getElementById("board-touch-msg");
+    try {
+        const res = await fetch(path, { method: "POST" });
+        msg.innerText = res.ok ? okText : res.status === 409 ? "This board's touch doesn't need calibrating."
+                                                           : `The CYD refused (HTTP ${res.status}).`;
+    } catch (e) {
+        msg.innerText = "The CYD didn't answer.";
+    }
+}
+
+async function touchCalibrate() {
+    const before = JSON.stringify(boardInfo && boardInfo.touch_cal);
+    await touchPost("/api/touch/calibrate", "The calibration screen is open on the CYD.");
+    // Show the new values once they are saved there (the screen gives up without a touch; touch_cal.cpp).
+    for (let i = 0; i < 24; i++) {
+        await new Promise(r => setTimeout(r, 5000));
+        await fetchBoard();
+        if (JSON.stringify(boardInfo && boardInfo.touch_cal) !== before) {
+            document.getElementById("board-touch-msg").innerText = "Saved on the CYD.";
+            return;
+        }
+    }
+}
+
+async function touchReset() {
+    await touchPost("/api/touch/reset", "Back to the board's values.");
+    setTimeout(fetchBoard, 500);
+}
+
+async function postBoard(value) {
+    const msg = document.getElementById("board-msg");
+    const btn = document.getElementById("board-save-btn");
+    btn.disabled = true;
+    try {
+        const res = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ board: value }) });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            msg.innerText = j.status === "unknown_board" ? "The CYD doesn't know that board." : `The CYD refused (HTTP ${res.status}).`;
+        } else if (j.restart) {
+            msg.innerText = "Saved. The CYD restarts now…";
+            msg.innerText = (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet: reload this page in a minute.";
+            await fetchBoard();
+        } else {
+            msg.innerText = "Saved (unchanged).";
+        }
+    } catch (e) {
+        msg.innerText = "The CYD didn't answer.";
+    }
+    btn.disabled = false;
+}
+
+function saveBoard() {
+    let value = document.getElementById("board-select").value;
+    // Saving the same board again keeps an accepted warning ("<id>!").
+    if (boardInfo && boardInfo.setting === value + "!") value = boardInfo.setting;
+    postBoard(value);
+}
+
+function toggleBoardReport(show) {
+    const card = document.getElementById("board-report");
+    const open = show === undefined ? card.classList.contains("hidden") : show;
+    card.classList.toggle("hidden", !open);
+    if (!open || !boardInfo) return;
+    const a = autoFromBoard(boardInfo);
+    const rows = [["Firmware", a.fw], ["Board QRPickle used", boardInfo.name || a.board], ["How it was found", BOARD_DECISIONS[a.decision] || a.decision],
+                  ["Screen ID answers", a.ids],
+                  ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
+    if (a.cal) rows.push(["Touch calibration", a.cal === "board" ? "board values" : a.cal === "none" ? "not needed" : a.cal]);
+    if (a.sensor) rows.push(["Sensor found", a.sensor === "none" ? "none" : a.sensor.replace("bme280-", "BME280 at 0x")]);
+    document.getElementById("board-report-auto").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+    const box = document.getElementById("board-works");
+    if (!box.querySelector("select")) {
+        box.insertAdjacentHTML("beforeend", answersHtml());
+        box.addEventListener("change", updateBoardReportButton);
+    }
+    updateBoardReportButton();
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// The report opens only when every item has its own answer.
+function updateBoardReportButton() {
+    const missing = missingAnswers(readAnswers(document.getElementById("board-report")));
+    document.getElementById("board-report-open").disabled = missing.length > 0;
+    document.getElementById("board-report-missing").textContent = missing.length ? `Still to answer: ${missing.join(", ")}` : "";
+}
+
+function openBoardReport() {
+    const answers = readAnswers(document.getElementById("board-report"));
+    if (missingAnswers(answers).length) return updateBoardReportButton();
+    const url = reportUrl(autoFromBoard(boardInfo), {
+        back: document.getElementById("board-back").value.trim(),
+        ...answers,
+        notes: document.getElementById("board-notes").value,
+    });
+    window.open(url, "_blank", "noopener");
 }
 
 function fetchAboutDetails() {
@@ -382,6 +803,10 @@ async function executeWirelessOTA() {
     if (target === "filesystem") {
         statusLabel.innerText = "Saving profiles and logos before the update...";
         try { keep = await collectKeep(); } catch (e) {
+            if (e.message === "cancelled") {  // the passwords and keys couldn't be kept and the user stopped
+                progressContainer.classList.add("hidden");
+                return;
+            }
             if (!confirm("Profiles and logos could not be read (" + e + "). Update anyway? They will be erased.")) {
                 progressContainer.classList.add("hidden");
                 return;
@@ -510,7 +935,7 @@ function editSelectedProfile() {
             fillForm(data);
             document.getElementById("profile-edit-name").innerText = pName;
             document.getElementById("profile-edit-banner").classList.remove("hidden");
-            document.querySelectorAll(".admin-pw-group").forEach(el => el.classList.add("hidden"));
+            document.querySelectorAll(".admin-pw-group, .device-only").forEach(el => el.classList.add("hidden"));
             document.getElementById("btn-save-config").innerText = "Save to Profile";
             document.querySelector('.tab-btn[data-tab="basic"]').click();
         })
@@ -520,7 +945,7 @@ function editSelectedProfile() {
 function stopEditingProfile() {
     editingProfile = null;
     document.getElementById("profile-edit-banner").classList.add("hidden");
-    document.querySelectorAll(".admin-pw-group").forEach(el => el.classList.remove("hidden"));
+    document.querySelectorAll(".admin-pw-group, .device-only").forEach(el => el.classList.remove("hidden"));
     document.getElementById("btn-save-config").innerText = "Save Configuration";
     loadCurrentConfig();
 }
@@ -643,6 +1068,11 @@ async function collectKeep() {
         const res = await fetch(`/api/logos/get?side=${side}`);
         if (res.ok) keep.logos[side] = b64(new Uint8Array(await res.arrayBuffer()));
     }
+    // The profiles' own passwords and keys, sealed by the CYD with its own key (they never leave it readable).
+    const sec = await fetch("/api/backup/secrets?device=1", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (sec.ok) keep.secrets = (await sec.json()).secrets;
+    else if (!confirm(`The profiles' passwords and keys can't be kept (${sec.status === 413 ? "too many for a backup" : "HTTP " + sec.status}). ` +
+                      "Update anyway? They will have to be entered again.")) throw new Error("cancelled");
     return keep;
 }
 
@@ -657,11 +1087,19 @@ async function restoreKeep(keep) {
         if (side !== "left" && side !== "right") continue;
         try { await postLogo(side, unb64(data)); } catch (e) { failed.push(`${side} logo`); }
     }
+    if (keep.secrets) {
+        const res = await fetch("/api/backup/restore?device=1", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secrets: keep.secrets })
+        });
+        if (!res.ok) failed.push("the profiles' passwords and keys");
+        else for (const m of (await res.json().catch(() => ({}))).missing || []) failed.push(`passwords and keys of profile ${m}`);
+    }
     return failed;
 }
 
 function offerKeepDownload(keep) {
-    const kept = { format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings: null, ...keep };
+    const { secrets, ...rest } = keep;  // sealed with the CYD's own key: no use in a file
+    const kept = { format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings: null, ...rest };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(kept, null, 2)], { type: "application/json" }));
     a.download = `qrpickle-kept-${new Date().toISOString().slice(0, 10)}.json`;
@@ -679,8 +1117,16 @@ async function waitForDevice(maxMs = 120000) {
     return false;
 }
 
-// Backup: settings + all profiles as the device reports them (secrets masked, review 1.3).
+// Backup: settings + all profiles as the device reports them (secrets masked, review 1.3). With
+// "Include passwords and keys", the CYD adds them sealed with the passphrase (/api/backup/secrets).
 async function downloadBackup() {
+    const withSecrets = document.getElementById("backup-secrets").checked;
+    const pass = document.getElementById("backup-pass").value;
+    if (withSecrets) {
+        if (pass !== document.getElementById("backup-pass2").value) { alert("The two passphrases do not match."); return; }
+        const n = new TextEncoder().encode(pass).length;  // the CYD counts bytes
+        if (n < 8 || n > 64) { alert("The passphrase needs 8-64 characters (letters like é count as two)."); return; }
+    }
     try {
         const settings = stripTails(await (await fetch("/api/config")).json());
         for (const k of ["fw_name", "fw_version", "author_call"]) delete settings[k];
@@ -694,7 +1140,18 @@ async function downloadBackup() {
             const res = await fetch(`/api/logos/get?side=${side}`);
             if (res.ok) logos[side] = b64(new Uint8Array(await res.arrayBuffer()));
         }
-        const backup = { format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings, profiles, logos };
+        const backup = { format: "qrpickle-backup", version: 2, created: new Date().toISOString(), settings, profiles, logos };
+        if (withSecrets) {
+            const res = await fetch("/api/backup/secrets", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: pass })
+            });
+            if (!res.ok) {
+                alert(res.status === 413 ? "There are too many passwords and keys for one backup (over 4 KB): delete unused profiles. No file saved."
+                                         : "The passwords and keys could not be added (" + res.status + "): no file saved.");
+                return;
+            }
+            backup.secrets = (await res.json()).secrets;
+        }
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
         a.download = `qrpickle-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -723,9 +1180,43 @@ async function restoreBackup(input) {
     const logoSides = Object.keys(backup.logos || {}).filter(s => s === "left" || s === "right");
     const what = [backup.settings ? "the device settings" : null, `${names.length} profile(s)`,
                   logoSides.length ? `${logoSides.length} splash logo(s)` : null].filter(Boolean).join(", ");
-    if (!confirm(`Restore ${what} from this backup? Passwords and keys stored on the device are kept.`)) return;
+    const pass = document.getElementById("backup-pass").value;
+    if (backup.secrets && !pass) {
+        alert("This backup holds passwords and keys: type its passphrase in the Passphrase field, then restore again.");
+        return;
+    }
+    const secretsText = backup.secrets ? "Passwords and keys from the file replace the device's." : "Passwords and keys stored on the device are kept.";
+    if (!confirm(`Restore ${what} from this backup? ${secretsText}`)) return;
+    if (backup.secrets) {
+        // The passphrase first (the CYD opens the file without applying it): a wrong one changes nothing.
+        const chk = await fetch("/api/backup/restore?check=1", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: pass, secrets: backup.secrets })
+        });
+        if (!chk.ok) {
+            const st = (await chk.json().catch(() => ({}))).status;
+            alert(st === "wrong passphrase" ? "Wrong passphrase: nothing was restored. Restore again with the right passphrase."
+                                            : `The file's passwords and keys can't be read (${st || chk.status}): nothing was restored.`);
+            return;
+        }
+    }
     const failed = await restoreKeep({ profiles: backup.profiles, logos: backup.logos || {} });
-    if (backup.settings) {
+    if (backup.secrets) {
+        // Settings and secrets in one request: the CYD stages them as one change (and restarts once, if needed).
+        const res = await fetch("/api/backup/restore", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ passphrase: pass, secrets: backup.secrets, settings: backup.settings || undefined })
+        });
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok) failed.push("device settings, passwords and keys");
+        for (const m of r.missing || []) failed.push(`passwords and keys of profile ${m}`);
+        if (res.ok && (r.admin_changed || r.restart)) {
+            alert((failed.length ? "Restore finished with errors: " + failed.join(", ") + ". " : "Backup restored. ") +
+                  (r.admin_changed ? "The admin password was restored: log in again with it. " : "") +
+                  (r.restart ? "The device restarts to join the restored network." : ""));
+            setTimeout(() => window.location.reload(), r.restart ? 20000 : 2000);
+            return;
+        }
+    } else if (backup.settings) {
         const res = await fetch("/api/config/save", {
             method: "POST",
             headers: { "Content-Type": "application/json" },

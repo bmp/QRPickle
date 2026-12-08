@@ -42,7 +42,7 @@ pio run && pio run -t buildfs      # check_size / check_secrets / check_licenses
 pio run -t upload && pio run -t uploadfs
 ~/.platformio/penv/bin/python -I tools/device_check.py --cycles 10   # expect PASS, wdt=0
 ```
-If the web console changed, also run `QRP_ADMIN_PW=<pw> tools/web_security_check.sh <device-ip>` (expect 17/17) and the browser end-to-end test `tools/webui_e2e/device_test.mjs` (expect 31/31; see its README).
+If the web console changed, also run `QRP_ADMIN_PW=<pw> tools/web_security_check.sh <device-ip>` (expect `fail=0`) and the browser end-to-end test `tools/webui_e2e/device_test.mjs` (expect `fail=0`; see its README).
 
 If the web console's look changed, regenerate the screenshots in `docs/screenshots/` (see `tools/webui_screenshots/README.md`) after the version bump, so they show the new version.
 
@@ -51,9 +51,12 @@ The release build must **not** use the `cyd-debug` environment, `-DQRP_TEST_CRAS
 ### 1b. Features, screenshots and the website
 Nothing here is automatic; tick each one that applies before the version bump.
 
+**Single source of truth** (CLAUDE.md lists the sources):
+- [ ] Changed facts were edited only at their source and regenerated (`gen_boards.py`, `gen_flash_docs.py`, `gen_data_flow.py`, `gen_features.py`); the build's checks pass.
+- [ ] No doc or website page repeats a generated fact by hand (tested boards, versions, addresses, sizes); it links instead.
+
 **Features** (whenever one is added, changed or removed in this release):
-- [ ] `README.md` → **Features and Data Sources**: the screen's row (what it shows, where its data comes from) and the bullets under the table. The manual (PDF and the website's Manual page) is built from the README, so it follows.
-- [ ] `web-installer/pages/home.html` → **Features** list on the website's home page.
+- [ ] `docs/features.toml`: the screen's row (what it shows, where its data comes from) or the feature's bullet, and its `home` line for the website. Then `python3 -I scripts/gen_features.py`; the README section, the manual and the website's home list all follow (the build checks the README).
 - [ ] `docs/SETUP.md` (**First-time Setup**, also a manual chapter): new or changed settings, accounts a service needs, first-start steps, menu or button names, and the troubleshooting table.
 - [ ] A changed download, background job, list or screen visit: `src/services/sources.h` and `docs/DATA_FLOW.md` (`python3 -I scripts/gen_data_flow.py`; the build checks they match).
 - [ ] A new data source or library: `THIRD_PARTY_NOTICES.md` (the build's licence check catches libraries, not web services).
@@ -61,12 +64,23 @@ Nothing here is automatic; tick each one that applies before the version bump.
 
 **Screenshots** (only new or changed screens, docs/UI_GUIDE.md):
 - [ ] Capture them: `pio run -e cyd-screens -t upload`, then `tools/device_screens.py --themes 0 --pages … --shots …` (flash `cyd` back afterwards).
-- [ ] Copy the chosen ones into `docs/pics/screens/` (same file name to replace one), and add a row or cell to the README's **Device Interface** gallery for a new screen.
+- [ ] Copy the chosen ones into `docs/pics/screens/` (same file name to replace one), and add a row or cell to the **Device Interface** gallery in `docs/FEATURES.md` for a new screen.
 - [ ] Rebuild the website's screen tour: `python3 scripts/make_screens_gif.py` (add a new screen's file name to its `ORDER` list), and commit `docs/pics/qrpickle-tour.gif`.
 
 **Website**
 - [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/ota.json` has it).
-- [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning.
+- [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning. Since v0.3.7 the step (`scripts/publish_quixotic.sh`) waits for bmp/quixotic's build, re-runs its failed jobs once (GitHub's artifact hand-over failed once, v0.3.6) and fails unless the live site serves the new version.
+
+### 1c. Size review (every release, owner 2026-12-03)
+Look for ways to make the firmware and the code smaller without giving up a feature, a check or a safety
+margin. Record the numbers and what was done in `docs/TASKS.md` under the release.
+- [ ] Firmware: image size and its share of the OTA slot (`check_size.py`), the largest contributors from a
+  map file (`PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`, `tools/dram_report.py`
+  for DRAM), library and framework parts the firmware doesn't use, duplicated tables and strings.
+- [ ] Code: duplicated logic (one source per fact, e.g. `core/geo.h`), dead code, modules that grew past one
+  purpose.
+- [ ] Each candidate measured before and after; nothing merged that changes behaviour without tests showing
+  it doesn't.
 
 ### 2. Update the changelog and bump the version
 Summarise what changed since the last release for users: `git log <last tag>..HEAD --oneline`. Add a section at the top of `CHANGELOG.md`:
@@ -130,7 +144,7 @@ The **"New image healthy"** line has to appear. If the new firmware can't run fo
 | Integrity | Compares against the SHA-256 in `ota.json`; refuses on mismatch, and never flashes a release without one |
 | Safety net | Trial-boot guard: no healthy boot within 3 tries → previous version restored |
 
-Cloud OTA updates **firmware only**. If `data/` changed (web console files), users must also upload `littlefs.bin` (web console → **System Info** → Wireless Maintenance → filesystem target), or flash it by USB. Writing the filesystem **erases saved profiles**, so tell users to download a backup first (Profiles → Download Backup). Say both in the release notes.
+Cloud OTA updates **firmware only**. If `data/` changed (web console files), users must also upload `littlefs.bin` (web console → **System Info** → Wireless Maintenance → filesystem target), or flash it by USB. Writing the filesystem erases profiles and splash logos. The web console's filesystem upload (since v0.2.6) reads them first and writes them back after the restart, since v0.3.7 with the passwords and keys saved in profiles; installing over USB (website installer, esptool) erases them with nothing kept. Backups (Profiles → Download Backup, or the website's Back up over USB) hold settings, profiles and logos, and with a passphrase the passwords and keys. **Every release that changes `data/` says in its notes:** upload `littlefs.bin`, back up first with a link to the manual section [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files), and a USB install erases profiles and logos.
 
 ## When something goes wrong
 
@@ -156,9 +170,12 @@ The version list holds the newest 5 releases from v0.2.0 on. CI downloads the ea
 
 Pre-built files are also attached to every GitHub release. The USB and web-flasher instructions in the README ("Easy Web Installation") use these offsets:
 
+<!-- BEGIN generated: flash offsets (scripts/gen_flash_docs.py from partitions.csv) -->
 | File | Offset |
 |---|---|
 | `bootloader.bin` | `0x1000` |
 | `partitions.bin` | `0x8000` |
+| `boot_app0.bin` | `0xE000` |
 | `firmware.bin` | `0x10000` |
 | `littlefs.bin` | `0x390000` |
+<!-- END generated: flash offsets -->

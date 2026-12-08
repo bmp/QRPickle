@@ -14,12 +14,15 @@ function buildSettings(f) {
         const v = (f[k] ?? "").toString().trim();
         if (v) out[k] = v;
     }
+    if (out.apikey) out.wx_src = 1;  // a key means OpenWeather (v0.3.5: Open-Meteo, the default, needs none)
     const lat = parseFloat(f.lat), lon = parseFloat(f.lon);
     if (Number.isFinite(lat) && Number.isFinite(lon)) Object.assign(out, { lat, lon, latlon_set: true });
     const offset = parseFloat(f.offset);
     if (Number.isFinite(offset)) out.offset = offset;
     out.clock_12h = !!f.clock_12h;
     for (const k of ["unit_temp", "unit_pres", "unit_wind", "unit_dist"]) out[k] = f.metric ? 0 : (parseInt(f[k]) || 0);
+    const board = (f.board ?? "").toString().trim();  // v0.3.2: "auto" or a board id (boards.json)
+    if (board) out.board = board;
     return out;
 }
 
@@ -45,6 +48,15 @@ function parseReply(line) {
     if (cmd === "ACK") return { type: "ack", seq: rest };
     if (cmd === "ERR") return { type: "err", code: rest };
     if (cmd === "RESTART") return { type: "restart" };
+    if (cmd === "OK") return { type: "ok", what: rest };  // v0.3.4 board check
+    if (cmd === "TOUCH") {
+        if (rest === "-") return { type: "touch", up: true };
+        const t = /^(-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(rest);
+        return t ? { type: "touch", up: false, raw: [+t[1], +t[2]], ui: [+t[3], +t[4]] } : null;
+    }
+    if (cmd === "BOARD") {
+        try { return { type: "board", info: JSON.parse(rest) }; } catch (e) { return null; }
+    }
     if (cmd === "SAVED") {
         const s = /^(\S+) KEPT (\S+) ADMIN (\S+)$/.exec(rest);
         if (!s) return null;
@@ -64,19 +76,72 @@ async function nextReply(port, ms, now) {
     return null;
 }
 
+// HELLO until the board answers READY (opening the port may restart it); rejects when it never does.
+async function hello(port, now) {
+    const helloEnd = now() + READY_WAIT_MS;
+    while (now() < helloEnd) {
+        await port.write("QRPSETUP HELLO");
+        const r = await nextReply(port, 1000, now);
+        if (r?.type === "ready") return r;
+    }
+    throw new Error("No answer from the board: its firmware is too old for setup over USB (v0.3.1 or newer), " +
+                    "or another program has the port open.");
+}
+
+// What the board detected (v0.3.2 and newer): { version, info } with info = the BOARD reply's JSON
+// (as /api/board), or null when the firmware doesn't know INFO (v0.3.1).
+async function readBoard(port, { now = () => Date.now() } = {}) {
+    const ready = await hello(port, now);
+    await port.write("QRPSETUP INFO");
+    const r = await nextReply(port, 3000, now);
+    return { version: ready.version, info: r?.type === "board" ? r.info : null };
+}
+
+// ---- Board check (v0.3.4): one command, its OK or ERR (log and touch lines skipped). Firmware before
+// v0.3.4 doesn't know TEST and answers "ERR command"; one that doesn't answer at all: "no answer".
+async function boardTest(port, command, { now = () => Date.now(), waitMs = 3000 } = {}) {
+    await port.write(`QRPSETUP TEST ${command}`);
+    const end = now() + waitMs;
+    while (now() < end) {
+        const r = parseReply(await port.readLine(Math.min(250, end - now())));
+        if (r?.type === "ok") return { ok: true, what: r.what };
+        if (r?.type === "err") return { ok: false, code: r.code };
+    }
+    return { ok: false, code: "no answer" };
+}
+
+// The boards that could be fitted instead of `currentId`: the other selectable boards with the same screen
+// size, in inches and pixels (boards.json, from boards/boards.toml). Trying one is safe: the firmware switches off any pin that
+// would drive against a chip of the detected board (the pin-conflict table). readable === false (the screen
+// didn't answer its ID read): the boards whose screens can't be read either come first (reads_id).
+function couldMatch(boards, currentId, readable = true) {
+    const cur = boards.find(b => b.id === currentId);
+    if (!cur) return [];
+    const list = boards.filter(b => b.id !== currentId && b.selectable !== false && b.size === cur.size &&
+                                    String(b.screen_px) === String(cur.screen_px));
+    return readable === false ? [...list.filter(b => b.reads_id === false), ...list.filter(b => b.reads_id !== false)]
+                              : list;
+}
+
+const TOUCH_NAMES = { xpt2046_own: "XPT2046", xpt2046_shared: "XPT2046 (on the screen's bus)", gt911: "GT911 (capacitive)",
+                      cst816s: "CST816S (capacitive)" };
+
+// What each check tests, in words: { backlight, touch }.
+function checkPins(board) {
+    const bl = board.backlight || {};
+    const t = board.touch || { type: "none", pins: {} };
+    const pins = Object.entries(t.pins || {}).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ");
+    return {
+        backlight: bl.pin == null ? "no backlight pin" : `pin ${bl.pin}, on when ${bl.active_high === false ? "low" : "high"}`,
+        touch: t.type === "none" || !t.type ? "no touch" : `${TOUCH_NAMES[t.type] || t.type}: ${pins}`,
+    };
+}
+
 // port: { write(line), readLine(timeoutMs) -> line or null }. Resolves to
 // { version, saved, kept, admin, restart }; rejects with a message for the page.
 async function runSetup(port, settings, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
                                           log = () => {} } = {}) {
-    let ready = null;
-    const helloEnd = now() + READY_WAIT_MS;
-    while (!ready && now() < helloEnd) {
-        await port.write("QRPSETUP HELLO");
-        const r = await nextReply(port, 1000, now);
-        if (r?.type === "ready") ready = r;
-    }
-    if (!ready) throw new Error("No answer from the board: its firmware is too old for setup over USB (v0.3.1 or newer), " +
-                                "or another program has the port open.");
+    const ready = await hello(port, now);
     log(`Board answered: QRPickle ${ready.version}`);
 
     const json = JSON.stringify(settings);
@@ -176,7 +241,134 @@ function resultText(r) {
     return head + kept + login + next;
 }
 
+// ---- Backups over USB (v0.3.7): EXPORT and PUT (firmware: setup_serial.cpp). The secrets arrive in plain
+// text over the cable and are sealed here with the passphrase (backup-crypto.js) before anything is saved;
+// a restore opens them here, so the passphrase never reaches the board.
+const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
+const backupCrypto = () => (typeof QRPBackup !== "undefined" ? QRPBackup : require("./backup-crypto.js"));
+
+// CRC-32 (IEEE, as zlib and the board's END line).
+function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (const b of bytes) {
+        crc ^= b;
+        for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// Writes `line` until the board's first answer is not "ERR busy" (a download holds its memory); returns it.
+async function untilNotBusy(port, line, wait, { now, sleep, log }) {
+    const busyEnd = now() + BUSY_GIVE_UP_MS;
+    for (;;) {
+        await port.write(line);
+        const r = await wait();
+        if (r?.type !== "err" || r.code !== "busy") return r;
+        if (now() >= busyEnd) throw new Error("The board stayed busy with a download; try again in a minute.");
+        log("The board is busy with a download; trying again...");
+        await sleep(BUSY_RETRY_MS);
+    }
+}
+
+// The board's backup file, its secrets sealed with `passphrase` (a "secrets" envelope as the web console's).
+async function exportBackup(port, passphrase, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
+                                                log = () => {} } = {}) {
+    await hello(port, now);
+    const begin = await untilNotBusy(port, "QRPSETUP EXPORT", async () => {
+        const end = now() + 5000;
+        while (now() < end) {
+            const line = await port.readLine(Math.min(250, end - now()));
+            const m = /^QRPSETUP EXPORT BEGIN (\d+)$/.exec(line || "");
+            if (m) return { type: "begin", bytes: +m[1] };
+            const r = parseReply(line);
+            if (r?.type === "err") return r;
+        }
+        return null;
+    }, { now, sleep, log });
+    if (begin?.type !== "begin") throw new Error(`The board did not send its backup (${begin?.code || "no answer"}).`);
+    const parts = [];
+    let crc = null;
+    const end = now() + 60000;
+    while (crc === null && now() < end) {
+        const line = await port.readLine(Math.min(1000, end - now()));
+        let m;
+        if ((m = /^QRPSETUP EXPORT DATA (\d+) (\S+)$/.exec(line || ""))) {
+            if (+m[1] !== parts.length) throw new Error("The backup arrived out of order: try again.");
+            parts.push(fromB64(m[2]));
+        } else if ((m = /^QRPSETUP EXPORT END ([0-9a-f]{8})$/.exec(line || ""))) {
+            crc = parseInt(m[1], 16);
+        }
+    }
+    const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    parts.reduce((at, p) => (bytes.set(p, at), at + p.length), 0);
+    if (crc === null || bytes.length !== begin.bytes || crc32(bytes) !== crc)
+        throw new Error("The backup failed its check (a line was lost or garbled): try again.");
+    const file = JSON.parse(new TextDecoder().decode(bytes));
+    const plain = file.secrets_plain;
+    delete file.secrets_plain;
+    file.created = new Date().toISOString();
+    file.secrets = await backupCrypto().seal(passphrase, plain);
+    return file;
+}
+
+// One part of a restore: PUT <head> <bytes>, DATA lines, COMMIT. Returns the OK line's text after "PUT".
+async function putPart(port, head, text, opts) {
+    const parts = chunks(text);
+    const r = await untilNotBusy(port, `QRPSETUP PUT ${head} ${utf8Length(text)}`, async () => {
+        let a = await nextReply(port, 3000, opts.now);
+        if (a?.type !== "ack" || a.seq !== "PUT") return a || { type: "err", code: "no answer" };
+        for (let i = 0; i < parts.length; i++) {
+            await port.write(`QRPSETUP DATA ${i} ${parts[i]}`);
+            a = await nextReply(port, 3000, opts.now);
+            if (a?.type !== "ack" || a.seq !== String(i)) return a || { type: "err", code: "no answer" };
+        }
+        await port.write("QRPSETUP COMMIT");
+        return nextReply(port, 10000, opts.now);
+    }, opts);
+    if (r?.type !== "ok" || !/^PUT\b/.test(r.what)) throw new Error(`The board refused ${head.toLowerCase()} (${r?.code || "no answer"}).`);
+    return r.what.slice(3).trim();
+}
+
+// Writes a backup file to the board: each profile, each logo, then the settings with the secrets (one change on
+// the board; a restart, if the network changed, comes last). The secrets are opened first: a wrong passphrase
+// sends nothing. Resolves to { profiles, logos, admin_changed, restart, missing }.
+async function restoreBackup(port, file, passphrase, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
+                                                       log = () => {} } = {}) {
+    if (file?.format !== "qrpickle-backup" || typeof file.profiles !== "object") throw new Error("This is not a QRPickle backup file.");
+    let plain;
+    if (file.secrets) {
+        try { plain = await backupCrypto().open(passphrase, file.secrets); }
+        catch (e) { throw new Error(e.message === "wrong passphrase" ? "Wrong passphrase: nothing was sent to the board." : "The file's passwords and keys are damaged."); }
+    }
+    const opts = { now, sleep, log };
+    await hello(port, now);
+    const names = Object.keys(file.profiles).filter(n => PROFILE_NAME_RE.test(n));
+    for (const name of names) {
+        log(`Profile ${name}...`);
+        await putPart(port, `PROFILE ${name}`, JSON.stringify(file.profiles[name]), opts);
+    }
+    const sides = Object.keys(file.logos || {}).filter(s => s === "left" || s === "right");
+    for (const side of sides) {
+        log(`Splash logo (${side})...`);
+        await putPart(port, `LOGO ${side}`, file.logos[side], opts);
+    }
+    let result = {};
+    if (file.settings || plain) {
+        log("Settings, passwords and keys...");
+        const body = { settings: file.settings || null };
+        if (plain) body.secrets = plain;
+        if (!file.settings) delete body.settings;
+        try { result = JSON.parse(await putPart(port, "SETTINGS", JSON.stringify(body), opts) || "{}"); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+        if (result.status !== "success") throw new Error("The board could not apply the settings, passwords and keys; try again.");
+    }
+    return { profiles: names.length, logos: sides.length, admin_changed: !!result.admin_changed, restart: !!result.restart,
+             missing: result.missing || [] };
+}
+
 if (typeof module !== "undefined") {
-    module.exports = { MAX_DATA, buildSettings, chunks, parseReply, runSetup, openLinePort, closeLinePort, resultText,
-                       escapeHtml, serialSupport };
+    module.exports = { MAX_DATA, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins,
+                       openLinePort, closeLinePort, crc32, exportBackup, restoreBackup,
+                       resultText, escapeHtml, serialSupport };
 }

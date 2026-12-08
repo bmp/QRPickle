@@ -33,3 +33,6 @@ docs/reviews/
 /dependencies.lock
 /managed_components/
 /sdkconfig.*
+
+# Claude Code: personal settings and permissions (may hold local paths or secrets); never committed
+.claude/settings.local.json

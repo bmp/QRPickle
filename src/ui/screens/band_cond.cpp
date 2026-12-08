@@ -2,14 +2,17 @@
 #include "../band_badge.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../corner.h"
 #include "../fonts.h"
 #include "../../services/prop_manager.h"
+#include "../../services/sun_calc.h"
 #include "../../config/config.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 #include <time.h>
 
 namespace ui {
@@ -25,6 +28,7 @@ namespace ui {
     namespace {
         enum Tab { TAB_BANDS,
                    TAB_SOLAR,
+                   TAB_VHF,  // v0.3.3: HAMQSL's VHF conditions (owner 2026-12-03)
                    TAB_GUIDE,
                    TAB_COUNT };
         Tab active_tab = TAB_BANDS;  // kept between visits, like xOTA
@@ -34,8 +38,6 @@ namespace ui {
         constexpr int FOOTER_Y = CONTENT_H - FOOTER_H;
         // Refresh button left of the global home button (bottom-right corner, home_button.cpp).
         // The refresh button is at the corner's fixed spot (corner.h).
-        constexpr int AGE_W = 90;  // "hamqsl 59m ago" fits; the sun text gets the rest
-        constexpr int SUN_W = CONTENT_RIGHT - AGE_W - 8;
 
         // BANDS tab columns.
         constexpr int B_NAME_X = 16, B_DAY_X = 86, B_NIGHT_X = 146, B_COL_W = 44, B_GROUP_X = 206;
@@ -67,9 +69,14 @@ namespace ui {
             lv_obj_t* s_line2[S_ROWS];
             Scale s_scale[S_ROWS];
             lv_obj_t* s_extra;
+            // VHF: the coverage line (and "for reference"), then name and value per phenomenon
+            lv_obj_t* v_cover;
+            lv_obj_t* v_name[5];
+            lv_obj_t* v_value[5];
             // footer
             lv_obj_t* sun;
             lv_obj_t* age;
+            parts::Footer foot;  // page_parts.h: the age goes through footer_set (it sizes the right text)
             lv_obj_t* refresh_btn;
             uint32_t drawn_version;
             uint8_t drawn_units;  // config::display_units_key() (local times follow the clock setting)
@@ -213,6 +220,45 @@ namespace ui {
             return best;
         }
 
+        // VHF (owner 2026-12-03): HAMQSL covers Europe, North America and the northern aurora only; the first
+        // line says whether that includes the station. One row per phenomenon (open values can be long).
+        constexpr int V_ROW_Y = 40, V_ROW_H = 20, V_VALUE_X = 186;
+        const char* const V_NAMES[5] = {"Aurora, northern latitudes", "E-skip Europe 6 m", "E-skip Europe 4 m",
+                                        "E-skip Europe 2 m", "E-skip North America 2 m"};
+
+        void draw_vhf_tab(lv_obj_t* body) {
+            s.v_cover = text(body, COLOR_TEXT_MAIN, 6, 2, &font_atkinson_14);
+            for (int i = 0; i < 5; i++) {
+                s.v_name[i] = text(body, COLOR_TEXT_MUTED, 6, V_ROW_Y + i * V_ROW_H);
+                lv_label_set_text(s.v_name[i], V_NAMES[i]);
+                s.v_value[i] = text(body, COLOR_TEXT_MUTED, V_VALUE_X, V_ROW_Y + i * V_ROW_H);
+            }
+        }
+
+        void refresh_vhf_tab(const services::PropagationTelemetry& tel) {
+            const auto& c = config::get();
+            float lat, lon;
+            services::sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+            const solar::VhfArea area = solar::vhf_area(lat, lon);
+            const char* cover = area == solar::VhfArea::Europe         ? "Your area: Europe (from HAMQSL)"
+                                : area == solar::VhfArea::NorthAmerica ? "Your area: North America (from HAMQSL)"
+                                                                       : "HAMQSL has no VHF data for your area.\nFor reference (other regions):";
+            lv_label_set_text(s.v_cover, cover);
+            const auto& v = tel.solar.vhf;
+            const char* values[5] = {v.aurora_north, v.es_eu_6m, v.es_eu_4m, v.es_eu_2m, v.es_na_2m};
+            const bool mine[5] = {solar::vhf_aurora_latitude(lat), area == solar::VhfArea::Europe,
+                                  area == solar::VhfArea::Europe, area == solar::VhfArea::Europe,
+                                  area == solar::VhfArea::NorthAmerica};
+            for (int i = 0; i < 5; i++) {
+                const bool known = tel.has_data && values[i][0];
+                const bool closed = known && strcasecmp(values[i], "Band Closed") == 0;
+                lv_label_set_text(s.v_value[i], !known ? "--" : closed ? "closed"
+                                                                       : values[i]);
+                lv_obj_set_style_text_color(s.v_value[i], theme_color(known && !closed ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED), 0);
+                lv_obj_set_style_text_color(s.v_name[i], theme_color(mine[i] ? COLOR_TEXT_MAIN : COLOR_TEXT_MUTED), 0);
+            }
+        }
+
         void refresh_solar_tab(const services::PropagationTelemetry& tel, const services::BandView& v) {
             const auto& d = tel.solar;
             const bool ok = tel.has_data;
@@ -352,7 +398,7 @@ namespace ui {
             } else {
                 snprintf(buf, sizeof(buf), "waiting...");
             }
-            lv_label_set_text(s.age, buf);
+            parts::footer_set(s.foot, nullptr, buf);
             lv_obj_set_style_text_color(s.age, theme_color(warn ? COLOR_BAND_FAIR : COLOR_TEXT_MUTED), 0);
             // Background and icon opacity, not object opacity (that renders through a layer).
             const lv_opa_t opa = unlock ? LV_OPA_40 : LV_OPA_COVER;
@@ -374,6 +420,7 @@ namespace ui {
             lv_obj_set_style_text_color(s.tab_lbl[TAB_SOLAR], theme_color(solar_tab), 0);
             if (active_tab == TAB_BANDS) refresh_bands_tab(v);
             if (active_tab == TAB_SOLAR) refresh_solar_tab(tel, v);
+            if (active_tab == TAB_VHF) refresh_vhf_tab(tel);
             draw_footer(tel, v);
         }
 
@@ -389,10 +436,15 @@ namespace ui {
             lv_obj_set_scrollable(s.body, false);
             if (t == TAB_BANDS) draw_bands_tab(s.body);
             if (t == TAB_SOLAR) draw_solar_tab(s.body);
+            if (t == TAB_VHF) draw_vhf_tab(s.body);
             if (t == TAB_GUIDE) draw_guide_tab(s.body);
             refresh(true);
         }
     }  // namespace
+
+    void band_cond_open_tab(int tab) {
+        if (tab >= 0 && tab < TAB_COUNT) active_tab = (Tab)tab;
+    }
 
     void draw_band_cond_page(lv_obj_t* parent) {
         s = Screen{};
@@ -405,7 +457,7 @@ namespace ui {
         lv_obj_set_scrollable(s.root, false);
 
         // Tabs, styled like xOTA's POTA/SOTA tabs.
-        static const char* const TAB_NAMES[TAB_COUNT] = {"BANDS", "SOLAR", "GUIDE"};
+        static const char* const TAB_NAMES[TAB_COUNT] = {"BANDS", "SOLAR", "VHF", "GUIDE"};
         lv_obj_t* tabs = rect(s.root, 0, 0, SCREEN_W, TAB_H, COLOR_BG_PANEL);
         const int tab_w = SCREEN_W / TAB_COUNT;
         for (int i = 0; i < TAB_COUNT; i++) {
@@ -431,14 +483,9 @@ namespace ui {
 
         // Footer: light and next sunrise/sunset, data age, refresh. Fixed widths, clipped: the two
         // texts can never overlap.
-        rect(s.root, 0, FOOTER_Y, SCREEN_W, 1, COLOR_BORDER);
-        s.sun = text(s.root, COLOR_TEXT_MAIN, 6, FOOTER_Y + 5);
-        lv_obj_set_width(s.sun, SUN_W);
-        lv_label_set_long_mode(s.sun, LV_LABEL_LONG_CLIP);
-        s.age = text(s.root, COLOR_TEXT_MUTED, CONTENT_RIGHT - AGE_W, FOOTER_Y + 5);
-        lv_obj_set_width(s.age, AGE_W);
-        lv_label_set_long_mode(s.age, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_text_align(s.age, LV_TEXT_ALIGN_RIGHT, 0);
+        s.foot = parts::footer_create(s.root, true);  // page_parts.h
+        s.sun = s.foot.left;
+        s.age = s.foot.right;
         s.refresh_btn = refresh_button_create(s.root, [](lv_event_t*) {
             s.show_unlock = !PropagationManager::refresh_now();
             refresh(true);

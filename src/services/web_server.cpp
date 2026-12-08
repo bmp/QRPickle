@@ -1,9 +1,13 @@
+#include "../hw/board.h"
 #include "web_server.h"
+#include "mdns_lite.h"
 #include "net_lock.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
-#include "profile_manager.h"  
+#include "profile_manager.h"
+#include "backup_api.h"
+#include "backup_crypto.h"
 #include "ota_manager.h"  
 #include "display_manager.h"
 #include "cloud_ota.h"
@@ -19,6 +23,9 @@
 #endif
 #include "json_copy.h"
 #include <atomic>
+#include "../hw/touch.h"
+#include "../ui/screens/touch_cal.h"
+#include "storm_alert.h"
 #include "../core/metadata.h"
 #include "../hw/sensor.h"
 #include "../ui/status_bar.h"
@@ -31,6 +38,17 @@
 #include <Update.h>  
 #include <esp_arduino_version.h>
 #include "../core/logo_file.h"
+#include "../core/cycle_list.h"
+#include "weather_manager.h"
+#include "../core/local_time.h"
+#include "../core/web_files.h"
+#include "../hw/sdcard.h"
+#include <FS.h>
+#include <algorithm>
+#include <new>
+#include "../ui/screenshot.h"
+#include "../ui/factory_reset.h"
+#include "../ui/board_check.h"
 #include "../core/mem_math.h"
 #include <esp_heap_caps.h>
 
@@ -51,6 +69,14 @@ static unsigned long reboot_timer_mark = 0;
 static std::atomic<config::Config*> pending_config{nullptr};
 static char pending_profile[25];
 static std::atomic<bool> pending_profile_flag{false};
+static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate -> main loop
+static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
+#ifdef QRP_SCREEN_TOOLS
+static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
+static std::atomic<int> reset_countdown{-1};
+static std::atomic<int> check_pattern{-2};  // POST /api/debug/pattern -> main loop (board check pattern)
+static std::atomic<int> check_colours{-2};  // POST /api/debug/colours -> main loop (board check squares)  // POST /api/debug/factory_reset -> main loop (dialog only)
+#endif
 
 // Digest auth on every route, user "admin" (review 1.2).
 static bool authorized(AsyncWebServerRequest* r) {
@@ -58,8 +84,20 @@ static bool authorized(AsyncWebServerRequest* r) {
 }
 #define REQUIRE_AUTH(req) do { if (!authorized(req)) { (req)->requestAuthentication(); return; } } while (0)
 // For POST routes with a body handler: the body callback runs first and checks auth itself;
-// this completion callback only answers unauthenticated requests.
-static void auth_gate(AsyncWebServerRequest* r) { if (!authorized(r)) r->requestAuthentication(); }
+// this completion callback only answers unauthenticated requests. A body callback answers only after its
+// own check passed: don't check again, the request may just have changed the admin password (a restore
+// with the main loop applying it in between was answered 401, and the browser retried with the old one).
+// Backups with secrets run PBKDF2 (~2 s) and hold several KB: refused at once while a download holds the network
+// (the console asks again), before any work. The admission middleware runs only after a body handler.
+static bool backup_refused(AsyncWebServerRequest* r, size_t index) {
+    if (!services::net_lock_busy()) return false;
+    if (index == 0) r->send(503, "application/json", "{\"status\":\"busy\"}");
+    return true;
+}
+
+static void auth_gate(AsyncWebServerRequest* r) {
+    if (!r->getResponse() && !authorized(r)) r->requestAuthentication();
+}
 
 // Request bodies can arrive in several TCP chunks (review 1.13). Collect them into the
 // request's _tempObject (freed by the library) and return the whole body once complete.
@@ -163,6 +201,71 @@ static void logo_info(JsonObject o, const char* side) {
 
 static std::atomic<uint32_t> web_refused{0};  // requests closed for lack of memory (mem.web_refused)
 
+namespace {
+    // The web server's SD card use waits while a download holds the network: a mounted card takes ~14-18 KB
+    // that the download's TLS session may need (review 2026-12-04).
+    bool sd_web_open() { return !services::net_lock_busy(); }
+
+    void sd_web_refuse(AsyncWebServerRequest* request, hw::sdcard::Open o) {
+        using hw::sdcard::Open;
+        const char* why = "no card";
+        if (o == Open::Busy) why = "busy";
+        else if (o == Open::LowMem) why = "memory";
+        else if (o == Open::NoSlot) why = "no slot";
+        char body[32];
+        snprintf(body, sizeof(body), "{\"error\":\"%s\"}", why);
+        request->send(o == Open::Busy || o == Open::LowMem ? 503 : 404, "application/json", body);
+    }
+
+    // /api/sd/list: the newest SD_LIST_MAX screenshot names (they sort by time) and how many there are.
+    constexpr int SD_LIST_MAX = 50;
+    constexpr size_t SD_NAME_MAX = 48;
+    struct SdList {
+        char names[SD_LIST_MAX][SD_NAME_MAX];
+        int n = 0;
+        uint16_t total = 0;
+    };
+
+    void sd_list_add(const char* name, void* p) {
+        SdList& c = *static_cast<SdList*>(p);
+        if (c.total < UINT16_MAX) c.total++;
+        if (strlen(name) >= SD_NAME_MAX) return;
+        int slot = c.n < SD_LIST_MAX ? c.n++ : -1;
+        if (slot < 0) {  // full: replace the oldest kept name
+            int lo = 0;
+            for (int i = 1; i < SD_LIST_MAX; i++)
+                if (ui::screenshot::older(c.names[i], c.names[lo])) lo = i;
+            if (ui::screenshot::older(c.names[lo], name)) slot = lo;
+        }
+        if (slot >= 0) strlcpy(c.names[slot], name, SD_NAME_MAX);
+    }
+
+    void sd_list_scan(fs::FS& card, void* p) { hw::sdcard::each_screenshot(card, sd_list_add, p); }
+
+    // A file from the SD card. Holds the card session (hw::sdcard::begin(), already taken) and closes the file,
+    // then ends the session, when the library deletes the response: sent, or the client went away.
+    class SdFileResponse : public AsyncAbstractResponse {
+        fs::File file;
+
+    public:
+        SdFileResponse(const char* path, const char* name) {
+            file = hw::sdcard::card().open(path, FILE_READ);
+            _code = 200;
+            _contentType = "image/bmp";
+            _contentLength = file ? file.size() : 0;
+            char disp[96];
+            snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", name);
+            addHeader("Content-Disposition", disp);
+        }
+        ~SdFileResponse() override {
+            if (file) file.close();
+            hw::sdcard::end();
+        }
+        bool _sourceValid() const override { return (bool)file; }
+        size_t _fillBuffer(uint8_t* buf, size_t maxLen) override { return file.read(buf, maxLen); }
+    };
+}  // namespace
+
 void web_server_init() {
     // Called from setup() and again whenever the setup AP comes up; register routes only once.
     static bool initialized = false;
@@ -175,12 +278,31 @@ void web_server_init() {
     }
 
     // Before every route: with too little memory, close the request without building a response
-    // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06).
+    // (a failed allocation there aborts the device; mem::web_can_serve, crash 2026-11-06). More room is needed
+    // while a download holds the network: its TLS session grows after the request was let in.
     server.addMiddleware([](AsyncWebServerRequest* request, ArMiddlewareNext next) {
-        if (!mem::web_can_serve(heap_caps_get_free_size(MALLOC_CAP_8BIT),
-                                heap_caps_get_largest_free_block(MALLOC_CAP_8BIT))) {
+        // Uploads (firmware, filesystem) have written their data by the time this runs (the library checks after
+        // the body): refusing now would leave a written image without the trial-boot guard or the restart
+        // (review 2026-12-04). Their reply is small.
+        if (request->url() == "/api/system/update") {
+            next();
+            return;
+        }
+        // A body handler has answered already (its work is done): a 503 now would replace that answer, and the
+        // browser would send the request again (a restore twice; after a new admin password, 401s).
+        if (request->getResponse()) {
+            next();
+            return;
+        }
+        const uint32_t free_b = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+        const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+        if (!mem::web_can_serve(free_b, block, services::net_lock_busy(), services::net_lock_start_free())) {
             web_refused++;
-            request->abort();
+            // Room for a reply now (only the download's peak would be short): a small 503, which the browser
+            // retries. abort() only when even that could fail: aborting often races AsyncTCP's queued receive
+            // events (panic in tcp_recved on a freed connection, stress run 2026-12-04).
+            if (mem::web_can_serve(free_b, block)) request->send(503);
+            else request->abort();
             return;
         }
         next();
@@ -211,6 +333,26 @@ void web_server_init() {
         else request->send(404, "text/plain", "JS Missing");
     });
 
+    // Asks again when a request gets a 503 during a download (v0.3.7); loaded before app.js.
+    server.on("/busy_retry.js", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (www_exists("/www/busy_retry.js")) request->send(LittleFS, "/www/busy_retry.js", "application/javascript");
+        else request->send(404, "text/plain", "JS Missing");
+    });
+
+    server.on("/board_report.js", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (www_exists("/www/board_report.js")) request->send(LittleFS, "/www/board_report.js", "application/javascript");
+        else request->send(404, "text/plain", "JS Missing");
+    });
+
+    // The board list (generated from boards/boards.toml by scripts/gen_boards.py).
+    server.on("/boards.json", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (www_exists("/www/boards.json")) request->send(LittleFS, "/www/boards.json", "application/json");
+        else request->send(404, "application/json", "{\"boards\":[]}");
+    });
+
     server.on("/logo.js", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         if (www_exists("/www/logo.js")) request->send(LittleFS, "/www/logo.js", "application/javascript");
@@ -227,13 +369,27 @@ void web_server_init() {
         JsonObject links = doc["links"].to<JsonObject>();  // background connections (diagnostics)
         links["aprs"] = services::AprsManager::is_connected();
         links["hamalert"] = services::HamAlertManager::is_connected();
+        links["hamalert_json"] = services::HamAlertManager::json_spots();  // JSON spots read since boot
+        links["hamalert_json_rejected"] = services::HamAlertManager::json_rejected();  // not understood
         links["dx"] = (int)services::DxManager::get_status();  // 0 off .. 4 connected  // esp_reset_reason_t: 1 power-on, 3 software, 4 panic
+        {
+            JsonObject board = doc["board"].to<JsonObject>();  // for reports and tests (no secrets)
+            board["id"] = hw::board::active().id;
+            board["decision"] = hw::rules::decision_name(hw::board::selection().decision);
+            board["warn_mismatch"] = hw::board::selection().warn_mismatch;
+        }
         doc["ui_page"] = static_cast<int>(ui::ui_active_page());  // ui::LocalPage (tests, screen cycling)
         doc["heap"] = ESP.getFreeHeap();
-        const auto& m = mem_stats::get();  // sampled on the main loop every 5 s
+        const auto& m = mem_stats::get();  // main loop: every 5 s (heap_min_free and low: every pass)
         JsonObject mem = doc["mem"].to<JsonObject>();
         mem["heap_free"] = m.heap_free;  // 8-bit (byte-addressable); "heap" above also counts IRAM
         mem["heap_min_free"] = m.heap_min_free;
+        JsonObject low = mem["low"].to<JsonObject>();  // when the lowest free heap happened (v0.3.5)
+        low["at_s"] = m.low_at_s;
+        low["page"] = m.low_page;
+        low["job"] = (const char*)m.low_job;
+        low["step"] = m.low_step;
+        low["net"] = (const char*)m.low_net;
         mem["largest_block"] = m.largest_block;
         mem["largest_block_min"] = m.largest_block_min;
         mem["lvgl_total"] = m.lvgl_total;
@@ -265,6 +421,11 @@ void web_server_init() {
         }
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["ip"] = WiFi.localIP().toString();
+        {
+            char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
+            services::mdns_lite::name(name, sizeof(name));
+            doc["mdns_name"] = name;
+        }
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {
             doc["temp"] = sensor_get_temp();
@@ -278,6 +439,22 @@ void web_server_init() {
         doc["fw_name"] = meta::FW_NAME;
         doc["fw_version"] = meta::FW_VERSION;
         doc["author_call"] = meta::AUTHOR_CALL;
+        if (const char* wf = web_files::version()) doc["web_files"] = wf;  // "" = before v0.3.5 (core/web_files.h)
+        else doc["web_files"] = nullptr;
+        {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
+            JsonObject tz = doc["tz"].to<JsonObject>();
+            tz["known"] = local_time::auto_known();
+            char tz_name[40];
+            local_time::auto_name(tz_name, sizeof(tz_name));
+            tz["name"] = (const char*)tz_name;
+            tz["offset_s"] = local_time::auto_offset_s();
+            tz["in_use_min"] = local_time::offset_min();
+            JsonObject wx = doc["wx"].to<JsonObject>();
+            wx["source"] = services::weather_manager::source_name();
+            float elev;
+            if (services::weather_manager::ground_elevation_m(elev)) wx["elevation_m"] = lroundf(elev);
+            else wx["elevation_m"] = nullptr;
+        }
         char lvgl_ver[16];
         snprintf(lvgl_ver, sizeof(lvgl_ver), "v%d.%d.%d", LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
         doc["ver_lvgl"] = lvgl_ver;
@@ -287,6 +464,41 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+
+    // The board (v0.3.2): what was detected and the "board" setting. Not part of /api/config, profiles
+    // or backups (it describes the hardware); changing it restarts the board.
+    server.on("/api/board", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        JsonDocument doc;
+        hw::board::to_json(doc.to<JsonObject>());
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        serializeJson(doc, *response);
+        request->send(response);
+    });
+
+    server.on("/api/board", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  char board[sizeof(config::Config::board)] = "";
+                  if (deserializeJson(doc, body, total) || !doc["board"].is<const char*>()) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  services::copy_str(board, doc["board"]);
+                  if (!config::is_valid_board_setting(board)) {
+                      request->send(400, "application/json", "{\"status\":\"unknown_board\"}");
+                      return;
+                  }
+                  auto* c = new config::Config(config::get());
+                  strlcpy(c->board, board, sizeof(c->board));
+                  const bool restart = config::board_changed(config::get(), *c);
+                  queue_config(c);
+                  request->send(200, "application/json",
+                                restart ? "{\"status\":\"success\",\"restart\":true}" : "{\"status\":\"success\"}");
+              });
 
     server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
@@ -370,6 +582,49 @@ void web_server_init() {
                  request->send(400, "application/json", "{\"status\":\"failed\"}");
              });
 
+    // Backups with secrets (v0.3.7): sealed and opened on the CYD (backup_api.h). ?device=1: the CYD's own key,
+    // used by the console's filesystem upload to keep the profiles' secrets. The restore route isn't under
+    // /api/backup/secrets/: the server matches routes by prefix, so the backup route would answer it.
+    server.on("/api/backup/secrets", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  if (backup_refused(request, index)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  if (deserializeJson(doc, body, total)) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
+                  char pass[services::backup_api::PASS_MAX + 2] = "";
+                  copy_secret(pass, doc["passphrase"]);
+                  String out;
+                  const int code = services::backup_api::make(pass, device, out);
+                  services::backup::wipe(pass, sizeof(pass));
+                  services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  request->send(code, "application/json", out);
+              });
+
+    server.on("/api/backup/restore", HTTP_POST, auth_gate, nullptr,
+              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
+                  if (!authorized(request)) return;
+                  if (backup_refused(request, index)) return;
+                  const char* body = collect_body(request, data, len, index, total);
+                  if (!body) return;
+                  JsonDocument doc;
+                  if (deserializeJson(doc, body, total)) {
+                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
+                      return;
+                  }
+                  const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
+                  String out;
+                  const bool check = request->hasParam("check") && request->getParam("check")->value() == "1";
+                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check);
+                  services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  request->send(code, "application/json", out);
+              });
+
     server.on("/api/profiles/load", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name")) {
@@ -420,14 +675,15 @@ void web_server_init() {
         JsonDocument doc;
         JsonArray arr = doc.to<JsonArray>();
 
-        const auto* msgs = services::AprsManager::get_messages();
-        size_t count = services::AprsManager::get_message_count();
-
-        for(size_t i = 0; i < count; i++) {
+        // A copy on the heap: 800 B on this task's 6 KB stack would eat most of its headroom.
+        auto* msgs = (services::AprsMessage*)malloc(10 * sizeof(services::AprsMessage));
+        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10) : 0;
+        for (size_t i = 0; i < count; i++) {
             JsonObject obj = arr.add<JsonObject>();
-            obj["from"] = msgs[i].from;
+            obj["from"] = msgs[i].from;  // char arrays: the document keeps copies
             obj["text"] = msgs[i].text;
         }
+        free(msgs);
 
         serializeJson(doc, *response);
         request->send(response);
@@ -443,7 +699,7 @@ void web_server_init() {
         }
         int page = request->getParam("page")->value().toInt();
         int theme = request->hasParam("theme") ? request->getParam("theme")->value().toInt() : -1;
-        if (page < 0 || page > ui::PAGE_SATELLITES || theme > config::THEME_ID_MAX) {
+        if (page < 0 || page > ui::PAGE_MAP || theme > config::THEME_ID_MAX) {
             request->send(400);
             return;
         }
@@ -471,6 +727,50 @@ void web_server_init() {
         request->send(200, "application/json", "{\"status\":\"rebooting into the splash\"}");
         flag_debug_splash = true;  // restart from the main loop after the response went out
     });
+    // Thunderstorm alert state for screenshots: state=none|now|soon.
+    server.on("/api/debug/storm", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const String st = request->hasParam("state") ? request->getParam("state")->value() : "none";
+        storm_force = st == "now" ? 1 : st == "soon" ? 2
+                                                     : 0;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // The board check's test pattern for screenshots (n=0..3, -1 closes it); nothing is saved.
+    server.on("/api/debug/pattern", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : 0;
+        check_pattern = n < -1 ? -1 : n > 3 ? 3
+                                            : n;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // The board check's colour squares for screenshots (n=0..3, -1 closes them); nothing is saved.
+    server.on("/api/debug/colours", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : 0;
+        check_colours = n < -1 ? -1 : n > 3 ? 3
+                                            : n;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // The factory reset countdown dialog for screenshots (left=1..5); nothing is erased.
+    server.on("/api/debug/factory_reset", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int left = request->hasParam("left") ? request->getParam("left")->value().toInt() : 4;
+        reset_countdown = left < 1 ? 1 : left > 5 ? 5
+                                                  : left;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // Touch calibration screen (step=cross|check) and Settings scrolled to the Touch row.
+    server.on("/api/debug/touch_cal", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const bool check = request->hasParam("step") && request->getParam("step")->value() == "check";
+        screen_tools::request_touch_cal(check);
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    server.on("/api/debug/settings_touch", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        screen_tools::request_settings_touch();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     server.on("/api/debug/band", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : -1;
@@ -491,6 +791,21 @@ void web_server_init() {
         request->send(request->beginResponse(200, "application/octet-stream", data, screen_tools::BAND_BYTES));
     });
 #endif
+
+    // What screen cycling can show (core/cycle_list.h): the web console builds its list from this.
+    server.on("/api/cycle_list", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        JsonDocument doc;
+        JsonArray arr = doc.to<JsonArray>();
+        for (const auto& e : cycle_list::ENTRIES) {
+            JsonObject o = arr.add<JsonObject>();
+            o["id"] = e.id;
+            o["name"] = e.name;  // string literals: stored by pointer
+        }
+        serializeJson(doc, *response);
+        request->send(response);
+    });
 
     server.on("/api/about", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
@@ -513,6 +828,23 @@ void web_server_init() {
         request->send(200, "text/html", "<h3>Basic Config Committed. Rebooting...</h3>");
         flag_trigger_reboot = true;
         reboot_timer_mark = millis();
+    });
+
+    // Touch calibration (resistive boards): start the calibration screen on the CYD (for when touch is too
+    // far off to reach Settings), or go back to the board list's values. Both run on the main loop.
+    server.on("/api/touch/calibrate", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (!touch_resistive()) {
+            request->send(409, "application/json", "{\"status\":\"not_resistive\"}");
+            return;
+        }
+        pending_touch_cal = true;
+        request->send(200, "application/json", "{\"status\":\"started\"}");
+    });
+    server.on("/api/touch/reset", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        pending_touch_reset = true;
+        request->send(200, "application/json", "{\"status\":\"reset\"}");
     });
 
     server.on("/api/system/reboot", HTTP_POST, [](AsyncWebServerRequest *request) {
@@ -580,6 +912,86 @@ void web_server_init() {
             }
         }
     );
+
+    // The SD card's details (v0.3.6): read on the main loop (hw/sdcard.h); this only reports them.
+    // Take a screenshot to the SD card (v0.3.6): on the main loop; /api/sd tells the result.
+    server.on("/api/sd/screenshot", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        ui::screenshot::request();
+        request->send(202, "application/json", "{\"status\":\"queued\"}");
+    });
+
+    // The screenshots on the card (v0.3.6): the newest SD_LIST_MAX names, oldest first, and how many there are.
+    server.on("/api/sd/list", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        SdList* ctx = new (std::nothrow) SdList;  // off async_tcp's stack (FatFs and the VFS use it meanwhile)
+        if (!ctx) return request->send(503, "application/json", "{\"error\":\"memory\"}");
+        hw::sdcard::Open o = hw::sdcard::Open::Busy;
+        if (sd_web_open()) o = hw::sdcard::with_card(sd_list_scan, ctx);
+        if (o != hw::sdcard::Open::Ok) {
+            delete ctx;
+            return sd_web_refuse(request, o);
+        }
+        qsort(ctx->names, ctx->n, SD_NAME_MAX, [](const void* a, const void* b) {
+            const char *x = (const char*)a, *y = (const char*)b;  // by when they were taken (screenshot_bmp.h)
+            return ui::screenshot::older(x, y) ? -1 : ui::screenshot::older(y, x) ? 1
+                                                                                  : 0;
+        });
+        JsonDocument doc;
+        JsonArray files = doc["files"].to<JsonArray>();
+        for (int i = 0; i < ctx->n; i++) files.add((const char*)ctx->names[i]);
+        doc["total"] = ctx->total;
+        delete ctx;
+        String out;
+        serializeJson(doc, out);
+        request->send(200, "application/json", out);
+    });
+
+    // One screenshot (?name=qrpickle-....bmp), streamed from the card; the card stays mounted (and the touch off)
+    // until the reply is sent or the connection drops (SdFileResponse).
+    server.on("/api/sd/file", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const AsyncWebParameter* p = request->getParam("name");
+        if (!p || p->value().length() >= SD_NAME_MAX || !ui::screenshot::is_screenshot(p->value().c_str()) ||
+            strchr(p->value().c_str(), '/'))
+            return request->send(400, "application/json", "{\"error\":\"name\"}");
+        const hw::sdcard::Open o = sd_web_open() ? hw::sdcard::begin() : hw::sdcard::Open::Busy;
+        if (o != hw::sdcard::Open::Ok) return sd_web_refuse(request, o);
+        char path[96];
+        snprintf(path, sizeof(path), "%s/%s", hw::sdcard::SHOTS_DIR, p->value().c_str());
+        auto* r = new (std::nothrow) SdFileResponse(path, p->value().c_str());  // ends the session when deleted
+        if (!r) {
+            hw::sdcard::end();
+            return request->send(503);
+        }
+        if (!r->_sourceValid()) {
+            delete r;
+            return request->send(404, "application/json", "{\"error\":\"not found\"}");
+        }
+        request->send(r);
+    });
+
+    // After the /api/sd/... routes: the library also matches "/api/sd/<anything>" to "/api/sd".
+    server.on("/api/sd", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        if (request->hasParam("refresh")) hw::sdcard::request_refresh();  // read on the main loop; ask again
+        const hw::sdcard::Info i = hw::sdcard::info();
+        JsonDocument doc;
+        doc["slot"] = i.slot;
+        doc["present"] = i.present;
+        doc["fat"] = i.fat;
+        doc["total_mb"] = i.total_mb;
+        doc["free_mb"] = i.free_mb;
+        doc["files"] = i.screenshots;
+        char name[SD_NAME_MAX];
+        bool ok = false;
+        ui::screenshot::last(name, sizeof(name), &ok);
+        doc["last"] = (const char*)name;  // the last screenshot ("" none yet)
+        doc["last_ok"] = ok;
+        String out;
+        serializeJson(doc, out);
+        request->send(200, "application/json", out);
+    });
 
     server.on("/api/cloud_ota/check", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
@@ -714,14 +1126,40 @@ void web_server_init() {
 void web_server_stop() { server.end(); }
 
 void web_server_update() {
+#ifdef QRP_SCREEN_TOOLS
+    const int force = storm_force.exchange(-1);
+    if (force >= 0) services::storm_alert::debug_force(force);
+    const int left = reset_countdown.exchange(-1);
+    if (left > 0) ui::factory_reset::debug_show(left);
+    const int pat = check_pattern.exchange(-2);
+    if (pat > -2) ui::board_check::pattern(pat);
+    const int col = check_colours.exchange(-2);
+    if (col > -2) ui::board_check::colours(col);
+#endif
+    if (pending_touch_reset.exchange(false)) {
+        config::mutable_get().touch_cal[0] = '\0';
+        config::save();
+        touch_reload_cal();
+        Serial.println("[Touch] back to the board's values");
+    }
+    if (pending_touch_cal.exchange(false) && touch_resistive() && ui::ui_active_page() != ui::PAGE_TOUCH_CAL) {
+        if (services::display_manager::is_sleeping()) services::display_manager::wake();
+        ui::touch_cal_open(ui::ui_active_page());
+    }
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
+    const uint8_t theme_was = config::get().theme_id;
+    const uint32_t aprs_login_was = config::aprs_login_key(config::get());
     // New WiFi details take effect only after a restart (in the first-setup hotspot the board never
     // reconnects by itself): a save or profile that changes them restarts the board.
-    bool wifi_new = false;
+    bool wifi_new = false, board_new = false;
     if (config::Config* staged = pending_config.exchange(nullptr)) {
         wifi_new = config::wifi_changed(config::get(), *staged);
+        board_new = config::board_changed(config::get(), *staged);  // pins are fixed at boot
+        // Touch calibration is set on its own (device screen, /api/touch/*), never by a staged config: keep
+        // the live value (review 2026-12-03: a reset or Save in the same pass was undone).
+        memcpy(staged->touch_cal, config::get().touch_cal, sizeof(staged->touch_cal));
         config::mutable_get() = *staged;
         delete staged;
         config::save();
@@ -734,6 +1172,11 @@ void web_server_update() {
             wifi_new = wifi_new || profile_wifi;
         }
     }
+    if (board_new && !flag_trigger_reboot) {
+        Serial.printf("[BOARD] Board setting now '%s': restarting\n", config::get().board);
+        flag_trigger_reboot = true;
+        reboot_timer_mark = millis();
+    }
     if (wifi_new && !flag_trigger_reboot) {
         Serial.println("[Wi-Fi] New network settings saved: restarting to join");
         flag_trigger_reboot = true;
@@ -742,10 +1185,13 @@ void web_server_update() {
     if (config::get().aprs_enabled != aprs_was) {
         if (config::get().aprs_enabled) services::AprsManager::start();
         else services::AprsManager::stop();
+    } else if (config::get().aprs_enabled && config::aprs_login_key(config::get()) != aprs_login_was) {
+        services::AprsManager::relogin();  // a new watch list, call, passcode or location
     }
     if (flag_trigger_ui_refresh) {
         flag_trigger_ui_refresh = false;
-        ui::ui_refresh_theme();
+        if (config::get().theme_id != theme_was) ui::ui_theme_changed();  // the page in view too
+        else ui::ui_refresh_theme();
         services::display_manager::set_brightness(config::get().brightness);  
     }
     

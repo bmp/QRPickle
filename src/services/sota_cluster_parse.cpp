@@ -1,5 +1,6 @@
 #include "sota_cluster_parse.h"
 #include "../core/utf8_trim.h"
+#include "../core/spot_time.h"
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -106,6 +107,13 @@ namespace sota_cluster {
         if (!mode) mode = mode_for_freq(out.freq_mhz);
         copy_str(out.mode, sizeof(out.mode), mode);
         return true;
+    }
+
+    bool spot_recent(const char* hhmm, int now_min, int max_age_min) {
+        const int t = spot_time::parse_hhmm(hhmm);
+        if (t < 0 || hhmm[2] != ':') return false;  // the parser's "HH:MM"
+        if (now_min < 0) return true;
+        return spot_time::age_min(t, now_min) <= max_age_min;
     }
 
 }  // namespace sota_cluster

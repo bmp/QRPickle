@@ -1,0 +1,448 @@
+{
+ "fallback": "2432S028R-2USB",
+ "boards": [
+  {
+   "id": "2432S028R-2USB",
+   "model": "ESP32-2432S028R",
+   "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB)",
+   "size": "2.8\"",
+   "recognise": "Yellow board, 2.8\" screen, a USB-C and a micro-USB port; ESP32-2432S028 printed on the back.",
+   "status": "tested",
+   "chip": "ILI9341-compatible (answers 81 81 B3)",
+   "touch_note": "",
+   "photo": "2432S028R-2USB-back.jpg",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S028R",
+   "model": "ESP32-2432S028R",
+   "name": "ESP32-2432S028R (2.8\", micro-USB only)",
+   "size": "2.8\"",
+   "recognise": "Yellow board, 2.8\" screen, one micro-USB port; ESP32-2432S028 printed on the back. The original CYD.",
+   "status": "mapped",
+   "chip": "ILI9341",
+   "touch_note": "",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S028R-USBC",
+   "model": "ESP32-2432S028R",
+   "name": "ESP32-2432S028R (2.8\", USB-C only)",
+   "size": "2.8\"",
+   "recognise": "Yellow board, 2.8\" screen, one USB-C port and no micro-USB; ESP32-2432S028R printed on the back (sold by Elegoo, among others). Its screen answers like the original 2432S028R's, so it is detected as that one (picture upside down): choose it by hand (Check your board page, Set up over USB or the web console).",
+   "status": "reported",
+   "chip": "ILI9341 (answers 009341 like the 2432S028R)",
+   "touch_note": "",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": false,
+   "reported_by": "drexjj",
+   "first_report": 31
+  },
+  {
+   "id": "E32R28T",
+   "model": "E32R28T",
+   "name": "E32R28T (2.8\", LCDWIKI, ESP32-32E module)",
+   "size": "2.8\"",
+   "recognise": "LCDWIKI 2.8\" board with an ESP32-32E module (printed on its metal cover), one USB-C port, a speaker and a battery connector; E32R28T on the back. Its screen reads like the 2432S028R's, so it is chosen by hand (Set up over USB or the web console).",
+   "status": "mapped",
+   "chip": "ILI9341V",
+   "touch_note": "calibration taken from the 2.8\" CYD; mirrored like the screen if off: calibrate",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    22,
+    16,
+    17
+   ],
+   "reads_id": false,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S028R-ST7789",
+   "model": "ESP32-2432S028R",
+   "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB, ST7789 screen)",
+   "size": "2.8\"",
+   "recognise": "Like the USB-C + micro-USB 2.8\" board, but with an ST7789 screen (the screen doesn't answer the ID read, so choose it by hand).",
+   "status": "mapped",
+   "chip": "ST7789",
+   "touch_note": "",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 21,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_own",
+    "pins": {
+     "sclk": 25,
+     "mosi": 32,
+     "miso": 39,
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": false,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S024R",
+   "model": "ESP32-2432S024R",
+   "name": "ESP32-2432S024R (2.4\")",
+   "size": "2.4\"",
+   "recognise": "2.4\" screen with resistive touch (reacts to a fingernail or the back of a pen); ESP32-2432S024 printed on the back (the R at the end may be missing).",
+   "status": "mapped",
+   "chip": "ILI9341",
+   "touch_note": "calibration taken from the 2.8\" board; may be off",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_shared",
+    "pins": {
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S024C",
+   "model": "ESP32-2432S024C",
+   "name": "ESP32-2432S024C (2.4\")",
+   "size": "2.4\"",
+   "recognise": "2.4\" screen with capacitive touch (needs a fingertip, ignores a fingernail); ESP32-2432S024 printed on the back (the C at the end may be missing).",
+   "status": "mapped",
+   "chip": "ILI9341",
+   "touch_note": "touch not supported yet (CST816S)",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "none",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S032R",
+   "model": "ESP32-2432S032R",
+   "name": "ESP32-2432S032R (3.2\")",
+   "size": "3.2\"",
+   "recognise": "3.2\" IPS screen with resistive touch (reacts to a fingernail or the back of a pen); ESP32-2432S032 printed on the back (the R at the end may be missing).",
+   "status": "mapped",
+   "chip": "ST7789 (IPS)",
+   "touch_note": "calibration taken from the 2.8\" board; may be off (#30 may be the 2432S032C)",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_shared",
+    "pins": {
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "2432S032C",
+   "model": "ESP32-2432S032C",
+   "name": "ESP32-2432S032C (3.2\")",
+   "size": "3.2\"",
+   "recognise": "3.2\" IPS screen with capacitive touch (needs a fingertip, ignores a fingernail); ESP32-2432S032 printed on the back (the C at the end may be missing).",
+   "status": "mapped",
+   "chip": "ST7789 (IPS)",
+   "touch_note": "",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "gt911",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "3248S035R",
+   "model": "ESP32-3248S035R",
+   "name": "ESP32-3248S035R (3.5\")",
+   "size": "3.5\"",
+   "recognise": "3.5\" screen (480 x 320) with resistive touch (reacts to a fingernail or the back of a pen); ESP32-3248S035 printed on the back (the R at the end may be missing).",
+   "status": "mapped",
+   "chip": "ST7796",
+   "touch_note": "calibration taken from the 2.8\" board; may be off",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    480,
+    320
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "xpt2046_shared",
+    "pins": {
+     "cs": 33,
+     "irq": 36
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "3248S035C",
+   "model": "ESP32-3248S035C",
+   "name": "ESP32-3248S035C (3.5\")",
+   "size": "3.5\"",
+   "recognise": "3.5\" screen (480 x 320) with capacitive touch (needs a fingertip, ignores a fingernail); ESP32-3248S035 printed on the back (the C at the end may be missing).",
+   "status": "mapped",
+   "chip": "ST7796",
+   "touch_note": "",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    480,
+    320
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "gt911",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  },
+  {
+   "id": "JC2432W328C",
+   "model": "JC2432W328C",
+   "name": "JC2432W328C (2.8\", Guition, capacitive touch)",
+   "size": "2.8\"",
+   "recognise": "2.8\" IPS screen with capacitive touch; JC2432W328C printed on the back (Guition).",
+   "status": "mapped",
+   "chip": "ST7789 (IPS)",
+   "touch_note": "touch not supported yet (CST816S)",
+   "photo": "",
+   "selectable": true,
+   "screen_px": [
+    320,
+    240
+   ],
+   "backlight": {
+    "pin": 27,
+    "active_high": true
+   },
+   "touch": {
+    "type": "none",
+    "pins": {
+     "irq": 21,
+     "sda": 33,
+     "scl": 32,
+     "rst": 25
+    }
+   },
+   "led": [
+    4,
+    16,
+    17
+   ],
+   "reads_id": true,
+   "reported_by": "",
+   "first_report": 0
+  }
+ ]
+}

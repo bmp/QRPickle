@@ -1,7 +1,9 @@
 #include "wifi_retry.h"
+#include "wifi_pick.h"
 #include "wifi_manager.h"
 #include "../config/config.h" 
 #include "web_server.h"
+#include "mdns_lite.h"
 #include "../hw/led_rgb.h" // RGB LED controller inclusion
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -25,23 +27,97 @@ static unsigned long fallback_since_mark = 0;
 static std::atomic<uint32_t> last_disconnect_ms{0};
 static std::atomic<uint8_t> last_disconnect_reason{0};
 static std::atomic<bool> disconnected_since_begin{false};
+// A 4-way handshake timeout (reason 15) since the last begin: the router refused the password; the next saved
+// network gets its turn at once instead of a second try (v0.3.5).
+static std::atomic<bool> handshake_failed{false};
 
-// Every connection attempt to the saved network starts here.
-static void sta_begin() {
+// Saved networks (v0.3.5): network 1 is wifi_ssid, networks 2-5 wifi_more_ssid, in the owner's order.
+static constexpr size_t NETWORKS = 1 + config::WIFI_MORE;
+static const char* net_ssid(size_t i) { return i ? config::get().wifi_more_ssid[i - 1] : config::get().wifi_ssid; }
+static const char* net_password(size_t i) { return i ? config::get().wifi_more_password[i - 1] : config::get().wifi_password; }
+static int saved_count() {
+    int n = 0;
+    for (size_t i = 0; i < NETWORKS; i++) n += net_ssid(i)[0] ? 1 : 0;
+    return n;
+}
+static int current_net = 0;  // the network joined or being tried
+static bool scan_pending = false;
+static bool retrying = false;  // an attempt failed since the last connection: the next in range gets its turn
+static bool first_begin = true;  // the boot timeout counts from the first real attempt (a scan comes first)
+
+static void sta_begin_net(int i) {
     disconnected_since_begin = false;
-    WiFi.begin(config::get().wifi_ssid, config::get().wifi_password);
+    handshake_failed = false;
+    current_net = i;
+    if (first_begin && current_state == WIFI_STATE_CONNECTING) connection_timeout_mark = millis();
+    first_begin = false;
+    snprintf(status_msg, sizeof(status_msg), "CONNECTING TO %s...", net_ssid(i));
+    WiFi.begin(net_ssid(i), net_password(i));
+}
+
+// Every connection attempt starts here. One saved network: joined directly (hidden networks too). Several:
+// a scan in the background first (WiFiMulti would block the main loop for seconds), then sta_pick_after_scan()
+// joins the first saved one in range, or each in turn when none was seen.
+static void sta_begin() {
+    const char* list[NETWORKS];
+    for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
+    if (saved_count() <= 1) {
+        const int i = services::wifi_pick::next_in_turn(-1, list, NETWORKS);
+        sta_begin_net(i < 0 ? 0 : i);
+        return;
+    }
+    if (scan_pending) return;
+    disconnected_since_begin = false;
+    // Phones on the setup hotspot (fixing the WiFi) would drop while the radio scans other channels: take the
+    // saved networks in turn instead (review 2026-12-03).
+    if ((WiFi.getMode() & WIFI_MODE_AP) && WiFi.softAPgetStationNum() > 0) {
+        sta_begin_net(services::wifi_pick::next_in_turn(current_net, list, NETWORKS));
+        return;
+    }
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {  // async; 0 visible networks still means "in turn"
+        sta_begin_net(services::wifi_pick::next_in_turn(current_net, list, NETWORKS));
+        return;
+    }
+    scan_pending = true;
+}
+
+// Polled once a second (wifi_manager_update): when the scan has finished, join the chosen network.
+static void sta_pick_after_scan() {
+    if (!scan_pending) return;
+    const int n = WiFi.scanComplete();
+    if (n == WIFI_SCAN_RUNNING) return;
+    scan_pending = false;
+    const char* list[NETWORKS];
+    for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
+    // Every network the scan saw (a busy place lists 30+), read in place.
+    // In the owner's order; a network that failed gets a second try (many boots miss the first connect, some
+    // routers answer AUTH_FAIL right after a reset), unless it refused the password (handshake timeout); then
+    // the next saved one in range gets its turn (one in range but refusing would otherwise block the others).
+    static int tries_here = 0;
+    int after = -1;
+    if (retrying) after = (++tries_here >= 2 || handshake_failed) ? current_net : current_net - 1;  // -1: the same again
+    int pick = services::wifi_pick::pick_after(list, NETWORKS, [](size_t v) { return WiFi.SSID((uint8_t)v); }, n > 0 ? (size_t)n : 0, after);
+    if (pick != current_net) tries_here = 0;
+    retrying = true;  // until a connection succeeds
+    WiFi.scanDelete();
+    if (pick < 0) pick = services::wifi_pick::next_in_turn(current_net, list, NETWORKS);
+    Serial.printf("[Wi-Fi] Scan: %d networks; joining saved network %d of %d\n", n, pick + 1, saved_count());
+    sta_begin_net(pick < 0 ? 0 : pick);
 }
 
 void wifi_manager_init() {
     Serial.println("[Wi-Fi] Querying NVS parameters for link parameters...");
     const auto& cfg = config::get();
 
-    if (strcmp(cfg.wifi_ssid, "YOUR_WIFI_SSID_PLACEHOLDER") == 0 || strlen(cfg.wifi_ssid) == 0) {
+    if (strcmp(cfg.wifi_ssid, "YOUR_WIFI_SSID_PLACEHOLDER") == 0 || saved_count() == 0) {
         Serial.println("[Wi-Fi] NVS lacks configured network targets. Mounting AP standard...");
         wifi_manager_start_ap();
         return;
     }
 
+    // The name routers list for DHCP clients (default esp32-xxxxxx): many put it in their DNS, so http://qrpickle/
+    // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
+    WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
 
@@ -63,16 +139,16 @@ void wifi_manager_init() {
             last = r;
             if (r == WIFI_REASON_ASSOC_LEAVE) return;
             last_disconnect_reason = r;
+            if (r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT) handshake_failed = true;
             last_disconnect_ms = millis();
             disconnected_since_begin = true;
         },
         ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 
-    sta_begin();
-
     current_state = WIFI_STATE_CONNECTING;
     connection_timeout_mark = millis();
     snprintf(status_msg, sizeof(status_msg), "CONNECTING TO %s...", cfg.wifi_ssid);
+    sta_begin();  // may replace the message with the network it picks
 
     // Set Stage 2 -> Solid Blue when network search is active
     hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_WIFI);
@@ -89,6 +165,7 @@ static bool bring_up_ap(wifi_mode_t mode) {
     snprintf(status_msg, sizeof(status_msg), "AP ACTIVE | SSID: %s | IP: %d.%d.%d.%d",
              AP_SSID, ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
     Serial.printf("[Wi-Fi] Hotspot Broadcast Up! %s\n", status_msg);
+    services::mdns_lite::begin();
     web_server_init();
     hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_HW);
     return true;
@@ -117,6 +194,7 @@ void wifi_manager_update() {
     last_poll = millis();
 
     if (current_state == WIFI_STATE_AP_MODE) return;
+    sta_pick_after_scan();
 
     if (current_state == WIFI_STATE_AP_FALLBACK) {
         if (WiFi.status() != WL_CONNECTED) {
@@ -136,10 +214,12 @@ void wifi_manager_update() {
     if (WiFi.status() == WL_CONNECTED) {
         if (current_state != WIFI_STATE_CONNECTED) {
             current_state = WIFI_STATE_CONNECTED;
+            retrying = false;
             IPAddress ip = WiFi.localIP();
             snprintf(status_msg, sizeof(status_msg), "CONNECTED | IP: %d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
             Serial.printf("[Wi-Fi] Network Link Stable! %s\n", status_msg);
-            
+            services::mdns_lite::begin();
+
             // Network link restored, clear lost warning
             hw::led_rgb::set_state(hw::led_rgb::STATE_OFF);
         }
@@ -167,13 +247,20 @@ void wifi_manager_update() {
         // WATCHDOG: If the OS fails to reconnect for 30 straight seconds, force a hard reset
         if (current_state == WIFI_STATE_BACKGROUND_RETRY && (millis() - last_drop_mark > 30000)) {
             Serial.println("[Wi-Fi] Watchdog timeout. Native reconnect failed. Forcing hardware radio reset...");
+            if (scan_pending) {  // a scan cut off by the radio reset never finishes (core 3 waits 60 s)
+                WiFi.scanDelete();
+                scan_pending = false;
+            }
             WiFi.disconnect(true, true);
             delay(500);
             sta_begin();
             last_drop_mark = millis();
         }
 
-        if (current_state == WIFI_STATE_CONNECTING && (millis() - connection_timeout_mark > 20000)) {
+        // With several networks saved a second one gets its turn first (each attempt scans, about 20 s for a
+        // refused one): 40 s instead of 20 s before the setup hotspot.
+        const uint32_t boot_timeout_ms = saved_count() > 1 ? 40000 : 20000;
+        if (current_state == WIFI_STATE_CONNECTING && (millis() - connection_timeout_mark > boot_timeout_ms)) {
             Serial.println("[Wi-Fi] Boot connection timeout. Starting fallback setup AP; will keep retrying saved network...");
             start_fallback_ap();
         }
@@ -181,6 +268,8 @@ void wifi_manager_update() {
 }
 
 bool wifi_manager_is_connected() { return (current_state == WIFI_STATE_CONNECTED); }
+int wifi_manager_network_number() { return current_net + 1; }
+int wifi_manager_saved_networks() { return saved_count(); }
 bool wifi_manager_setup_hotspot() {
     return current_state == WIFI_STATE_AP_MODE || current_state == WIFI_STATE_AP_FALLBACK;
 }

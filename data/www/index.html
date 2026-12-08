@@ -18,6 +18,10 @@
             <span>Editing profile <strong id="profile-edit-name"></strong>: saving writes to the profile, not the device.</span>
             <button class="btn btn-secondary" onclick="stopEditingProfile()">Stop Editing</button>
         </div>
+        <div id="web-files-banner" class="edit-banner warn-banner hidden">
+            <span id="web-files-text"></span>
+            <button class="btn btn-secondary" onclick="openSystemTab()">How</button>
+        </div>
         <nav class="tabs">
             <button class="tab-btn active" data-tab="basic">Basic Settings</button>
             <button class="tab-btn" data-tab="advanced">Advanced</button>
@@ -54,8 +58,15 @@
                     <p class="hint">Unticked: the centre of the grid square is used. Typing a latitude or longitude ticks this. <span id="latlon-grid-warn" style="color: var(--warn, #e0a030);"></span></p>
                 </div>
                 <div class="form-group">
+                    <label>Station Altitude (m)</label>
+                    <input type="number" id="cfg-alt" step="1" min="-500" max="9000" placeholder="not set">
+                    <p class="hint">For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitude. Empty: the ground height from Open-Meteo<span id="alt-auto"></span>, else estimated from the pressure.</p>
+                </div>
+                <div class="form-group">
                     <label>UTC Offset (Hours)</label>
+                    <label style="margin:0;"><input type="checkbox" id="cfg-tz-auto" onchange="onTzAutoToggle()"> Automatic from my location<span id="tz-auto-name"></span></label>
                     <input type="number" id="cfg-offset" step="0.5" min="-12" max="14">
+                    <p class="hint">Automatic: the time zone of the station's position from the weather service, summer time included. The offset below is used until it arrives.</p>
                 </div>
                 <div class="form-group">
                     <label>Local Clock</label>
@@ -87,17 +98,16 @@
                         </div>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>Local Network SSID</label>
-                    <input type="text" id="cfg-ssid" maxlength="32">
+                <div class="form-group" style="grid-column: span 2;">
+                    <label>WiFi Networks (2.4 GHz)</label>
+                    <div id="wifi-list"></div>
+                    <button type="button" class="btn btn-secondary" id="wifi-add" onclick="addWifiRow()">+ Add network</button>
+                    <p class="hint">Up to 5 (home, phone hotspot, club...). The CYD joins the first one in this order that is in range. A changed list restarts the CYD.</p>
                 </div>
-                <div class="form-group">
-                    <label>Network Encryption WPA Passphrase</label>
-                    <div class="password-wrapper">
-                        <input type="password" id="cfg-password" placeholder="••••••••••••" maxlength="63">
-                        <button class="eye-toggle" type="button" onclick="togglePass('cfg-password')">👁️</button>
-                    </div>
-                    <button type="button" class="btn btn-secondary secret-clear" onclick="clearSecret('cfg-password')">Clear saved value</button>
+                <div class="form-group device-only">
+                    <label>Device Name</label>
+                    <input type="text" id="cfg-host-name" maxlength="32" pattern="[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?" placeholder="qrpickle">
+                    <p class="hint">Open the web console at http://&lt;name&gt;.local; your router lists the CYD by it too. Letters, digits and "-". Give each CYD on one network its own name (one that finds its name taken adds the end of its hardware address, e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name.</p>
                 </div>
                 <div class="form-group">
                     <label>TFT Display Backlight PWM</label>
@@ -122,16 +132,8 @@
                 </div>
                 <div class="form-group" style="grid-column: span 2;">
                     <label style="margin:0;"><input type="checkbox" id="cfg-cycle-en"> Cycle through screens automatically</label>
-                    <p class="hint" style="margin:10px 0 4px;">Ticked screens are shown in this order; move them with the arrows.</p>
-                    <ol id="cyc-order" class="cyc-order">
-                        <li data-id="0"><label><input type="checkbox" id="cyc-bit0"> Dashboard</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                        <li data-id="1"><label><input type="checkbox" id="cyc-bit1"> Band Conditions</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                        <li data-id="2"><label><input type="checkbox" id="cyc-bit2"> Weather</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                        <li data-id="3"><label><input type="checkbox" id="cyc-bit3"> DX Cluster</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                        <li data-id="4"><label><input type="checkbox" id="cyc-bit4"> POTA</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                        <li data-id="5"><label><input type="checkbox" id="cyc-bit5"> SOTA</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                        <li data-id="6"><label><input type="checkbox" id="cyc-bit6"> APRS Radar</label><button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button><button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>
-                    </ol>
+                    <p class="hint" style="margin:10px 0 4px;">Ticked screens and tabs are shown in this order; move them with the arrows.</p>
+                    <ol id="cyc-order" class="cyc-order"></ol>
                     <label style="margin-top:10px;">Seconds per screen (10-600)</label>
                     <input type="number" id="cfg-cycle-s" min="10" max="600" step="1">
                     <p class="hint">A touch pauses cycling on that screen; it resumes after 2 minutes without a touch. The loop icon in the device's status bar shows it and pauses or resumes it. While cycling, POTA and SOTA show the spots already loaded and refresh every 5 or 10 minutes, and the DX cluster stays connected.</p>
@@ -155,6 +157,12 @@
         <section id="tab-advanced" class="tab-content">
             <div class="form-grid">
                 <div class="form-group" style="grid-column: span 2;">
+                    <label>Weather Source</label>
+                    <label style="margin:0;"><input type="radio" name="wx-src" id="cfg-wx-om" value="0" onchange="onWxSourceChange()"> Open-Meteo, no key needed</label>
+                    <label style="margin:0;"><input type="radio" name="wx-src" id="cfg-wx-ow" value="1" onchange="onWxSourceChange()"> OpenWeather (your API key below)</label>
+                    <p class="hint"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0), free for non-commercial use.</p>
+                </div>
+                <div class="form-group" style="grid-column: span 2;" id="apikey-group">
                     <label>OpenWeatherMap API Token</label>
                     <div class="password-wrapper">
                         <input type="password" id="cfg-apikey" placeholder="Paste API Key here..." maxlength="39">
@@ -185,6 +193,24 @@
                     </div>
                     <button type="button" class="btn btn-secondary secret-clear" onclick="clearSecret('cfg-hamalert-pass')">Clear saved value</button>
                 </div>
+
+                <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">PSKReporter (who hears me)</label>
+                <div class="form-group">
+                    <label>PSK Screen</label>
+                    <select id="cfg-psk-en">
+                        <option value="1">On (asks PSKReporter while the screen shows)</option>
+                        <option value="0">Off</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Reports of the Last</label>
+                    <select id="cfg-psk-win">
+                        <option value="15">15 minutes</option>
+                        <option value="30">30 minutes</option>
+                        <option value="60">60 minutes</option>
+                    </select>
+                </div>
+                <p class="hint" style="grid-column: span 2;">Only your callsign is sent, at most once every 5 minutes (PSKReporter's request). Data: <a href="https://pskreporter.info/" target="_blank" rel="noopener">pskreporter.info</a> (Philip Gladstone, N1DQ).</p>
 
                 <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">APRS-IS Global Network Parameters</label>
                 
@@ -230,6 +256,11 @@
                 <div class="form-group" style="grid-column: span 2;">
                     <label>Custom Beacon Comment Payload</label>
                     <input type="text" id="cfg-aprs-cmt" maxlength="31" placeholder="ESP32 Dashboard">
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label for="cfg-aprs-watch">Watch list</label>
+                    <input type="text" id="cfg-aprs-watch" maxlength="109" placeholder="e.g. VU2ABC-9, VU3XYZ">
+                    <p class="hint">Up to 10 callsigns you follow. They are listed first on the APRS screen and the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID.</p>
                 </div>
 
                 <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">APRS Messaging Quick-Macros</label>
@@ -331,7 +362,19 @@
                 <hr style="border:0; border-top:1px dashed #333; margin:25px 0;">
 
                 <h2>Backup and Restore</h2>
-                <p class="hint">The backup holds the current settings, all profiles and your splash logos, without passwords or keys. Restoring keeps the device's current secrets; restored profiles have none until you edit them.</p>
+                <p class="hint">The backup holds the current settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the device's current ones, and restored profiles have none until you edit them.</p>
+                <div class="form-group">
+                    <label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label>
+                </div>
+                <div class="form-group">
+                    <label for="backup-pass">Passphrase (8-64 characters; also asked for when restoring such a file)</label>
+                    <input type="password" id="backup-pass" maxlength="64" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="backup-pass2">Repeat passphrase</label>
+                    <input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password">
+                </div>
+                <p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>
                 <div class="profile-controls">
                     <button class="btn btn-secondary" onclick="downloadBackup()">Download Backup</button>
                     <button class="btn btn-secondary" onclick="document.getElementById('restore-file').click()">Restore from Backup...</button>
@@ -346,6 +389,7 @@
                 <div class="sys-card"><label>System Uptime</label><div id="sys-uptime" class="val">--s</div></div>
                 <div class="sys-card"><label>Free Heap Space</label><div id="sys-heap" class="val">-- B</div></div>
                 <div class="sys-card"><label>Wireless RSSI</label><div id="sys-rssi" class="val">-- dBm</div></div>
+                <div class="sys-card"><label>Web Console Address</label><div id="sys-address" class="val">--</div></div>
                 <div class="sys-card"><label>Ambient Temperature</label><div id="sys-temp" class="val">--.- °C</div></div>
                 <div class="sys-card"><label>Relative Humidity</label><div id="sys-humidity" class="val">--.- %</div></div>
                 <div class="sys-card"><label>Barometric Pressure</label><div id="sys-pressure" class="val">---- hPa</div></div>
@@ -357,6 +401,63 @@
                 <div class="sys-card"><label>Serialization Parser</label><div id="sys-lib-json" class="val">--</div></div>
                 <div class="sys-card"><label>ESP32 Arduino Core</label><div id="sys-lib-core" class="val">--</div></div>
                 <div class="sys-card"><label>Native Espressif IDF</label><div id="sys-lib-idf" class="val">--</div></div>
+                <div class="sys-card"><label>Web Console Files</label><div id="sys-web-files" class="val">--</div></div>
+            </div>
+
+            <div class="sys-section-title" style="margin-top: 25px;">SD Card</div>
+            <div class="sys-card" style="max-width: 100%; box-sizing: border-box;">
+                <div id="sd-summary" class="val">--</div>
+                <p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). On the CYD, hold the home button (bottom right) for 2 seconds.</p>
+                <p><button class="btn" id="sd-shot" onclick="sdScreenshot()">Take screenshot</button>
+                   <button class="btn" id="sd-latest" onclick="sdDownloadLatest()" disabled>Download latest</button>
+                   <button class="btn" id="sd-list-btn" onclick="sdList()">List</button>
+                   <span id="sd-msg" class="hint" role="status"></span></p>
+                <ul id="sd-list" class="sd-list hidden"></ul>
+            </div>
+
+            <div class="sys-section-title" style="margin-top: 25px;">Board</div>
+            <div id="board-note" class="board-note hidden" role="status"></div>
+            <div class="sys-grid">
+                <div class="sys-card"><label>Model</label><div id="board-model" class="val">--</div></div>
+                <div class="sys-card"><label>Status</label><div id="board-status" class="val">--</div></div>
+                <div class="sys-card"><label>How it was found</label><div id="board-decision" class="val">--</div></div>
+                <div class="sys-card"><label>Screen ID</label><div id="board-ids" class="val">--</div></div>
+                <div class="sys-card"><label>Sensor</label><div id="board-sensor" class="val">--</div></div>
+            </div>
+            <div class="sys-card board-setting" style="max-width: 100%; box-sizing: border-box;">
+                <label for="board-select">Board setting</label>
+                <p class="hint">Check the number printed on the back of the board before choosing. Saving restarts the CYD.
+                    <a href="https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md" target="_blank" rel="noopener">Board list</a></p>
+                <select id="board-select"><option value="auto">Auto-detect (recommended)</option></select>
+                <p class="board-actions">
+                    <button class="btn btn-primary" id="board-save-btn" onclick="saveBoard()">Save</button>
+                    <button class="btn" id="board-report-btn" onclick="toggleBoardReport()">Report this board</button>
+                    <span id="board-msg" class="hint" role="status"></span>
+                </p>
+            </div>
+            <div id="board-touch" class="sys-card board-setting hidden" style="max-width: 100%; box-sizing: border-box;">
+                <label>Touch calibration</label>
+                <div id="board-touch-val" class="val">--</div>
+                <p class="hint">If taps land in the wrong place, calibrate on the CYD: it shows four crosses to tap with a stylus or fingernail, then asks you to check before saving.</p>
+                <p class="board-actions">
+                    <button class="btn" id="board-touch-cal-btn" onclick="touchCalibrate()">Calibrate on the CYD</button>
+                    <button class="btn" id="board-touch-reset-btn" onclick="touchReset()">Reset to board values</button>
+                    <span id="board-touch-msg" class="hint" role="status"></span>
+                </p>
+            </div>
+            <div id="board-report" class="sys-card board-report hidden" style="max-width: 100%; box-sizing: border-box;">
+                <label>Report this board</label>
+                <p class="hint">Opens GitHub's "Board report" form with these details filled in. You sign in, attach a photo of the back of the board and submit. Nothing is sent from here.</p>
+                <dl id="board-report-auto" class="board-report-auto"></dl>
+                <label for="board-back">Number printed on the back</label>
+                <input type="text" id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028 (an R or C at the end may be missing)">
+                <fieldset class="board-works" id="board-works">
+                    <legend>Touch type and what works (answer each one)</legend>
+                </fieldset>
+                <label for="board-notes">Notes</label>
+                <textarea id="board-notes" rows="3" maxlength="2000" placeholder="What looks wrong, anything else you noticed"></textarea>
+                <p><button class="btn btn-primary" id="board-report-open" onclick="openBoardReport()" disabled>Open report on GitHub</button>
+                    <span id="board-report-missing" class="hint" role="status"></span></p>
             </div>
 
             <div class="sys-section-title" style="margin-top: 25px;">Splash Logos</div>
@@ -382,6 +483,7 @@
                     <option value="firmware">Application Binary Core (.bin Firmware)</option>
                     <option value="filesystem">LittleFS Storage Image (data.bin)</option>
                 </select>
+                <p class="hint">Before writing the filesystem, download a backup with passwords and keys (Profiles tab): <a href="https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files" target="_blank" rel="noopener">Back up before updating the files</a>.</p>
                 
                 <label>Upload Target Binary File</label>
                 <input type="file" id="ota-file-input" style="border: 1px dashed var(--border); padding: 10px; background: rgba(0,0,0,0.2); width:100%; box-sizing:border-box;">
@@ -472,7 +574,9 @@
         <span id="foot-name">--</span> | <span id="foot-version">--</span> | <a id="foot-link" href="https://ham.bharathpalavalli.com/" target="_blank"><span id="foot-authorcall">--</span></a>
     </footer>
 
+    <script src="busy_retry.js"></script>
     <script src="logo.js"></script>
+    <script src="board_report.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

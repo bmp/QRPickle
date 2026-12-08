@@ -35,12 +35,27 @@ namespace services {
         static const space::SatInfo* sats();
         static const space::Event* events();
         static const space::Pass* passes();
+        // The ISS ground track for the world map (v0.3.6): TRACK_N points TRACK_STEP_S apart from
+        // iss_track_start() (UTC; 0 = none yet), worked out with each pass run (every 30 min). Under lock().
+        static constexpr int TRACK_N = 121, TRACK_STEP_S = 60;
+        struct TrackPoint {
+            int16_t lat10, lon10;  // tenths of a degree
+        };
+        static const TrackPoint* iss_track();
+        static uint32_t iss_track_start();
         // A geostationary satellite has no passes: its elevation now (degrees), else -128.
         static int8_t geo_elevation(uint8_t sat_index);
 
         // The full record (frequencies, TLE) of satellite i from the cached feed. Reads LittleFS
         // (~13 KB scanned): call on a user action, not every frame. Don't hold lock() while calling.
         static bool load_sat(uint8_t sat_index, space::Sat& out);
+
+        // Range rate (km/s, negative while coming closer) of `sat` from the station at each UTC time in t,
+        // for Doppler (owner 2026-12-03). SGP4 on the caller's task, a few ms; false if the orbit doesn't load.
+        static bool range_rates(const space::Sat& sat, const uint32_t* t, size_t n, float* out);
+        // The same from the satellite's name and orbit lines (the pass detail keeps only those).
+        static bool range_rates(const char* name, const char* tle1, const char* tle2, const uint32_t* t, size_t n,
+                                float* out);
     };
 
 }  // namespace services

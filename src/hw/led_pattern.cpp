@@ -8,7 +8,7 @@ namespace hw {
         }
 
         Rgb pattern_color(LEDState state, uint32_t now_ms, int32_t strobe_age_ms, int32_t pulse_age_ms,
-                          PassAlert pass) {
+                          PassAlert pass, int32_t watch_age_ms, bool storm) {
             // Priority inbound strobe: White / Magenta every 125 ms for 3 s.
             if (strobe_age_ms >= 0 && (uint32_t)strobe_age_ms <= STROBE_MS) {
                 return (now_ms / 125) % 2 == 0 ? Rgb{120, 120, 120} : Rgb{150, 0, 150};
@@ -17,6 +17,13 @@ namespace hw {
             if (pulse_age_ms >= 0 && (uint32_t)pulse_age_ms <= PULSE_MS) {
                 return Rgb{0, 40, 60};
             }
+            if (watch_age_ms >= 0 && (uint32_t)watch_age_ms <= WATCH_MS) {
+                // Three 100 ms green blinks, 200 ms apart.
+                return (watch_age_ms % 200) < 100 && watch_age_ms < 500 ? Rgb{0, 120, 0} : Rgb{0, 0, 0};
+            }
+            // 150 ms amber every 5 s (amber like the boot/hotspot colour, but blinking), half a period after
+            // the pass alert's double blink; between blinks the pass alert and the state below still show.
+            if (storm && (now_ms + STORM_PERIOD_MS / 2) % STORM_PERIOD_MS < 150) return Rgb{180, 45, 0};
             if (pass == PassAlert::SOON) {
                 // Two 120 ms purple blinks, 300 ms apart, every 10 s.
                 const uint32_t pos = now_ms % PASS_SOON_PERIOD_MS;

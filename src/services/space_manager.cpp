@@ -3,6 +3,7 @@
 #include "fresh_registry.h"
 #include "../core/crashlog.h"
 #include "space_schedule.h"
+#include "tls_error.h"
 #include "space_manager.h"
 #include "net_lock.h"
 #include "safe_client.h"
@@ -13,6 +14,7 @@
 #include "../core/metadata.h"
 #include "../hw/led_rgb.h"
 #include <Arduino.h>
+#include <new>
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <WiFiClientSecure.h>
@@ -32,6 +34,8 @@ namespace services {
     static Event events_[MAX_EVENTS];
     static Pass passes_[MAX_PASSES];
     static int8_t geo_el_[MAX_SATS];
+    static SpaceManager::TrackPoint track_[SpaceManager::TRACK_N];  // 484 B
+    static uint32_t track_start_ = 0;
     static SpaceView view_ = {};
     static SemaphoreHandle_t mtx = nullptr;
 
@@ -47,6 +51,11 @@ namespace services {
     static constexpr uint32_t FIRST_FETCH_MS = 4 * 60000;  // after the boot rush and the update check
     static constexpr uint32_t FETCH_EVERY_S = 6 * 3600, RETRY_MS = 15 * 60000, PASS_EVERY_MS = 30 * 60000;
     static constexpr uint32_t MIN_VALID_UTC = 1700000000, WINDOW_S = 24 * 3600;
+    // To start the download. GitHub's TLS handshake alone took 52-55 KB from here (stress runs 2026-12-05, every
+    // screen cycling and the web console busy: from 56 KB the heap fell to 0.7 KB, from 55.9 KB to 3.9 KB, no
+    // crash: web requests are refused during downloads, mem::SESSION_PEAK). A 60 KB limit never started under that
+    // load (free memory before downloads 51-56 KB), so the limit stays; more room needs more free heap (TASKS).
+    static constexpr uint32_t FEED_MIN_FREE = 52000, FEED_MIN_BLOCK = 28000;
     static constexpr size_t OBJ_BUF = 1280;  // one feed object (a satellite is ~0.6 KB)
 
     // Copy the response body into the file with a size and time limit. HTTPClient::writeToStream()
@@ -166,15 +175,18 @@ namespace services {
 
         int code = 0, written = 0;
         crashlog::mark(crashlog::SLOT_SPACE, 1);
+        mem_stats::job_step(1);  // mem.low: 1 start, 2 connect, 3 request, 4 write, 5 closed, 6 parse
         {
             NetLock lock;
-            if (lock.held() && (!https || tls_heap_ready("Space feed"))) {
+            // The TLS handshake takes 52-55 KB (FEED_MIN_FREE). It runs in the background and can wait.
+            if (lock.held() && (!https || tls_heap_ready("Space feed", 5000, FEED_MIN_FREE, FEED_MIN_BLOCK))) {
                 SafeClient plain;  // thread-safe DNS (safe_client.h)
                 SafeTlsClient tls;
                 tls.setInsecure();  // public data; the parser rejects anything else
                 HTTPClient http;
                 http.useHTTP10(true);
                 crashlog::mark(crashlog::SLOT_SPACE, 2);
+                mem_stats::job_step(2);
                 if (https ? http.begin(tls, url) : http.begin(plain, url)) {
                     char ua[40];
                     snprintf(ua, sizeof(ua), "%s/%s", meta::FW_NAME, meta::FW_VERSION);
@@ -182,19 +194,25 @@ namespace services {
                     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
                     http.setTimeout(15000);
                     crashlog::mark(crashlog::SLOT_SPACE, 3);
+                    mem_stats::job_step(3);
                     code = http.GET();
                     if (code < 0 && https) {
                         // The feed's connect fails now and then with plenty of memory free (TASKS.md):
                         // say whether DNS, the address or the TLS handshake failed.
-                        char err[64] = "";
-                        const int e = tls.lastError(err, sizeof(err));
-                        Serial.printf("[Space] Connect failed: %s; address %s; TLS %d (%s)\n",
-                                      http.errorToString(code).c_str(), tls.last_ip.toString().c_str(), e, err);
+                        char unused[2], err[48];
+                        tls_error_text(tls.lastError(unused, sizeof(unused)), err, sizeof(err));
+                        Serial.printf("[Space] Connect failed: %s; address %s; %s\n", http.errorToString(code).c_str(),
+                                      tls.last_ip.toString().c_str(), err);
                     }
                     if (code == HTTP_CODE_OK) {
                         File f = LittleFS.open(TMP_PATH, "w");
                         if (f) {
+                            // The file's stdio buffer is 4 KB by default, taken from the heap while the TLS
+                            // session is open: the feed's lowest point was ~2 KB largest block (stress tool,
+                            // 2026-12-03). copy_body writes 256 B at a time anyway.
+                            f.setBufferSize(512);
                             crashlog::mark(crashlog::SLOT_SPACE, 4);
+                            mem_stats::job_step(4);
                             written = copy_body(http, f);
                             f.close();
                         }
@@ -204,9 +222,11 @@ namespace services {
             }
         }
         crashlog::mark(crashlog::SLOT_SPACE, 5);
+        mem_stats::job_step(5);
 
         int n_sats = 0;
         if (written > 0) {
+            mem_stats::job_step(6);
             char* buf = static_cast<char*>(malloc(OBJ_BUF));
             File f = LittleFS.open(TMP_PATH, "r");
             if (buf && f) n_sats = each_sat(f, buf, nullptr, [](int, const Sat&) { return true; });
@@ -251,6 +271,7 @@ namespace services {
             Event ev[MAX_EVENTS];
             int8_t geo[MAX_SATS];
             char l1[130], l2[130], iss1[70], iss2[70];
+            SpaceManager::TrackPoint track[SpaceManager::TRACK_N];
         };
         Scratch* sc = static_cast<Scratch*>(calloc(1, sizeof(Scratch)));
         if (!sc) {
@@ -272,11 +293,11 @@ namespace services {
         size_t n = 0;
         int count = 0, n_ev = 0;
         uint32_t generated = 0;
-        bool have_iss = false;
+        bool have_iss = false, track_ok = false;
         memset(geo, -128, sizeof(geo));
 
         char* buf = static_cast<char*>(malloc(OBJ_BUF));
-        Sgp4* sgp = new Sgp4();
+        Sgp4* sgp = new (std::nothrow) Sgp4();  // checked below (a plain new would throw and restart)
         File f = LittleFS.open(FEED_PATH, "r");
         if (buf && sgp && f) {
             sgp->site(lat, lon, 0);
@@ -326,6 +347,12 @@ namespace services {
                 strlcpy(l2, iss2, sizeof(l2));
                 char name[] = "ISS";
                 if (sgp->init(name, l1, l2)) {
+                    // The ground track for the world map: from now on, one point a minute.
+                    for (int k = 0; k < SpaceManager::TRACK_N; k++) {
+                        sgp->findsat((unsigned long)(now + (uint32_t)k * SpaceManager::TRACK_STEP_S));
+                        sc->track[k] = {(int16_t)lround(sgp->satLat * 10), (int16_t)lround(sgp->satLon * 10)};
+                    }
+                    track_ok = true;
                     for (int e = 0; e < n_ev; e++) {
                         if (ev[e].kind != EVENT_CONTACT) continue;
                         sgp->findsat((unsigned long)ev[e].start);
@@ -343,6 +370,8 @@ namespace services {
         memcpy(sats_, info, sizeof(SatInfo) * count);
         memcpy(passes_, found, sizeof(Pass) * n);
         memcpy(geo_el_, geo, sizeof(geo_el_));
+        memcpy(track_, sc->track, sizeof(track_));
+        track_start_ = track_ok ? now : 0;
         memcpy(events_, ev, sizeof(Event) * n_ev);
         view_.has_feed = count > 0;
         view_.sat_count = (uint8_t)count;
@@ -488,6 +517,36 @@ namespace services {
         return start_fetch();
     }
 
+    bool SpaceManager::range_rates(const space::Sat& sat, const uint32_t* t, size_t n, float* out) {
+        return range_rates(sat.name, sat.tle1, sat.tle2, t, n, out);
+    }
+
+    bool SpaceManager::range_rates(const char* sat_name, const char* tle1, const char* tle2, const uint32_t* t, size_t n,
+                                   float* out) {
+        const auto& c = config::get();
+        float lat, lon;
+        sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+        // nothrow: with exceptions on, a failed plain new ends in terminate() and a restart (review 2026-12-03)
+        Sgp4* sgp = new (std::nothrow) Sgp4();
+        if (!sgp) return false;
+        char name[16], l1[70], l2[70];  // init() takes writable strings
+        strlcpy(name, sat_name, sizeof(name));
+        strlcpy(l1, tle1, sizeof(l1));
+        strlcpy(l2, tle2, sizeof(l2));
+        bool ok = sgp->init(name, l1, l2);
+        if (ok) {
+            sgp->site(lat, lon, 0);
+            for (size_t i = 0; i < n; i++) {  // the change in distance over 4 s
+                sgp->findsat((unsigned long)(t[i] - 2));
+                const double d1 = sgp->satDist;
+                sgp->findsat((unsigned long)(t[i] + 2));
+                out[i] = (float)((sgp->satDist - d1) / 4.0);
+            }
+        }
+        delete sgp;
+        return ok;
+    }
+
     bool SpaceManager::load_sat(uint8_t sat_index, Sat& out) {
         if (sat_index >= MAX_SATS || fetching) return false;
         char* buf = static_cast<char*>(malloc(OBJ_BUF));
@@ -512,6 +571,8 @@ namespace services {
     const SatInfo* SpaceManager::sats() { return sats_; }
     const Event* SpaceManager::events() { return events_; }
     const Pass* SpaceManager::passes() { return passes_; }
+    const SpaceManager::TrackPoint* SpaceManager::iss_track() { return track_; }
+    uint32_t SpaceManager::iss_track_start() { return track_start_; }
     int8_t SpaceManager::geo_elevation(uint8_t i) { return i < MAX_SATS ? geo_el_[i] : -128; }
 
 }  // namespace services

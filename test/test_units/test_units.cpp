@@ -3,6 +3,9 @@
 #include <math.h>
 #include <string.h>
 #include "../../src/core/units.h"
+#include "../../src/core/geo.h"
+#include "../../src/core/zones.h"
+#include "../../src/core/top_n.h"
 
 using namespace units;
 
@@ -117,27 +120,167 @@ void test_small_buffer_is_terminated() {
     TEST_ASSERT_EQUAL_size_t(0, fmt_temp(nullptr, 0, 0, 1.0f, 1));
 }
 
+// Sea-level pressure from the sensor's station pressure, the station altitude and the temperature
+// (the barometric formula WMO stations use; reference values from the same formula).
+void test_sea_level_pressure() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1000.0f, sea_level_hpa(1000.0f, 0.0f, 15.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1012.49f, sea_level_hpa(912.6f, 900.0f, 20.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 1014.86f, sea_level_hpa(1065.5f, -430.0f, 30.0f));
+    TEST_ASSERT_TRUE(isnan(sea_level_hpa(NAN, 900.0f, 20.0f)));
+    TEST_ASSERT_TRUE(isnan(sea_level_hpa(912.6f, 900.0f, NAN)));
+}
+
 void test_utc_to_local() {
     struct tm t;
     const uint32_t new_year = 1767225600;  // 2026-01-01 00:00 UTC
-    TEST_ASSERT_TRUE(utc_to_local(new_year, 11, &t));  // +5:30
+    TEST_ASSERT_TRUE(utc_to_local(new_year, 330, &t));  // +5:30
     TEST_ASSERT_EQUAL_INT(5, t.tm_hour);
     TEST_ASSERT_EQUAL_INT(30, t.tm_min);
     TEST_ASSERT_EQUAL_INT(1, t.tm_mday);
     TEST_ASSERT_EQUAL_INT(0, t.tm_mon);
-    TEST_ASSERT_TRUE(utc_to_local(new_year, -7, &t));  // -3:30: the day before
+    TEST_ASSERT_TRUE(utc_to_local(new_year, -210, &t));  // -3:30: the day before
     TEST_ASSERT_EQUAL_INT(20, t.tm_hour);
     TEST_ASSERT_EQUAL_INT(30, t.tm_min);
     TEST_ASSERT_EQUAL_INT(31, t.tm_mday);
     TEST_ASSERT_EQUAL_INT(11, t.tm_mon);
     TEST_ASSERT_EQUAL_INT(125, t.tm_year);
-    TEST_ASSERT_TRUE(utc_to_local(new_year, 28, &t));  // +14:00 (Kiribati)
+    TEST_ASSERT_TRUE(utc_to_local(new_year, 840, &t));  // +14:00 (Kiribati)
     TEST_ASSERT_EQUAL_INT(14, t.tm_hour);
-    TEST_ASSERT_FALSE(utc_to_local(0, 11, &t));  // no time yet
+    TEST_ASSERT_TRUE(utc_to_local(new_year, 345, &t));  // +5:45 (Nepal, from the automatic time zone)
+    TEST_ASSERT_EQUAL_INT(5, t.tm_hour);
+    TEST_ASSERT_EQUAL_INT(45, t.tm_min);
+    TEST_ASSERT_FALSE(utc_to_local(0, 330, &t));  // no time yet
+}
+
+// The offset in use (v0.3.5): the weather service's when "automatic" is on and one has arrived, else the
+// manual setting in half-hours.
+void test_offset_in_use() {
+    TEST_ASSERT_EQUAL_INT(330, offset_min(true, true, 19800, -10));  // automatic, known: +5:30
+    TEST_ASSERT_EQUAL_INT(-300, offset_min(false, true, 19800, -10));  // manual: -5:00
+    TEST_ASSERT_EQUAL_INT(-300, offset_min(true, false, 0, -10));  // automatic, nothing yet: manual
+    TEST_ASSERT_EQUAL_INT(345, offset_min(true, true, 20700, 0));  // +5:45
+    TEST_ASSERT_EQUAL_INT(-570, offset_min(true, true, -34200, 0));  // -9:30 (Marquesas)
+    TEST_ASSERT_EQUAL_INT(0, offset_min(true, true, 100000, 0));  // nonsense from the service: manual
+}
+
+
+// core/geo.h: one compass table and one distance formula for every screen.
+void test_compass16_sectors() {
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(0));
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(11));
+    TEST_ASSERT_EQUAL_STRING("NNE", geo::compass16(12));
+    TEST_ASSERT_EQUAL_STRING("E", geo::compass16(100));  // the old (deg + 11) / 22 gave ESE
+    TEST_ASSERT_EQUAL_STRING("NNW", geo::compass16(341));  // 341-348 read past the old tables
+    TEST_ASSERT_EQUAL_STRING("NNW", geo::compass16(348));
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(349));
+    TEST_ASSERT_EQUAL_STRING("N", geo::compass16(360));
+    TEST_ASSERT_EQUAL_STRING("W", geo::compass16(-90));
+    for (int d = -720; d <= 720; d++) TEST_ASSERT_NOT_NULL(geo::compass16(d));
+}
+
+// Near the opposite side of the Earth float rounding pushed haversine's a above 1: NaN (review 2026-12-03).
+void test_distance_near_the_antipode() {
+    for (int i = 0; i <= 200; i++) {
+        const float d = i * 0.00001f;
+        const float km = geo::distance_km(10.0f + d, 20.0f - d, -10.0f, -160.0f);
+        TEST_ASSERT_FALSE(isnan(km));
+        TEST_ASSERT_FLOAT_WITHIN(5.0f, 20015.0f, km);
+    }
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 20015.1f, geo::distance_km(0, 0, 0, 180));
+    // points found where a rounds to 1 + 1.2e-7 in float (host search, 2026-12-03)
+    const float pts[][4] = {{-71.449997f, 108.040009f, 71.449104f, -71.959381f},
+                            {3.989998f, -10.039993f, -3.990050f, 169.960785f},
+                            {50.000000f, -159.540009f, -50.000504f, 20.460670f}};
+    for (const auto& p : pts) {
+        const float km = geo::distance_km(p[0], p[1], p[2], p[3]);
+        TEST_ASSERT_FALSE(isnan(km));
+        TEST_ASSERT_FLOAT_WITHIN(5.0f, 20015.0f, km);
+    }
+}
+
+// core/top_n.h: the first max of an order, in an array of max entries.
+void test_top_n_keeps_the_first_max() {
+    struct {
+        int v[3];
+        int guard;
+    } b = {{0, 0, 0}, 777};
+    auto less = [](int a, int c) { return a < c; };
+    size_t n = 0;
+    const int in1[] = {50, 10, 40, 5, 30, 20};
+    for (int x : in1) n = top_n::insert(b.v, n, 3, x, less);
+    TEST_ASSERT_EQUAL(3, (int)n);
+    const int want[] = {5, 10, 20};
+    TEST_ASSERT_EQUAL_INT_ARRAY(want, b.v, 3);
+    TEST_ASSERT_EQUAL(777, b.guard);  // nothing past max
+    n = 0;
+    const int in2[] = {7, 7, 3};
+    for (int x : in2) n = top_n::insert(b.v, n, 3, x, less);
+    const int ties[] = {3, 7, 7};
+    TEST_ASSERT_EQUAL_INT_ARRAY(ties, b.v, 3);
+    TEST_ASSERT_EQUAL(0, (int)top_n::insert(b.v, 0, 0, 1, less));  // max 0: nothing kept
+}
+
+void test_distance_and_bearing() {
+    // Bengaluru to London: 8,035 km, bearing 320.3 (NW); reference values from a double-precision haversine
+    TEST_ASSERT_FLOAT_WITHIN(10.0f, 8035.0f, geo::distance_km(12.97f, 77.59f, 51.51f, -0.13f));
+    TEST_ASSERT_INT_WITHIN(1, 320, geo::bearing_deg(12.97f, 77.59f, 51.51f, -0.13f));
+    TEST_ASSERT_EQUAL_STRING("NW", geo::compass16(geo::bearing_deg(12.97f, 77.59f, 51.51f, -0.13f)));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, geo::distance_km(10.0f, 20.0f, 10.0f, 20.0f));
+    TEST_ASSERT_FLOAT_WITHIN(5.0f, 20015.0f, geo::distance_km(0.0f, 0.0f, 0.0f, 180.0f));  // half the equator
+    TEST_ASSERT_EQUAL(90, geo::bearing_deg(0.0f, 0.0f, 0.0f, 10.0f));
+    TEST_ASSERT_EQUAL(0, geo::bearing_deg(0.0f, 0.0f, 10.0f, 0.0f));
+}
+
+// core/zones.h: CQ zone centres for "~" distances.
+void test_cq_zone_centres() {
+    float lat = 0, lon = 0;
+    TEST_ASSERT_FALSE(zones::cq_centre(0, lat, lon));
+    TEST_ASSERT_FALSE(zones::cq_centre(41, lat, lon));
+    for (int z = 1; z <= 40; z++) {
+        TEST_ASSERT_TRUE(zones::cq_centre(z, lat, lon));
+        TEST_ASSERT_TRUE(lat >= -90.0f && lat <= 90.0f);
+        TEST_ASSERT_TRUE(lon >= -180.0f && lon <= 180.0f);
+    }
+    // Spot checks: a station well inside each zone lies within 2,500 km of its centre.
+    const struct {
+        int zone;
+        float lat, lon;
+    } inside[] = {
+        {22, 12.97f, 77.59f},  // Bengaluru
+        {14, 51.51f, -0.13f},  // London
+        {3, 37.77f, -122.42f},  // San Francisco
+        {5, 40.71f, -74.01f},  // New York
+        {25, 35.68f, 139.69f},  // Tokyo
+        {30, -33.87f, 151.21f},  // Sydney
+        {38, -26.20f, 28.05f},  // Johannesburg
+        {11, -15.79f, -47.88f},  // Brasilia
+    };
+    for (const auto& c : inside) {
+        TEST_ASSERT_TRUE(zones::cq_centre(c.zone, lat, lon));
+        TEST_ASSERT_TRUE_MESSAGE(geo::distance_km(lat, lon, c.lat, c.lon) < 2500.0f, "city far from its zone centre");
+    }
+}
+
+// The bare conversions (tables with the unit in a header); fmt_* use the same factors.
+void test_bare_conversions() {
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 77.0f, units::temp_in(1 /* F */, 25.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 25.0f, units::temp_in(0 /* C */, 25.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 29.92f, units::pres_in(1 /* inHg */, 1013.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1013.25f, units::pres_in(0 /* hPa */, 1013.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 36.0f, units::wind_in(1 /* km/h */, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 22.37f, units::wind_in(2 /* mph */, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 19.44f, units::wind_in(3 /* kn */, 10.0f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, units::wind_in(0 /* m/s */, 10.0f));
 }
 
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_bare_conversions);
+    RUN_TEST(test_cq_zone_centres);
+    RUN_TEST(test_compass16_sectors);
+    RUN_TEST(test_distance_and_bearing);
+    RUN_TEST(test_distance_near_the_antipode);
+    RUN_TEST(test_top_n_keeps_the_first_max);
     RUN_TEST(test_temperature);
     RUN_TEST(test_pressure);
     RUN_TEST(test_wind);
@@ -148,5 +291,7 @@ int main(int, char**) {
     RUN_TEST(test_clock_12h);
     RUN_TEST(test_small_buffer_is_terminated);
     RUN_TEST(test_utc_to_local);
+    RUN_TEST(test_offset_in_use);
+    RUN_TEST(test_sea_level_pressure);
     return UNITY_END();
 }

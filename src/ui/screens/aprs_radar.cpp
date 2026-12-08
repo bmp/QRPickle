@@ -1,6 +1,7 @@
 #include "aprs_radar.h"
 #include "../layout.h"
 #include "../theme.h"
+#include "../corner.h"
 #include "../privacy.h"
 #include "../fonts.h"
 #include "../ui.h"
@@ -27,8 +28,9 @@ namespace ui {
 
     static void radar_dot_click_cb(lv_event_t* e) {
         int idx = (intptr_t)lv_event_get_user_data(e);
+        services::AprsManager::Lock lock;  // the APRS task writes the list
         const auto* st = services::AprsManager::get_stations();
-        if (idx < services::AprsManager::get_station_count()) {
+        if (st && idx < (int)services::AprsManager::get_station_count()) {
             lv_label_set_text(lbl_r_call, st[idx].callsign);
             lv_label_set_text(lbl_r_type, st[idx].type);
 
@@ -51,9 +53,10 @@ namespace ui {
     static void update_radar_ui(lv_timer_t* t) {
         if (!scr || !radar_scope_panel) return;
 
+        services::AprsManager::Lock lock;  // the APRS task writes the list
         const auto* st = services::AprsManager::get_stations();
-        size_t c = services::AprsManager::get_station_count();
-        
+        const size_t c = st ? services::AprsManager::get_station_count() : 0;
+
         float max_visible_dist = 10.0f; 
         for (size_t i = 0; i < c; i++) {
             if (st[i].distance_km > 0.1f && st[i].distance_km <= 100.0f) {
@@ -126,7 +129,8 @@ namespace ui {
         lv_obj_t* lbl_e = lv_label_create(radar_scope_panel); lv_label_set_text(lbl_e, "E"); lv_obj_set_style_text_font(lbl_e, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_e, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(lbl_e, LV_ALIGN_RIGHT_MID, -2, 0);
 
         lv_obj_t* r_card = lv_obj_create(scr);
-        lv_obj_set_size(r_card, 85, 230);
+        // Ends above the corner box: the home button sits there, clear, as on every page (UI guide).
+        lv_obj_set_size(r_card, 85, SCREEN_H - 5 - CORNER_H - 2);
         lv_obj_align(r_card, LV_ALIGN_TOP_RIGHT, -5, 5);
         lv_obj_set_style_bg_color(r_card, theme_color(COLOR_BG_PANEL), 0);
         lv_obj_set_style_border_color(r_card, theme_color(COLOR_BORDER), 0);
@@ -151,7 +155,7 @@ namespace ui {
         lv_label_set_text(lbl_r_range, config::get().unit_dist == config::DIST_MI ? "Rng: --mi" : "Rng: --km");
         lv_obj_set_style_text_font(lbl_r_range, &font_jetbrains_10, 0);
         lv_obj_set_style_text_color(lbl_r_range, theme_color(COLOR_TEXT_MUTED), 0);
-        lv_obj_align(lbl_r_range, LV_ALIGN_TOP_LEFT, 1, 175);
+        lv_obj_align(lbl_r_range, LV_ALIGN_BOTTOM_LEFT, 1, -26);  // above the back button (the card ends above the corner)
 
         for (int i = 0; i < 30; i++) {
             radar_dots[i] = lv_button_create(radar_scope_panel);
@@ -184,17 +188,7 @@ namespace ui {
         }, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_kb = lv_label_create(btn_back); lv_label_set_text(lbl_kb, LV_SYMBOL_LEFT); lv_obj_set_style_text_font(lbl_kb, &font_jetbrains_10, 0); lv_obj_center(lbl_kb);
 
-        lv_obj_t* btn_home = lv_button_create(r_card);
-        lv_obj_set_size(btn_home, 38, 20);
-        lv_obj_align(btn_home, LV_ALIGN_BOTTOM_RIGHT, 0, -2);
-        lv_obj_set_style_bg_color(btn_home, theme_color(COLOR_BG_APP), 0);
-        lv_obj_set_style_border_color(btn_home, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(btn_home, 1, 0);
-        lv_obj_set_style_radius(btn_home, 3, 0);
-        lv_obj_add_event_cb(btn_home, [](lv_event_t*){
-            ui_navigate_local(PAGE_DASHBOARD); 
-        }, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* lbl_kh = lv_label_create(btn_home); lv_label_set_text(lbl_kh, "HM"); lv_obj_set_style_text_font(lbl_kh, &font_jetbrains_10, 0); lv_obj_center(lbl_kh);
+        // Home: the shell's home button in the corner, as on every page (v0.3.6).
 
         lv_obj_add_event_cb(scr, [](lv_event_t*){
             if (ui_timer) { lv_timer_delete(ui_timer); ui_timer = nullptr; }

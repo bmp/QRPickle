@@ -1,7 +1,10 @@
 #include "config_validation.h"
 #include "config.h"
+#include "../hw/boards_gen.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 namespace config {
 
@@ -21,6 +24,21 @@ namespace config {
         if (v < 0) return 0;
         if (v > THEME_ID_MAX) return THEME_ID_MAX;  // was 5: "E-Ink Monochrome Dark" (6) became 5
         return (uint8_t)v;
+    }
+
+    // A DNS label (RFC 1035/6762): 1-32 of a-z, 0-9 and '-', not starting or ending with '-'; upper case is
+    // lowered. Used as <name>.local and the DHCP host name.
+    bool normalize_host_name(char* s, size_t len) {
+        if (!s || len == 0) return false;
+        const size_t n = strnlen(s, len);
+        if (n < 1 || n > 32 || n >= len) return false;
+        for (size_t i = 0; i < n; i++) {
+            const char c = (char)tolower((unsigned char)s[i]);
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+        }
+        if (s[0] == '-' || s[n - 1] == '-') return false;
+        for (size_t i = 0; i < n; i++) s[i] = (char)tolower((unsigned char)s[i]);
+        return true;
     }
 
     bool normalize_callsign(char* s, size_t len) {
@@ -82,23 +100,33 @@ namespace config {
         return true;
     }
 
-    bool parse_cycle_order(const char* s, uint8_t out[7]) {
+    bool parse_cycle_order(const char* s, uint8_t out[cycle_list::COUNT]) {
         if (!s) return false;
-        uint8_t seen = 0;
-        for (int i = 0; i < 7; i++) {
-            const char ch = s[i * 2];
-            if (ch < '0' || ch > '6' || (seen & (1u << (ch - '0')))) return false;
-            seen |= 1u << (ch - '0');
-            out[i] = (uint8_t)(ch - '0');
-            const char sep = s[i * 2 + 1];
-            if (i < 6 ? sep != ',' : sep != '\0') return false;
+        uint32_t seen = 0;
+        size_t n = 0;
+        for (const char* p = s; *p;) {
+            if (!isdigit((unsigned char)*p)) return false;  // also ",0", "1,,2", " 1"
+            int id = 0, digits = 0;
+            while (isdigit((unsigned char)*p) && digits < 3) id = id * 10 + (*p++ - '0'), digits++;
+            if (isdigit((unsigned char)*p) || id > 15 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
+                return false;
+            seen |= 1u << id;
+            out[n++] = (uint8_t)id;
+            if (*p == ',') {
+                if (!*++p) return false;  // "0,1,"
+            } else if (*p) {
+                return false;
+            }
         }
+        for (const auto& e : cycle_list::ENTRIES)  // the rest in the table's order
+            if (!(seen & (1u << e.id))) out[n++] = e.id;
         return true;
     }
 
-    int cycle_next(const uint8_t order[7], uint16_t mask, int pos) {
-        for (int step = 1; step <= 7; step++) {
-            const int p = ((pos < 0 ? -1 : pos) + step) % 7;
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos) {
+        const int count = (int)cycle_list::COUNT;
+        for (int step = 1; step <= count; step++) {
+            const int p = ((pos < 0 ? -1 : pos) + step) % count;
             if (mask & (1u << order[p])) return p;
         }
         return -1;
@@ -118,6 +146,85 @@ namespace config {
 
     template <size_t N> static void terminate(char (&s)[N]) { s[N - 1] = '\0'; }
 
+    bool is_valid_board_setting(const char* s) {
+        if (!s) return false;
+        if (strcmp(s, "auto") == 0) return true;
+        size_t n = strnlen(s, 24);
+        if (n == 0 || n >= 24) return false;
+        if (s[n - 1] == '!') n--;
+        for (size_t i = 0; i < hw::BOARD_COUNT; i++)
+            if (strlen(hw::BOARDS[i].id) == n && strncmp(hw::BOARDS[i].id, s, n) == 0) return true;
+        return false;
+    }
+
+    void normalize_watch_list(char* s, size_t len) {
+        if (!s || !len) return;
+        char out[110] = "";
+        size_t n = 0, count = 0;
+        const char* p = s;
+        while (*p && count < 10) {
+            while (*p == ',' || *p == ';' || isspace((unsigned char)*p)) p++;
+            const char* start = p;
+            while (*p && *p != ',' && *p != ';' && !isspace((unsigned char)*p)) p++;
+            const size_t m = (size_t)(p - start);
+            if (m == 0 || m > 9) continue;
+            char tok[10];
+            for (size_t i = 0; i < m; i++) tok[i] = (char)toupper((unsigned char)start[i]);
+            tok[m] = '\0';
+            // A callsign: at least 3 letters and digits with both kinds (no "/": APRS-IS calls never have
+            // one, and it would split the buddy filter), then maybe "-" and a 1-2 character SSID.
+            const char* dash = strchr(tok, '-');
+            const size_t base = dash ? (size_t)(dash - tok) : m;
+            bool ok = base >= 3 && (!dash || (m - base - 1 >= 1 && m - base - 1 <= 2));
+            bool letter = false, digit = false;
+            for (size_t i = 0; ok && i < m; i++) {
+                const unsigned char c = (unsigned char)tok[i];
+                ok = i == base ? c == '-' : isalnum(c) != 0;
+                if (i < base) letter = letter || isalpha(c), digit = digit || isdigit(c);
+            }
+            if (!ok || !letter || !digit) continue;
+            bool dup = false;
+            for (const char* q = out; *q && !dup;) {  // already on the list?
+                const char* e = strchr(q, ',');
+                const size_t k = e ? (size_t)(e - q) : strlen(q);
+                dup = k == m && strncmp(q, tok, m) == 0;
+                q = e ? e + 1 : q + k;
+            }
+            if (dup) continue;
+            const int w = snprintf(out + n, sizeof(out) - n, "%s%s", n ? "," : "", tok);
+            if (w < 0 || n + (size_t)w >= sizeof(out)) break;
+            n += (size_t)w;
+            count++;
+        }
+        strncpy(s, out, len - 1);
+        s[len - 1] = '\0';
+    }
+
+    bool replace_dead_dx_servers(Config& c) {
+        static const char* const DEAD = "dxc.w6bgr.com";
+        bool changed = false;
+        if (strcasecmp(c.dx_url_primary, DEAD) == 0) {
+            strncpy(c.dx_url_primary, DX_FALLBACK_HOST, sizeof(c.dx_url_primary) - 1);
+            c.dx_url_primary[sizeof(c.dx_url_primary) - 1] = '\0';
+            c.dx_port_primary = DX_FALLBACK_PORT;
+            changed = true;
+        }
+        if (strcasecmp(c.dx_url_secondary, DEAD) == 0) {
+            strncpy(c.dx_url_secondary, DX_FALLBACK_HOST, sizeof(c.dx_url_secondary) - 1);
+            c.dx_url_secondary[sizeof(c.dx_url_secondary) - 1] = '\0';
+            c.dx_port_secondary = DX_FALLBACK_PORT;
+            changed = true;
+        }
+        return changed;
+    }
+
+    bool apply_board_setting(Config& c, const char* value) {
+        if (!is_valid_board_setting(value)) return false;
+        strncpy(c.board, value, sizeof(c.board) - 1);
+        c.board[sizeof(c.board) - 1] = '\0';
+        return true;
+    }
+
     void sanitize(Config& c, const Config& prev) {
         terminate(c.callsign);
         terminate(c.grid);
@@ -128,13 +235,20 @@ namespace config {
         terminate(c.dx_url_secondary);
         terminate(c.solar_url);
         terminate(c.space_url);
+        terminate(c.host_name);
         terminate(c.cycle_order);
         terminate(c.aprs_passcode);
         terminate(c.aprs_comment);
+        terminate(c.aprs_watch);
+        normalize_watch_list(c.aprs_watch, sizeof(c.aprs_watch));
         terminate(c.aprs_icon);
         for (auto& m : c.aprs_macros) terminate(m);
         terminate(c.hamalert_password);
         terminate(c.admin_password);
+        terminate(c.board);
+        terminate(c.touch_cal);
+        replace_dead_dx_servers(c);  // also from old profiles and backups
+        if (!is_valid_board_setting(c.board)) strcpy(c.board, "auto");
 
         if (!normalize_callsign(c.callsign, sizeof(c.callsign))) memcpy(c.callsign, prev.callsign, sizeof(c.callsign));
         if (!normalize_grid(c.grid, sizeof(c.grid))) memcpy(c.grid, prev.grid, sizeof(c.grid));
@@ -149,18 +263,49 @@ namespace config {
         if (c.aprs_ssid < 0 || c.aprs_ssid > 15) c.aprs_ssid = prev.aprs_ssid;
         if (!(c.lat >= -90.0f && c.lat <= 90.0f)) c.lat = prev.lat;  // also rejects NaN
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
+        // WiFi networks: terminated, and no gaps (network 1 is the one the CYD's Settings and USB setup show).
+        // In place: this runs on the web server's small task stack too.
+        {
+            auto ssid = [&c](size_t i) { return i ? c.wifi_more_ssid[i - 1] : c.wifi_ssid; };
+            auto pass = [&c](size_t i) { return i ? c.wifi_more_password[i - 1] : c.wifi_password; };
+            size_t w = 0;
+            for (size_t i = 0; i <= WIFI_MORE; i++) {
+                ssid(i)[sizeof(c.wifi_ssid) - 1] = '\0';
+                pass(i)[sizeof(c.wifi_password) - 1] = '\0';
+                if (!ssid(i)[0]) continue;
+                if (i != w) {  // w < i: move it up and empty its old slot
+                    memcpy(ssid(w), ssid(i), sizeof(c.wifi_ssid));
+                    memcpy(pass(w), pass(i), sizeof(c.wifi_password));
+                    ssid(i)[0] = '\0';
+                    pass(i)[0] = '\0';
+                }
+                w++;
+            }
+            for (size_t i = w; i <= WIFI_MORE; i++) pass(i)[0] = '\0';  // no password without a network
+        }
+        if (c.altitude_m < ALTITUDE_MIN_M || c.altitude_m > ALTITUDE_MAX_M) {  // the whole setting stays as it was
+            c.altitude_m = prev.altitude_m;
+            c.altitude_set = prev.altitude_set;
+        }
+        if (c.psk_window != 15 && c.psk_window != 30 && c.psk_window != 60)
+            c.psk_window = (prev.psk_window == 15 || prev.psk_window == 30 || prev.psk_window == 60) ? prev.psk_window : PSK_WINDOW_DEFAULT;
+        if (c.wx_source >= WX_SOURCES) c.wx_source = prev.wx_source < WX_SOURCES ? prev.wx_source : (uint8_t)WX_OPEN_METEO;
         c.band_groups &= BAND_GROUPS_ALL;
         if (!c.band_groups) c.band_groups = prev.band_groups ? prev.band_groups : BAND_GROUPS_ALL;  // at least one
-        c.cycle_screens &= CYCLE_SCREENS_ALL;
-        if (!c.cycle_screens) c.cycle_screens = prev.cycle_screens ? prev.cycle_screens : CYCLE_SCREENS_ALL;
+        c.cycle_screens &= cycle_list::ALL_BITS;
+        if (!c.cycle_screens) c.cycle_screens = prev.cycle_screens ? prev.cycle_screens : CYCLE_SCREENS_DEFAULT;
         if (c.cycle_seconds < CYCLE_SECONDS_MIN) c.cycle_seconds = CYCLE_SECONDS_MIN;
         if (c.cycle_seconds > CYCLE_SECONDS_MAX) c.cycle_seconds = CYCLE_SECONDS_MAX;
-        uint8_t order[7];
+        uint8_t order[cycle_list::COUNT];
         if (!parse_cycle_order(c.cycle_order, order)) {
             if (parse_cycle_order(prev.cycle_order, order)) memcpy(c.cycle_order, prev.cycle_order, sizeof(c.cycle_order));
             else strcpy(c.cycle_order, CYCLE_ORDER_DEFAULT);
         }
         if (!is_valid_solar_url(c.space_url)) memcpy(c.space_url, prev.space_url, sizeof(c.space_url));  // same rules
+        if (!normalize_host_name(c.host_name, sizeof(c.host_name))) {
+            memcpy(c.host_name, prev.host_name, sizeof(c.host_name));
+            if (!normalize_host_name(c.host_name, sizeof(c.host_name))) strcpy(c.host_name, HOST_NAME_DEFAULT);
+        }
         c.sat_categories &= SAT_CATEGORIES_ALL;
         if (!c.sat_categories) c.sat_categories = prev.sat_categories ? prev.sat_categories : SAT_CATEGORIES_DEFAULT;
         if (c.sat_min_el > SAT_MIN_EL_MAX) c.sat_min_el = SAT_MIN_EL_MAX;
@@ -170,6 +315,12 @@ namespace config {
         if (c.dx_port_secondary == 0) c.dx_port_secondary = prev.dx_port_secondary;
         if (!is_valid_solar_url(c.solar_url)) memcpy(c.solar_url, prev.solar_url, sizeof(c.solar_url));
         if (!valid_admin_password(c.admin_password)) memcpy(c.admin_password, prev.admin_password, sizeof(c.admin_password));
+    }
+
+    void apply_update_defaults(Config& c, bool has_settings, bool has_wx_src, bool has_tz_auto) {
+        if (!has_settings) return;
+        if (!has_wx_src) c.wx_source = c.openweather_api_key[0] ? WX_OPENWEATHER : WX_OPEN_METEO;
+        if (!has_tz_auto) c.tz_auto = false;
     }
 
 }  // namespace config

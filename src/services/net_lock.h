@@ -15,6 +15,9 @@ namespace services {
     // True while a task holds NetLock. Schedulers start a download task only when it is false, so
     // the new task's stack isn't allocated while another download's TLS session is open (review M1).
     bool net_lock_busy();
+    // The free 8-bit heap when the current holder took the lock (0 = not held): the web server's
+    // admission rule (mem::web_can_serve) works out what is left at the session's peak from it.
+    uint32_t net_lock_start_free();
     const char* net_lock_last_stuck();  // "" if none; /api/status mem.netlock_restart
 
     class NetLock {
@@ -34,6 +37,8 @@ namespace services {
     // isn't, so the caller postpones instead of failing inside mbedTLS.
     constexpr uint32_t TLS_MIN_FREE = 40000;
     constexpr uint32_t TLS_MIN_BLOCK = 18000;
-    bool tls_heap_ready(const char* who, uint32_t wait_ms = 5000);
+    // min_free/min_block: more for a job that holds more than the session (the space feed writes a file).
+    bool tls_heap_ready(const char* who, uint32_t wait_ms = 5000, uint32_t min_free = TLS_MIN_FREE,
+                        uint32_t min_block = TLS_MIN_BLOCK);
 
 }  // namespace services

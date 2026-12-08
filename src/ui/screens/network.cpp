@@ -1,8 +1,12 @@
+#include "../../services/wifi_manager.h"
+#include "../../services/mdns_lite.h"
+#include "../board_notice.h"
 #include "network.h"
 #include "../layout.h"
 #include "../fonts.h"
 #include "../ui.h"
 #include "../theme.h"
+#include "../page_parts.h"
 #include "../privacy.h"
 #include "../../config/config.h"
 #include <WiFi.h>
@@ -10,8 +14,14 @@
 
 namespace ui {
 
-    static lv_obj_t* lbl_stats = nullptr;
-    static lv_obj_t* lbl_login = nullptr;
+    // Label/value boxes (page_parts.h, approved mockup 2026-12-04).
+    static lv_obj_t* lbl_stats = nullptr;  // STATUS
+    static lv_obj_t* v_signal = nullptr;
+    static lv_obj_t* v_net = nullptr;
+    static lv_obj_t* v_ip = nullptr;
+    static parts::Footer footer;
+    static lv_obj_t* lbl_login = nullptr;  // the address to open (owner's mockup 2026-12-06)
+    static lv_obj_t* lbl_login_title = nullptr;  // "OPEN  (admin / ********)": the login in the box's title
     static lv_obj_t* lbl_eye = nullptr;
     static uint32_t reveal_until_ms = 0;  // admin password shown until then (0 = masked)
     constexpr uint32_t REVEAL_MS = 10000;
@@ -19,21 +29,42 @@ namespace ui {
     static void network_timer_cb(lv_timer_t* timer) {
         if (!lbl_stats) return;
 
-        char buf[256];
-        if (WiFi.isConnected()) {
-            snprintf(buf, sizeof(buf), "Status: CONNECTED\nSSID: %s\nIP: %s\nRSSI: %d dBm\nMAC: %s",
-                     privacy::ssid(WiFi.SSID().c_str()), privacy::ip(WiFi.localIP().toString().c_str()), WiFi.RSSI(),
-                     privacy::mac(WiFi.macAddress().c_str()));
+        char buf[96];
+        const bool up = WiFi.isConnected();
+        lv_label_set_text(lbl_stats, up ? "Connected" : "Not connected");
+        lv_obj_set_style_text_color(lbl_stats, theme_color(up ? COLOR_STATUS_OK : COLOR_STATUS_WARN), 0);
+        if (up) {
+            char which[24] = "";  // several saved networks (v0.3.5): which one this is
+            if (wifi_manager_saved_networks() > 1)
+                snprintf(which, sizeof(which), " (%d of %d)", wifi_manager_network_number(), wifi_manager_saved_networks());
+            snprintf(buf, sizeof(buf), "%s%s", privacy::ssid(WiFi.SSID().c_str()), which);
+            lv_label_set_text(v_net, buf);
+            lv_label_set_text(v_ip, privacy::ip(WiFi.localIP().toString().c_str()));
+            snprintf(buf, sizeof(buf), "%d dBm", WiFi.RSSI());
+            lv_label_set_text(v_signal, buf);
         } else {
-            snprintf(buf, sizeof(buf), "Status: DISCONNECTED\nSSID: --\nIP: --\nRSSI: -- dBm\nMAC: --");
+            lv_label_set_text(v_net, "--");
+            lv_label_set_text(v_ip, "--");
+            lv_label_set_text(v_signal, "--");
         }
-        lv_label_set_text(lbl_stats, buf);
+        snprintf(buf, sizeof(buf), "MAC %s", privacy::mac(WiFi.macAddress().c_str()));
+        parts::footer_set(footer, buf, "");
+
+        // What to open: http://<name>.local (the name in use: the Device name, or <name>-<mac> after a
+        // conflict); before it is confirmed the station's address, on the setup hotspot its own.
+        char name[40];
+        services::mdns_lite::name(name, sizeof(name));
+        if (up && name[0]) snprintf(buf, sizeof(buf), "http://%s.local", privacy::host(name));
+        else if (up) snprintf(buf, sizeof(buf), "http://%s", privacy::ip(WiFi.localIP().toString().c_str()));
+        else if (WiFi.getMode() & WIFI_MODE_AP) snprintf(buf, sizeof(buf), "http://%s", WiFi.softAPIP().toString().c_str());
+        else snprintf(buf, sizeof(buf), "--");
+        lv_label_set_text(lbl_login, buf);
 
         // The admin password stays masked; the eye button shows it for 10 s (screenshot builds: never).
         if (reveal_until_ms && (int32_t)(millis() - reveal_until_ms) >= 0) reveal_until_ms = 0;
         const bool shown = reveal_until_ms && !privacy::SCREENSHOT_BUILD;
-        snprintf(buf, sizeof(buf), "Web login: admin / %s", shown ? config::get().admin_password : privacy::MASK);
-        lv_label_set_text(lbl_login, buf);
+        snprintf(buf, sizeof(buf), "OPEN  (admin / %s)", shown ? config::get().admin_password : privacy::MASK);
+        lv_label_set_text(lbl_login_title, buf);
         lv_label_set_text(lbl_eye, shown ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN);
     }
 
@@ -104,9 +135,9 @@ namespace ui {
         lv_obj_set_style_border_color(list, theme_color(COLOR_BORDER), 0);
         lv_obj_set_style_border_width(list, 1, 0);
 
-        if (n == 0) {
+        if (n <= 0) {
             lv_obj_t* txt = lv_label_create(list);
-            lv_label_set_text(txt, "No Access Points Found");
+            lv_label_set_text(txt, n < 0 ? "Busy scanning: try again in a few seconds" : "No Access Points Found");
             lv_obj_set_style_text_color(txt, theme_color(COLOR_TEXT_MUTED), 0); // THEMED
         } else {
             for (int i = 0; i < n; ++i) {
@@ -157,23 +188,24 @@ namespace ui {
         lv_obj_set_size(page, SCREEN_W, CONTENT_H);
         lv_obj_set_style_bg_opa(page, 0, 0);
         lv_obj_set_style_border_width(page, 0, 0);
+        lv_obj_set_style_pad_all(page, 0, 0);  // boxes at their own positions
         lv_obj_set_scrollable(page, false);
 
-        // Stats Panel
-        lbl_stats = lv_label_create(page);
-        lv_obj_set_style_text_font(lbl_stats, &font_jetbrains_14, 0);
-        lv_obj_set_style_text_color(lbl_stats, theme_color(COLOR_ACCENT_PRIMARY), 0); // THEMED
-        lv_obj_align(lbl_stats, LV_ALIGN_TOP_LEFT, 20, 20);
+        // Boxes from y 22: the untested-board line (board_notice) uses the band above.
+        constexpr int X = 8, GAP = 6, W2 = (SCREEN_W - 2 * X - GAP) / 2, H = 36, Y0 = 22;
+        lbl_stats = parts::value_box(page, X, Y0, W2, H, "STATUS");
+        v_signal = parts::value_box(page, X + W2 + GAP, Y0, W2, H, "SIGNAL");
+        v_net = parts::value_box(page, X, Y0 + H + 4, W2, H, "NETWORK");
+        v_ip = parts::value_box(page, X + W2 + GAP, Y0 + H + 4, W2, H, "IP ADDRESS");
 
-        // Web login line with an eye button (tap to reveal the password for 10 s).
+        // Web login with an eye button (tap to reveal the password for 10 s).
         reveal_until_ms = 0;
-        lbl_login = lv_label_create(page);
-        lv_obj_set_style_text_font(lbl_login, &font_jetbrains_14, 0);
-        lv_obj_set_style_text_color(lbl_login, theme_color(COLOR_ACCENT_PRIMARY), 0);
-        lv_obj_align(lbl_login, LV_ALIGN_TOP_LEFT, 20, 20 + 5 * 18);
+        constexpr int EYE_W = 36;
+        lbl_login = parts::value_box(page, X, Y0 + 2 * (H + 4), SCREEN_W - 2 * X - EYE_W - GAP, H, "OPEN");
+        lbl_login_title = lv_obj_get_child(lv_obj_get_parent(lbl_login), 0);  // value_box: the title is child 0
         lv_obj_t* btn_eye = lv_button_create(page);
-        lv_obj_set_size(btn_eye, 36, 26);
-        lv_obj_align(btn_eye, LV_ALIGN_TOP_RIGHT, -12, 20 + 5 * 18 - 5);
+        lv_obj_set_size(btn_eye, EYE_W, H);
+        lv_obj_set_pos(btn_eye, SCREEN_W - X - EYE_W, Y0 + 2 * (H + 4));
         lv_obj_set_style_bg_color(btn_eye, theme_color(COLOR_BG_BAR), 0);
         lv_obj_set_style_border_color(btn_eye, theme_color(COLOR_BORDER), 0);
         lv_obj_set_style_border_width(btn_eye, 1, 0);
@@ -181,12 +213,16 @@ namespace ui {
         lbl_eye = lv_label_create(btn_eye);
         lv_obj_set_style_text_color(lbl_eye, theme_color(COLOR_TEXT_MAIN), 0);
         lv_obj_center(lbl_eye);
+        footer = parts::footer_create(page, false);
 
         network_timer_cb(nullptr);
 
+        // Untested boards only: a "Board" line with [Report] (a tested board's screen stays as before).
+        board_notice::add_network_line(page, 2);  // the free band above the stats
+
         // Reconnect Button
         lv_obj_t* btn_recon = lv_btn_create(page);
-        lv_obj_align(btn_recon, LV_ALIGN_BOTTOM_LEFT, 20, -20);
+        lv_obj_align(btn_recon, LV_ALIGN_BOTTOM_LEFT, 20, -(parts::FOOTER_H + 6));
         lv_obj_set_style_bg_color(btn_recon, theme_color(COLOR_BG_BAR), 0); // THEMED
         lv_obj_set_style_border_color(btn_recon, theme_color(COLOR_BORDER), 0); // THEMED
         lv_obj_set_style_border_width(btn_recon, 1, 0);
@@ -199,13 +235,13 @@ namespace ui {
 
         // Scan Button
         lv_obj_t* btn_scan = lv_btn_create(page);
-        lv_obj_align(btn_scan, LV_ALIGN_BOTTOM_RIGHT, -20, -20);
+        lv_obj_align(btn_scan, LV_ALIGN_BOTTOM_RIGHT, -20, -(parts::FOOTER_H + 6));
         lv_obj_set_style_bg_color(btn_scan, theme_color(COLOR_BG_BAR), 0); // THEMED
         lv_obj_set_style_border_color(btn_scan, theme_color(COLOR_BORDER), 0); // THEMED
         lv_obj_set_style_border_width(btn_scan, 1, 0);
 
         lv_obj_t* lbl_scan = lv_label_create(btn_scan);
-        lv_label_set_text(lbl_scan, LV_SYMBOL_WIFI " Scan APs");
+        lv_label_set_text(lbl_scan, LV_SYMBOL_WIFI " Scan networks");
         lv_obj_set_style_text_font(lbl_scan, &font_atkinson_14, 0);
         lv_obj_set_style_text_color(lbl_scan, theme_color(COLOR_TEXT_MAIN), 0); // THEMED
         lv_obj_add_event_cb(btn_scan, btn_scan_cb, LV_EVENT_CLICKED, nullptr);
@@ -214,8 +250,9 @@ namespace ui {
         lv_obj_add_event_cb(page, [](lv_event_t* e) {
             lv_timer_t* t = (lv_timer_t*)lv_event_get_user_data(e);
             if (t) lv_timer_delete(t);
-            lbl_stats = nullptr;
-            lbl_login = nullptr;
+            lbl_stats = v_signal = v_net = v_ip = nullptr;
+            footer = {};
+            lbl_login = lbl_login_title = nullptr;
             lbl_eye = nullptr;
             reveal_until_ms = 0;
         }, LV_EVENT_DELETE, n_timer);
