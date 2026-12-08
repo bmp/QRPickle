@@ -9,10 +9,10 @@ void tearDown() {}
 
 void test_measured_rooms() {
     TEST_ASSERT_EQUAL_UINT8(255, level(0));  // tubelight
-    const uint8_t bulb = level(50);  // small bulb: 18-65
-    TEST_ASSERT_TRUE(bulb > 110 && bulb < 160);
-    const uint8_t dark = level(1880);  // lights off
-    TEST_ASSERT_TRUE(dark >= 25 && dark < 35);
+    const uint8_t bulb = level(50);  // small bulb: 18-65; the owner wants about 120
+    TEST_ASSERT_TRUE(bulb >= 115 && bulb <= 125);
+    TEST_ASSERT_EQUAL_UINT8(35, level(1845));  // lights off: 1845-1940, all the dimmest level
+    TEST_ASSERT_EQUAL_UINT8(35, level(1940));
 }
 
 void test_more_light_is_never_dimmer() {
@@ -26,8 +26,8 @@ void test_more_light_is_never_dimmer() {
 
 void test_limits() {
     TEST_ASSERT_EQUAL_UINT8(255, level(-5));
-    TEST_ASSERT_EQUAL_UINT8(25, level(2000));
-    TEST_ASSERT_EQUAL_UINT8(25, level(4095));
+    TEST_ASSERT_EQUAL_UINT8(35, level(1800));
+    TEST_ASSERT_EQUAL_UINT8(35, level(4095));
 }
 
 int main(int, char**) {
