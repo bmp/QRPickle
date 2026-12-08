@@ -371,6 +371,11 @@ void web_server_init() {
         JsonDocument doc;
         doc["uptime"] = millis() / 1000;
         doc["reset_reason"] = (int)esp_reset_reason();
+        if (config::get().auto_brightness && services::display_manager::light_raw() >= 0) {
+            JsonObject light = doc["light"].to<JsonObject>();  // auto-brightness: the sensor and what it set (every 15 s)
+            light["raw"] = services::display_manager::light_raw();
+            light["backlight"] = services::display_manager::light_pwm();
+        }
         {
             // The previous boot's panic (src/core/crashlog.cpp): addresses for addr2line with that build's ELF,
             // and the tasks' last breadcrumbs, as [CRASHLOG] printed them on serial.

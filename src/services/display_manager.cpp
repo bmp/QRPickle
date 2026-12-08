@@ -21,6 +21,8 @@ namespace services {
         // ESP-IDF's adc_oneshot driver: every ADC reading in the firmware must go through it (the legacy
         // driver/adc.h and adc_oneshot can't both be linked: boot stops with a driver conflict).
         static int8_t ldr_pin = -1;
+        static volatile int16_t last_raw = -1;  // the last reading (web server task reads it: /api/status)
+        static volatile uint8_t last_pwm = 0;  // the backlight level auto mode wrote
 
         // ADC1 only (GPIO 32-39): ADC2 doesn't work while WiFi is on.
         static bool on_adc1(int8_t gpio) { return gpio >= 32 && gpio <= 39; }
@@ -53,6 +55,9 @@ namespace services {
             ready = true;
             write_bl(config::get().brightness);
         }
+
+        int light_raw() { return ldr_pin >= 0 ? last_raw : -1; }
+        uint8_t light_pwm() { return last_pwm; }
 
         void force_ldr_sample() {
             last_ldr_read_ms = 0; // Forces update() to sample immediately
@@ -101,6 +106,8 @@ namespace services {
 
                     uint8_t final_pwm = (uint8_t)smoothed_pwm;
                     write_bl(final_pwm);
+                    last_raw = (int16_t)raw_ldr;
+                    last_pwm = final_pwm;
 
                     // Optional: You can comment this line out now that we know it works!
                     // Serial.printf("[LDR] Raw HW ADC: %d | Target: %.1f | Smoothed: %.1f -> Writing: %d\n", raw_ldr, target_pwm, smoothed_pwm, final_pwm);

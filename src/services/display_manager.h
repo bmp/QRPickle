@@ -36,5 +36,10 @@ namespace services {
         // Trigger to immediately force an LDR sample
         // (Used so the screen doesn't take 15 seconds to update when you first click the checkbox)
         void force_ldr_sample();
+
+        // The light sensor's last raw reading (0..4095; -1: none yet, or no sensor) and the backlight level auto
+        // mode wrote from it (/api/status "light": checking auto-brightness without the serial port).
+        int light_raw();
+        uint8_t light_pwm();
     }
 }
