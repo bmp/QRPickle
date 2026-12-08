@@ -2,6 +2,76 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.8 (2026-12-08)
+
+One status button, a System screen, weather without an OpenWeather key, icons in the theme's colours, two restart fixes
+
+Before you update
+- Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then, once
+  the CYD has run for a minute with WiFi, `littlefs.bin` (the web console files changed: icons, About,
+  System Info). Until the files are updated, the start-up and System screens show their version in amber.
+- Install `littlefs.bin` through the web console's filesystem upload (System Info, Wireless Maintenance): it
+  keeps profiles and logos. A USB install from the website erases saved profiles and uploaded logos (settings
+  stay unless "Erase device" is ticked): back up first, see
+  [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files).
+- After the file upload, reload the web console (Ctrl+F5, or Cmd+Shift+R on a Mac) so the browser doesn't
+  show the old page.
+- If the new firmware fails its start-up check and goes back to v0.3.7 after the new files were installed,
+  the weather icons show blank on v0.3.7. Updating the firmware first avoids this.
+- Settings has moved: the gear in the top bar is gone. Open Settings from the menu, or tap the status button
+  left of the clock.
+- OpenWeather chosen without a key now shows weather from Open-Meteo. Open-Meteo's free service is for
+  non-commercial use only: a device sold or used commercially should add its own OpenWeather key.
+
+New
+- One status button in the top bar, left of the clock, instead of the settings, WiFi, thunderstorm, sleep,
+  cycling and update icons. It shows WiFi, and an amber dot when something needs a look (no WiFi, a
+  thunderstorm, a firmware update). Tap it for the Status panel: WiFi (Network), a thunderstorm (Weather,
+  which silences the LED), an update (Cloud OTA), screen cycling (Pause or Resume), and Sleep, Settings and
+  Close.
+- System screen (menu, System): the sensor, SD card, screen, touch, the weather service in use (amber when
+  OpenWeather is chosen without a key), uptime, the last restart's reason, memory and the web console files.
+  The v0.4 parts (battery, clock, GPS) are listed as "not checked yet". The web console's System Info tab
+  gains a Weather Source card.
+- After a crash, the device's status data (`/api/status`) shows where the firmware stopped, so a restart
+  can be traced without a USB cable.
+
+Changed
+- OpenWeather chosen without a key: the weather now comes from Open-Meteo instead of staying empty. The
+  weather tile and the Weather screen name the source in use; the web console's System Info tab (Weather
+  Source) and the start-up screen say the key is missing.
+- Open-Meteo's free service is for non-commercial use only: a CYD sold or used commercially should use
+  OpenWeather with its own key (web console, setup guide, README).
+- Screen cycling: Resume in the Status panel starts cycling at once (before, the tap itself paused it for 2
+  minutes).
+- Licences: the copyright line carries the owner's full name (licence, About, website). Every component's
+  licence text is now in `LICENSES/`, which the release zip and the website (licenses/) include, with where
+  to find the LGPL libraries' exact sources. TFT_eSPI's licence is corrected (FreeBSD and MIT), and newlib,
+  the GCC runtime libraries and LittleFS are listed. The manual links to the CYD pinout picture instead of including
+  it (its licence doesn't allow that). Forks and resellers build without the Bangalore Amateur Radio Club
+  logo (`-DQRP_NO_CLUB_LOGO`); pull requests from others wait for a contributor agreement (CONTRIBUTING).
+- Weather icons: Erik Flowers' Weather Icons (open licence) replace OpenWeather's pictures. They follow the
+  theme's colours like the rest of the screen (Field Red and E-Ink included), as do the weather tile's sensor
+  and globe icons (they were dark blue and hard to see) and the splash screen's amateur radio symbol. The
+  icons are now built into the firmware: the files partition holds 80 KB less.
+- Start-up screen: the weather line says "no key" when OpenWeather has no key (it was cut off).
+
+Fixed
+- Restarts when opening a dialog (the new status panel most often) over a busy screen such as Band
+  Conditions: dialogs no longer draw through an 8 KB buffer, and the page under the status panel isn't
+  redrawn while it is open.
+- Restarts after scanning for WiFi networks: the list stayed in memory after leaving the Network screen,
+  and each scan added another. The list now closes with the screen and shows the strongest 10 networks.
+- Settings: the tick boxes and the Calibrate button follow the theme (they were blue in every theme; E-Ink
+  Dark showed ticked boxes empty).
+- Dialog buttons in E-Ink themes were blank.
+- Settings: tapping Settings in the Status panel while Settings was open built a second copy over the first
+  (a restart was likely); the panel now also hides Settings underneath it, as it does other screens.
+- Screen cycling: Resume no longer makes cycling leave Settings, the menu or APRS messages (unsaved edits
+  in Settings were lost).
+- The crash record now also keeps watchdog crashes.
+- System screen: the uptime counts past 49 days.
+
 ## v0.3.7 (2026-12-07)
 
 Open the web console at http://qrpickle.local, more memory for downloads, HTTPS errors as codes

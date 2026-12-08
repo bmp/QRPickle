@@ -1,0 +1,159 @@
+#include "status_panel.h"
+#include "ui.h"
+#include "msg_box.h"
+#include "theme.h"
+#include "fonts.h"
+#include "privacy.h"
+#include "screen_cycle.h"
+#include "../config/config.h"
+#include "../services/display_manager.h"
+#include <WiFi.h>
+#include <stdio.h>
+
+namespace ui {
+
+    static StatusBarCallbacks callbacks;
+    static lv_obj_t* panel = nullptr;  // one at a time
+    static lv_obj_t* cycle_value = nullptr;
+    static lv_obj_t* cycle_action = nullptr;
+
+    static constexpr int ROW_H = 32, ICON_W = 26, BTN_H = 24;
+
+    // The owner's choice, not the 2-minute pause every touch makes (opening this panel is a touch).
+    static void cycle_text(char* buf, size_t len, const char** action) {
+        if (cycle::paused_by_user()) {
+            snprintf(buf, len, "%s", "paused");
+            *action = "Resume";
+        } else {
+            snprintf(buf, len, "on, every %u s", (unsigned)config::get().cycle_seconds);
+            *action = "Pause";
+        }
+    }
+
+    // Closes the panel (after this event) and runs `go`: a row's or the footer's way on.
+    // Only once: a second tap before LVGL deletes the panel would delete the freed overlay again.
+    static bool closing = false;
+    static void close_then(void (*go)()) {
+        if (closing) return;
+        if (panel) {
+            closing = true;
+            lv_msgbox_close_async(panel);
+        }
+        if (go) go();
+    }
+
+    // One row: an icon, a muted key over a value, and on the right an optional button.
+    static lv_obj_t* add_row(lv_obj_t* parent, const char* icon, ThemeToken icon_col, const char* key, const char* value,
+                             ThemeToken value_col, const char* action, lv_event_cb_t cb, lv_obj_t** action_label = nullptr) {
+        lv_obj_t* row = lv_obj_create(parent);
+        lv_obj_set_size(row, lv_pct(100), ROW_H);
+        lv_obj_set_style_pad_all(row, 0, 0);
+        lv_obj_set_style_bg_opa(row, 0, 0);
+        lv_obj_set_style_radius(row, 0, 0);
+        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_border_color(row, theme_color(COLOR_BORDER), 0);
+        lv_obj_set_scrollable(row, false);
+        lv_obj_set_clickable(row, false);
+
+        lv_obj_t* i = lv_label_create(row);
+        lv_label_set_text(i, icon);
+        lv_obj_set_style_text_color(i, theme_color(icon_col), 0);
+        lv_obj_align(i, LV_ALIGN_LEFT_MID, 2, 0);
+
+        lv_obj_t* k = lv_label_create(row);
+        lv_obj_set_style_text_font(k, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(k, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_label_set_text(k, key);
+        lv_obj_set_pos(k, ICON_W, 1);
+
+        int value_w = 230;
+        if (action) {
+            lv_obj_t* b = lv_button_create(row);
+            lv_obj_set_height(b, BTN_H);
+            lv_obj_set_style_pad_hor(b, 8, 0);
+            lv_obj_set_style_pad_ver(b, 0, 0);
+            lv_obj_set_style_radius(b, 4, 0);
+            lv_obj_set_style_shadow_width(b, 0, 0);
+            lv_obj_set_style_bg_color(b, theme_color(COLOR_BG_BUTTON), 0);  // neutral button (UI_GUIDE "Themes")
+            lv_obj_set_style_border_color(b, theme_color(COLOR_BORDER), 0);
+            lv_obj_set_style_border_width(b, 1, 0);
+            lv_obj_align(b, LV_ALIGN_RIGHT_MID, 0, 0);
+            lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+            lv_obj_t* bl = lv_label_create(b);
+            lv_obj_set_style_text_font(bl, &font_atkinson_14, 0);
+            lv_obj_set_style_text_color(bl, theme_color(COLOR_TEXT_MAIN), 0);
+            lv_label_set_text(bl, action);
+            lv_obj_center(bl);
+            if (action_label) *action_label = bl;
+            lv_obj_update_layout(b);
+            value_w = 254 - ICON_W - lv_obj_get_width(b) - 6;
+        }
+
+        lv_obj_t* v = lv_label_create(row);
+        lv_obj_set_style_text_font(v, &font_atkinson_14, 0);
+        lv_obj_set_style_text_color(v, theme_color(value_col), 0);
+        lv_label_set_long_mode(v, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(v, value_w);
+        lv_label_set_text(v, value);
+        lv_obj_set_pos(v, ICON_W, 13);
+        return v;
+    }
+
+    void status_panel_open(const status::Facts& f, const StatusBarCallbacks& cb) {
+        if (panel) return;
+        callbacks = cb;
+        ui_hide_page(true);  // only the background is redrawn under the dimming (ui.h)
+        panel = msg_box::open(nullptr, nullptr);
+        lv_obj_add_event_cb(
+            panel,
+            [](lv_event_t*) {
+                panel = cycle_value = cycle_action = nullptr;
+                closing = false;
+                ui_hide_page(false);
+            },
+            LV_EVENT_DELETE, nullptr);
+        lv_obj_t* content = lv_msgbox_get_content(panel);
+        lv_obj_set_style_pad_row(content, 0, 0);
+
+        char buf[64];
+        if (f.wifi) snprintf(buf, sizeof(buf), "%s   %d dBm", privacy::ssid(WiFi.SSID().c_str()), (int)WiFi.RSSI());
+        else snprintf(buf, sizeof(buf), "%s", "not connected");
+        add_row(content, LV_SYMBOL_WIFI, f.wifi ? COLOR_STATUS_OK : COLOR_STATUS_WARN, "WI-FI", buf,
+                f.wifi ? COLOR_TEXT_MAIN : COLOR_STATUS_WARN, "Network >",
+                [](lv_event_t*) { close_then(callbacks.on_network); });
+
+        if (f.storm) {
+            add_row(content, LV_SYMBOL_CHARGE, f.storm_silenced ? COLOR_TEXT_MUTED : COLOR_STATUS_WARN, "THUNDERSTORM",
+                    f.storm_silenced ? "nearby (LED silenced)" : "nearby", f.storm_silenced ? COLOR_TEXT_MAIN : COLOR_STATUS_WARN,
+                    "Weather >", [](lv_event_t*) { close_then(callbacks.on_storm); });
+        }
+        if (f.update) {
+            add_row(content, LV_SYMBOL_UPLOAD, COLOR_ACCENT_PRIMARY, "UPDATE", "a newer firmware is available",
+                    COLOR_ACCENT_PRIMARY, "Cloud OTA >", [](lv_event_t*) { close_then(callbacks.on_update); });
+        }
+        if (f.cycle) {
+            const char* action = "";
+            cycle_text(buf, sizeof(buf), &action);
+            cycle_value = add_row(
+                content, LV_SYMBOL_LOOP, COLOR_TEXT_MAIN, "SCREEN CYCLING", buf, COLOR_TEXT_MAIN, action,
+                [](lv_event_t*) {
+                    cycle::toggle_pause();
+                    if (!cycle::paused_by_user()) return close_then(nullptr);  // Resume: back to the cycling page
+                    char b[48];
+                    const char* a = "";
+                    cycle_text(b, sizeof(b), &a);
+                    if (cycle_value) lv_label_set_text(cycle_value, b);
+                    if (cycle_action) lv_label_set_text(cycle_action, a);
+                },
+                &cycle_action);
+        }
+
+        msg_box::button(panel, "Sleep", msg_box::Button::Alert,
+                        [](lv_event_t*) { close_then([]() { services::display_manager::sleep(); }); });
+        msg_box::button(panel, "Settings", msg_box::Button::Neutral,
+                        [](lv_event_t*) { close_then(callbacks.on_settings); });
+        msg_box::button(panel, "Close", msg_box::Button::Neutral, [](lv_event_t*) { close_then(nullptr); });
+    }
+
+}  // namespace ui

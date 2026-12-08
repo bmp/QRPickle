@@ -33,6 +33,10 @@ namespace ui {
             lv_obj_set_style_border_color(m, theme_color(COLOR_BORDER), 0);
             lv_obj_set_style_border_width(m, 1, 0);
             lv_obj_set_style_text_color(m, theme_color(COLOR_TEXT_MAIN), 0);
+            // The default theme clips the children at the rounded corners, which draws the whole box through an
+            // 8 KB layer from LVGL's pool: ~9 KB more while it draws, enough to run the pool out over Band
+            // Conditions or Settings (2026-12-08, the Status panel; found with the crash record).
+            lv_obj_set_style_clip_corner(m, false, 0);
             if (lv_obj_t* bg = lv_obj_get_parent(m)) {  // the overlay lv_msgbox_create() puts on the top layer
                 lv_obj_set_style_bg_color(bg, lv_color_hex(0x000000), 0);
                 lv_obj_set_style_bg_opa(bg, 180, 0);
@@ -43,13 +47,19 @@ namespace ui {
 
         lv_obj_t* button(lv_obj_t* box, const char* text, Button kind, lv_event_cb_t cb, void* data) {
             lv_obj_t* b = lv_msgbox_add_footer_button(box, text);
+            // Neutral: the guide's neutral-button token with a 1 px border (UI_GUIDE "Themes"). It was the border
+            // colour, which E-Ink uses for text too: blank buttons there (found in the v0.4 theme mockups, 2026-12-08).
             const ThemeToken bg = kind == Button::Primary ? COLOR_ACCENT_PRIMARY : kind == Button::Alert ? COLOR_BAND_POOR
-                                                                                                         : COLOR_BORDER;
+                                                                                                         : COLOR_BG_BUTTON;
             const ThemeToken fg = kind == Button::Primary ? COLOR_TEXT_ON_ACCENT
                                   : kind == Button::Alert ? COLOR_TEXT_ON_ALERT
                                                           : COLOR_TEXT_MAIN;
             lv_obj_set_style_bg_color(b, theme_color(bg), 0);
             lv_obj_set_style_text_color(b, theme_color(fg), 0);
+            if (kind == Button::Neutral) {
+                lv_obj_set_style_border_color(b, theme_color(COLOR_BORDER), 0);
+                lv_obj_set_style_border_width(b, 1, 0);
+            }
             lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data ? data : box);
             return b;
         }

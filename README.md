@@ -56,4 +56,8 @@ What helps with accessibility and what doesn't yet: [ACCESSIBILITY.md](ACCESSIBI
 
 ## Licence
 
-QRPickle's own code is MIT-licensed (see [`License`](License)). The fonts, libraries and images it uses, with their licences: **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**; each release zip includes it.
+QRPickle's own code is MIT-licensed, © 2026 Bharath M. Palavalli (VU3GLJ) (see [`License`](License)). The fonts, libraries and images it uses, with their licences: **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**; each release zip includes it.
+
+"QRPickle" and its logo name this project. If you fork it, please give your version a different name and say it is based on QRPickle. This is a request, not a licence condition.
+
+The splash screen's Bangalore Amateur Radio Club logo is used with the club's permission to this project only. Forks and anyone selling devices must build without it: add `-DQRP_NO_CLUB_LOGO` to `build_flags` (details: [`assets/img/SOURCES.md`](assets/img/SOURCES.md)).

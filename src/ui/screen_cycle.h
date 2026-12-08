@@ -3,7 +3,7 @@
 
 // Screen cycling (docs/UI_GUIDE.md): shows the screens chosen in the settings one after another.
 // - A touch pauses it on the current screen; it resumes after RESUME_AFTER_MS without a touch.
-// - The status-bar icon pauses/resumes it until tapped again.
+// - The Status panel's Pause holds it until Resume; Resume runs it at once (until the next touch).
 // - It waits while the backlight sleeps, Settings or the menu is open.
 // Runs on the main loop (LVGL timer), like every UI module.
 namespace ui {
@@ -19,7 +19,8 @@ namespace ui {
 
         void init();  // after the UI shell exists
         State state();
-        void toggle_pause();  // status-bar icon
+        void toggle_pause();  // the Status panel's Pause / Resume (Resume runs at once, until the next touch)
+        bool paused_by_user();  // Pause tapped (stays until Resume)
 
     }  // namespace cycle
 }  // namespace ui

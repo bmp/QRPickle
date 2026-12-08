@@ -23,7 +23,8 @@ namespace ui {
         {"Cloud OTA", DEST_CLOUD_OTA},
         {"Satellites", DEST_SATELLITES},
         {"PSK", DEST_PSK},  // PSKReporter: who hears me (v0.3.5)
-        {"Map", DEST_MAP}};  // world map: greyline, ISS, PSK (v0.3.6)
+        {"Map", DEST_MAP},  // world map: greyline, ISS, PSK (v0.3.6)
+        {"System", DEST_SYSTEM}};  // parts and settings (v0.3.8)
     static constexpr int ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
     const char* menu_label(DestScreen dest) {

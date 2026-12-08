@@ -17,6 +17,7 @@ namespace ui {
         PAGE_SATELLITES,  // appended: the screenshot tool and /api/debug/screen use these numbers
         PAGE_PSK,  // v0.3.5
         PAGE_MAP,  // v0.3.6
+        PAGE_SYSTEM,  // v0.3.8: parts and settings (menu only, not in cycling)
         PAGE_TOUCH_CAL  // full screen; opened by ui::touch_cal_open()
     };
 
@@ -29,6 +30,10 @@ namespace ui {
     // (its widgets keep the colours they were made with). Not Settings or a full-screen page (touch calibration).
     void ui_theme_changed();
     LocalPage ui_active_page();
+    // Hides the page area while a dialog covers it (the Status panel): LVGL then redraws only the background
+    // under the dimming, not the page. Its objects stay (tab, scroll), so no pool is freed, but no redraw needs
+    // pool on top either (Band Conditions + the panel ran LVGL's pool out, 2026-12-08).
+    void ui_hide_page(bool hide);
     void display_update();
 
 }  // namespace ui

@@ -7,7 +7,8 @@ namespace ui {
         void (*on_menu)();
         void (*on_settings)();
         void (*on_network)();
-        void (*on_storm)();  // the thunderstorm icon (silence the LED, open Weather)
+        void (*on_storm)();  // the thunderstorm row (silence the LED, open Weather)
+        void (*on_update)();  // the update row (open Cloud OTA)
     };
 
     // Generates the top diagnostics panel inside the parent screen instance
@@ -19,11 +20,12 @@ namespace ui {
     void status_bar_flash(const char* text, uint32_t ms);
     void status_bar_set_clock(const char* hhmm);
     void status_bar_set_wifi(bool connected);
-    void status_bar_set_update_available(bool available);
+    void status_bar_set_update_available(bool available);  // Cloud OTA found a newer firmware: the panel's update row
     void status_bar_refresh_theme();
-    // Screen-cycling icon: 0 off (hidden), 1 running, 2/3 paused (ui::cycle::State).
+    // The status button (one button instead of the icons, owner 2026-12-08) shows WiFi and an amber dot when something
+    // wants a look; its Status panel lists these. Screen cycling: 0 off, 1 running, 2/3 paused (ui::cycle::State).
     void status_bar_set_cycle(int state);
-    // Thunderstorm alert (owner 2026-12-03): amber lightning next to WiFi; muted when the LED was silenced.
+    // Thunderstorm alert (owner 2026-12-03): the dot until the LED was silenced; a row in the panel.
     void status_bar_set_storm(bool shown, bool silenced);
 
 }  // namespace ui

@@ -177,6 +177,11 @@ namespace config {
         return k.h;
     }
 
+    // The weather service actually used: OpenWeather without a key falls back to Open-Meteo (owner 2026-12-08: the
+    // weather stayed empty for days on a device set to OpenWeather with no key), and the screens say so.
+    inline bool wx_key_missing(const Config& c) { return c.wx_source == WX_OPENWEATHER && !c.openweather_api_key[0]; }
+    inline uint8_t wx_source_in_use(const Config& c) { return wx_key_missing(c) ? (uint8_t)WX_OPEN_METEO : c.wx_source; }
+
     // What the weather request is built from (service, key, the station's position): when it changes, the
     // weather manager drops what it showed and fetches again at once.
     inline uint32_t weather_key(const Config& c) {
