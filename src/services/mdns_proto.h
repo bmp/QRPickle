@@ -91,7 +91,7 @@ namespace services {
                     const char* text;
                     uint16_t at;
                 };
-                Seen seen[24];
+                Seen seen[24] = {};
                 uint8_t n_seen = 0;
                 void bytes(const void* src, size_t len) { ok = ok && put(out, cap, &at, src, len); }
                 void u16(uint16_t v) { ok = ok && put16(out, cap, &at, v); }

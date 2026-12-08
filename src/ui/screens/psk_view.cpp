@@ -89,12 +89,13 @@ namespace ui {
         unsigned reports = services::PskManager::report_count(), countries = services::PskManager::country_count();
         if (privacy::SCREENSHOT_BUILD && n == 0) {  // screenshots: made-up stations when nobody heard the board
             const services::PskRow demo[] = {
-                {"K1ABC", "20m", "FT8", -12, true, 12850, 0},
-                {"G4XYZ", "20m", "FT8", -18, true, 7480, 0},
-                {"JA1ZZZ", "15m", "FT8", -7, true, 6620, 0},
-                {"VK2ABC", "15m", "FT4", -15, true, 9870, 0},
-                {"ZS6XYZ", "40m", "FT8", -21, true, 7350, 0},
-                {"PY2ABC", "20m", "WSPR", -24, true, 14400, 0},
+                // call, band, mode, snr, has_snr, km, lat10, lon10, t (set below)
+                {"K1ABC", "20m", "FT8", -12, true, 12850, 424, -711, 0},
+                {"G4XYZ", "20m", "FT8", -18, true, 7480, 515, -1, 0},
+                {"JA1ZZZ", "15m", "FT8", -7, true, 6620, 357, 1397, 0},
+                {"VK2ABC", "15m", "FT4", -15, true, 9870, -339, 1512, 0},
+                {"ZS6XYZ", "40m", "FT8", -21, true, 7350, -262, 280, 0},
+                {"PY2ABC", "20m", "WSPR", -24, true, 14400, -235, -466, 0},
             };
             const uint32_t now = (uint32_t)time(nullptr);
             n = sizeof(demo) / sizeof(demo[0]);

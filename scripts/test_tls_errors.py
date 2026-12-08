@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_tls_errors as g  # noqa: E402
+from pathlib import Path
 
 HEADER = """
 /** Certificate verification failed, e.g. CRL, CA or signature check failed. */
@@ -65,7 +66,7 @@ class GenTlsErrors(unittest.TestCase):
             self.assertTrue(g.run(d, check=True, headers=hdr))  # out of date
             self.assertEqual([], g.run(d, headers=hdr))
             self.assertEqual([], g.run(d, check=True, headers=hdr))
-            text = open(doc).read()
+            text = Path(doc).read_text()
             self.assertIn("| -0x2700 | X509_CERT_VERIFY_FAILED |", text)
             self.assertTrue(text.startswith("intro\n") and text.endswith("outro\n"))
 

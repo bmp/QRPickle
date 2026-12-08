@@ -1,6 +1,8 @@
 #ifndef DISPLAY_H
 #define DISPLAY_H
 
+#include <stdint.h>
+
 // Hardware Abstraction Layer interface for the CYD display panel.
 // Handles display subsystem startup, configuration routing, and periodic redraw cycles.
 

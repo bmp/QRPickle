@@ -17,6 +17,12 @@ concurrency:
 permissions:
   contents: read
 
+# bash with pipefail: `pio run ... | tee build.log` fails the step when the build fails (the default
+# shell, bash -e, only sees tee's result, so a failed build or size/secret guard passed unnoticed).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build-test:
     runs-on: ubuntu-26.04   # pinned; scripts/dev.sh runs the same Ubuntu (--ubuntu 24.04 still works)
@@ -119,3 +125,11 @@ jobs:
 
       - name: Debug firmware still builds
         run: pio run -e cyd-debug
+
+      # Never released, but it must keep compiling (it broke unnoticed before v0.4).
+      - name: Bench firmware still builds
+        run: |
+          pio run -e cyd-bench 2>&1 | tee extra.log
+          if grep -E "^(src|include|test|tools)/[^:]+:[0-9]+:[0-9]+: warning:" extra.log; then
+            echo "::error::compiler warnings (listed above)"; exit 1
+          fi

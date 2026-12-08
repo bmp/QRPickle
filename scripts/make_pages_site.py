@@ -28,6 +28,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_features  # noqa: E402  (the feature list: docs/features.toml)
+from pathlib import Path
 
 PARTITIONS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "partitions.csv")
 
@@ -35,7 +36,7 @@ PARTITIONS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", 
 def partition_offsets(path=PARTITIONS_CSV):
     """{name: offset} from partitions.csv (otadata, app0, spiffs, ...)."""
     out = {}
-    for line in open(path, encoding="utf-8"):
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         cols = [c.strip() for c in line.split("#")[0].split(",")]
         if len(cols) >= 4 and cols[3]:
             out[cols[0]] = int(cols[3], 0)
@@ -64,7 +65,7 @@ def full_notes(path, version):
     "vX.Y.Z: " prefix that the device notes (ota.json) carry."""
     if not path or not os.path.isfile(path):
         return ""
-    text = open(path, encoding="utf-8", errors="replace").read().strip()
+    text = Path(path).read_text(encoding="utf-8", errors="replace").strip()
     return text[len(version) + 2:] if text.startswith(version + ": ") else text
 
 
@@ -130,18 +131,18 @@ def manual_html(ref):
         out = os.path.join(tmp, "manual.html")
         subprocess.run([sys.executable, os.path.join(REPO_ROOT, "scripts", "build_manual.py"),
                         "--version", ref, "--html-out", out], check=True)
-        return absolute_repo_links(open(out, encoding="utf-8").read(), ref)
+        return absolute_repo_links(Path(out).read_text(encoding="utf-8"), ref)
 
 
 
 def render_pages(out, ref):
     """Every page = web-installer/layout.html around a fragment from web-installer/pages."""
-    layout = open(os.path.join(SITE, "layout.html"), encoding="utf-8").read()
+    layout = Path(os.path.join(SITE, "layout.html")).read_text(encoding="utf-8")
     # The subtitle is the README's first "## " heading, as on the manual's cover.
-    readme = open(os.path.join(REPO_ROOT, "README.md"), encoding="utf-8").read()
+    readme = Path(os.path.join(REPO_ROOT, "README.md")).read_text(encoding="utf-8")
     layout = layout.replace("{{SUBTITLE}}", re.search(r"(?m)^## (.+)$", readme).group(1).strip())
     for frag, folder, _ in PAGES:
-        text = open(os.path.join(SITE, "pages", frag), encoding="utf-8").read()
+        text = Path(os.path.join(SITE, "pages", frag)).read_text(encoding="utf-8")
         title = re.search(r"<!-- title: (.*?) -->", text).group(1)
         text = re.sub(r"<!-- title: .*? -->\n", "", text)
         head = ""
@@ -214,8 +215,8 @@ def main():
     os.makedirs(ota); os.makedirs(inst)
 
     fw = os.path.join(a.build_dir, "firmware.bin")
-    sha = hashlib.sha256(open(fw, "rb").read()).hexdigest()
-    notes = " ".join(open(a.notes_file, encoding="utf-8", errors="replace").read().split())[:127]
+    sha = hashlib.sha256(Path(fw).read_bytes()).hexdigest()
+    notes = " ".join(Path(a.notes_file).read_text(encoding="utf-8", errors="replace").split())[:127]
 
     shutil.copy(fw, os.path.join(ota, "firmware.bin"))
     with open(os.path.join(ota, "ota.json"), "w") as f:
