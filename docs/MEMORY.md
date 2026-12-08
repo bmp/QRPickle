@@ -33,7 +33,7 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 |------|------|-------|-------|
 | LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~0.3 KB (it opens the dashboard under it on a heavy page) |
 | LVGL image cache (`LV_CACHE_DEF_SIZE`) | up to 16 KB | inside the pool | decoded icons from LittleFS; 32 KB ran the pool out (crash) |
-| LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms) |
+| LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms, and `clip_corner`, which the default theme gives message boxes: `msg_box::open()` turns it off, a dialog drew ~9 KB over its page before, enough to run the pool out over Band Conditions, 2026-12-08) |
 | Display draw buffer | 6.4 KB | static | one `320 x 10` RGB565 strip (the flush is blocking, so a second buffer would never be used) |
 | TLS session (mbedTLS) | ~40 KB in total | heap | two ~16.7 KB buffers plus contexts; certificate checks add more |
 | Task stacks | 2-12 KB each | heap | sized from measurements; current sizes per job in `docs/DATA_FLOW.md` (generated from `src/services/sources.h`); AsyncTCP 6 KB, loopTask 8 KB, LED 2 KB, lwIP 3 KB, timer 2.5 KB |

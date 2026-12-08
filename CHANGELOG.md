@@ -29,6 +29,11 @@ Changed
   minutes).
 
 Fixed
+- Restarts when opening a dialog (the new status panel most often) over a busy screen such as Band
+  Conditions: dialogs no longer draw through an 8 KB buffer, and the page under the status panel isn't
+  redrawn while it is open.
+- Restarts after scanning for WiFi networks: the list stayed in memory after leaving the Network screen,
+  and each scan added another. The list now closes with the screen and shows the strongest 10 networks.
 - Settings: the tick boxes and the Calibrate button follow the theme (they were blue in every theme; E-Ink
   Dark showed ticked boxes empty).
 - Dialog buttons in E-Ink themes were blank.

@@ -1,4 +1,5 @@
 #include "status_panel.h"
+#include "ui.h"
 #include "msg_box.h"
 #include "theme.h"
 #include "fonts.h"
@@ -102,12 +103,14 @@ namespace ui {
     void status_panel_open(const status::Facts& f, const StatusBarCallbacks& cb) {
         if (panel) return;
         callbacks = cb;
+        ui_hide_page(true);  // only the background is redrawn under the dimming (ui.h)
         panel = msg_box::open(nullptr, nullptr);
         lv_obj_add_event_cb(
             panel,
             [](lv_event_t*) {
                 panel = cycle_value = cycle_action = nullptr;
                 closing = false;
+                ui_hide_page(false);
             },
             LV_EVENT_DELETE, nullptr);
         lv_obj_t* content = lv_msgbox_get_content(panel);

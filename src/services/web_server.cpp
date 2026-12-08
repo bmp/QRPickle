@@ -51,6 +51,7 @@
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
 #include "../ui/msg_box.h"
+#include "../ui/board_notice.h"
 #include "../core/mem_math.h"
 #include <esp_heap_caps.h>
 
@@ -78,6 +79,7 @@ static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
 static std::atomic<int> reset_countdown{-1};
 static std::atomic<int> check_pattern{-2};  // POST /api/debug/pattern -> main loop (board check pattern)
 static std::atomic<bool> close_dialogs{false};  // POST /api/debug/close_dialogs -> main loop (Status panel shots)
+static std::atomic<int> board_dialog{-1};  // POST /api/debug/board_notice -> main loop (dialogs only, nothing saved)
 static std::atomic<bool> test_panic{false};  // POST /api/debug/panic -> main loop: checks the crash record
 static std::atomic<int> check_colours{-2};  // POST /api/debug/colours -> main loop (board check squares)  // POST /api/debug/factory_reset -> main loop (dialog only)
 #endif
@@ -790,6 +792,14 @@ void web_server_init() {
                                             : n;
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
+    // The board check's dialogs for screenshots (n=0 confirm, 1 mismatch, 2 report code); nothing is saved.
+    server.on("/api/debug/board_notice", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const int n = request->hasParam("n") ? request->getParam("n")->value().toInt() : 0;
+        board_dialog = n < 0 ? 0 : n > 2 ? 2
+                                         : n;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
     // The factory reset countdown dialog for screenshots (left=1..5); nothing is erased.
     server.on("/api/debug/factory_reset", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -1175,6 +1185,8 @@ void web_server_update() {
     const int col = check_colours.exchange(-2);
     if (col > -2) ui::board_check::colours(col);
     if (close_dialogs.exchange(false)) ui::msg_box::close_all();
+    const int dialog = board_dialog.exchange(-1);
+    if (dialog >= 0) ui::board_notice::debug_show(dialog);
     if (test_panic.exchange(false)) {
         delay(200);  // the answer goes out first
         *(volatile uint32_t*)nullptr = 0;

@@ -337,6 +337,10 @@ namespace ui {
 
     LocalPage ui_active_page() { return active_page; }
 
+    void ui_hide_page(bool hide) {
+        if (view_container) lv_obj_set_hidden(view_container, hide);
+    }
+
     void display_update() {
         static uint32_t last_tick = millis();
         uint32_t current_tick = millis();

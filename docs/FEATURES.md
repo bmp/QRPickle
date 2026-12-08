@@ -65,11 +65,13 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | **Local Sensor** | **Online Weather** | **Forecast** |
 | <img src="pics/screens/weather-local.png" alt="Local Sensor" width="250"> | <img src="pics/screens/weather-online.png" alt="Online weather" width="250"> | <img src="pics/screens/forecast.png" alt="Forecast" width="250"> |
 | **Nearby Weather (APRS)** | **Thunderstorm Alert** | |
-| <img src="pics/screens/weather-nearby.png" alt="Nearby weather: the sensor, online and APRS weather stations side by side" width="250"> | <img src="pics/screens/weather-storm.png" alt="Thunderstorm alert: lightning icon in the status bar, the time on the Online tab" width="250"> | |
+| <img src="pics/screens/weather-nearby.png" alt="Nearby weather: the sensor, online and APRS weather stations side by side" width="250"> | <img src="pics/screens/weather-storm.png" alt="Thunderstorm alert: the time on the Online tab (the status button gets an amber dot)" width="250"> | |
 | **Network** | **WiFi Scan** | **Cloud Updates** |
 | <img src="pics/screens/network.png" alt="Network" width="250"> | <img src="pics/screens/wifi-scan.png" alt="WiFi Scan" width="250"> | <img src="pics/screens/cloud-ota.png" alt="Cloud Updates" width="250"> |
 | **On-Device Settings** | **On-Screen Keyboard** |   |
 | <img src="pics/screens/settings.png" alt="On-Device Settings" width="250"> | <img src="pics/screens/keyboard.png" alt="On-Screen Keyboard" width="250"> |   |
+| **Status Panel** | **Status Panel, Thunderstorm** | **System** |
+| <img src="pics/screens/status-panel.png" alt="Status panel from the status button: WiFi, Sleep, Settings, Close" width="250"> | <img src="pics/screens/status-storm.png" alt="Status panel with a thunderstorm row: Weather silences the LED" width="250"> | <img src="pics/screens/system.png" alt="System: sensor, SD card, screen, touch, weather service, uptime, last reset, memory, files; battery, clock and GPS not checked yet" width="250"> |
 | **Board Check (first start)** | **Board Doesn't Match the Screen** | **Report an Untested Board** |
 | <img src="pics/screens/board-confirm.png" alt="Board check at the first start" width="250"> | <img src="pics/screens/board-check.png" alt="Board choice doesn't match the screen" width="250"> | <img src="pics/screens/board-report-code.png" alt="QR code to report a board" width="250"> |
 | **Touch Calibration** | **Check Before Saving** | **Settings: Time Zone and Touch** |
