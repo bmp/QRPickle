@@ -31,7 +31,7 @@ The same site is also published to **Quixotic Pursuits** (https://quixotic.bhara
 ## Step by step
 
 ### 0. Branch
-Work on one branch per release, made from `main`: `git switch -c release/v0.2.2 origin/main` (or `feat/<topic>` for a single change). Push it and open a pull request into `main`; CI runs on every push. Nothing private is ever committed: personal notes live in the gitignored `docs/private/`.
+Work on one branch per release, made from `main`: `git switch -c release/v0.2.2 origin/main` (or `feat/<topic>` for a single change). Push it and open a pull request into `main`; CI runs on the pull request and on each later push to it (a pushed branch without a pull request isn't checked). Nothing private is ever committed: personal notes live in the gitignored `docs/private/`.
 
 ### 1. Verify on hardware first
 On your release branch:
@@ -109,7 +109,7 @@ for users. It covers, when they apply:
 - settings that are reset, renamed or migrated, and partition or USB-only changes.
 Write it while working on the change, not at release time: each commit that brings such a change adds its line.
 
-**This section is the release notes**: the release workflow extracts it with `scripts/release_notes.py` for the GitHub Release and the Cloud OTA notes, and fails if it's missing. CI also checks on every push that the section for the current `FW_VERSION` exists.
+**This section is the release notes**: the release workflow extracts it with `scripts/release_notes.py` for the GitHub Release and the Cloud OTA notes, and fails if it's missing. CI also checks on every pull request that the section for the current `FW_VERSION` exists.
 
 Then edit `src/core/metadata.h`:
 ```cpp
