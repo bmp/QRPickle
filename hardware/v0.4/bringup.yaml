@@ -33,8 +33,8 @@ board:
 place:
   BAT: [20, 40]
   CHG: [260, 75]
-  SW1: [520, 30]
-  D1: [645, 60]
+  SW1: [470, 30]
+  D1: [545, 102]   # its anode leg soldered straight onto SW1's − lug (owner's bench, 2026-12-08)
   CYD: [780, 24]
   R2: [465, 190]
   INA: [190, 680]
@@ -86,7 +86,7 @@ steps:
       wires:
         - {from: CHG.VOUT+, to: SW1.+, cable: J2, colour: red}
         - {from: CHG.VOUT-, to: TN22, cable: J2, colour: black}
-        - {from: SW1.-, to: D1.A, cable: WSW, colour: grey}
+        - {from: SW1.-, to: D1.A, cable: WSW, kind: "no wire: D1's anode leg soldered straight onto the lug"}
         - {from: D1.K, to: TP26, cable: WD1, colour: white}
       probes: [TP25, TN11]
 
@@ -169,7 +169,7 @@ figures:
     page: 01-power.md
     title: "The switch assembly: SW1 with D1 soldered to its − lug"
     modules: [SW1, D1]
-    place: {SW1: [60, 70], D1: [420, 250]}
+    place: {SW1: [60, 70], D1: [240, 250]}   # D1's anode leg bent onto the − lug
     wires:
       - {from: SW1.-, to: D1.A, cable: WSW}
     callouts:

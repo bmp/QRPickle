@@ -18,7 +18,7 @@ Schematic, power: [b1-2-switch-power.svg](b1-2-switch-power.svg)
 | 2 | `BAT.-` | `CHG.BAT-` | J1: JST-SM plug pair (black wire) | GND |  |
 | 3 | `CHG.VOUT+` | `SW1.+` | J2: JST-SM plug pair (red wire) | charger output 5.4 V | **new** |
 | 4 | `CHG.VOUT-` | hole **TN22** (GND rail, left half) | J2: JST-SM plug pair (black wire) | GND | **new** |
-| 5 | `SW1.-` | `D1.A` | WSW: soldered (grey wire) | charger output 5.4 V | **new** |
+| 5 | `SW1.-` | `D1.A` | WSW: no wire: D1's anode leg soldered straight onto the lug | charger output 5.4 V | **new** |
 | 6 | `D1.K` | hole **TP26** (5 V rail, left half) | WD1: half a jumper, soldered on (white wire) | 5 V bus | **new** |
 
 Probe pins (spare berg pins, only to measure on): **TP25**, **TN11**
