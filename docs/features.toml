@@ -79,6 +79,11 @@ name = "Network, Settings, Cloud OTA"
 shows = "WiFi, station and display settings on the device; updates"
 data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org`"
 
+[[screen]]
+name = "System"
+shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts (battery, clock, GPS) as \"not checked yet\""
+data = "the CYD itself (menu, System)"
+
 [[group]]
 title = "On the device"
 

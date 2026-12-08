@@ -449,7 +449,8 @@ so take it once, not per theme.
 **New page**
 1. `src/ui/screens/x.{h,cpp}` with `draw_x_page(parent)`; state in one static struct; timers deleted
    on `LV_EVENT_DELETE`.
-2. Add `PAGE_X` to `enum LocalPage` (at the end: the screenshot tool uses the numbers) and a branch
+2. Add `PAGE_X` to `enum LocalPage` (after the last page, before `PAGE_TOUCH_CAL`, which tools open by
+   name: the screenshot tool uses the numbers) and a branch
    with a title in `ui_navigate_local()`.
 3. If it belongs in the menu: `DEST_X` in `sidebar.h`, an entry in `sidebar.cpp`, a case in
    `sidebar_selection_cb()`.

@@ -12,13 +12,17 @@ New
   thunderstorm, a firmware update). Tap it for the Status panel: WiFi (Network), a thunderstorm (Weather,
   which silences the LED), an update (Cloud OTA), screen cycling (Pause or Resume), and Sleep, Settings and
   Close.
-- After a crash, System Info's status data (`/api/status`) shows where the firmware stopped, so a restart
+- System screen (menu, System): the sensor, SD card, screen, touch, the weather service in use (amber when
+  OpenWeather is chosen without a key), uptime, the last restart's reason, memory and the web console files.
+  The v0.4 parts (battery, clock, GPS) are listed as "not checked yet". The web console's System Info tab
+  gains a Weather Source card.
+- After a crash, the device's status data (`/api/status`) shows where the firmware stopped, so a restart
   can be traced without a USB cable.
 
 Changed
 - OpenWeather chosen without a key: the weather now comes from Open-Meteo instead of staying empty. The
-  dashboard's weather tile says "No OpenWeather key", the Weather screen "Open-Meteo (no key)" and System
-  Info "no key: Open-Meteo" until you add one.
+  weather tile and the Weather screen name the source in use; the web console's System Info tab (Weather
+  Source) and the start-up screen say the key is missing.
 - Open-Meteo's free service is for non-commercial use only: a CYD sold or used commercially should use
   OpenWeather with its own key (web console, setup guide, README).
 - Screen cycling: Resume in the Status panel starts cycling at once (before, the tap itself paused it for 2

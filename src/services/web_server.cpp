@@ -477,6 +477,7 @@ void web_server_init() {
             tz["in_use_min"] = local_time::offset_min();
             JsonObject wx = doc["wx"].to<JsonObject>();
             wx["source"] = services::weather_manager::source_name();
+            wx["key_missing"] = config::wx_key_missing(config::get());  // OpenWeather chosen, no key: Open-Meteo in use
             float elev;
             if (services::weather_manager::ground_elevation_m(elev)) wx["elevation_m"] = lroundf(elev);
             else wx["elevation_m"] = nullptr;
@@ -725,7 +726,7 @@ void web_server_init() {
         }
         int page = request->getParam("page")->value().toInt();
         int theme = request->hasParam("theme") ? request->getParam("theme")->value().toInt() : -1;
-        if (page < 0 || page > ui::PAGE_MAP || theme > config::THEME_ID_MAX) {
+        if (page < 0 || page > ui::PAGE_SYSTEM || theme > config::THEME_ID_MAX) {
             request->send(400);
             return;
         }

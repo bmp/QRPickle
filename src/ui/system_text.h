@@ -1,0 +1,89 @@
+#pragma once
+// The System screen's values (owner 2026-12-08, v0.3.8; the v0.4 Hardware screen brought forward). Host-safe
+// (test/test_system): the screen (screens/system.cpp) collects the facts, these turn them into box texts.
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+namespace ui {
+    namespace system_text {
+
+        // How a value is shown: Main text, Muted (not checked, optional and absent), Warn (amber: look at it).
+        enum class Tone : uint8_t { Main,
+                                    Muted,
+                                    Warn };
+
+        // v0.4's parts (battery INA219, clock DS3231, GPS NEO-M8N) until their probes exist (docs/TASKS.md,
+        // "System screen: each v0.4 part probed and shown"): v0.3.8 doesn't look for them.
+        constexpr const char* NOT_CHECKED = "not checked yet";
+
+        // "40 s", "15 min", "2 h 14 min", "3 d 4 h".
+        inline void uptime(char* buf, size_t len, uint32_t s) {
+            if (s < 60) snprintf(buf, len, "%lu s", (unsigned long)s);
+            else if (s < 3600) snprintf(buf, len, "%lu min", (unsigned long)(s / 60));
+            else if (s < 86400) snprintf(buf, len, "%lu h %lu min", (unsigned long)(s / 3600), (unsigned long)(s % 3600 / 60));
+            else snprintf(buf, len, "%lu d %lu h", (unsigned long)(s / 86400), (unsigned long)(s % 86400 / 3600));
+        }
+
+        // esp_reset_reason_t's numbers (ESP-IDF 5.5, esp_system.h); a crash, watchdog or low voltage is amber.
+        inline const char* reset_reason(int code, Tone& tone) {
+            tone = Tone::Main;
+            switch (code) {
+                case 1:  return "power on";
+                case 2:  return "reset button";
+                case 3:  return "update / restart";
+                case 8:  return "wake from sleep";
+                case 4:  tone = Tone::Warn; return "crash";
+                case 5:
+                case 6:
+                case 7:  tone = Tone::Warn; return "watchdog";
+                case 9:  tone = Tone::Warn; return "low voltage";
+                default: tone = Tone::Warn; return "other";
+            }
+        }
+
+        // "15.2 GB, 1 % used"; "no card" when the slot is empty, "no slot" on a board without one (both muted:
+        // the card is optional).
+        inline Tone sd_card(char* buf, size_t len, bool slot, bool present, uint32_t total_mb, uint32_t free_mb) {
+            if (!slot) {
+                snprintf(buf, len, "%s", "no slot");
+                return Tone::Muted;
+            }
+            if (!present || total_mb == 0) {
+                snprintf(buf, len, "%s", "no card");
+                return Tone::Muted;
+            }
+            const uint32_t used = total_mb > free_mb ? total_mb - free_mb : 0;
+            const unsigned pct = (unsigned)((used * 100ULL + total_mb / 2) / total_mb);
+            snprintf(buf, len, "%.1f GB, %u %% used", total_mb / 1000.0, pct);
+            return Tone::Main;
+        }
+
+        // The service in use; amber "no key: Open-Meteo" when OpenWeather is chosen without a key
+        // (config::wx_source_in_use falls back).
+        inline Tone weather(char* buf, size_t len, const char* source_in_use, bool key_missing) {
+            if (key_missing) {
+                snprintf(buf, len, "no key: %s", source_in_use);
+                return Tone::Warn;
+            }
+            snprintf(buf, len, "%s", source_in_use);
+            return Tone::Main;
+        }
+
+        // The web console files (core/web_files.h): their version, amber when missing, unstamped or not the
+        // firmware's (match: web_files::State::Match).
+        inline Tone files(char* buf, size_t len, const char* version, bool match) {
+            if (!version) {
+                snprintf(buf, len, "%s", "no web console files");
+                return Tone::Warn;
+            }
+            if (!version[0]) {
+                snprintf(buf, len, "%s", "web console before v0.3.5");
+                return Tone::Warn;
+            }
+            snprintf(buf, len, "web console %s", version);
+            return match ? Tone::Main : Tone::Warn;
+        }
+
+    }  // namespace system_text
+}  // namespace ui

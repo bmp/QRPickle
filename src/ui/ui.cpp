@@ -24,6 +24,7 @@
 #include "screens/satellites.h"
 #include "screens/psk_view.h"
 #include "screens/world_map.h"
+#include "screens/system.h"
 #include "../core/mem_stats.h"
 
 static_assert(mem_stats::PAGES == ui::PAGE_TOUCH_CAL + 1, "mem_stats::PAGES: one per ui::LocalPage");
@@ -110,6 +111,8 @@ namespace ui {
             ui_navigate_local(PAGE_PSK);
         } else if (dest == DEST_MAP) {
             ui_navigate_local(PAGE_MAP);
+        } else if (dest == DEST_SYSTEM) {
+            ui_navigate_local(PAGE_SYSTEM);
         }
     }
 
@@ -325,6 +328,9 @@ namespace ui {
             } else if (page == PAGE_MAP) {
                 status_bar_set_title(menu_label(DEST_MAP));
                 draw_world_map_page(view_container);
+            } else if (page == PAGE_SYSTEM) {
+                status_bar_set_title(menu_label(DEST_SYSTEM));
+                draw_system_page(view_container);
             }
         }
     }

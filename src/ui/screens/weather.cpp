@@ -631,14 +631,12 @@ namespace ui {
             if (lbl_cur_loc) {
                 char age[32], line[sizeof(cur.location) + sizeof(age) + 24];
                 const bool stale = fresh_text(age, sizeof(age), services::fresh::WEATHER);
-                const bool no_key = config::wx_key_missing(config::get());  // OpenWeather chosen, no key: Open-Meteo
                 if (!cur.location[0])  // Open-Meteo: no place name; its name is the credit its licence asks for
-                    snprintf(line, sizeof(line), "%s%s, %s", services::weather_manager::source_name(),
-                             no_key ? " (no key)" : "", age);
+                    snprintf(line, sizeof(line), "%s, %s", services::weather_manager::source_name(), age);
                 else
                     snprintf(line, sizeof(line), "%s - %s", cur.location, age);
                 lv_label_set_text(lbl_cur_loc, line);
-                lv_obj_set_style_text_color(lbl_cur_loc, theme_color(stale || no_key ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
+                lv_obj_set_style_text_color(lbl_cur_loc, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
             }
 
             if (lbl_cur_sr) { format_local_time(cur.sunrise, buf, sizeof(buf)); lv_label_set_text(lbl_cur_sr, buf); }
