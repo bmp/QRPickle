@@ -5,7 +5,8 @@
 // chip's own power, timing and gamma settings.
 //
 // ILI9341_2: TFT_eSPI 2.5.43 ILI9341_2_DRIVER (alternative sequence for CYD panel clones, TFT_eSPI
-//            issue #1172), MIT licence, (c) Bodmer. Right on the owner's ESP32-2432S028R (USB-C).
+//            issue #1172); TFT_eSPI's license.txt: FreeBSD
+//            for Bodmer's code ((c) 2023 Bodmer), MIT for its Adafruit_ILI9341 origins. Right on the owner's ESP32-2432S028R (USB-C).
 // ILI9341, ST7789, ST7796: LVGL 9.6 src/drivers/display/mipi (lv_ili9341.c, lv_st7789.c,
 //            lv_st7796.c), MIT licence, (c) LVGL Kft.
 #include <stdint.h>

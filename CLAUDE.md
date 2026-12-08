@@ -29,7 +29,7 @@ Every build runs `extra_scripts` from `platformio.ini`. `scripts/release_copy.py
 
 Build guards and tests:
 - `scripts/check_secrets.py` (pre-build) fails the build on credential-like literals in `src/`, `include/` and `data/`, and on anything secret-looking in `.claude/settings.json`.
-- `scripts/check_licenses.py` (pre-build, also standalone) fails the build when a library, platform version, font, image or file with a foreign copyright line isn't recorded in `THIRD_PARTY_NOTICES.md`, `assets/img/SOURCES.md` or `docs/pics/third-party/README.md`. It warns while image entries are UNCONFIRMED.
+- `scripts/check_licenses.py` (pre-build, also standalone) fails the build when a library, platform version, font, image or file with a foreign copyright line isn't recorded in `THIRD_PARTY_NOTICES.md`, `assets/img/SOURCES.md` or `docs/pics/third-party/README.md`. It warns while image entries are UNCONFIRMED. It also checks `LICENSES/`: every component's licence text, copied from the component by `python3 -I scripts/gen_licenses.py` (a new library needs an entry there). Tests: `scripts/test_gen_licenses.py`.
 - `scripts/gzip_data.py` (pre-build) builds the LittleFS image from a staged copy of `data/` with `www/*.html|js|css|svg|json` gzipped (103KB → 26KB); the server sends the `.gz` files with `Content-Encoding: gzip`. It also appends the About tab's software list generated from `THIRD_PARTY_NOTICES.md` (`scripts/about_credits.py`) to the staged `about.txt`. Edit the plain files in `data/`; never commit `.gz`.
 - `scripts/check_boards.py` (pre-build, also standalone) fails the build when `boards/boards.toml` breaks a rule (ids, required values, flash/input-only pins, pins used twice, statuses, sources, photos; identical LED and screen pins on every board, which start before detection) or a generated file is out of date (run `python3 -I scripts/gen_boards.py`). It also computes the pin-conflict table. Tests: `scripts/test_check_boards.py`.
 - `scripts/check_flash_docs.py` (pre-build, also standalone) fails the build when the flash layout in README.md or docs/RELEASING.md differs from `partitions.csv` (run `python3 -I scripts/gen_flash_docs.py`). Tests: `scripts/test_flash_docs.py`.
@@ -63,7 +63,8 @@ Rules:
 - QRPickle stays **MIT**, "Copyright (c) 2026 Bharath M. Palavalli (VU3GLJ)". The options compared (GPLv3 with extra terms, dual licensing, EUPL, non-commercial, FSL/BSL) and the open items: `docs/TASKS.md`, "Licence review".
 - Keep the relicensing option open: don't merge code from anyone else without an agreement that lets the owner relicense it.
 - Every third-party file that ships (library, font, icon, image, copied code) needs a licence that allows redistribution, recorded in `THIRD_PARTY_NOTICES.md` or `assets/img/SOURCES.md`; credit alone isn't permission. Licence texts travel with the binaries.
-- Anything used with the owner's personal permission (the BARC logo) is marked as such and must be removable by forks.
+- Anything used with the owner's personal permission (the BARC logo) is marked as such and must be removable by forks (`-DQRP_NO_CLUB_LOGO`).
+- No outside pull requests are merged until there is a contributor agreement (`CONTRIBUTING.md`).
 - A data service with use limits (Open-Meteo's free API: non-commercial only) says so where the user picks it (web console, SETUP, features.toml).
 
 Open work, owner checks and known gaps: `docs/TASKS.md` (the single tracker; don't add new TODO files).

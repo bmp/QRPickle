@@ -89,9 +89,10 @@ jobs:
           cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin staging_release/
           # Licence texts travel with the binaries (the fonts' OFL requires it).
           cp License THIRD_PARTY_NOTICES.md assets/fonts/OFL-*.txt staging_release/
+          cp -r LICENSES staging_release/   # every component's licence text (scripts/gen_licenses.py)
           # Checksum for manual verification (devices read theirs from ota.json on Pages).
           sha256sum staging_release/firmware.bin | cut -d' ' -f1 > staging_release/firmware.bin.sha256
-          zip -j "QRPickle_Release_${{ env.FW_VERSION }}.zip" staging_release/*
+          (cd staging_release && zip -r "../QRPickle_Release_${{ env.FW_VERSION }}.zip" .)
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

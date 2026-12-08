@@ -27,6 +27,14 @@ Changed
   OpenWeather with its own key (web console, setup guide, README).
 - Screen cycling: Resume in the Status panel starts cycling at once (before, the tap itself paused it for 2
   minutes).
+- Licences: the copyright line carries the owner's full name (licence, About, website). Every component's
+  licence text is now in `LICENSES/`, which the release zip and the website (licenses/) include, with where
+  to find the LGPL libraries' exact sources. TFT_eSPI's licence is corrected (FreeBSD and MIT), and newlib
+  and the GCC runtime libraries are listed. The manual links to the CYD pinout picture instead of including
+  it (its licence doesn't allow that). Forks and resellers build without the Bangalore Amateur Radio Club
+  logo (`-DQRP_NO_CLUB_LOGO`); pull requests from others wait for a contributor agreement (CONTRIBUTING).
+- `littlefs.bin` changed (About text). Install it through the web console's filesystem upload, which keeps
+  profiles and logos.
 
 Fixed
 - Restarts when opening a dialog (the new status panel most often) over a busy screen such as Band

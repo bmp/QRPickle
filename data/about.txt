@@ -16,7 +16,8 @@ Core Features:
 - Hardware Management: Adaptive LDR brightness control, configurable screen-sleep timers, and background RGB LED telemetry status pulses.
 - Resilient Connectivity: Setup AP fallback (192.168.4.1), automated UTC NTP sync, and dual-mode OTA updates (Manual Web & Automated Cloud GitHub flashing).
 
-Created by VU3GLJ with LLMs.
+Created by Bharath M. Palavalli (VU3GLJ) with LLMs.
+QRPickle is MIT-licensed: (c) 2026 Bharath M. Palavalli (VU3GLJ).
 
 Attributions:
 ------------
@@ -26,13 +27,15 @@ Data:
 Images:
 - Weather condition icons by OpenWeather (openweathermap.org)
 - Globe and microchip icons: Font Awesome Free by Fonticons, Inc.
-  (CC BY 4.0), recoloured
+  (CC BY 4.0, creativecommons.org/licenses/by/4.0), recoloured
 - International amateur radio symbol by Denelson83, Wikimedia Commons
   (public domain)
 - Bangalore Amateur Radio Club (VU2ARC) logo, (c) Bangalore Amateur
-  Radio Club (barc.in)
+  Radio Club (barc.in), used with the club's permission
 Fonts (SIL Open Font License 1.1):
 - Atkinson Hyperlegible, (c) Braille Institute of America
 - JetBrains Mono, (c) The JetBrains Mono Project Authors
 - Font Awesome 5 Free symbols (icons font), (c) Fonticons, Inc.
 Full list: THIRD_PARTY_NOTICES.md (github.com/bmp/QRPickle)
+Licence texts: bmp.github.io/QRPickle/licenses/ (also LICENSES/ in
+  the source and the release zip)

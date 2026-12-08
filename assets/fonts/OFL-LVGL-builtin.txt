@@ -1,6 +1,3 @@
-Montserrat (LVGL built-in fonts lv_font_montserrat_*):
-Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
-
 Font Awesome 5 Free (symbol glyphs in the LVGL built-in fonts):
 Copyright Fonticons, Inc. (https://fontawesome.com)
 

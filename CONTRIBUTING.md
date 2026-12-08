@@ -45,3 +45,7 @@ The board has no PSRAM and about 70 KB of free heap, so:
 
 By contributing you agree that your work is released under the project's MIT licence
 ([`License`](License)).
+
+QRPickle has one author so far, which keeps the option of a different licence for future versions open.
+Pull requests with code from others are therefore not merged until there is a contributor agreement that
+lets the owner relicense the contribution. Issues, bug reports and board reports are welcome.

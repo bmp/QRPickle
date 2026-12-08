@@ -202,11 +202,20 @@ def as_appendix(text, letter, title, top_level):
     return f"# Appendix {letter}: {title}\n{body}"
 
 
-def read_doc(name):
+def link_third_party_images(text, repo):
+    """Images in docs/pics/third-party/ keep their own licences (CC BY-NC-ND for the CYD pinout), which don't
+    allow shipping them in every release's manual: the manual links to them on GitHub instead."""
+    def repl(m):
+        return f"*[{m.group(1)}](https://github.com/{repo}/blob/main/{m.group(2)}) (not included in this manual)*"
+    return outside_code(text, lambda t: re.sub(r"!\[([^\]]*)\]\((docs/pics/third-party/[^)\s]+)\)(\{[^}]*\})?",
+                                                repl, t))
+
+
+def read_doc(name, repo="bmp/QRPickle"):
     with open(os.path.join(ROOT, name), encoding="utf-8") as f:
         text = html_images_to_markdown(f.read())
     subdir = os.path.dirname(name)
-    return rebase_links(text, subdir) if subdir else text
+    return link_third_party_images(rebase_links(text, subdir) if subdir else text, repo)
 
 
 def main():
@@ -279,7 +288,7 @@ def main():
         return (preamble + "".join(re.sub(r"(?m)^#(#+) ", r"\1 ", t) for title, t in secs
                                    if title not in README_APPENDICES and title not in README_DROPPED)
                 + "\n\n---\n\n" + read_doc("docs/SETUP.md")
-                + "\n\n---\n\n" + read_doc("docs/HARDWARE.md"))
+                + "\n\n---\n\n" + read_doc("docs/HARDWARE.md", a.repo))
 
     def appendix_text(pagebreak):
         return "".join(pagebreak + as_appendix(text, chr(ord("A") + i), title, level)

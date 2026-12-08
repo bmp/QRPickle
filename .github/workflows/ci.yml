@@ -61,6 +61,7 @@ jobs:
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
           python3 -m unittest scripts/test_world_map.py
+          python3 -m unittest scripts/test_gen_licenses.py
           python3 -m unittest scripts/test_tls_errors.py
 
       - name: Data-flow doc matches the code (docs/DATA_FLOW.md vs src/services/sources.h)
