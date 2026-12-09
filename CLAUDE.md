@@ -17,6 +17,8 @@ pio run -t uploadfs            # flash data/ (web UI, images) to LittleFS
 pio device monitor             # serial log @ 115200
 pio test -e native             # host-side unit tests (Unity): test_parsers, test_config, test_led, test_status, test_system, test_units, test_setup_serial, test_boards, test_screenshot, test_home_hold, test_mdns, test_backup
 pio test -e native -f test_config    # run a single test folder
+scripts/fuzz.sh [secs] [target]      # libFuzzer + ASan/UBSan on every parser of outside input (test/fuzz/; docs/TESTING.md)
+python3 -I scripts/sanitize_tests.py # native unit tests under ASan/UBSan, built with clang
 ruff check                     # Python lint (scripts/, tools/; config ruff.toml)
 scripts/dev.sh all             # everything above in a container with CI's exact tools (docs/DEVELOPMENT.md)
 scripts/check_format.sh        # clang-format on lines changed vs origin/main (config .clang-format)

@@ -17,6 +17,21 @@ everything in the first table on every push and pull request.
 | Build guards (pre/post-build scripts) | Secrets in sources, licences, LVGL widgets/symbols, static DRAM and image size | `pio run -e cyd` |
 | `pio check`, `ruff`, `scripts/check_format.sh` | cppcheck (high/medium), Python lint, C/C++ format of changed lines | see CLAUDE.md |
 
+## Host: fuzzing and sanitizers
+
+Both use clang and need `pio test -e native` run once (Unity, ArduinoJson). In CI: the sanitizer tests are
+a job in `ci.yml` (every pull request and `main`); `fuzz.yml` fuzzes 30 s per target on pull requests that
+touch a parser or `test/fuzz/`, 10 min per target every Monday (keeping the grown corpus), and any length
+by hand (Actions → Fuzz parsers → Run workflow). A finding fails the run and is kept as the
+`fuzz-findings` artifact.
+
+| Tool | Covers | Run |
+|---|---|---|
+| `scripts/fuzz.sh` (libFuzzer + AddressSanitizer + UBSan; targets `test/fuzz/fuzz_*.cpp`, seeds `test/fuzz/seeds/`) | Everything that reads outside input, fed random and mutated bytes: SOTA cluster, HamAlert (lines and JSON), APRS-IS fields, PSK Reporter lines, solar XML, the satellite feed, Set up over USB sessions, mDNS packets, backup restore (base64, envelope), settings JSON (`from_json`, `sanitize`, secrets), version strings | `scripts/fuzz.sh [seconds per target] [target ...]`; findings: `.pio/fuzz/<target>/crash-*`, replay with `.pio/fuzz/<target>/fuzz <file>` |
+| `scripts/sanitize_tests.py` | The native unit tests built with AddressSanitizer + UBSan (suites and sources read from `[env:native]`; the host gcc's sanitizer runtime isn't needed) | `python3 -I scripts/sanitize_tests.py [suite ...]` |
+
+A new parser of outside input gets a `test/fuzz/fuzz_<name>.cpp` (copy one; `fuzz_util.h` gives exact-size copies of the input so a read past the end is caught) and a seed or two.
+
 ## On a device (tools, run by hand)
 
 | Tool | Covers |
