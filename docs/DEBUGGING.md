@@ -65,7 +65,7 @@ This is how the boot freeze (review 3.14) was traced to a non-thread-safe DNS ca
 
 `loop()` runs under the task watchdog with a 30s timeout (`enableLoopWDT()` in `setup()`). A hang reboots the device and prints `Task watchdog got triggered` plus a backtrace. Decode it with:
 ```bash
-~/.platformio/packages/toolchain-xtensa-esp32/bin/xtensa-esp32-elf-addr2line -pfiaC -e .pio/build/cyd/firmware.elf 0x400d1234 0x400d5678 ...
+~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-addr2line -pfiaC -e .pio/build/cyd/firmware.elf 0x400d1234 0x400d5678 ...
 ```
 (or monitor with `-f esp32_exception_decoder`). Keep any single piece of loop work well under 30s.
 
