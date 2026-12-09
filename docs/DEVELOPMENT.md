@@ -57,6 +57,26 @@ platform (pinned in `platformio.ini`). Three things differ from the old espressi
   with a PlatformIO version it then rejects (`IncompatiblePlatform ... 6.2.0-post.1`). Once, after
   `pio pkg install -e cyd`: `~/.platformio/penv/bin/uv pip install -p ~/.platformio/penv/bin/python "platformio==6.2.0"`.
   CI and `scripts/dev.sh` do this for you.
+- **VS Code's PlatformIO extension** uses the same `~/.platformio/penv`. Set both in the VS Code
+  user settings:
+
+  ```json
+  "platformio-ide.useBuiltinPIOCore": true,
+  "platformio-ide.customPATH": "/home/<you>/.local/share/uv/python/cpython-3.14-linux-x86_64-gnu/bin"
+  ```
+
+  With `useBuiltinPIOCore` off the extension looks for `pio` on its own PATH, which usually lacks
+  `~/.local/bin` ("Could not find compatible PlatformIO Core"). Without `customPATH` it picks the
+  first `python3` on the PATH (Homebrew or Fedora, 3.15). The extension also expects a
+  `penv/state.json`, which pioarduino doesn't write; when it is missing, the extension deletes
+  `penv` and rebuilds it with that Python, and the build then fails with "Python version must be
+  3.10 ... 3.14" (2026-12-09). After recreating `penv` as above, write the file once:
+
+  ```bash
+  ~/.platformio/penv/bin/python -I -c 'import json,os,platform,time; t=int(time.time()); print(json.dumps({"created_on":t,"python":{"path":os.path.expanduser("~/.platformio/penv/bin/python"),"version":platform.python_version()},"installer_version":"1.2.2","platform":{"platform":platform.platform(),"release":platform.release()},"last_piocore_version_check":t}))' > ~/.platformio/penv/state.json
+  ```
+
+  Then reload the VS Code window (Ctrl+Shift+P, "Developer: Reload Window").
 - **The first build rebuilds the framework** (~7 minutes) because `custom_sdkconfig` changes it,
   and writes `.dummy/`, `managed_components/`, `sdkconfig.*`, `CMakeLists.txt` and
   `dependencies.lock` into the project root (gitignored). A build after a settings change may
