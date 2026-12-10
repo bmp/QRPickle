@@ -17,7 +17,7 @@ class FlashDocs(unittest.TestCase):
         self.assertEqual(files["bootloader.bin"], 0x1000)
         self.assertEqual(files["boot_app0.bin"], 0xE000)
         self.assertEqual(files["firmware.bin"], 0x10000)
-        self.assertEqual(files["littlefs.bin"], 0x390000)
+        self.assertEqual(files["littlefs.bin"], 0x3D0000)  # layout B (v0.4)
 
     def test_repo_docs_are_current(self):
         self.assertEqual(g.run(ROOT, check=True), [])

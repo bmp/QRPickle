@@ -49,7 +49,7 @@ Each fact lives in one file; every other place is generated from it or only link
 | Fact | Source | Generated / checked by |
 |---|---|---|
 | Boards: pins, screens, touch, status (tested or not) | `boards/boards.toml` | `gen_boards.py` → `boards_gen.h`, `docs/BOARDS.md`, `boards.json`, README + HARDWARE tables; `check_boards.py` |
-| Flash layout and install addresses | `partitions.csv` | `gen_flash_docs.py` → README partition table and offsets, RELEASING offsets; `check_flash_docs.py` also checks every `0x… file.bin` in the docs; the installer reads the CSV |
+| Flash layout and install addresses | `partitions.csv` | `gen_flash_docs.py` → docs/INSTALL.md partition table and offsets, RELEASING offsets; `check_flash_docs.py` also checks every `0x… file.bin` in the docs; the installer reads the CSV |
 | Downloads, background jobs, refreshes | `src/services/sources.h` | `gen_data_flow.py` → `docs/DATA_FLOW.md`; `check_data_flow.py` |
 | Libraries, versions, licences | `THIRD_PARTY_NOTICES.md` (versions = `platformio.ini` pins) | `check_licenses.py` (names, licences, versions); About tab via `about_credits.py`. Other docs link to it, no own lists |
 | Firmware version | `FW_VERSION` in `src/core/metadata.h` | CI checks the tag and the CHANGELOG section |
@@ -91,7 +91,7 @@ Current gaps (don't assume these work):
 - After a firmware update the **trial-boot guard** keeps the previous slot. A new image that doesn't reach 60s with WiFi within 3 boots is rolled back (`ota_manager.h`).
 - Test builds can use `-DQRP_TEST_CRASH_AT_BOOT` (never release these).
 - Cloud OTA reads `https://<owner>.github.io/<repo>/ota/ota.json` (version, notes, sha256) and downloads `firmware.bin` from the same place. GitHub's release download host is unreachable with this mbedTLS (review 2.9). The SHA-256 is mandatory, and since v0.2.2 TLS is verified against ISRG Root X1/X2 (`ota_ca_certs.h`, review 2.11). The automatic check starts 2 minutes after boot and retries every 10 minutes until it succeeds; manual checks run at once. Test builds can override the base URL with `-DQRP_OTA_BASE_URL=\"http://...\"` (also export it for `-t upload`, which rebuilds).
-- `scripts/make_pages_site.py` builds the Pages site: Cloud OTA files, the ESP Web Tools installer and the QRPickle microsite (home with the screen tour `docs/pics/qrpickle-tour.gif` from `scripts/make_screens_gif.py`, the manual as one page via `build_manual.py --html-out`, the space feed page), all pages from `web-installer/layout.html` + `web-installer/pages/*.html`. `release.yml` runs it on each release; `pages.yml` rebuilds the site from the latest release's files when site or docs change on `main` (no version needed). Both also publish to quixotic.bharathpalavalli.com/QRPickle/. The installer offers the newest 5 releases from v0.2.0 on (`install/<version>/`, `versions.json`); CI downloads earlier releases' five images from their GitHub release assets. Flash addresses are fixed for all versions.
+- `scripts/make_pages_site.py` builds the Pages site: Cloud OTA files, the ESP Web Tools installer and the QRPickle microsite (home with the screen tour `docs/pics/qrpickle-tour.gif` from `scripts/make_screens_gif.py`, the manual as one page via `build_manual.py --html-out`, the space feed page), all pages from `web-installer/layout.html` + `web-installer/pages/*.html`. `release.yml` runs it on each release; `pages.yml` rebuilds the site from the latest release's files when site or docs change on `main` (no version needed). Both also publish to quixotic.bharathpalavalli.com/QRPickle/. The installer offers the newest 5 releases from v0.2.0 on (`install/<version>/`, `versions.json`); CI downloads earlier releases' five images from their GitHub release assets. Releases v0.2.0 to v0.3.x share one flash layout (layout A); v0.4 moves to layout B, and the site script refuses to build until the installer and the OTA channels know both (`layout_refusal`, docs/TASKS.md).
 
 ## Release process (important)
 
@@ -137,7 +137,7 @@ Out-of-memory panics during HTTPS fetches and OTA are a recurring bug class (see
 
 **Web console.** `data/www/{index.html,app.js,style.css}` is served from LittleFS; there is an inline fallback page in `web_server.cpp` if the filesystem is missing. The REST endpoints (`/api/config`, `/api/profiles/*`, `/api/aprs/*`, `/api/system/update`, `/api/cloud_ota/*`) are registered in `web_server_init()`. Changes to `data/` require `pio run -t buildfs` / `uploadfs`; they don't go out with a firmware flash.
 
-**Flash layout** (`partitions.csv`): two 1.75MB OTA app slots (`app0`/`app1`) and a 448KB LittleFS partition at `0x390000`. The README and the web-flasher instructions depend on these offsets, so changing them breaks OTA for deployed devices.
+**Flash layout** (`partitions.csv`, the single source; generated table in docs/INSTALL.md): two OTA app slots (`app0`/`app1`) and a LittleFS partition. v0.4 uses layout B (larger slots, a smaller file system, NVS unchanged); moving a CYD from layout A takes one USB install, so any change to the table means that move for every deployed device. `check_size.py` reads the slot size from it.
 
 ## Assets
 

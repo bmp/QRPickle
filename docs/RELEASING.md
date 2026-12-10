@@ -192,5 +192,5 @@ Pre-built files are also attached to every GitHub release. The USB and web-flash
 | `partitions.bin` | `0x8000` |
 | `boot_app0.bin` | `0xE000` |
 | `firmware.bin` | `0x10000` |
-| `littlefs.bin` | `0x390000` |
+| `littlefs.bin` | `0x3D0000` |
 <!-- END generated: flash offsets -->

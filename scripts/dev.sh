@@ -50,8 +50,9 @@ steps_lint="ruff check && scripts/check_format.sh && python3 scripts/release_not
 steps_hw='python3 -m unittest scripts/test_hardware.py scripts/test_bringup.py && python3 scripts/hw/check_hardware.py && \
   python3 scripts/hw/gen_hardware.py --render && python3 scripts/hw/draw_bringup.py --render && python3 scripts/hw/sim_hardware.py'
 steps_manual="mkdir -p release && python3 scripts/build_manual.py --version $VERSION --out release/QRPickle_Documentation_${VERSION}-container.pdf"
-steps_pages="pio run -e cyd -t buildfs >/dev/null && python3 scripts/release_notes.py $VERSION > /tmp/n.txt && \
-  python3 scripts/make_pages_site.py --build-dir /pio-workspace/build/cyd --out release/site --version $VERSION --notes-file /tmp/n.txt"
+steps_pages="if ! python3 scripts/make_pages_site.py --check-layout; then echo 'dev.sh: pages skipped (layout B: docs/TASKS.md, v0.4 release blockers)'; else \
+  pio run -e cyd -t buildfs >/dev/null && python3 scripts/release_notes.py $VERSION > /tmp/n.txt && \
+  python3 scripts/make_pages_site.py --build-dir /pio-workspace/build/cyd --out release/site --version $VERSION --notes-file /tmp/n.txt; fi"
 
 case "$CMD" in
     test)   run "$steps_test" ;;

@@ -33,19 +33,40 @@ from pathlib import Path
 PARTITIONS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "partitions.csv")
 
 
-def partition_offsets(path=PARTITIONS_CSV):
-    """{name: offset} from partitions.csv (otadata, app0, spiffs, ...)."""
+def partition_table(path=PARTITIONS_CSV):
+    """{name: (offset, size)} from partitions.csv (otadata, app0, spiffs, ...)."""
     out = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         cols = [c.strip() for c in line.split("#")[0].split(",")]
-        if len(cols) >= 4 and cols[3]:
-            out[cols[0]] = int(cols[3], 0)
+        if len(cols) >= 5 and cols[3]:
+            out[cols[0]] = (int(cols[3], 0), int(cols[4], 0))
     return out
 
 
+def partition_offsets(path=PARTITIONS_CSV):
+    """{name: offset} from partitions.csv."""
+    return {name: off for name, (off, _) in partition_table(path).items()}
+
+
 _P = partition_offsets()
+# Layout A: every release from v0.2.0 to v0.3.x. The installer offers older versions with the offsets below and
+# all CYDs share one Cloud OTA channel (ota/ota.json), so the site is built only while partitions.csv is layout A.
+# v0.4 moves to layout B (one USB install per CYD): per-version installer offsets and an OTA channel that v0.3
+# never reads come first (docs/TASKS.md, v0.4 release blockers).
+LAYOUT_A = {"nvs": (0x9000, 0x5000), "otadata": (0xE000, 0x2000), "app0": (0x10000, 0x1C0000),
+            "app1": (0x1D0000, 0x1C0000), "spiffs": (0x390000, 0x70000)}
+
+
+def layout_refusal(table):
+    """Why the site can't be built with this partition table ({name: (offset, size)}), or None."""
+    if table == LAYOUT_A:
+        return None
+    return ("partitions.csv is not layout A: the installer would write older versions at the new addresses and "
+            "ota/ota.json would offer this firmware to v0.3 CYDs (docs/TASKS.md, v0.4 release blockers)")
+
+
 # The five images and where they go. The bootloader and the partition table sit at the ESP32's fixed
-# addresses; the rest come from partitions.csv (the same for every version since v0.2.0).
+# addresses; the rest come from partitions.csv (layout A, the same for every version v0.2.0 to v0.3.x).
 PARTS = [("bootloader.bin", 0x1000), ("partitions.bin", 0x8000), ("boot_app0.bin", _P["otadata"]),
          ("firmware.bin", _P["app0"]), ("littlefs.bin", _P["spiffs"])]
 # What each image is, for the installer's custom mode.
@@ -197,6 +218,9 @@ def copy_licences(out):
 
 
 def main():
+    if sys.argv[1:] == ["--check-layout"]:  # release.yml runs this before it creates the GitHub Release
+        refusal = layout_refusal(partition_table())
+        raise SystemExit(f"make_pages_site: {refusal}" if refusal else 0)
     ap = argparse.ArgumentParser()
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--out", required=True)
@@ -207,6 +231,9 @@ def main():
     ap.add_argument("--ref", help="git ref for the manual's images and links (default: --version)")
     ap.add_argument("--keep", type=int, default=5, help="versions offered by the installer, incl. this one")
     a = ap.parse_args()
+    refusal = layout_refusal(partition_table())
+    if refusal:
+        raise SystemExit(f"make_pages_site: {refusal}")
     if parse_version(a.version) is None:
         raise SystemExit(f"--version must look like v1.2.3, got {a.version!r}")
 

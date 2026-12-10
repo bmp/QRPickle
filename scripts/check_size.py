@@ -7,7 +7,21 @@ import subprocess
 
 DRAM_SEG_BYTES = 124580       # dram0_0_seg length (ESP32 Arduino 2.x linker script)
 DRAM_MIN_HEADROOM = 4096
-APP_SLOT_BYTES = 0x1C0000     # app0/app1 in partitions.csv
+
+
+
+def app_slot_bytes(path):
+    """app0's size in partitions.csv (the single source; app1 is the same size)."""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            c = [x.strip() for x in line.split("#", 1)[0].split(",")]
+            if len(c) >= 5 and c[0] == "app0":
+                return int(c[4], 0)
+    raise SystemExit(f"[check_size] FAIL: no app0 row in {path}")
+
+
+APP_SLOT_BYTES = app_slot_bytes(os.path.join(env.subst("$PROJECT_DIR"),
+                                             env.GetProjectOption("board_build.partitions", "partitions.csv")))
 FLASH_WARN, FLASH_FAIL = 0.85, 0.95
 
 def check(source, target, env):

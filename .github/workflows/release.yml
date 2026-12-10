@@ -46,6 +46,10 @@ jobs:
         with:
           python-version: '3.14'   # pioarduino (core 3) needs <= 3.14
 
+      # Before anything is published: the installer and Cloud OTA assume layout A (v0.4 release blockers).
+      - name: Flash layout the site can publish
+        run: python3 scripts/make_pages_site.py --check-layout
+
       - name: Install PlatformIO
         run: pip install "platformio==6.2.0"
 

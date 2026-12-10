@@ -5,13 +5,16 @@ User-facing changes per release, newest first. Each section is also the release 
 ## v0.4.0 (not released)
 
 Before you update
+- v0.4 changes how the CYD's flash is divided (more room for the firmware, less for files), so updating from
+  v0.3 takes one install over USB from the website; don't use Cloud OTA or the web console's firmware upload
+  for it. Your settings, WiFi and passwords stay (don't tick "Erase device"); saved profiles and uploaded logos are
+  erased: download a backup first (Profiles → Backup and Restore, with "Include passwords and keys") and
+  restore it afterwards.
 - Auto brightness now works the right way round: brighter in a bright room, dim in the dark (until v0.3.8 the
   screen got brighter in the dark). If you set it to suit the old behaviour, check it once after updating.
-- The CYD keeps at most 6 profiles (the space for them is smaller in this version). Profiles you already have stay
-  and can still be changed and applied, but a new one can't be saved while 6 or more are stored. Restoring a backup
-  with more profiles, or the web console's filesystem upload with more stored, restores as many as there is room
-  for and names the rest;
-  download a backup first (Profiles → Backup and Restore) so none is lost.
+- The CYD keeps at most 6 profiles (the space for files is smaller in this version). Restoring a backup with
+  more restores the first 6 and names the rest, which stay in the backup file; delete profiles you no longer
+  need before making that backup, or choose which to restore later by deleting others first.
 
 ## v0.3.9 (2026-12-10)
 

@@ -26,11 +26,25 @@ class Site(unittest.TestCase):
         self.assertIn(("check.html", "check", "Check board"), site.PAGES)  # v0.3.4
         self.assertIn(("space.html", "space", None), site.PAGES)  # built, not in the menu (linked from the manual)
 
-    def test_partition_offsets_match_the_fixed_layout(self):
-        p = site.partition_offsets()
-        # The README, the installer and deployed devices depend on these (CLAUDE.md, "Flash layout").
-        self.assertEqual((p["otadata"], p["app0"], p["app1"], p["spiffs"]), (0xE000, 0x10000, 0x1D0000, 0x390000))
-        self.assertEqual([o for _, o in site.PARTS], [0x1000, 0x8000, 0xE000, 0x10000, 0x390000])
+    def test_site_only_with_layout_a(self):
+        # v0.2.0 to v0.3.x: the installer's older versions and the one Cloud OTA channel depend on these.
+        a = {"nvs": (0x9000, 0x5000), "otadata": (0xE000, 0x2000), "app0": (0x10000, 0x1C0000),
+             "app1": (0x1D0000, 0x1C0000), "spiffs": (0x390000, 0x70000)}
+        self.assertEqual(site.LAYOUT_A, a)
+        self.assertIsNone(site.layout_refusal(dict(a)))
+        # v0.4's layout B (or any other) is refused until the installer and the OTA channels know it.
+        self.assertIsNotNone(site.layout_refusal(site.partition_table()))  # partitions.csv: layout B since v0.4
+        b = {**a, "app0": (0x10000, 0x1E0000), "app1": (0x1F0000, 0x1E0000), "spiffs": (0x3D0000, 0x30000)}
+        self.assertIn("v0.3 CYDs", site.layout_refusal(b))
+        self.assertIsNotNone(site.layout_refusal({**a, "spiffs": (0x390000, 0x40000)}))  # a size alone counts
+
+    def test_check_layout_option(self):
+        import subprocess
+        import sys
+        r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "make_pages_site.py"), "--check-layout"], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)  # layout B on this branch
+        self.assertIn("not layout A", r.stderr)
 
     def test_write_version_manifest_and_sizes(self):
         with tempfile.TemporaryDirectory() as d:

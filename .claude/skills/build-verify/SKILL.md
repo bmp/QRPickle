@@ -20,14 +20,14 @@ Run every step that applies and report each result.
    `pio check -e cyd --severity=high --severity=medium`
    The expected output is `No defects found`. **Any finding in `src/` blocks the commit.** Fix it; don't suppress it without asking.
 
-3. **Size budget.** The app slot is 1,835,008 bytes (`0x1C0000`).
+3. **Size budget.** The app slot is app0's size in `partitions.csv` (`check_size.py` prints it).
    - Flash ≥ 95%: **warn**. OTA will fail once the image no longer fits the slot.
    - Compare against the last known value (83.1% on 2026-10-09, v0.2.0). Flag any jump of more than 2 points and name the likely cause.
 
 3b. **Lint:** `ruff check` (Python) and `scripts/check_format.sh` (C/C++ lines changed vs `origin/main`), with the pinned tools (`clang-format==19.1.7`, `ruff==0.16.10`; set `CLANG_FORMAT`). Format only changed lines (`git clang-format`); never reformat whole files.
 
 4. **Filesystem** (only if `data/` changed):
-   `pio run -t buildfs`. LittleFS is 448KB.
+   `pio run -t buildfs`. LittleFS is the `spiffs` partition in `partitions.csv`.
 
 5. **Native tests:** `pio test -e native`
    - Read the summary line. **`0 test cases` means nothing was tested. Report "no tests exist", not "tests pass."**

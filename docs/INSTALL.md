@@ -17,7 +17,7 @@ Back to the [README](../README.md); features and screens: [FEATURES.md](FEATURES
    * **`0x8000`** ➔ `partitions.bin`
    * **`0xE000`** ➔ `boot_app0.bin`
    * **`0x10000`** ➔ `firmware.bin`
-   * **`0x390000`** ➔ `littlefs.bin`
+   * **`0x3D0000`** ➔ `littlefs.bin`
    <!-- END generated: flash offsets -->
 5. Click **Program** and wait for the process to finish. The device will automatically reboot into QRPickle!
 6. And the device should boot up, and create a WiFi access-point called `QRPickle-Setup` protected with the admin password shown on the device's **Network** screen (see [Web Console Login](#web-console-login)).
@@ -40,11 +40,11 @@ The release folder contains the following files:
 the downloaded files:
 
 ```bash
-# Firmware only: settings, profiles and the web console files stay
+# Firmware only: settings, profiles and the web console files stay (only when the CYD already runs v0.4 or later)
 esptool --chip esp32 --port /dev/ttyUSB0 write_flash 0xe000 boot_app0.bin 0x10000 firmware.bin
-# Everything (a new board); add "erase_flash" first for a clean start, which also clears settings
+# Everything (a new board, or moving from v0.3 to v0.4: settings stay); add "erase_flash" first only for a clean start, which also clears settings
 esptool --chip esp32 --port /dev/ttyUSB0 write_flash 0x1000 bootloader.bin 0x8000 partitions.bin \
-  0xe000 boot_app0.bin 0x10000 firmware.bin 0x390000 littlefs.bin
+  0xe000 boot_app0.bin 0x10000 firmware.bin 0x3D0000 littlefs.bin
 ```
 
 The port is `/dev/ttyUSB0` on Linux, `/dev/cu.usbserial-…` on macOS, `COM3` (or similar) on Windows. Older
@@ -76,12 +76,12 @@ The full flash map, from the start of the chip. The bootloader and the partition
 | `0x008000` | Partition table |  | The table below | `partitions.bin` |
 | `0x009000` | **`nvs`** | `0x005000` (20 KB) | Settings: WiFi, callsign, keys, admin password | Kept (cleared only by "Erase device") |
 | `0x00E000` | **`otadata`** | `0x002000` (8 KB) | Which app slot boots (`app0` or `app1`) | `boot_app0.bin` (boot `app0`) |
-| `0x010000` | **`app0`** | `0x1C0000` (1.75 MB) | Firmware slot 1 | `firmware.bin` |
-| `0x1D0000` | **`app1`** | `0x1C0000` (1.75 MB) | Firmware slot 2: updates (web upload or Cloud OTA) are written to whichever slot isn't running, so a failed update can roll back | Not written |
-| `0x390000` | **`spiffs`** | `0x070000` (448 KB) | LittleFS: web console (`www/`), images, about text, saved profiles | `littlefs.bin` |
+| `0x010000` | **`app0`** | `0x1E0000` (1.875 MB) | Firmware slot 1 | `firmware.bin` |
+| `0x1F0000` | **`app1`** | `0x1E0000` (1.875 MB) | Firmware slot 2: updates (web upload or Cloud OTA) are written to whichever slot isn't running, so a failed update can roll back | Not written |
+| `0x3D0000` | **`spiffs`** | `0x030000` (192 KB) | LittleFS: web console (`www/`), images, about text, saved profiles | `littlefs.bin` |
 <!-- END generated: partitions -->
 
-The installer and the manual flashing steps below use exactly these addresses for every version. Changing `partitions.csv` breaks OTA for devices already in use.
+This is the layout since v0.4 (larger firmware slots, a smaller file system). Releases before v0.4 used another layout: a CYD moves to this one with one full install over USB, which keeps the settings but erases the files (profiles, logos): download a backup first. Don't update an older version with the firmware alone (web console, Cloud OTA or the firmware-only command below). Changing `partitions.csv` again would need the same move for every CYD in use.
 
 ## Production Pipeline & Flashing
 
