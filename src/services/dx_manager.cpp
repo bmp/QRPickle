@@ -145,10 +145,10 @@ namespace services {
             buffer_dirty = false;
             return;
         }
-        if (client.connected()) {
-            client.println("bye"); 
-            client.stop();
-        }
+        if (client.connected()) client.println("bye");
+        // Always closed: after the cluster hangs up connected() is false, and the socket (1 of lwIP's 16) and its
+        // receive buffer stayed open until the next start() (review 2026-12-10).
+        client.stop();
         if (status != DX_STATUS_DISCONNECTED) stopped_utc = (uint32_t)time(nullptr);
         status = DX_STATUS_DISCONNECTED;
         buffer_dirty = false;

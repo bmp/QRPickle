@@ -1,0 +1,91 @@
+name: Fuzz parsers
+
+# libFuzzer + AddressSanitizer + UBSan on every parser of outside input (test/fuzz/, docs/TESTING.md).
+# Short on pull requests that touch a parser or the fuzz targets; long once a week; any length by hand.
+on:
+  pull_request:
+    paths:
+      - 'src/services/*parse*'
+      - 'src/services/*proto*'
+      - 'src/services/backup_format.*'
+      - 'src/services/version.h'
+      - 'src/config/**'
+      - 'src/core/**'
+      - 'test/fuzz/**'
+      - 'scripts/fuzz.sh'
+      - 'platformio.ini'   # the ArduinoJson version
+      - '.github/workflows/fuzz.yml'
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Seconds per target'
+        default: '300'
+
+concurrency:
+  group: fuzz-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install clang, PlatformIO and the native test libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clang libclang-rt-dev
+          pip install "platformio==6.2.0"
+          pio pkg install -e native   # ArduinoJson for the targets
+
+      # The corpus each run grew (inputs that reach new code), so the next run starts deeper.
+      - name: Restore the corpus
+        uses: actions/cache/restore@v6
+        with:
+          path: .pio/fuzz/*/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+
+      - name: Fuzz
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SECONDS: ${{ github.event.inputs.seconds }}
+        run: |
+          case "$EVENT" in
+            pull_request) SECS=30 ;;
+            schedule) SECS=600 ;;
+            *) SECS=$INPUT_SECONDS ;;
+          esac
+          [[ "$SECS" =~ ^[0-9]+$ ]] && [ "$SECS" -ge 1 ] && [ "$SECS" -le 720 ] \
+            || { echo "::error::seconds must be 1-720"; exit 1; }
+          scripts/fuzz.sh "$SECS"
+
+      - name: Save the corpus (weekly and manual runs)
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: .pio/fuzz/*/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+
+      - name: Keep the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-findings
+          path: |
+            .pio/fuzz/*/crash-*
+            .pio/fuzz/*/timeout-*
+            .pio/fuzz/*/oom-*
+            .pio/fuzz/*/leak-*
+            .pio/fuzz/*/run.log
+          if-no-files-found: ignore

@@ -54,12 +54,20 @@ await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
 let nextId = 1;
 const pending = new Map();
 const dialogs = [];
+const loadLog = [];   // what the page got while it loaded (open() prints it when the console doesn't load)
+const noteLoad = s => { if (loadLog.length < 40) loadLog.push(s); };
 ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
     if (m.method === "Fetch.requestPaused") send("Fetch.continueRequest", { requestId: m.params.requestId });
-    if (m.method === "Fetch.authRequired") send("Fetch.continueWithAuth", { requestId: m.params.requestId,
-        authChallengeResponse: { response: "ProvideCredentials", username: "admin", password } });
+    if (m.method === "Fetch.authRequired") {
+        noteLoad("login asked");
+        send("Fetch.continueWithAuth", { requestId: m.params.requestId,
+            authChallengeResponse: { response: "ProvideCredentials", username: "admin", password } });
+    }
+    if (m.method === "Network.responseReceived" && !m.params.response.url.startsWith("data:"))   // not the inline images
+        noteLoad(`${m.params.response.status} ${m.params.response.url.replace(BASE, "")}`);
+    if (m.method === "Network.loadingFailed") noteLoad(`failed (${m.params.errorText})`);
     if (m.method === "Page.javascriptDialogOpening") {
         dialogs.push(m.params.message);
         send("Page.handleJavaScriptDialog", { accept: true });   // OK to alerts and confirms
@@ -83,19 +91,34 @@ async function dialog(match, timeout = 10000) {
     }
     return null;
 }
-async function open() {
+async function open(again = true) {
+    loadLog.length = 0;
     await send("Page.navigate", { url: BASE + "/" });
     await sleep(1500);
     // Until app.js has run and loaded the settings (five scripts over the CYD: a fixed 3.5 s was sometimes short).
-    for (let i = 0; i < 27; i++) {
+    let ready = false;
+    for (let i = 0; i < 27 && !ready; i++) {
         const r = await send("Runtime.evaluate", { expression: `typeof setElementValue === "function" && !!document.getElementById("cfg-callsign").value`, returnByValue: true });
-        if (r.result?.result?.value === true) break;
-        await sleep(500);
+        ready = r.result?.result?.value === true;
+        if (!ready) await sleep(500);
+    }
+    if (!ready) {
+        // A failure with what the page got and what the CYD was doing (once, 2026-12-10, right after a cycling run:
+        // the cause wasn't recorded). Then one reload, as a person would, so the remaining checks still run.
+        const page = await send("Runtime.evaluate", { expression: `JSON.stringify({ state: document.readyState, app: typeof setElementValue, callsign: document.getElementById("cfg-callsign")?.value ?? null })`, returnByValue: true });
+        const st = await api("/api/status").then(r => r.json()).catch(() => ({}));
+        console.log(`      page ${page.result?.result?.value}; got: ${loadLog.join(", ") || "nothing"}; ` +
+            `CYD: up ${st.uptime} s, refused ${st.mem?.web_refused}, screen ${st.ui_page}, free ${st.mem?.heap_free}, ` +
+            `last jobs ${(st.mem?.jobs || []).slice(-3).map(j => `${j[0]} ${j[1]} ms`).join(", ")}`);
+        check(false, "the web console loads within 15 s");
+        if (!again) throw new Error("the web console did not load on a second try either (login refused or the CYD busy)");
+        return open(false);
     }
     await sleep(500);
 }
 
 await send("Page.enable");
+await send("Network.enable");
 await send("Runtime.enable");
 await send("Fetch.enable", { handleAuthRequests: true, patterns: [{ urlPattern: "*" }] });
 
@@ -347,9 +370,18 @@ try {
           "UI restore: profiles unchanged after a wrong passphrase (checked before writing anything)");
 
     // The file holds the original admin password: change it first, so the restore brings it back.
-    await api("/api/config/save", { method: "POST", body: { admin_pw: TEST_PW, theme_id: (uiBackup.settings.theme_id + 1) % 7 } });
+    // Checked: unchecked, a refused save (2026-12-10) left the old password, the browser then logged in with the new
+    // one, the console never loaded and the next step failed on a missing element.
+    const saved = await api("/api/config/save", { method: "POST", body: { admin_pw: TEST_PW, theme_id: (uiBackup.settings.theme_id + 1) % 7 } });
+    if (saved.status !== 200) throw new Error(`changing the admin password for the restore test: HTTP ${saved.status}`);
     password = TEST_PW;
-    await sleep(2000);
+    // Applied on the CYD's main loop: wait until the new password is accepted before the browser logs in with it.
+    let accepted = false;
+    for (let i = 0; i < 20 && !accepted; i++) {
+        accepted = (await api("/api/status", { pw: TEST_PW })).status === 200;
+        if (!accepted) await sleep(1000);
+    }
+    if (!accepted) throw new Error("the new admin password was not accepted within 20 s");
     await open();
     await js(`${setPass(PASS, "")} restoreBackup({ files: [new File([${JSON.stringify(uiText)}], "backup.json")], value: "" })`);
     await dialog(/Restore the device settings/);

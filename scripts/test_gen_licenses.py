@@ -19,6 +19,19 @@ class GenLicenses(unittest.TestCase):
         root = os.path.join(os.path.dirname(__file__), "..")
         self.assertEqual(g.run(os.path.abspath(root), check=True), [])
 
+    def test_idf_version_from_its_version_header(self):
+        # pioarduino 55.03.313's framework-arduinoespressif32-libs/package.json says 5.5.0 for ESP-IDF 5.5.6, and
+        # sdkconfig's CONFIG_IDF_INIT_VERSION is the version a config was first made with (5.5.5 in dio_qspi):
+        # esp_idf_version.h is the ESP-IDF the firmware links.
+        with tempfile.TemporaryDirectory() as libs:
+            self.assertEqual(g.idf_version(libs, "5.5.0+sha.a45de8ccca1"), "5.5.0")  # no header: package.json
+            d = os.path.join(libs, "esp32", "include", "esp_common", "include")
+            os.makedirs(d)
+            with open(os.path.join(d, "esp_idf_version.h"), "w") as f:
+                f.write("#define ESP_IDF_VERSION_MAJOR   5\n#define ESP_IDF_VERSION_MINOR   5\n"
+                        "#define ESP_IDF_VERSION_PATCH   6\n")
+            self.assertEqual(g.idf_version(libs, "5.5.0+sha.a45de8ccca1"), "5.5.6")
+
     def test_missing_changed_and_unlisted(self):
         with tempfile.TemporaryDirectory() as root:
             lib = os.path.join(root, g.LIBDEPS)

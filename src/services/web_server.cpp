@@ -3,6 +3,7 @@
 #include "web_server.h"
 #include "mdns_lite.h"
 #include "net_lock.h"
+#include "web_busy.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
@@ -304,11 +305,14 @@ void web_server_init() {
         const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         if (!mem::web_can_serve(free_b, block, services::net_lock_busy(), services::net_lock_start_free())) {
             web_refused++;
-            // Room for a reply now (only the download's peak would be short): a small 503, which the browser
-            // retries. abort() only when even that could fail: aborting often races AsyncTCP's queued receive
-            // events (panic in tcp_recved on a freed connection, stress run 2026-12-04).
-            if (mem::web_can_serve(free_b, block)) request->send(503);
-            else request->abort();
+            // Room for a reply now (only the download's peak would be short): a small 503. The console's requests
+            // retry it and its files reload the page; a page gets one that reloads itself (web_busy.h). abort()
+            // only when even that could fail: aborting often races AsyncTCP's queued receive events (panic in
+            // tcp_recved on a freed connection, stress run 2026-12-04).
+            if (!mem::web_can_serve(free_b, block)) request->abort();
+            else if (request->method() == HTTP_GET && web_busy::is_page(request->url().c_str()))
+                request->send(503, "text/html", web_busy::PAGE);  // a ~200 B copy (the byte-buffer overload takes 2.9 KB)
+            else request->send(503);
             return;
         }
         next();

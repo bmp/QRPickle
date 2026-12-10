@@ -36,7 +36,7 @@ Notes:
 
 ## Building without the container (Arduino core 3)
 
-Since v0.3.0 the firmware builds on Arduino core 3.3.12 / ESP-IDF 5.5 through the pioarduino
+Since v0.3.0 the firmware builds on Arduino core 3.3 / ESP-IDF 5.5 through the pioarduino
 platform (pinned in `platformio.ini`). Three things differ from the old espressif32 platform:
 
 - **Python 3.14 or older, one that system updates don't replace.** pioarduino doesn't run on 3.15

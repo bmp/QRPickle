@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-QRPickle is ESP32 firmware for a ham-radio dashboard running on the "Cheap Yellow Display" (CYD: ESP32, 4MB flash, **no PSRAM**, ILI9341 320x240 + XPT2046 touch). Arduino framework (core 3.3.12 / ESP-IDF 5.5, pioarduino platform; since v0.3.0) on PlatformIO, UI in LVGL 9, plus an on-device web console served from LittleFS.
+QRPickle is ESP32 firmware for a ham-radio dashboard running on the "Cheap Yellow Display" (CYD: ESP32, 4MB flash, **no PSRAM**, ILI9341 320x240 + XPT2046 touch). Arduino framework (core 3.3 / ESP-IDF 5.5, pioarduino platform, exact pin in `platformio.ini`; since v0.3.0) on PlatformIO, UI in LVGL 9, plus an on-device web console served from LittleFS.
 
 ## Commands
 
@@ -17,6 +17,8 @@ pio run -t uploadfs            # flash data/ (web UI, images) to LittleFS
 pio device monitor             # serial log @ 115200
 pio test -e native             # host-side unit tests (Unity): test_parsers, test_config, test_led, test_battery, test_status, test_system, test_units, test_setup_serial, test_boards, test_screenshot, test_home_hold, test_mdns, test_backup, test_brightness
 pio test -e native -f test_config    # run a single test folder
+scripts/fuzz.sh [secs] [target]      # libFuzzer + ASan/UBSan on every parser of outside input (test/fuzz/; docs/TESTING.md)
+python3 -I scripts/sanitize_tests.py # native unit tests under ASan/UBSan, built with clang
 ruff check                     # Python lint (scripts/, tools/; config ruff.toml)
 scripts/dev.sh all             # everything above in a container with CI's exact tools (docs/DEVELOPMENT.md)
 scripts/check_format.sh        # clang-format on lines changed vs origin/main (config .clang-format)
