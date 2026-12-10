@@ -143,11 +143,11 @@ jobs:
       - name: Debug firmware still builds
         run: pio run -e cyd-debug
 
-      # The editions other than the default (cyd), from docs/features.toml (v0.4): each must build without a
-      # warning and pass the size guards with its own options left out.
-      - name: Other editions build (cyd-lite, cyd-full)
+      # Every edition, from docs/features.toml (v0.4): each must build without a warning and pass the size
+      # guards with its own options left out.
+      - name: Every edition builds (qrpickle-<edition>)
         run: |
-          pio run -e cyd-lite -e cyd-full 2>&1 | tee editions.log
+          pio run $(grep -o '^\[env:qrpickle-[a-z0-9]*\]' editions_gen.ini | sed 's/^\[env:/-e /; s/\]$//') 2>&1 | tee editions.log
           if grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" editions.log; then
             echo "::error::compiler warnings (listed above)"; exit 1
           fi

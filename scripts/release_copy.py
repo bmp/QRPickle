@@ -4,7 +4,7 @@ import shutil
 
 def after_build(source, target, env):
     # release/ for the default build (cyd); release/<env>/ for the others (editions, debug and test builds), so
-    # building cyd-lite or cyd-debug never replaces the default build's files.
+    # building qrpickle-lite or cyd-debug never replaces the default build's files.
     release_dir = os.path.join(env.get("PROJECT_DIR"), "release")
     if env["PIOENV"] != "cyd":
         release_dir = os.path.join(release_dir, env["PIOENV"])

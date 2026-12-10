@@ -6,7 +6,7 @@ namespace meta {
     // System Branding & Platform Identity
     constexpr const char* FW_NAME        = "QRPickle";
     constexpr const char* FW_VERSION     = "v0.3.9";
-    // The edition (docs/features.toml; cyd-<id> builds, edition_gen.h): id for the API, name for people
+    // The edition (docs/features.toml; qrpickle-<id> builds, edition_gen.h): id for the API, name for people
     constexpr const char* FW_EDITION_ID  = QRP_EDITION_ID;
     constexpr const char* FW_EDITION     = QRP_EDITION_NAME;
     constexpr const char* HARDWARE_PLAT  = "ESP32 CYD (board list: docs/BOARDS.md)";

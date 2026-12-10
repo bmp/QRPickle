@@ -10,7 +10,7 @@ QRPickle is ESP32 firmware for a ham-radio dashboard running on the "Cheap Yello
 
 ```bash
 pio run                        # build firmware (default env: cyd, CORE_DEBUG_LEVEL=1); core 3 setup: docs/DEVELOPMENT.md (Python <= 3.14, PlatformIO 6.2.0 also in pioarduino's penv, first build ~7 min)
-pio run -e cyd-lite            # another edition (cyd-<id>; cyd is the default one): docs/features.toml [[edition]], scripts/gen_editions.py
+pio run -e qrpickle-lite       # one edition (qrpickle-<id>; cyd alone is the default one): docs/features.toml [[edition]], scripts/gen_editions.py
 pio run -e cyd-debug -t upload # verbose framework logs (level 4); never release (docs/DEBUGGING.md)
 pio run -t buildfs             # build littlefs.bin from data/
 pio run -t upload              # flash firmware over USB (needs device attached)
@@ -28,7 +28,7 @@ scripts/dev.sh format          # apply CI's clang-format 19.1.7 to your changed 
 
 Linters are pinned in CI: `pip install "clang-format==19.1.7" "ruff==0.16.10"` (use the same versions locally; set `CLANG_FORMAT` to that binary). Format only what you change: `git clang-format --binary "$CLANG_FORMAT" origin/main`; never reformat whole files. Generated files and library-template configs are in `.clang-format-ignore`.
 
-Every build runs `extra_scripts` from `platformio.ini`. `scripts/release_copy.py` copies the built binaries into `release/` for convenience (other envs, e.g. `cyd-lite`, into `release/<env>/`). That folder is **gitignored**: published binaries come only from CI on GitHub Releases.
+Every build runs `extra_scripts` from `platformio.ini`. `scripts/release_copy.py` copies the built binaries into `release/` for convenience (other envs, e.g. `qrpickle-lite`, into `release/<env>/`). That folder is **gitignored**: published binaries come only from CI on GitHub Releases.
 
 Build guards and tests:
 - `scripts/check_secrets.py` (pre-build) fails the build on credential-like literals in `src/`, `include/` and `data/`, and on anything secret-looking in `.claude/settings.json`.

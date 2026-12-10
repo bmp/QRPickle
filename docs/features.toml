@@ -167,8 +167,8 @@ text = "WiFi transmit power is capped (15 dBm) to avoid brownouts on the CYD's r
 text = "Guides for hardware, releasing, debugging and assets: [docs/](docs/README.md)."
 
 # Editions (v0.4): the same firmware built three ways, by use (`purpose`: the use only; what each edition has
-# comes from the options). Every feature not listed under [[option]] is in all three. scripts/gen_editions.py writes editions_gen.ini (the cyd-lite and cyd-full builds; cyd is the
-# default edition) and src/core/edition_gen.h (QRP_HAS(<option id>) for the code). Settings are the same in
+# comes from the options). Every feature not listed under [[option]] is in all three. scripts/gen_editions.py writes editions_gen.ini (one build per edition,
+# qrpickle-<id>) and src/core/edition_gen.h (QRP_HAS(<option id>) for the code). Settings are the same in
 # every edition: those of a feature that isn't built in stay stored.
 
 [[edition]]

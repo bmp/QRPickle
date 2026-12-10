@@ -50,7 +50,6 @@ class Validate(unittest.TestCase):
         self.assertTrue(self.bad(lambda d: d["edition"].append(dict(d["edition"][0], default=False))))
 
     def test_taken_ids_lists_and_lines(self):
-        self.assertTrue(self.bad(lambda d: d["edition"][0].update(id="debug")))
         self.assertTrue(self.bad(lambda d: d["option"][0].update(editions="full")))
         self.assertTrue(self.bad(lambda d: d["edition"][0].update(purpose="two\nlines")))
 
@@ -60,12 +59,11 @@ class Validate(unittest.TestCase):
 
 
 class Generate(unittest.TestCase):
-    def test_ini_builds_the_others_only(self):
+    def test_ini_builds_every_edition(self):
         ini = gen_editions.ini(BASE)
-        self.assertIn("[env:cyd-lite]", ini)
-        self.assertIn("[env:cyd-full]", ini)
-        self.assertNotIn("[env:cyd-standard]", ini)
-        self.assertIn("-DQRP_EDITION_FULL", ini)
+        for e in ("lite", "standard", "full"):
+            self.assertIn(f"[env:qrpickle-{e}]", ini)
+            self.assertIn(f"-DQRP_EDITION_{e.upper()}", ini)
 
     def test_header_flags_per_edition(self):
         h = gen_editions.header(BASE)
@@ -92,7 +90,7 @@ class Generate(unittest.TestCase):
         self.assertNotIn("#if defined", h)
         self.assertNotIn("#endif", h)
         self.assertIn("QRP_FEAT_PSK 1", h)
-        self.assertNotIn("[env:", gen_editions.ini(d))
+        self.assertIn("[env:qrpickle-standard]", gen_editions.ini(d))
 
 
 class Source(unittest.TestCase):
