@@ -217,6 +217,7 @@ int main(int, char**) {
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_countries);
     RUN_TEST(test_closest_first_keeps_unknown_last);
+    RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);
     RUN_TEST(test_mem_frag_pct);
