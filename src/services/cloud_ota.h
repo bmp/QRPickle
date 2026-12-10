@@ -33,5 +33,7 @@ namespace services {
         // Streams firmware.bin into the inactive slot and verifies its SHA-256 against ota.json
         // before switching (review 2.4). Restarts on success and on failure (review 2.3).
         bool execute_firmware_flash();
+        // A Cloud OTA install runs (it owns the updater until it restarts the CYD).
+        bool is_flashing();
     }
 }

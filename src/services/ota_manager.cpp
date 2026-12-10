@@ -2,6 +2,7 @@
 #include <Update.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include <new>
 #include "fs_priority.h"
 #include "space_manager.h"
 
@@ -14,11 +15,44 @@ namespace services {
         static const uint32_t HEALTHY_AFTER_MS = 60000;
         static bool guard_active = false;
         static bool fs_update = false;  // a filesystem image is being written (fs_priority.h)
+        static FirmwareGate* gate = nullptr;  // the web upload's, while a firmware upload runs
+
+        static void drop_gate() {
+            delete gate;
+            gate = nullptr;
+        }
+
+        bool FirmwareGate::write(const uint8_t* data, size_t len) {
+            if (!passed_) {
+                const size_t k = head_.take(data, len);
+                data += k;
+                len -= k;
+                if (!head_.full()) return true;
+                const image_marker::Verdict v = image_marker::check(image_marker::running(), head_.buf, head_.n);
+                if (!image_marker::allowed(v, asked_)) {
+                    why_ = image_marker::reason(v);
+                    Serial.printf("[OTA Engine] Image refused before writing: %s\n", why_);
+                    return false;
+                }
+                if (v != image_marker::Verdict::Ok) Serial.printf("[OTA Engine] Image accepted: %s\n", image_marker::reason(v));
+                passed_ = true;
+                if (Update.write(head_.buf, head_.n) != head_.n) {
+                    why_ = Update.errorString();
+                    return false;
+                }
+            }
+            if (len && Update.write(const_cast<uint8_t*>(data), len) != len) {
+                why_ = Update.errorString();
+                return false;
+            }
+            return true;
+        }
 
         bool begin(UpdateType type) {
             err_msg = "NO_ERROR";
             int cmd;
             fs_update = false;
+            drop_gate();
             if (type == UPDATE_TYPE_FIRMWARE) {
                 cmd = U_FLASH;
                 Serial.println("[OTA Engine] Initializing application firmware update...");
@@ -40,9 +74,17 @@ namespace services {
             }
             // UPDATE_SIZE_UNKNOWN = use the real partition size. The old hardcoded sizes
             // (0x180000 / 0xE0000) predated the current partitions.csv (review 2.1/2.2).
+            if (cmd == U_FLASH) {
+                gate = new (std::nothrow) FirmwareGate;
+                if (!gate) {
+                    err_msg = "no memory for the update";
+                    return false;
+                }
+            }
             if (!Update.begin(UPDATE_SIZE_UNKNOWN, cmd)) {
                 err_msg = Update.errorString();
                 Serial.printf("[OTA CRITICAL] Partition allocation failed: %s\n", err_msg);
+                drop_gate();
                 return false;
             }
             return true;
@@ -50,6 +92,12 @@ namespace services {
 
         bool write_chunk(uint8_t* data, size_t len) {
             if (fs_update) fs_priority::touch(millis());
+            if (gate) {
+                if (gate->write(data, len)) return true;
+                err_msg = gate->why();
+                Serial.printf("[OTA CRITICAL] Firmware not written: %s\n", err_msg);
+                return false;
+            }
             if (Update.write(data, len) != len) {
                 err_msg = Update.errorString();
                 Serial.printf("[OTA CRITICAL] Chunk write failure: %s\n", err_msg);
@@ -60,6 +108,14 @@ namespace services {
 
         bool end() {
             fs_update = false;
+            const bool short_image = gate && !gate->complete();
+            drop_gate();
+            if (short_image) {
+                Update.abort();
+                err_msg = image_marker::reason(image_marker::Verdict::NoMarker);
+                Serial.println("[OTA CRITICAL] Firmware upload ended before its marker.");
+                return false;
+            }
             if (!Update.end(true)) {
                 err_msg = Update.errorString();
                 Serial.printf("[OTA CRITICAL] Image incomplete or invalid: %s\n", err_msg);
@@ -71,8 +127,9 @@ namespace services {
 
         void abort() {
             fs_update = false;
+            drop_gate();
             Update.abort();
-            err_msg = "SESSION_ABORTED";
+            if (strcmp(err_msg, "NO_ERROR") == 0) err_msg = "SESSION_ABORTED";  // keep a refusal's reason
             Serial.println("[OTA Engine] Update session aborted.");
         }
 

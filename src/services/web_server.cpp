@@ -943,10 +943,25 @@ void web_server_init() {
         reboot_timer_mark = millis();
     });
 
+    // The request whose upload callback ran last (async_tcp only): the completion handler checks a file came.
+    static AsyncWebServerRequest* upload_request = nullptr;
     server.on("/api/system/update", HTTP_POST,  
         [](AsyncWebServerRequest *request) {
             REQUIRE_AUTH(request);
-            bool failed = Update.hasError() || !Update.isFinished();  // also catches "no file sent"
+            // No upload callback ran for this request (no file part): the updater still holds an earlier upload's
+            // state and error, so say what happened instead of repeating them.
+            const bool sent = upload_request == request;
+            upload_request = nullptr;
+            if (services::cloud_ota::is_flashing()) {
+                request->send(409, "application/json",
+                              "{\"status\":\"failed\",\"error\":\"a Cloud OTA update is installing\"}");
+                return;
+            }
+            if (!sent) {
+                request->send(400, "application/json", "{\"status\":\"failed\",\"error\":\"no file sent\"}");
+                return;
+            }
+            bool failed = Update.hasError() || !Update.isFinished();
             if (!failed) {
                 if (request->hasParam("target") && request->getParam("target")->value() == "firmware") {
                     services::ota_manager::arm_rollback_guard();
@@ -955,7 +970,7 @@ void web_server_init() {
                 flag_trigger_reboot = true;
                 reboot_timer_mark = millis();
             } else {
-                char err_json[128];
+                char err_json[192];
                 snprintf(err_json, sizeof(err_json), "{\"status\":\"failed\",\"error\":\"%s\"}", services::ota_manager::get_error_string());
                 request->send(400, "application/json", err_json);
             }
@@ -968,6 +983,10 @@ void web_server_init() {
             // stale session, only the owner writes, and a dropped connection aborts its session.
             static AsyncWebServerRequest* owner = nullptr;
             if (index == 0) {
+                upload_request = request;
+                owner = nullptr;
+                // The updater is Cloud OTA's until it restarts the CYD: never abort or join its session.
+                if (services::cloud_ota::is_flashing()) return;
                 if (Update.isRunning()) {
                     Serial.println("[OTA Engine] Aborting an unfinished upload session.");
                     services::ota_manager::abort();

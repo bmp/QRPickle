@@ -19,6 +19,7 @@
 #include <ArduinoJson.h>
 #include <Update.h>
 #include <atomic>
+#include <new>
 #include <mbedtls/sha256.h>
 #include <esp_heap_caps.h>
 #include <time.h>
@@ -202,6 +203,9 @@ namespace services {
             // The updater's 4 KB write buffer first: with the HTTPS session open the heap had no
             // 4 KB left and Update.begin() failed ("malloc failed", reported as "No Error").
             if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) fail_and_restart("no memory for the updater");
+            // The image's marker is checked from its first bytes before anything is written (image_marker.h).
+            ota_manager::FirmwareGate* gate = new (std::nothrow) ota_manager::FirmwareGate(false);  // nobody to ask: exact match only
+            if (!gate) fail_and_restart("no memory for the updater");
             Transport t;
             HTTPClient http;
             const String fw_url(cached_info.firmware_url);
@@ -234,7 +238,7 @@ namespace services {
                     int c = stream->readBytes(buffer, avail > sizeof(buffer) ? sizeof(buffer) : avail);
                     if (c <= 0) continue;
                     mbedtls_sha256_update(&sha, buffer, c);
-                    if (Update.write(buffer, c) != (size_t)c) fail_and_restart(Update.errorString());
+                    if (!gate->write(buffer, c)) fail_and_restart(gate->why());
                     remaining -= c;
                     last_data = millis();
                 } else if (millis() - last_data > 20000) {
@@ -248,6 +252,7 @@ namespace services {
             mbedtls_sha256_finish(&sha, digest);
             mbedtls_sha256_free(&sha);
             if (remaining != 0) fail_and_restart("download incomplete");
+            if (!gate->complete()) fail_and_restart(image_marker::reason(image_marker::Verdict::NoMarker));
 
             char got[65];
             for (int i = 0; i < 32; i++) sprintf(got + i * 2, "%02x", digest[i]);
@@ -260,6 +265,8 @@ namespace services {
             vTaskDelay(500 / portTICK_PERIOD_MS);
             ESP.restart();
         }
+
+        bool is_flashing() { return is_flashing_active; }
 
         bool execute_firmware_flash() {
             if (strlen(cached_info.firmware_url) == 0 || is_flashing_active) return false;

@@ -22,12 +22,20 @@ def report(errors):
 
 try:
     Import("env")  # noqa: F821  (PlatformIO pre-build)
-    _errors = check(env.subst("$PROJECT_DIR"))  # noqa: F821
+except NameError:  # run directly
+    env = None
+
+if env is not None:
+    _errors = check(env.subst("$PROJECT_DIR"))
     report(_errors)
     if _errors:
-        env.Exit(1)  # noqa: F821
-except NameError:
-    if __name__ == "__main__":
-        _errors = check(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        report(_errors)
-        sys.exit(1 if _errors else 0)
+        env.Exit(1)
+    # The app slot size this firmware is built for, from the same source: the image marker (core/image_marker.h).
+    sys.path.insert(0, os.path.join(env.subst("$PROJECT_DIR"), "scripts"))
+    import gen_flash_docs as _g
+    _slot = {n: s for n, _o, s in _g.layout(env.subst("$PROJECT_DIR"))}["app0"]
+    env.Append(CPPDEFINES=[("QRP_APP_SLOT_SIZE", hex(_slot))])
+elif __name__ == "__main__":
+    _errors = check(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    report(_errors)
+    sys.exit(1 if _errors else 0)

@@ -44,6 +44,18 @@ def check_bin(source, target, env):
         env.Exit(f"[check_size] FAIL: image above {FLASH_FAIL:.0%} of the OTA slot")
     if ratio > FLASH_WARN:
         print(f"[check_size] WARN: image above {FLASH_WARN:.0%} of the OTA slot")
+    # The image marker (src/core/image_marker.h): uploads are checked against it before anything is written.
+    import sys
+    sys.path.insert(0, os.path.join(env.subst("$PROJECT_DIR"), "scripts"))
+    import image_marker
+    with open(str(target[0]), "rb") as f:
+        head = f.read(image_marker.OFFSET + image_marker.SIZE)
+    errors = image_marker.problems(head, image_marker.firmware_version(env.subst("$PROJECT_DIR")), APP_SLOT_BYTES)
+    for e in errors:
+        print(f"[check_size] image marker: {e}")
+    if errors:
+        env.Exit("[check_size] FAIL: the firmware image marker is wrong")
+    print(f"[check_size] image marker: {image_marker.read(head)}")
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check)
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", check_bin)
