@@ -1,3 +1,4 @@
+#include "fs_priority.h"
 #include "sources.h"
 #include "../core/utf8_trim.h"
 #include "fresh_registry.h"
@@ -41,6 +42,7 @@ namespace services {
 
     static std::atomic<bool> fetching{false}, computing{false};
     static std::atomic<bool> fetch_done{false}, fetch_ok{false}, passes_done{false};
+    static std::atomic<bool> fetch_yielded{false};  // stopped for a user write (fs_priority.h): not a failure
     static uint32_t next_fetch_ms = 0, next_pass_ms = 0, last_try_ms = 0, last_alert_ms = 0;
     static uint32_t pass_inputs = 0;  // hash of what the last pass run used (location, filters)
     static bool cache_checked = false;
@@ -50,6 +52,7 @@ namespace services {
     static constexpr const char* TMP_PATH = "/space.tmp";
     static constexpr uint32_t FIRST_FETCH_MS = 4 * 60000;  // after the boot rush and the update check
     static constexpr uint32_t FETCH_EVERY_S = 6 * 3600, RETRY_MS = 15 * 60000, PASS_EVERY_MS = 30 * 60000;
+    static constexpr uint32_t YIELD_RETRY_MS = 2 * 60000;  // after giving way to a user write
     static constexpr uint32_t MIN_VALID_UTC = 1700000000, WINDOW_S = 24 * 3600;
     // To start the download. GitHub's TLS handshake alone took 52-55 KB from here (stress runs 2026-12-05, every
     // screen cycling and the web console busy: from 56 KB the heap fell to 0.7 KB, from 55.9 KB to 3.9 KB, no
@@ -62,7 +65,9 @@ namespace services {
     // waited for the connection to close and, on Arduino core 3, never returned (the board went off
     // the network until the NetLock watch restarted it; PLATFORM_SPIKE.md). Stops at Content-Length
     // when the server sends one (raw.githubusercontent.com does), else when the stream closes or
-    // stays idle. Returns the bytes written, or -1 when the body was cut short.
+    // stays idle. Returns the bytes written, -1 when the body was cut short, or YIELDED when a user write came
+    // (layout B has room for one temporary copy at a time: fs_priority.h).
+    static constexpr int YIELDED = -2;
     static constexpr int MAX_FEED_B = 64 * 1024;
     static constexpr uint32_t BODY_DEADLINE_MS = 30000, BODY_IDLE_MS = 10000;
     static int copy_body(HTTPClient& http, File& f) {
@@ -74,6 +79,7 @@ namespace services {
         const uint32_t start = millis();
         uint32_t last = start;
         while ((len < 0 || n < len) && n < MAX_FEED_B && millis() - start < BODY_DEADLINE_MS) {
+            if (fs_priority::busy(millis())) return YIELDED;
             const int avail = s->available();
             if (avail > 0) {
                 const int want = min(avail, (int)sizeof(buf));
@@ -174,12 +180,16 @@ namespace services {
         const bool https = strncmp(url, "https://", 8) == 0;
 
         int code = 0, written = 0;
+        bool created = false;  // TMP_PATH was opened here (only then removed: no file system write otherwise)
         crashlog::mark(crashlog::SLOT_SPACE, 1);
         mem_stats::job_step(1);  // mem.low: 1 start, 2 connect, 3 request, 4 write, 5 closed, 6 parse
         {
             NetLock lock;
             // The TLS handshake takes 52-55 KB (FEED_MIN_FREE). It runs in the background and can wait.
-            if (lock.held() && (!https || tls_heap_ready("Space feed", 5000, FEED_MIN_FREE, FEED_MIN_BLOCK))) {
+            const bool may = lock.held() && (!https || tls_heap_ready("Space feed", 5000, FEED_MIN_FREE, FEED_MIN_BLOCK));
+            if (may && fs_priority::busy(millis())) {
+                written = YIELDED;  // a user write came while waiting: no handshake for nothing
+            } else if (may) {
                 SafeClient plain;  // thread-safe DNS (safe_client.h)
                 SafeTlsClient tls;
                 tls.setInsecure();  // public data; the parser rejects anything else
@@ -204,8 +214,11 @@ namespace services {
                         Serial.printf("[Space] Connect failed: %s; address %s; %s\n", http.errorToString(code).c_str(),
                                       tls.last_ip.toString().c_str(), err);
                     }
-                    if (code == HTTP_CODE_OK) {
+                    if (code == HTTP_CODE_OK && fs_priority::busy(millis())) {
+                        written = YIELDED;
+                    } else if (code == HTTP_CODE_OK) {
                         File f = LittleFS.open(TMP_PATH, "w");
+                        created = (bool)f;
                         if (f) {
                             // The file's stdio buffer is 4 KB by default, taken from the heap while the TLS
                             // session is open: the feed's lowest point was ~2 KB largest block (stress tool,
@@ -234,8 +247,11 @@ namespace services {
             free(buf);
         }
         const bool ok = n_sats > 0 && LittleFS.rename(TMP_PATH, FEED_PATH);
-        if (!ok) LittleFS.remove(TMP_PATH);
-        if (ok) {
+        if (!ok && created) LittleFS.remove(TMP_PATH);
+        const bool yielded = written == YIELDED;
+        if (yielded) {
+            Serial.println("[Space] Feed download stopped for a file write; trying again in 2 minutes");
+        } else if (ok) {
             fresh::ok(fresh::FEED);
             Serial.printf("[Space] Feed downloaded: %d satellites, %d B\n", n_sats, written);
             hw::led_rgb::trigger_traffic_pulse();
@@ -244,6 +260,7 @@ namespace services {
             Serial.printf("[Space] Feed download failed (HTTP %d, %d B, %d satellites)\n", code, written, n_sats);
         }
         fetch_ok = ok;
+        fetch_yielded = yielded;
         fetch_done = true;
         mem_stats::note_stack(mem_stats::STK_SPACE);
         fetching = false;
@@ -418,7 +435,8 @@ namespace services {
 
     // Fetch and pass runs never overlap: the pass run reads the file the fetch replaces.
     static bool start_fetch() {
-        if (computing || net_lock_busy()) return false;  // next tick tries again (next_fetch_ms unchanged)
+        // Next tick tries again (next_fetch_ms unchanged); a user write in the last 30 s comes first (fs_priority.h).
+        if (computing || net_lock_busy() || fs_priority::busy(millis())) return false;
         bool expected = false;
         if (!fetching.compare_exchange_strong(expected, true)) return false;
         last_try_ms = millis();
@@ -463,7 +481,9 @@ namespace services {
         }
 
         if (fetch_done.exchange(false)) {
-            if (fetch_ok) {
+            if (fetch_yielded) {
+                next_fetch_ms = now_ms + YIELD_RETRY_MS;  // no failure counted: the user's write came first
+            } else if (fetch_ok) {
                 view_.fetched_utc = now;
                 view_.failed_utc = 0;
                 fail_count = 0;
@@ -492,7 +512,8 @@ namespace services {
             pass_inputs = inputs_hash();
             next_pass_ms = now_ms;
         }
-        if (clock_ok && !computing && !fetching && !net_lock_busy() && (int32_t)(now_ms - next_pass_ms) >= 0) {
+        if (clock_ok && !computing && !fetching && !net_lock_busy() && !fs_priority::busy(now_ms) &&
+            (int32_t)(now_ms - next_pass_ms) >= 0) {
             next_pass_ms = now_ms + PASS_EVERY_MS;
             start_passes();
         }
@@ -511,6 +532,8 @@ namespace services {
             hw::led_rgb::set_pass_alert(led);
         }
     }
+
+    bool SpaceManager::files_busy() { return fetching || computing; }
 
     bool SpaceManager::refresh_now() {
         if (fetching || computing || (last_try_ms && millis() - last_try_ms < RETRY_MS)) return false;

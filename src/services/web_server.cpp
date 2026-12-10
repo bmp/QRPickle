@@ -5,6 +5,7 @@
 #include "net_lock.h"
 #include "web_busy.h"
 #include "profile_cap.h"
+#include "fs_priority.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
@@ -178,6 +179,7 @@ struct LogoUpload {
     File file;
     size_t bytes = 0;
     bool too_big = false;
+    bool write_failed = false;  // the file system was full (v0.4: 192 KB): never store a cut-off logo
     uint8_t hdr[core::logo::HEADER_BYTES] = {};
 };
 static LogoUpload logo_up;
@@ -1138,6 +1140,7 @@ void web_server_init() {
                 snprintf(path, sizeof(path), "/logos/%s.bin", side);
                 const size_t hdr_len = logo_up.bytes < core::logo::HEADER_BYTES ? logo_up.bytes : core::logo::HEADER_BYTES;
                 if (logo_up.too_big) err = "larger than 10,812 bytes (60 x 60)";
+                else if (logo_up.write_failed) err = "no room on the CYD: try again in a minute";
                 else if (!core::logo::header_valid(logo_up.hdr, hdr_len, logo_up.bytes, &w, &h))
                     err = "not an LVGL RGB565A8 image of at most 60 x 60";
                 else if (!LittleFS.rename(tmp, path) && !(LittleFS.remove(path) && LittleFS.rename(tmp, path)))
@@ -1156,6 +1159,7 @@ void web_server_init() {
             if (!authorized(request)) return;  // never write for an unauthenticated upload
             const char* side = logo_side(request);
             if (!side) return;
+            services::fs_priority::touch(millis());  // each chunk: the satellite feed gives way (fs_priority.h)
             if (index == 0) {
                 logo_up = LogoUpload{};
                 char tmp[20];
@@ -1169,7 +1173,7 @@ void web_server_init() {
                 return;
             }
             for (size_t i = 0; i < len && index + i < core::logo::HEADER_BYTES; i++) logo_up.hdr[index + i] = data[i];
-            logo_up.file.write(data, len);
+            if (logo_up.file.write(data, len) != len) logo_up.write_failed = true;
             logo_up.bytes = index + len; });
 
     // After /api/logos/*: a route also matches "<uri>/..." (as for /api/profiles/get and /api/profiles).

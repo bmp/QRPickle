@@ -2,6 +2,7 @@
 #include "../config/config_json.h"
 #include "../config/config_validation.h"
 #include "profile_cap.h"
+#include "fs_priority.h"
 #include <LittleFS.h>
 
 namespace services {
@@ -52,6 +53,7 @@ namespace services {
         static bool write_profile(const char* name, const config::Config& c) {
             if (!config::is_valid_profile_name(name)) return false;
             if (!LittleFS.exists("/profiles")) LittleFS.mkdir("/profiles");
+            fs_priority::touch(millis());  // the satellite feed gives way (fs_priority.h)
             File file = LittleFS.open(path_for(name), "w");
             if (!file) return false;
             JsonDocument doc;

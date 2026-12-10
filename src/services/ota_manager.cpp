@@ -2,6 +2,8 @@
 #include <Update.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include "fs_priority.h"
+#include "space_manager.h"
 
 namespace services {
     namespace ota_manager {
@@ -11,15 +13,26 @@ namespace services {
         static const uint8_t TRIAL_BOOTS = 3;
         static const uint32_t HEALTHY_AFTER_MS = 60000;
         static bool guard_active = false;
+        static bool fs_update = false;  // a filesystem image is being written (fs_priority.h)
 
         bool begin(UpdateType type) {
             err_msg = "NO_ERROR";
             int cmd;
+            fs_update = false;
             if (type == UPDATE_TYPE_FIRMWARE) {
                 cmd = U_FLASH;
                 Serial.println("[OTA Engine] Initializing application firmware update...");
             } else if (type == UPDATE_TYPE_FILESYSTEM) {
                 cmd = U_SPIFFS;
+                fs_update = true;
+                fs_priority::touch(millis());  // no new feed download or pass run from now (fs_priority.h)
+                // One already running still uses the file system: writing the image now would mix its writes
+                // into the new one. The mark above stops it within seconds, so a retry soon succeeds.
+                if (SpaceManager::files_busy()) {
+                    err_msg = "the CYD is finishing a satellite feed job: try again in a minute";
+                    Serial.println("[OTA Engine] Filesystem update refused: the satellite feed is busy.");
+                    return false;
+                }
                 Serial.println("[OTA Engine] Initializing LittleFS filesystem update...");
             } else {
                 err_msg = "INVALID_UPDATE_TYPE";
@@ -36,6 +49,7 @@ namespace services {
         }
 
         bool write_chunk(uint8_t* data, size_t len) {
+            if (fs_update) fs_priority::touch(millis());
             if (Update.write(data, len) != len) {
                 err_msg = Update.errorString();
                 Serial.printf("[OTA CRITICAL] Chunk write failure: %s\n", err_msg);
@@ -45,6 +59,7 @@ namespace services {
         }
 
         bool end() {
+            fs_update = false;
             if (!Update.end(true)) {
                 err_msg = Update.errorString();
                 Serial.printf("[OTA CRITICAL] Image incomplete or invalid: %s\n", err_msg);
@@ -55,6 +70,7 @@ namespace services {
         }
 
         void abort() {
+            fs_update = false;
             Update.abort();
             err_msg = "SESSION_ABORTED";
             Serial.println("[OTA Engine] Update session aborted.");

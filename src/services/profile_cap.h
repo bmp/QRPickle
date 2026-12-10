@@ -1,9 +1,11 @@
 #pragma once
 // How many profiles the CYD keeps (v0.4, owner 2026-12-10). Layout B's files partition is 192 KB = 48 blocks of
 // 4 KB; measured 2026-12-10: LittleFS's directories 8 blocks, the shipped files (web console, About) 17, two logos
-// at their largest (core/logo_file.h MAX_BYTES, 3 blocks each) 6, one logo upload's temporary copy 3, two spare
-// for copy-on-write: 12 left. A profile is 1.2 KB, at most ~3.1 KB with every setting at its longest: one block.
-// The owner chose 6 (6 blocks stay free for growth). Host-safe (test/test_config).
+// at their largest (core/logo_file.h MAX_BYTES, 3 blocks each) 6, the satellite feed (/space.json, 12.6 KB) 4,
+// copy-on-write spare 2: 11 left. A profile is 1.2 KB, at most ~3.1 KB with every setting at its longest: one
+// block. With 6 profiles, 5 blocks remain for one temporary copy at a time: a logo upload (3) or a feed download
+// (4). The feed gives way (owner 2026-12-10): its download waits while a user write runs and stops when one starts.
+// Host-safe (test/test_config).
 #include <stddef.h>
 
 namespace services {

@@ -26,6 +26,8 @@ namespace services {
         static void init();  // early at boot: allocates the records once
         static void update();  // main loop: schedules downloads and pass runs, LED alert
         static bool refresh_now();  // screen button; false while busy or within 15 min of the last try
+        // A download or pass run is using the feed file: a filesystem image must not be written now (fs_priority.h).
+        static bool files_busy();
         static const SpaceView& view();
 
         // The records, for screens on the main loop. Hold lock() while reading them (they are

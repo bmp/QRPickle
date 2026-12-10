@@ -1,6 +1,7 @@
 #include "../hw/board.h"
 #include "setup_serial.h"
 #include "setup_serial_proto.h"
+#include "fs_priority.h"
 #include "net_lock.h"
 #include "web_server.h"
 #include "../config/config.h"
@@ -405,6 +406,10 @@ namespace services {
                 if (!overlong) {
                     line[line_len] = '\0';
                     const bool put_busy = strncmp(line, "QRPSETUP PUT ", 13) == 0 && busy();
+                    // A restore writes profiles and logos: the satellite feed gives way (fs_priority.h).
+                    if (strncmp(line, "QRPSETUP PUT ", 13) == 0 || strncmp(line, "QRPSETUP DATA ", 14) == 0 ||
+                        strcmp(line, "QRPSETUP COMMIT") == 0)
+                        fs_priority::touch(millis());
                     handle(proto.line(line, millis(), put_busy));
                 }
                 line_len = 0;
