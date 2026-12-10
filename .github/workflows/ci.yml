@@ -66,6 +66,7 @@ jobs:
           node test/js/board_report_test.mjs
           node test/js/busy_retry_test.mjs
           node test/js/busy_reload_test.mjs
+          node test/js/parity_test.mjs
           python3 -m unittest scripts/test_make_pages_site.py
           python3 -m unittest scripts/test_about_credits.py
           python3 -m unittest scripts/test_source_tables.py
