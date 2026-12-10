@@ -138,6 +138,36 @@ void test_unattended_takes_only_ok() {
     TEST_ASSERT_TRUE(allowed(Verdict::OtherEdition, true));
 }
 
+// A littlefs.bin (web files): its superblock names the file system's size; it must be this partition's.
+static void fs_head(uint8_t* b, uint32_t block_size, uint32_t blocks) {
+    static const uint8_t first[32] = {0x01, 0x00, 0x00, 0x00, 0xf0, 0x0f, 0xff, 0xf7, 'l', 'i', 't', 't', 'l', 'e', 'f', 's',
+                                      0x2f, 0xe0, 0x00, 0x10, 0x01, 0x00, 0x02, 0x00};
+    memcpy(b, first, 32);
+    memcpy(b + 24, &block_size, 4);
+    memcpy(b + 28, &blocks, 4);
+}
+
+void test_fs_image_of_this_partition_fits() {
+    uint8_t b[32];
+    fs_head(b, 0x1000, 0x30);  // layout B: 192 KiB
+    TEST_ASSERT_NULL(image_marker::fs_refusal(b, sizeof(b), 0x30000));
+}
+
+void test_fs_image_of_layout_a_is_refused() {
+    uint8_t b[32];
+    fs_head(b, 0x1000, 0x70);  // v0.3's 448 KiB littlefs.bin: would overwrite and break the file system
+    TEST_ASSERT_NOT_NULL(image_marker::fs_refusal(b, sizeof(b), 0x30000));
+}
+
+void test_fs_refuses_other_files() {
+    uint8_t b[64] = {0xE9};  // a firmware.bin
+    TEST_ASSERT_NOT_NULL(image_marker::fs_refusal(b, sizeof(b), 0x30000));
+    fs_head(b, 0x1000, 0x30);
+    TEST_ASSERT_NOT_NULL(image_marker::fs_refusal(b, 20, 0x30000));  // too short to tell
+    fs_head(b, 0x800, 0x60);  // same bytes, another block size: not what the firmware mounts
+    TEST_ASSERT_NOT_NULL(image_marker::fs_refusal(b, sizeof(b), 0x30000));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_reads_marker_from_head);
@@ -154,5 +184,8 @@ int main(int, char**) {
     RUN_TEST(test_head_collects_across_chunks);
     RUN_TEST(test_head_reset);
     RUN_TEST(test_unattended_takes_only_ok);
+    RUN_TEST(test_fs_image_of_this_partition_fits);
+    RUN_TEST(test_fs_image_of_layout_a_is_refused);
+    RUN_TEST(test_fs_refuses_other_files);
     return UNITY_END();
 }

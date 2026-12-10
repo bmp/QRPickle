@@ -16,6 +16,16 @@ namespace services {
         static bool guard_active = false;
         static bool fs_update = false;  // a filesystem image is being written (fs_priority.h)
         static FirmwareGate* gate = nullptr;  // the web upload's, while a firmware upload runs
+        // A filesystem upload's first bytes, held until fs_refusal() can read its superblock (nothing written before).
+        static uint8_t fs_head[image_marker::FS_NEED];
+        static size_t fs_n = 0;
+        static bool fs_passed = false;
+
+        static uint32_t fs_partition_size() {
+            const esp_partition_t* p =
+                esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+            return p ? p->size : 0;
+        }
 
         static void drop_gate() {
             delete gate;
@@ -52,6 +62,8 @@ namespace services {
             err_msg = "NO_ERROR";
             int cmd;
             fs_update = false;
+            fs_n = 0;
+            fs_passed = false;
             drop_gate();
             if (type == UPDATE_TYPE_FIRMWARE) {
                 cmd = U_FLASH;
@@ -98,7 +110,26 @@ namespace services {
                 Serial.printf("[OTA CRITICAL] Firmware not written: %s\n", err_msg);
                 return false;
             }
-            if (Update.write(data, len) != len) {
+            if (fs_update && !fs_passed) {
+                const size_t k = image_marker::FS_NEED - fs_n < len ? image_marker::FS_NEED - fs_n : len;
+                memcpy(fs_head + fs_n, data, k);
+                fs_n += k;
+                data += k;
+                len -= k;
+                if (fs_n < image_marker::FS_NEED) return true;
+                const char* no = image_marker::fs_refusal(fs_head, fs_n, fs_partition_size());
+                if (no) {
+                    err_msg = no;
+                    Serial.printf("[OTA Engine] Web files image refused before writing: %s\n", no);
+                    return false;
+                }
+                fs_passed = true;
+                if (Update.write(fs_head, fs_n) != fs_n) {
+                    err_msg = Update.errorString();
+                    return false;
+                }
+            }
+            if (len && Update.write(data, len) != len) {
                 err_msg = Update.errorString();
                 Serial.printf("[OTA CRITICAL] Chunk write failure: %s\n", err_msg);
                 return false;
@@ -107,7 +138,14 @@ namespace services {
         }
 
         bool end() {
+            const bool short_fs = fs_update && !fs_passed;
             fs_update = false;
+            if (short_fs) {
+                Update.abort();
+                err_msg = "not a QRPickle web files image (littlefs.bin)";
+                Serial.println("[OTA CRITICAL] Web files upload too short to check.");
+                return false;
+            }
             const bool short_image = gate && !gate->complete();
             drop_gate();
             if (short_image) {

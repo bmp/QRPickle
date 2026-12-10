@@ -97,6 +97,21 @@ namespace image_marker {
         return asked ? v != Verdict::NoMarker && v != Verdict::WrongLayout : v == Verdict::Ok;
     }
 
+    // A web files image (littlefs.bin): its first block's superblock names the block size and count. Refused unless
+    // it is LittleFS and exactly this partition's size: v0.3's 448 KiB image (layout A) would overwrite the 192 KiB
+    // file system and then fail, leaving the CYD without its web files, profiles and logos. The first FS_NEED bytes
+    // decide; returns the reason, or nullptr when it fits.
+    constexpr size_t FS_NEED = 32;
+    inline const char* fs_refusal(const uint8_t* head, size_t n, uint32_t partition_size) {
+        if (!head || n < FS_NEED || memcmp(head + 8, "littlefs", 8) != 0) return "not a QRPickle web files image (littlefs.bin)";
+        uint32_t block_size, blocks;
+        memcpy(&block_size, head + 24, 4);
+        memcpy(&blocks, head + 28, 4);
+        if (block_size != 4096 || (uint64_t)block_size * blocks != partition_size)
+            return "web files for another flash layout (a v0.3 littlefs.bin?): use this version's littlefs.bin";
+        return nullptr;
+    }
+
     inline const char* reason(Verdict v) {
         switch (v) {
             case Verdict::NoMarker:
