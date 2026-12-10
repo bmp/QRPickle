@@ -1,0 +1,156 @@
+// The v0.4 web console's pure functions: no DOM, no requests. Test: test/js/console_test.mjs.
+// scripts/gzip_data.py bundles this with the other scripts into the staged app.js.
+
+// Lower case without accents, for search ("É" finds "e").
+function normalize(s) {
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Literal search over [{kind, id, label, words}]: label matches first, then matches in the search words.
+function search(index, query) {
+    const q = normalize(query).trim();
+    if (!q) return [];
+    const first = [], then = [];
+    for (const e of index) {
+        if (normalize(e.label).includes(q)) first.push(e);
+        else if ((e.words || []).some((w) => normalize(w).includes(q))) then.push(e);
+    }
+    return first.concat(then).map((e) => ({ kind: e.kind, id: e.id, label: e.label }));
+}
+
+const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "credits", "aprs"];
+
+// "#/settings/station" -> {page: "settings", arg: "station"}; anything unknown is the Dashboard.
+function route(hash) {
+    const parts = String(hash || "").replace(/^#\/?/, "").split("/");
+    const page = parts.shift();
+    if (!PAGES.includes(page)) return { page: "dashboard", arg: "" };
+    let arg = parts.join("/");
+    try { arg = decodeURIComponent(arg); } catch (e) { arg = ""; } // a stray "%" in a typed address
+    return { page, arg };
+}
+
+// The ☰ menu. On the CYD: the features.toml [[menu]] entries this edition has (options from /api/status, lower
+// case) that have a console page (cydPages: short name -> {page, label, option}); phase 1 has APRS messages only.
+function menuFor(menu, options, cydPages) {
+    const has = (o) => !o || options.map((x) => x.toLowerCase()).includes(o.toLowerCase());
+    const cyd = [];
+    for (const m of menu) {
+        const p = cydPages[m.short];
+        if (p && has(m.option) && has(p.option)) cyd.push({ label: p.label || m.short, page: p.page });
+    }
+    const groups = [{ title: "", items: [{ label: "Dashboard", page: "dashboard" }] }];
+    if (cyd.length) groups.push({ title: "On the CYD", items: cyd });
+    groups.push({
+        title: "Set up",
+        items: [
+            { label: "Accounts and keys", page: "accounts" },
+            { label: "Settings", page: "settings" },
+            { label: "Profiles", page: "profiles" },
+            { label: "Updates", page: "updates" },
+        ],
+    });
+    groups.push({ title: "About", items: [{ label: "System", page: "system" }, { label: "Credits", page: "credits" }] });
+    return groups;
+}
+
+// A data source's state (services/freshness.h) as an LED: green fresh, amber needs you, grey nothing yet.
+function ledFor(state) {
+    if (state === "FRESH") return "ok";
+    if (state === "STALE" || state === "FAILING") return "warn";
+    return "off";
+}
+
+// localStorage that never throws (private mode, storage blocked): values as JSON, defaults when unreadable.
+function makeStorage(backend) {
+    return {
+        get(key, def) {
+            try {
+                const v = backend.getItem(key);
+                return v === null || v === undefined ? def : JSON.parse(v);
+            } catch (e) {
+                return def;
+            }
+        },
+        set(key, value) {
+            try {
+                backend.setItem(key, JSON.stringify(value));
+            } catch (e) {
+                /* not kept: the page works without it */
+            }
+        },
+    };
+}
+
+// The Dashboard's overall line from /api/status "attention" (the CYD's Status panel rules).
+function needsText(attention) {
+    const n = (attention || []).length;
+    if (!n) return "All well.";
+    return n === 1 ? "One thing needs you." : n + " things need you.";
+}
+
+// "just now", "5 min ago", "2 h ago", "3 d ago" (as the CYD's screens say it).
+function ago(s) {
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return Math.floor(s / 86400) + " d ago";
+}
+
+// The firmware image marker (src/core/image_marker.h) from a file's first bytes: {edition, version, slot}, or null
+// (littlefs.bin, a v0.3 image, another file). The CYD checks it too; this only asks the one question first.
+const MARKER_AT = 0x120;
+function readMarker(bytes) {
+    if (!bytes || bytes.length < MARKER_AT + 44 || bytes[0] !== 0xe9) return null;
+    const text = (from, n) => {
+        const part = bytes.subarray(from, from + n), end = part.indexOf(0);
+        return end < 0 ? null : String.fromCharCode(...part.subarray(0, end));
+    };
+    if (text(MARKER_AT, 8) !== "QRPIMG1") return null;
+    const edition = text(MARKER_AT + 8, 12), version = text(MARKER_AT + 20, 16);
+    if (edition === null || version === null) return null;
+    const at = MARKER_AT + 36;
+    const slot = (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0;
+    return { edition, version, slot };
+}
+
+// A web files image (littlefs.bin) from its first bytes and its size: null when it is LittleFS and exactly this
+// CYD's file system (fsSize, partitions.csv), else the reason. The CYD checks it too (image_marker::fs_refusal).
+function fsImageProblem(bytes, fileSize, fsSize) {
+    const magic = bytes && bytes.length >= 32 ? String.fromCharCode(...bytes.subarray(8, 16)) : "";
+    if (magic !== "littlefs") return "Not a QRPickle web files image (littlefs.bin) or firmware.";
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const size = v.getUint32(24, true) * v.getUint32(28, true);
+    if (v.getUint32(24, true) !== 4096 || size !== fsSize || fileSize !== fsSize)
+        return "Web files for another flash layout (a v0.3 littlefs.bin?): use the littlefs.bin of this firmware's version.";
+    return null;
+}
+
+// "v0.4.1" newer than "v0.4.0" (numbers, not text: v0.10 after v0.9).
+function newerThan(a, b) {
+    const n = (v) => String(v).replace(/^v/, "").split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+    const x = n(a), y = n(b);
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+}
+
+// The one confirmation before an upload (owner 2026-12-10): another edition or an older version; null = none.
+function uploadQuestion(running, file, editions, names) {
+    const ed = (id) => editions.find((e) => e.id === id) || { name: id, options: [] };
+    const older = newerThan(running.version, file.version);
+    if (file.edition !== running.edition) {
+        const from = ed(running.edition), to = ed(file.edition);
+        const lost = from.options.filter((o) => !to.options.includes(o)).map((o) => names[o] || o);
+        const list = lost.length > 1 ? lost.slice(0, -1).join(", ") + " or " + lost[lost.length - 1] : lost[0];
+        return `This file is the ${to.name} edition; the CYD runs ${from.name}.` +
+            (lost.length ? ` ${to.name} has no ${list}; their settings stay saved.` : "") +
+            (older ? ` It is also older (${file.version}).` : "") + " Install it?";
+    }
+    if (older) return `This file is ${file.version}, older than the running ${running.version}. Install it anyway?`;
+    return null;
+}
+
+if (typeof module !== "undefined") {
+    module.exports = { normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan,
+        uploadQuestion, fsImageProblem, PAGES };
+}

@@ -896,12 +896,6 @@ void web_server_init() {
         request->send(response);
     });
 
-    server.on("/api/about", HTTP_GET, [](AsyncWebServerRequest *request) {
-        REQUIRE_AUTH(request);
-        if (LittleFS.exists("/about.txt")) request->send(LittleFS, "/about.txt", "text/plain");
-        else request->send(200, "text/plain", "QRPickle Tactical Platform.\nNo custom about.txt document found on filesystem.");
-    });
-
     server.on("/save-basic", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         auto* c = new config::Config(config::get());

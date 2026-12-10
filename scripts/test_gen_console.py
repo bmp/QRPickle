@@ -86,6 +86,10 @@ class Problems(unittest.TestCase):
         out = problems(lambda d: d["setting"][1].update(default="abc"))
         self.assertIn("apikey: a secret has no default", out)
 
+    def test_need_one_only_on_bits(self):
+        out = problems(lambda d: d["setting"][0].update(need_one=True))
+        self.assertIn("callsign: need_one is for bits", out)
+
     def test_panel_group_checked(self):
         out = problems(lambda d: d["panel"][0].update(group="garage"))
         self.assertTrue(any("board: group 'garage'" in p for p in out), out)
@@ -101,6 +105,30 @@ class Build(unittest.TestCase):
         out = gen_console.settings_data(copy.deepcopy(BASE))
         self.assertEqual(out["settings"][2]["option"], "OPENWEATHER")
         self.assertEqual(out["panels"][0]["id"], "board")
+
+    def test_field_kinds_reach_the_console(self):
+        # BOOL fields take only true/false (config_json.cpp): the console sends the JSON type the firmware reads.
+        out = gen_console.settings_data(copy.deepcopy(BASE), {"callsign": "str", "theme_id": "num"})
+        self.assertEqual(out["settings"][0]["json"], "str")
+        self.assertEqual(out["settings"][1]["json"], "num")
+
+    def test_repository_kinds(self):
+        kinds = gen_console.field_kinds()
+        got = (kinds["aprs_en"], kinds["lat"], kinds["callsign"], kinds["apikey"])
+        self.assertEqual(got, ("bool", "num", "str", "str"))
+        self.assertEqual(kinds["brightness"], "int")  # U8: the firmware reads whole numbers only
+
+    def test_editions_with_their_options(self):
+        e = {x["id"]: x for x in gen_console.build()["editions"]}
+        self.assertEqual(e["lite"]["name"], "Lite")
+        self.assertNotIn("PSK", e["lite"]["options"])
+        self.assertIn("PSK", e["standard"]["options"])
+        self.assertTrue(e["full"]["purpose"])
+        self.assertIn("PSK", gen_console.build()["option_names"])
+
+    def test_profile_limit_from_profile_cap(self):
+        self.assertEqual(gen_console.build()["profiles_max"], 6)
+        self.assertEqual(gen_console.build()["fs_size"], 0x30000)  # partitions.csv: the file system
 
     def test_repository_build_has_every_key(self):
         data = gen_console.build()

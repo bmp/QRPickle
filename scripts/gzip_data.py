@@ -4,7 +4,6 @@
 # decompress transparently. The sources in data/ stay plain text; nothing compressed is committed.
 Import("env")
 import gzip
-import json
 import os
 import re
 import shutil
@@ -12,7 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.join(env.subst("$PROJECT_DIR"), "scripts"))
 import check_fs_budget  # noqa: E402  (the console's blocks and the reserve)
-import about_credits  # noqa: E402  (the About tab's software list, from THIRD_PARTY_NOTICES.md)
+import console_bundle  # noqa: E402  (bundles the console's files in the staged image)
 import gen_console  # noqa: E402  (the web console's data, from docs/settings.toml and features.toml)
 
 COMPRESS = (".html", ".js", ".css", ".svg", ".json")
@@ -29,15 +28,8 @@ if os.path.isdir(src):
     if os.path.isdir(os.path.join(dst, "www")):
         with open(os.path.join(dst, "www", "version.txt"), "w", encoding="utf-8") as f:
             f.write(fw_version + "\n")
-        # The console's data (v0.4): built from its sources at every build, never committed.
-        with open(os.path.join(dst, "www", "console.json"), "w", encoding="utf-8") as f:
-            json.dump(gen_console.build(env.subst("$PROJECT_DIR")), f, ensure_ascii=False, separators=(",", ":"))
-    about = os.path.join(dst, "about.txt")
-    if os.path.isfile(about):
-        with open(os.path.join(env.subst("$PROJECT_DIR"), "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:
-            credits = about_credits.credits_section(f.read())
-        with open(about, "a", encoding="utf-8") as f:
-            f.write(credits)
+        # The console (v0.4) in as few files as possible: a file takes whole 4 KB blocks (scripts/check_fs_budget.py).
+        console_bundle.stage(os.path.join(dst, "www"), gen_console.build(env.subst("$PROJECT_DIR")))
     before = after = 0
     for root, _, files in os.walk(os.path.join(dst, "www")):
         for name in files:

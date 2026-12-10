@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Serves the web console from data/www with a mock /api (demo data, no device, no secrets).
+"""Serves the web console as the CYD gets it (data/www bundled by scripts/console_bundle.py into a temporary folder)
+with a mock /api (demo data, no device, no secrets).
 
 Used by capture.mjs to regenerate docs/screenshots/. Run from the repo root:
     python3 -I tools/webui_screenshots/mock_server.py [port]
@@ -7,20 +8,26 @@ Used by capture.mjs to regenerate docs/screenshots/. Run from the repo root:
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WWW = os.path.join(ROOT, "data", "www")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import console_bundle  # noqa: E402
+import gen_console  # noqa: E402
+
+WWW = os.path.join(tempfile.mkdtemp(prefix="qrp-mock-"), "www")
+shutil.copytree(os.path.join(ROOT, "data", "www"), WWW)
+console_bundle.stage(WWW, gen_console.build(ROOT))
 with open(os.path.join(ROOT, "src", "core", "metadata.h"), encoding="utf-8") as f:
     FW_VERSION = re.search(r'FW_VERSION\s*=\s*"([^"]+)"', f.read()).group(1)
 # What cycling can show: read from the firmware's one list (src/core/cycle_list.h), not copied here.
 with open(os.path.join(ROOT, "src", "core", "cycle_list.h"), encoding="utf-8") as f:
     CYCLE_LIST = [{"id": int(i), "name": n}
                   for i, n in re.findall(r'\{(\d+), Target::\w+, -?\d+, "([^"]+)"\}', f.read())]
-with open(os.path.join(ROOT, "data", "about.txt"), encoding="utf-8") as f:
-    ABOUT = f.read()
 
 META = {"fw_name": "QRPickle", "fw_version": FW_VERSION, "author_call": "VU3GLJ"}
 CONFIG = {
@@ -55,6 +62,14 @@ STATUS = {**META, "web_files": FW_VERSION,
           "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "mdns_name": "qrpickle",
           "sensor_online": True,
           "temp": 28.5, "humidity": 51.7, "pressure": 913.6,
+          "edition": "standard", "options": ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd"],
+          "attention": ["update"], "board": {"id": "2432S028R-2USB", "decision": "detected", "warn_mismatch": False},
+          "fresh": {k: {"age_s": a, "fails": f, "state": st} for k, a, f, st in (
+              ("weather", 480, 0, "FRESH"), ("solar", 720, 0, "FRESH"), ("feed", 3000, 0, "FRESH"),
+              ("pota", 0, 0, "NONE"), ("sota", 0, 0, "NONE"), ("dx", 30, 0, "FRESH"),
+              ("hamalert", 9000, 4, "FAILING"), ("aprs", 12, 0, "FRESH"),
+              ("ota_check", 600, 0, "FRESH"), ("psk", 360, 0, "FRESH"))},
+          "mem": {"heap_free": 95064, "largest_block": 61428},
           "ver_lvgl": "v9.6.0", "ver_json": "v7.4.3", "ver_core": "v3.3.13", "ver_idf": "5.5.6.261115"}
 BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB)",
          "status": "tested", "decision": "detected", "decision_code": "detected", "setting": "2432S028R-2USB",
@@ -103,8 +118,6 @@ class Handler(BaseHTTPRequestHandler):
         }
         if url.path in routes:
             return self.send(routes[url.path]())
-        if url.path == "/api/about":
-            return self.send(ABOUT, "text/plain")
         if url.path == "/api/profiles/get":
             name = q.get("name", [""])[0]
             if name in PROFILES:

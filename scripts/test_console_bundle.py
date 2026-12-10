@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Tests for scripts/console_bundle.py. Run: python3 -m unittest scripts/test_console_bundle.py"""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import console_bundle  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+
+def staged():
+    d = tempfile.mkdtemp()
+    shutil.copytree(os.path.join(ROOT, "data", "www"), os.path.join(d, "www"))
+    return os.path.join(d, "www")
+
+
+class Bundle(unittest.TestCase):
+    def setUp(self):
+        self.www = staged()
+        console_bundle.stage(self.www, {"settings": [], "note": "</script> stays text"})
+
+    def read(self, name):
+        with open(os.path.join(self.www, name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_only_the_shell_files_are_left(self):
+        self.assertEqual(sorted(os.listdir(self.www)), ["app.js", "index.html"])
+
+    def test_index_inlines_style_and_icon_and_loads_one_script(self):
+        html = self.read("index.html")
+        self.assertNotIn('href="style.css"', html)
+        self.assertIn("<style>", html)
+        self.assertIn('href="data:image/svg+xml,', html)
+        self.assertEqual(html.count("<script src="), 1)
+        self.assertIn('<script src="app.js"></script>', html)
+        self.assertLess(html.index('id="busy-reload"'), html.index("<style>"))
+
+    def test_app_js_has_every_part_in_order(self):
+        js = self.read("app.js")
+        parts = ["function withBusyRetry", "function logoFitBox", "function autoFromBoard", "function search(",
+                 "const QRP_CONSOLE =", "const QRP_BOARDS =", "const PAGE = {}"]
+        at = [js.index(p) for p in parts]
+        self.assertEqual(at, sorted(at))
+
+    def test_data_cannot_close_a_script(self):
+        self.assertNotIn("</script>", self.read("app.js"))
+
+    def test_comments_and_indentation_go_code_stays(self):
+        js = console_bundle.light_js('// a comment\n    const a = "x // y";\n\n    // more\n    f(a);\n')
+        self.assertEqual(js, 'const a = "x // y";\nf(a);')
+        css = console_bundle.light_css("/* note */\n  a { b: c; }\n\n")
+        self.assertEqual(css, "a { b: c; }")
+
+    def test_bundle_is_strict(self):
+        self.assertTrue(self.read("app.js").startswith('"use strict";\n'))
+
+    def test_multiline_template_is_refused(self):
+        # light_js reads line by line: a "// ..." line inside a multi-line string would be cut silently.
+        with self.assertRaises(ValueError):
+            console_bundle.light_js("const a = `one\n// two`;\n")
+
+    def test_css_cannot_close_the_style(self):
+        with self.assertRaises(ValueError):
+            console_bundle.light_css("a::after { content: '</style>'; }")
+
+    def test_bundle_is_valid_js(self):
+        import subprocess
+        r = subprocess.run(["node", "--check", os.path.join(self.www, "app.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_website_files_stay_in_data(self):
+        # web-installer/check.html uses data/www/board_report.js and boards.json (make_pages_site.py): sources stay.
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "data", "www", "board_report.js")))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,7 +8,8 @@
 # widget), choices ({value, label[, option]}), min, max, help, option (a features.toml [[option]] id: shown only
 # in editions that have it), account (order on Accounts and keys), device_only (not part of profiles), widget (a
 # control the console draws itself), part_of (a key shown inside another key's widget), api_only (sent to
-# /api/config/save but not stored in config_json, e.g. the admin password).
+# /api/config/save but not stored in config_json, e.g. the admin password), need_one (bits: the CYD refuses none
+# ticked, so the console keeps the saved value then).
 #
 # [[panel]]: things on the Settings page that aren't settings (board choice, touch calibration, logos): id,
 # group, section, label, words, help.
@@ -202,6 +203,7 @@ choices = [
 key = "band_groups"
 group = "screen"
 section = "Dashboard"
+need_one = true
 label = "Dashboard band tile shows"
 words = ["bands", "band conditions", "tile"]
 type = "bits"
@@ -453,6 +455,7 @@ help = "Leave empty for hamqsl.com. Your own source must serve the same XML form
 key = "sat_categories"
 group = "services"
 section = "Satellites"
+need_one = true
 label = "Show passes of"
 words = ["satellites", "iss", "passes", "fm", "linear", "sstv"]
 type = "bits"

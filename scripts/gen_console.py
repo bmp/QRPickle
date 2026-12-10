@@ -6,6 +6,7 @@
   docs/features.toml   [[menu]] (the screens' short names, in the CYD menu's order), [console] common (the Common
                        settings list), [credits] intro
   THIRD_PARTY_NOTICES  the Credits page's data sources, fonts, images and software
+  profile_cap.h        how many profiles the CYD keeps (MAX_PROFILES)
 
 It also writes src/ui/menu_gen.h (the CYD menu, from [[menu]]), committed like boards_gen.h.
 
@@ -31,7 +32,7 @@ GROUPS = {"station": "Station", "screen": "Screen", "services": "Services", "har
 TYPES = ("text", "secret", "number", "bool", "choice", "bits", "widget")
 # What the console gets of each entry (the rest is for the check).
 KEEP = ("key", "group", "section", "label", "words", "type", "choices", "min", "max", "help", "option", "account",
-        "device_only", "widget", "part_of", "api_only")
+        "device_only", "widget", "part_of", "api_only", "need_one")
 PANEL_KEEP = ("id", "group", "section", "label", "words", "help", "option")
 MENU_HEADER = "src/ui/menu_gen.h"
 SHORT_MAX = 12  # the CYD menu's buttons (sidebar.cpp)
@@ -48,6 +49,18 @@ def firmware_keys(root=ROOT):
     """The keys of config_json's field table (one FIELD(...) or SECRET(...) per line)."""
     with open(os.path.join(root, FIELDS), encoding="utf-8") as f:
         return re.findall(r'^\s*(?:FIELD|SECRET)\("([a-z0-9_]+)"', f.read(), re.M)
+
+
+def field_kinds(root=ROOT):
+    """Each config_json key's JSON type: "bool" (only true/false is read), "int" (whole numbers only: a decimal
+    keeps the old value), "num" or "str" (text, secrets)."""
+    with open(os.path.join(root, FIELDS), encoding="utf-8") as f:
+        text = f.read()
+    out = {k: "str" for k in re.findall(r'^\s*SECRET\("([a-z0-9_]+)"', text, re.M)}
+    for k, kind in re.findall(r'^\s*FIELD\("([a-z0-9_]+)",\s*([A-Z0-9_]+)', text, re.M):
+        out[k] = "bool" if kind == "BOOL" else "str" if kind == "STR" else \
+            "int" if kind in ("U8", "I8", "I16", "U16") else "num" if kind in ("F32", "TZ_HOURS") else "other"
+    return out
 
 
 def option_ids(root=ROOT):
@@ -84,6 +97,8 @@ def problems(doc, keys, options):
             out.append(f"{k}: a {t} needs choices")
         if t == "widget" and not s.get("widget"):
             out.append(f'{k}: a widget needs widget = "<name>"')
+        if s.get("need_one") and t != "bits":
+            out.append(f"{k}: need_one is for bits")
         if t == "secret" and "default" in s:
             out.append(f"{k}: a secret has no default")
         for o in [s.get("option")] + [c.get("option") for c in s.get("choices", [])]:
@@ -107,13 +122,16 @@ def problems(doc, keys, options):
     return out
 
 
-def settings_data(doc):
-    """The console's settings part: groups in their fixed order, entries in file order inside each group."""
+def settings_data(doc, kinds=None):
+    """The console's settings part: groups in their fixed order, entries in file order inside each group, each
+    with its JSON type (`json`, from config_json's field table)."""
+    kinds = kinds or {}
     order = list(GROUPS)
     entries = sorted(doc.get("setting", []), key=lambda s: order.index(s["group"]))  # stable: file order kept
     return {
         "groups": [{"id": g, "label": GROUPS[g]} for g in order],
-        "settings": [{f: s[f] for f in KEEP if f in s} for s in entries],
+        "settings": [dict({f: s[f] for f in KEEP if f in s}, **({"json": kinds[s["key"]]} if s["key"] in kinds else {}))
+                     for s in entries],
         "panels": [{f: p[f] for f in PANEL_KEEP if f in p} for p in doc.get("panel", [])],
     }
 
@@ -187,11 +205,23 @@ def credits_data(notices, features):
 
 def build(root=ROOT):
     features = gen_features.load(root)
-    data = settings_data(load_settings(root))
+    data = settings_data(load_settings(root), field_kinds(root))
     with open(os.path.join(root, "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:
         data["credits"] = credits_data(f.read(), features)
     data["menu"] = menu_data(features)
     data["common"] = common(features)
+    # The Updates page's "Lite has no PSK, ..." line: each edition's options, and their names.
+    opts = features.get("option", [])
+    data["editions"] = [{"id": e["id"], "name": e["name"], "purpose": e.get("purpose", ""),
+                         "options": [o["id"] for o in opts if e["id"] in o.get("editions", [])]}
+                        for e in features.get("edition", [])]
+    data["option_names"] = {o["id"]: o["name"] for o in opts}
+    with open(os.path.join(root, "src/services/profile_cap.h"), encoding="utf-8") as f:
+        data["profiles_max"] = int(re.search(r"MAX_PROFILES = (\d+);", f.read()).group(1))
+    # The Updates page checks a littlefs.bin against the file system's size before sending it.
+    with open(os.path.join(root, "partitions.csv"), encoding="utf-8") as f:
+        rows = [[c.strip() for c in line.split(",")] for line in f if line.strip() and not line.startswith("#")]
+    data["fs_size"] = next(int(r[4], 16) for r in rows if r[2] == "spiffs")
     return data
 
 

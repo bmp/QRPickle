@@ -140,7 +140,7 @@ def main():
                         page[k] = min(page[k], m[k])
                 if n % 3 == 0:
                     dev.get("/api/config")
-                    dev.get("/api/about")
+                    dev.get("/api/cycle_list")
                 if n % 15 == 0:
                     dev.get("/api/cloud_ota/check", timeout=30)
                 if n % 80 == 0:  # ~3 minutes
