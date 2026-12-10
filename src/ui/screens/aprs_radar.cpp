@@ -26,7 +26,7 @@ namespace ui {
 
         constexpr int MAXN = 30;  // AprsManager keeps up to 30 stations
         constexpr int SCOPE = 208, SCOPE_R = 100, DOT_R = 3;  // radius leaves room for a dot at the edge
-        constexpr int PANEL_X = 214, PANEL_W = SCREEN_W - PANEL_X - 1, ROW_H = 34, GAP = 1;
+        constexpr int PANEL_X = 214, PANEL_W = SCREEN_W - PANEL_X - 1, ROW_H = 34;
         constexpr int PANEL_H = SCREEN_H - CORNER_H - 2;  // ends above home's corner box
 
         struct Row {
@@ -57,7 +57,7 @@ namespace ui {
             size_t pt_n = 0;
             rm::Point pts[MAXN] = {};
             uint8_t pt_dim[MAXN] = {};
-            int8_t pt_num[MAXN] = {};  // 1-4: the dot's list row on the page shown, 0: none
+            int8_t pt_num[MAXN] = {};  // 1-5: the dot's list row on the page shown, 0: none
             int pt_picked = -1;  // the picked station's dot, -1 = none or outside the range
             bool drawn_picking = false;  // the scope was last drawn with a station picked
             char pt_call[MAXN][16] = {};
@@ -126,7 +126,7 @@ namespace ui {
                 l.p2.y = cy + g.pts[g.pt_picked].y;
                 lv_draw_line(layer, &l);
             }
-            static const char* const NUM[rm::PAGE] = {"1", "2", "3", "4"};
+            static const char* const NUM[rm::PAGE] = {"1", "2", "3", "4", "5"};
             lv_draw_label_dsc_t t;
             lv_draw_label_dsc_init(&t);
             t.font = &font_jetbrains_10;
@@ -246,9 +246,9 @@ namespace ui {
             if (!g.picked[0]) new_picked = -1;
 
             hide(g.lbl_empty, n_heard != 0);
-            snprintf(buf, sizeof(buf), n_heard > (size_t)rm::PAGE ? "%u heard " LV_SYMBOL_DOWN : "%u heard", (unsigned)n_heard);
+            snprintf(buf, sizeof(buf), n_heard > (size_t)rm::PAGE ? "%u " LV_SYMBOL_DOWN : "%u", (unsigned)n_heard);
             set_text(g.lbl_more, buf);
-            snprintf(buf, sizeof(buf), "%.0f %s", units::dist_in(du, rm::RANGES_KM[g.range_idx]), units::dist_unit(du));
+            snprintf(buf, sizeof(buf), "%.0f%s", units::dist_in(du, rm::RANGES_KM[g.range_idx]), units::dist_unit(du));  // "100km": 33 px
             set_text(g.lbl_range, buf);
 
             const bool picking = g.picked[0] != 0;
@@ -382,37 +382,48 @@ namespace ui {
         lv_obj_set_style_pad_all(panel, 0, 0);
         lv_obj_set_scrollable(panel, false);
 
-        // The list: 4 g.rows, "N heard, more" (next 4), the range with - and +.
+        // The list (owner 2026-12-10, layout 2): one top row "-" [range / N heard, tap: next 5] "+", then 5 plain
+        // rows (a divider, no boxes), 34 px each; nothing near home's corner.
         g.list_box = box(panel);
-        for (int k = 0; k < rm::PAGE; k++) {
-            g.rows[k].btn = button(g.list_box, 0, k * (ROW_H + GAP), PANEL_W, ROW_H);
-            g.rows[k].call = label(g.rows[k].btn, &font_jetbrains_10, COLOR_TEXT_MAIN, "");
-            lv_obj_align(g.rows[k].call, LV_ALIGN_TOP_LEFT, 0, 0);
-            g.rows[k].info = label(g.rows[k].btn, &font_jetbrains_10, COLOR_TEXT_MUTED, "");
-            lv_obj_align(g.rows[k].info, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-            lv_obj_add_event_cb(g.rows[k].btn, row_clicked, LV_EVENT_CLICKED, (void*)(intptr_t)k);
-            hide(g.rows[k].btn, true);
-        }
-        g.lbl_empty = label(g.list_box, &font_jetbrains_10, COLOR_TEXT_MUTED, "No stations yet");
-        lv_obj_set_pos(g.lbl_empty, 2, 10);
-
-        const int y_more = rm::PAGE * (ROW_H + GAP);  // the range row ends 7 px above home's tap area
-        g.btn_more = button(g.list_box, 0, y_more, PANEL_W, ROW_H);
-        g.lbl_more = label(g.btn_more, &font_jetbrains_10, COLOR_TEXT_MUTED, "");
-        lv_obj_center(g.lbl_more);
-        lv_obj_add_event_cb(g.btn_more, more_clicked, LV_EVENT_CLICKED, nullptr);
-
-        const int y_rng = y_more + ROW_H + GAP;
-        lv_obj_t* minus = button(g.list_box, 0, y_rng, 30, ROW_H);
+        constexpr int SIDE = 34, MID = PANEL_W - 2 * SIDE - 2;
+        lv_obj_t* minus = button(g.list_box, 0, 0, SIDE, ROW_H);
         lv_obj_center(label(minus, &font_jetbrains_14, COLOR_TEXT_MAIN, "-"));
-        lv_obj_t* plus = button(g.list_box, PANEL_W - 30, y_rng, 30, ROW_H);
+        lv_obj_t* plus = button(g.list_box, PANEL_W - SIDE, 0, SIDE, ROW_H);
         lv_obj_center(label(plus, &font_jetbrains_14, COLOR_TEXT_MAIN, "+"));
-        g.lbl_range = label(g.list_box, &font_jetbrains_10, COLOR_TEXT_MUTED, "");
-        lv_obj_set_width(g.lbl_range, PANEL_W - 64);
-        lv_obj_set_style_text_align(g.lbl_range, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(g.lbl_range, 32, y_rng + 11);
         lv_obj_add_event_cb(minus, range_clicked, LV_EVENT_CLICKED, (void*)(intptr_t)-1);
         lv_obj_add_event_cb(plus, range_clicked, LV_EVENT_CLICKED, (void*)(intptr_t)1);
+        g.btn_more = button(g.list_box, SIDE + 1, 0, MID, ROW_H);
+        lv_obj_set_style_pad_all(g.btn_more, 1, 0);
+        g.lbl_range = label(g.btn_more, &font_jetbrains_10, COLOR_TEXT_MAIN, "");
+        lv_obj_align(g.lbl_range, LV_ALIGN_TOP_MID, 0, 1);
+        g.lbl_more = label(g.btn_more, &font_jetbrains_10, COLOR_TEXT_MUTED, "");
+        lv_obj_align(g.lbl_more, LV_ALIGN_BOTTOM_MID, 0, -1);
+        lv_obj_add_event_cb(g.btn_more, more_clicked, LV_EVENT_CLICKED, nullptr);
+
+        const int y_rows = ROW_H + 1;
+        for (int k = 0; k < rm::PAGE; k++) {
+            lv_obj_t* b = lv_button_create(g.list_box);
+            lv_obj_set_pos(b, 0, y_rows + k * ROW_H);
+            lv_obj_set_size(b, PANEL_W, ROW_H);
+            lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_bg_color(b, theme_color(COLOR_ACCENT_PRIMARY), LV_STATE_PRESSED);
+            lv_obj_set_style_bg_opa(b, LV_OPA_30, LV_STATE_PRESSED);
+            lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
+            lv_obj_set_style_border_color(b, theme_color(COLOR_BORDER), 0);
+            lv_obj_set_style_border_width(b, 1, 0);
+            lv_obj_set_style_radius(b, 0, 0);
+            lv_obj_set_style_shadow_width(b, 0, 0);
+            lv_obj_set_style_pad_all(b, 2, 0);
+            g.rows[k].btn = b;
+            g.rows[k].call = label(b, &font_jetbrains_10, COLOR_TEXT_MAIN, "");
+            lv_obj_align(g.rows[k].call, LV_ALIGN_TOP_LEFT, 0, 0);
+            g.rows[k].info = label(b, &font_jetbrains_10, COLOR_TEXT_MUTED, "");
+            lv_obj_align(g.rows[k].info, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+            lv_obj_add_event_cb(b, row_clicked, LV_EVENT_CLICKED, (void*)(intptr_t)k);
+            hide(b, true);
+        }
+        g.lbl_empty = label(g.list_box, &font_jetbrains_10, COLOR_TEXT_MUTED, "No stations yet");
+        lv_obj_set_pos(g.lbl_empty, 2, y_rows + 10);
 
         // The details, in the list's place: "< list", the call, then distance, type, age, course, comment.
         g.detail_box = box(panel);

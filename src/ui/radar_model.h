@@ -12,7 +12,7 @@ namespace ui::radar {
     constexpr int RANGE_COUNT = sizeof(RANGES_KM) / sizeof(RANGES_KM[0]);
     constexpr int REACH_PX = 24;  // a tap picks the station nearest it within this distance
     constexpr uint32_t STALE_MS = 30u * 60u * 1000u;  // not heard for 30 min: drawn dimmed
-    constexpr int PAGE = 4;  // list rows on screen
+    constexpr int PAGE = 5;  // list rows on screen (owner 2026-12-10: the range and count share the top row)
 
     struct Point {
         int16_t x, y;
