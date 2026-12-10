@@ -18,14 +18,14 @@ The licence text of every third-party component in QRPickle's firmware, copied f
 | XPT2046_Touchscreen | [`XPT2046_Touchscreen-MIT.txt`](XPT2046_Touchscreen-MIT.txt) | 1.4, [github.com/PaulStoffregen/XPT2046_Touchscreen](https://github.com/PaulStoffregen/XPT2046_Touchscreen) |
 | Sgp4 | [`Sgp4-MIT.txt`](Sgp4-MIT.txt) | 1.0.3, [github.com/Hopperpop/Sgp4-Library](https://github.com/Hopperpop/Sgp4-Library) |
 | TFT_eSPI 2.5.43 (its ILI9341_2 start-up list only) | [`TFT_eSPI.txt`](TFT_eSPI.txt) |  |
-| Arduino-ESP32 core | [`Arduino-ESP32-LGPL-2.1.txt`](Arduino-ESP32-LGPL-2.1.txt) | 3.3.12, [github.com/espressif/arduino-esp32](https://github.com/espressif/arduino-esp32) |
-| ESP-IDF | [`ESP-IDF-Apache-2.0.txt`](ESP-IDF-Apache-2.0.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
-| FreeRTOS (in ESP-IDF) | [`FreeRTOS-MIT.txt`](FreeRTOS-MIT.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
-| lwIP (in ESP-IDF) | [`lwIP-BSD.txt`](lwIP-BSD.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
-| mbedTLS (in ESP-IDF) | [`mbedTLS-Apache-2.0.txt`](mbedTLS-Apache-2.0.txt) | ESP-IDF 5.5.5, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
+| Arduino-ESP32 core | [`Arduino-ESP32-LGPL-2.1.txt`](Arduino-ESP32-LGPL-2.1.txt) | 3.3.13, [github.com/espressif/arduino-esp32](https://github.com/espressif/arduino-esp32) |
+| ESP-IDF | [`ESP-IDF-Apache-2.0.txt`](ESP-IDF-Apache-2.0.txt) | ESP-IDF 5.5.6, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
+| FreeRTOS (in ESP-IDF) | [`FreeRTOS-MIT.txt`](FreeRTOS-MIT.txt) | ESP-IDF 5.5.6, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
+| lwIP (in ESP-IDF) | [`lwIP-BSD.txt`](lwIP-BSD.txt) | ESP-IDF 5.5.6, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
+| mbedTLS (in ESP-IDF) | [`mbedTLS-Apache-2.0.txt`](mbedTLS-Apache-2.0.txt) | ESP-IDF 5.5.6, [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) |
 | littlefs (file system, in esp_littlefs) | [`littlefs-BSD-3-Clause.txt`](littlefs-BSD-3-Clause.txt) | 1.23.4, [github.com/joltwallet/esp_littlefs](https://github.com/joltwallet/esp_littlefs) |
 | esp_littlefs (littlefs for ESP-IDF) | [`esp_littlefs-MIT.txt`](esp_littlefs-MIT.txt) | 1.23.4, [github.com/joltwallet/esp_littlefs](https://github.com/joltwallet/esp_littlefs) |
-| newlib C library (toolchain) | [`newlib.txt`](newlib.txt) | 14.2.0+20260121, [github.com/espressif/crosstool-NG](https://github.com/espressif/crosstool-NG) |
-| GCC runtime libraries (libgcc, libstdc++; GPL-3.0 with this exception) | [`GCC-Runtime-Exception.txt`](GCC-Runtime-Exception.txt) | 14.2.0+20260121, [github.com/espressif/crosstool-NG](https://github.com/espressif/crosstool-NG) |
+| newlib C library (toolchain) | [`newlib.txt`](newlib.txt) | 14.4.0+20261030, [github.com/espressif/crosstool-NG](https://github.com/espressif/crosstool-NG) |
+| GCC runtime libraries (libgcc, libstdc++; GPL-3.0 with this exception) | [`GCC-Runtime-Exception.txt`](GCC-Runtime-Exception.txt) | 14.4.0+20261030, [github.com/espressif/crosstool-NG](https://github.com/espressif/crosstool-NG) |
 
 **Source code (LGPL):** the firmware links the Arduino-ESP32 core (LGPL-2.1), AsyncTCP and ESPAsyncWebServer (LGPL-3.0). Their exact sources are the versions above, from the repositories listed; QRPickle's complete source, with the build files that pin those versions (`platformio.ini`), is at [github.com/bmp/QRPickle](https://github.com/bmp/QRPickle), so the firmware can be rebuilt and relinked with modified versions of these libraries.

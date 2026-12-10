@@ -55,7 +55,7 @@ STATUS = {**META, "web_files": FW_VERSION,
           "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "mdns_name": "qrpickle",
           "sensor_online": True,
           "temp": 28.5, "humidity": 51.7, "pressure": 913.6,
-          "ver_lvgl": "v9.6.0", "ver_json": "v7.4.3", "ver_core": "v3.3.12", "ver_idf": "v5.5"}
+          "ver_lvgl": "v9.6.0", "ver_json": "v7.4.3", "ver_core": "v3.3.13", "ver_idf": "5.5.6.261115"}
 BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432S028R (2.8\", USB-C + micro-USB)",
          "status": "tested", "decision": "detected", "decision_code": "detected", "setting": "2432S028R-2USB",
          "setting_unknown": False, "warn_mismatch": False, "readable": True, "rddid": "8181B3", "rdid4": "FFFFFF",

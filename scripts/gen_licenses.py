@@ -105,6 +105,20 @@ def read_source(root, entry):
     return leading_comment(text) if header else text
 
 
+def idf_version(libs_dir, pkg_version):
+    """The precompiled ESP-IDF's version from its esp_idf_version.h; package.json's only if that is missing.
+    pioarduino 55.03.313's package.json says 5.5.0 for ESP-IDF 5.5.6, and sdkconfig's CONFIG_IDF_INIT_VERSION is
+    the version a config was first made with (5.5.5 in the dio_qspi variant the CYD links), not the one built."""
+    h = os.path.join(libs_dir, "esp32", "include", "esp_common", "include", "esp_idf_version.h")
+    if os.path.isfile(h):
+        with open(h, encoding="utf-8") as f:
+            text = f.read()
+        parts = [re.search(rf"(?m)^#define ESP_IDF_VERSION_{p}\s+(\d+)", text) for p in ("MAJOR", "MINOR", "PATCH")]
+        if all(parts):
+            return ".".join(m.group(1) for m in parts)
+    return pkg_version.split("+", 1)[0]
+
+
 def version_and_url(root, ref):
     """(version, repository URL) from the library's library.json / library.properties or the package.json."""
     if not ref:
@@ -124,8 +138,8 @@ def version_and_url(root, ref):
             with open(y, encoding="utf-8") as f:
                 m = re.search(r"(?m)^url:\s*(\S+)", f.read())
             url = m.group(1) if m else ""
-        if name == "framework-arduinoespressif32-libs":  # ESP-IDF, precompiled: "5.5.5+sha.<commit>"
-            version, url = "ESP-IDF " + version.split("+", 1)[0], "https://github.com/espressif/esp-idf"
+        if name == "framework-arduinoespressif32-libs":  # ESP-IDF, precompiled (package.json may be wrong)
+            version, url = "ESP-IDF " + idf_version(base, version), "https://github.com/espressif/esp-idf"
         return version, url
     p = os.path.join(base, "library.properties")
     if os.path.isfile(p):
