@@ -145,7 +145,8 @@ def menu_problems(features, setting_keys):
 def menu_header(features):
     lines = [f"// {NOTE}", "#pragma once", '#include "../core/edition_gen.h"', '#include "sidebar.h"', "",
              "namespace ui::menu_gen {", "", "    struct Item {", "        const char* label;",
-             "        DestScreen dest;", "    };", "", "    // The CYD menu, in this order (short names: docs/features.toml [[menu]]).",
+             "        DestScreen dest;", "    };", "",
+             "    // The CYD menu, in this order (short names: docs/features.toml [[menu]]).",
              "    inline constexpr Item ITEMS[] = {"]
     for m in features.get("menu", []):
         row = f'        {{"{m["short"]}", {m["dest"]}}},'
@@ -196,7 +197,10 @@ def run(root=ROOT, check=False):
         return errors
     path = os.path.join(root, MENU_HEADER)
     body = menu_header(features)
-    old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+    old = None
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            old = f.read()
     if old != body:
         if check:
             errors.append(f"{MENU_HEADER} out of date (edit docs/features.toml, run python3 -I scripts/gen_console.py)")
