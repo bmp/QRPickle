@@ -319,6 +319,7 @@ dest = "DEST_SYSTEM"
 screen = "System"
 
 # The web console's Common settings (v0.4, owner 2026-12-10): docs/settings.toml keys, in this order.
+[console]
 common = ["wifi_list", "callsign", "grid", "theme_id", "brightness", "timeout", "wx_src", "cycle_en"]
 
 # The web console's Credits page: the first line (the rest comes from THIRD_PARTY_NOTICES.md).

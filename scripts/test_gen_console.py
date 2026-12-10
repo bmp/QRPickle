@@ -115,7 +115,7 @@ FEATURES = {
         {"short": "Dashboard", "dest": "DEST_DASHBOARD", "screen": "Dashboard"},
         {"short": "PSK", "dest": "DEST_PSK", "screen": "PSK", "option": "PSK"},
     ],
-    "common": ["callsign"],
+    "console": {"common": ["callsign"]},
     "credits": {"intro": "QRPickle, MIT."},
 }
 
@@ -148,8 +148,16 @@ class Menu(unittest.TestCase):
         self.assertIn("menu: 'PSK' option 'NOPE' is not a features.toml [[option]]", out)
 
     def test_common_keys_exist(self):
-        out = menu_problems(lambda f: f["common"].append("ghost"))
+        out = menu_problems(lambda f: f["console"]["common"].append("ghost"))
         self.assertIn("common: 'ghost' is not in docs/settings.toml", out)
+
+    def test_menu_entry_fields_are_known(self):
+        # A key after the last [[menu]] belongs to that entry in TOML (common = [...] once landed there).
+        out = menu_problems(lambda f: f["menu"][1].update(common=["callsign"]))
+        self.assertIn("menu: 'PSK' has unknown field 'common'", out)
+
+    def test_repository_common_list_is_read(self):
+        self.assertIn("callsign", gen_console.build()["common"])
 
     def test_header_wraps_options(self):
         h = gen_console.menu_header(copy.deepcopy(FEATURES))
