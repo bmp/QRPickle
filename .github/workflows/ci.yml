@@ -74,6 +74,7 @@ jobs:
           python3 -I scripts/test_check_board_report.py
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
+          python3 -m unittest scripts/test_gen_editions.py
           python3 -m unittest scripts/test_world_map.py
           python3 -m unittest scripts/test_gen_licenses.py
           python3 -m unittest scripts/test_tls_errors.py
@@ -100,6 +101,9 @@ jobs:
 
       - name: README feature list matches docs/features.toml
         run: python3 scripts/check_features.py
+
+      - name: Edition files match docs/features.toml (v0.4)
+        run: python3 scripts/check_editions.py
 
       - name: World map data matches assets/map (v0.3.6)
         run: python3 -I scripts/gen_world_map.py --check
@@ -138,6 +142,15 @@ jobs:
 
       - name: Debug firmware still builds
         run: pio run -e cyd-debug
+
+      # The editions other than the default (cyd), from docs/features.toml (v0.4): each must build without a
+      # warning and pass the size guards with its own options left out.
+      - name: Other editions build (cyd-lite, cyd-full)
+        run: |
+          pio run -e cyd-lite -e cyd-full 2>&1 | tee editions.log
+          if grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" editions.log; then
+            echo "::error::compiler warnings (listed above)"; exit 1
+          fi
 
       # Never released, but they must keep compiling (cyd-bench broke unnoticed before v0.4).
       - name: Bench and bring-up firmware still build

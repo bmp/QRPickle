@@ -478,6 +478,12 @@ void web_server_init() {
         }
         doc["fw_name"] = meta::FW_NAME;
         doc["fw_version"] = meta::FW_VERSION;
+        doc["edition"] = meta::FW_EDITION_ID;  // v0.4: the build's edition and the options built in
+        {
+            JsonArray opts = doc["options"].to<JsonArray>();
+            for (const auto& o : core::edition::OPTIONS)
+                if (o.built) opts.add(o.id);
+        }
         doc["author_call"] = meta::AUTHOR_CALL;
         if (const char* wf = web_files::version()) doc["web_files"] = wf;  // "" = before v0.3.5 (core/web_files.h)
         else doc["web_files"] = nullptr;

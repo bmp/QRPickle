@@ -165,3 +165,81 @@ text = "WiFi transmit power is capped (15 dBm) to avoid brownouts on the CYD's r
 
 [[group.item]]
 text = "Guides for hardware, releasing, debugging and assets: [docs/](docs/README.md)."
+
+# Editions (v0.4): the same firmware built three ways, by use (`purpose`: the use only; what each edition has
+# comes from the options). Every feature not listed under [[option]] is in all three. scripts/gen_editions.py writes editions_gen.ini (the cyd-lite and cyd-full builds; cyd is the
+# default edition) and src/core/edition_gen.h (QRP_HAS(<option id>) for the code). Settings are the same in
+# every edition: those of a feature that isn't built in stay stored.
+
+[[edition]]
+id = "lite"
+name = "Lite"
+purpose = "The core dashboard for a plain CYD."
+note = "Open-Meteo's free service is for non-commercial use only."
+
+[[edition]]
+id = "standard"
+name = "Standard"
+purpose = "For the shack and the field."
+default = true
+
+[[edition]]
+id = "full"
+name = "Full"
+purpose = "For a CYD with the v0.4 add-on modules."
+
+# Options: id (QRP_HAS(<id>) in the code), what it is, the editions it is built into.
+[[option]]
+id = "OPENWEATHER"
+name = "Weather from OpenWeather (your own key)"
+editions = ["standard", "full"]
+
+[[option]]
+id = "APRS_MSG"
+name = "APRS messaging"
+editions = ["standard", "full"]
+
+[[option]]
+id = "PSK"
+name = "PSK screen (PSKReporter)"
+editions = ["standard", "full"]
+
+[[option]]
+id = "SATELLITES"
+name = "Satellite passes"
+editions = ["standard", "full"]
+
+[[option]]
+id = "BME280"
+name = "Indoor sensor (BME280)"
+editions = ["standard", "full"]
+
+[[option]]
+id = "SD"
+name = "SD card (screenshots, log, backups)"
+editions = ["standard", "full"]
+
+[[option]]
+id = "GPS"
+name = "GPS (position, time, track log on the SD card)"
+editions = ["full"]
+
+[[option]]
+id = "RTC"
+name = "Clock module (DS3231)"
+editions = ["full"]
+
+[[option]]
+id = "BATTERY"
+name = "Battery monitor (INA219)"
+editions = ["full"]
+
+[[option]]
+id = "ACCEL"
+name = "Motion sensor"
+editions = ["full"]
+
+[[option]]
+id = "SD_CACHE"
+name = "Offline cache on the SD card"
+editions = ["full"]

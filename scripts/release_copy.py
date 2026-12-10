@@ -3,8 +3,12 @@ import os
 import shutil
 
 def after_build(source, target, env):
-    # Define the target release directory in the root of the project
+    # release/ for the default build (cyd); release/<env>/ for the others (editions, debug and test builds), so
+    # building cyd-lite or cyd-debug never replaces the default build's files.
     release_dir = os.path.join(env.get("PROJECT_DIR"), "release")
+    if env["PIOENV"] != "cyd":
+        release_dir = os.path.join(release_dir, env["PIOENV"])
+    shown = os.path.relpath(release_dir, env.get("PROJECT_DIR"))
     os.makedirs(release_dir, exist_ok=True)
 
     # Get the path of the file that was just built (firmware.bin or littlefs.bin)
@@ -13,7 +17,7 @@ def after_build(source, target, env):
 
     # Copy the main binary
     shutil.copy(target_path, os.path.join(release_dir, target_name))
-    print(f"\033[92m[QRPickle Auto-Release] Copied {target_name} to release/\033[0m")
+    print(f"\033[92m[QRPickle Auto-Release] Copied {target_name} to {shown}/\033[0m")
 
     # If the firmware was just built, snag the bootloader and partition table too
     if target_name == "firmware.bin":
@@ -22,7 +26,7 @@ def after_build(source, target, env):
             extra_path = os.path.join(build_dir, extra)
             if os.path.exists(extra_path):
                 shutil.copy(extra_path, os.path.join(release_dir, extra))
-                print(f"\033[92m[QRPickle Auto-Release] Copied {extra} to release/\033[0m")
+                print(f"\033[92m[QRPickle Auto-Release] Copied {extra} to {shown}/\033[0m")
 
 # Attach this script to trigger immediately after these files are compiled
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", after_build)
