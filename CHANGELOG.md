@@ -17,6 +17,12 @@ Before you update
   [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files).
 - After the file upload, reload the web console (Ctrl+F5, or Cmd+Shift+R on a Mac) so the browser doesn't
   show the old page.
+- If the new firmware fails its start-up check and goes back to v0.3.8 after the new files were installed,
+  the start-up and System screens show the files' version in amber and the web console asks to update the
+  firmware; everything else works. Updating the firmware first avoids this.
+- Coming from v0.3.7 or older: also read the "Before you update" lists of the releases you skip, in the
+  [changelog](https://github.com/bmp/QRPickle/blob/main/CHANGELOG.md) (v0.3.8 moved Settings to the menu and
+  shows Open-Meteo weather when OpenWeather has no key; v0.3.7 brought backups with passwords and keys).
 
 Changed
 - The firmware runs on Arduino core 3.3.13 / ESP-IDF 5.5.6 (was 3.3.12), with the framework's latest fixes.
