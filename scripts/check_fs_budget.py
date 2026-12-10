@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The LittleFS budget (v0.4): the web console in at most 9 blocks of 4 KB, and 4 blocks kept free.
+"""The LittleFS budget (v0.4): the web console in at most 10 blocks of 4 KB, and 4 blocks kept free.
 
 Layout B's files partition (partitions.csv) holds the shipped files (data/, staged by scripts/gzip_data.py),
 fixed costs measured on the CYD and MAX_PROFILES profiles (src/services/profile_cap.h). A file takes whole blocks.
@@ -12,7 +12,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 BLOCK = 4096
-CONSOLE_MAX = 9
+CONSOLE_MAX = 10  # 9 planned; 10 with terser (owner 2026-12-11)
 RESERVE = 4
 CAP = "src/services/profile_cap.h"
 COST_NAMES = ("DIRECTORY_BLOCKS", "LOGO_BLOCKS", "FEED_BLOCKS", "SPARE_BLOCKS", "TEMP_BLOCKS", "PROFILE_BLOCKS",

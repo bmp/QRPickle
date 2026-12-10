@@ -17,6 +17,8 @@ RUN apt-get update \
       # v0.4 hardware validation (hardware/): ngspice simulates; rsvg-convert makes PNG previews;
       # clang + WASI build the Wokwi chip models (hardware/v0.4/wokwi/chips)
       ngspice librsvg2-bin clang lld wasi-libc libclang-rt-dev-wasm32 \
+      # the web console's tests and its minifier (terser: tools/minify, scripts/console_bundle.py)
+      nodejs npm \
  && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}" \

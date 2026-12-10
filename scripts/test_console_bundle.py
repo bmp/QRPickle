@@ -21,7 +21,7 @@ def staged():
 class Bundle(unittest.TestCase):
     def setUp(self):
         self.www = staged()
-        console_bundle.stage(self.www, {"settings": [], "note": "</script> stays text"})
+        console_bundle.stage(self.www, {"settings": [], "note": "</script> stays text"}, minify=False)
 
     def read(self, name):
         with open(os.path.join(self.www, name), encoding="utf-8") as f:
@@ -66,6 +66,19 @@ class Bundle(unittest.TestCase):
     def test_css_cannot_close_the_style(self):
         with self.assertRaises(ValueError):
             console_bundle.light_css("a::after { content: '</style>'; }")
+
+    def test_minified_bundle_is_smaller_strict_and_valid(self):
+        import subprocess
+        plain = self.read("app.js")
+        www = staged()
+        console_bundle.stage(www, {"settings": [], "note": "</script> stays text"})
+        with open(os.path.join(www, "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertLess(len(js), len(plain) * 0.9)
+        self.assertTrue(js.startswith('"use strict";'))
+        self.assertNotIn("</script", js)
+        r = subprocess.run(["node", "--check", os.path.join(www, "app.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_bundle_is_valid_js(self):
         import subprocess

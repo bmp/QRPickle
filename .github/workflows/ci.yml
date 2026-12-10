@@ -47,6 +47,9 @@ jobs:
           "$PENV/bin/uv" pip install -p "$PENV/bin/python" "platformio==6.2.0"
           "$PENV/bin/pio" --version
 
+      - name: Web console minifier (terser, pinned in tools/minify/package-lock.json; build-only)
+        run: npm ci --no-audit --no-fund --prefix tools/minify
+
       - name: Python lint (ruff)
         run: ruff check
 

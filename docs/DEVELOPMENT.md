@@ -53,6 +53,10 @@ platform (pinned in `platformio.ini`). Three things differ from the old espressi
 
   Both environments then point at `~/.local/share/uv/python/cpython-3.14-*` (a link to the newest
   3.14 patch release that `uv` installed), which system and Homebrew upgrades don't touch.
+- **Node.js and npm** (since v0.4). The build makes the web console smaller with terser
+  (`scripts/console_bundle.py`); the first build installs it into `tools/minify/node_modules`
+  from `tools/minify/package-lock.json` (`npm ci --prefix tools/minify` does the same by hand).
+  The web console's tests (`test/js/`) need Node too. The container has both.
 - **PlatformIO 6.2.0 in pioarduino's own environment.** pioarduino creates `~/.platformio/penv`
   with a PlatformIO version it then rejects (`IncompatiblePlatform ... 6.2.0-post.1`). Once, after
   `pio pkg install -e cyd`: `~/.platformio/penv/bin/uv pip install -p ~/.platformio/penv/bin/python "platformio==6.2.0"`.

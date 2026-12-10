@@ -8,13 +8,18 @@ core.js, app.js, boards.json; the website and the JS tests use them as they are)
   index.html  with style.css inlined and the favicon as a data: URL, loading one script
   app.js      busy_retry.js + logo.js + board_report.js + core.js + the console's data (QRP_CONSOLE, from
               scripts/gen_console.py) + boards.json (QRP_BOARDS) + app.js
+Then terser (build-only, pinned in tools/minify/package.json; owner 2026-12-11) makes app.js about a tenth
+smaller compressed: one block of LittleFS. It is installed from the lock file on first use.
 Called by scripts/gzip_data.py before it gzips the staged files.
 """
 import json
 import os
 import re
+import subprocess
 import urllib.parse
 
+MINIFY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "minify")
+TERSER = os.path.join(MINIFY, "node_modules", "terser", "bin", "terser")
 SCRIPTS = ("busy_retry.js", "logo.js", "board_report.js", "core.js")
 DROPPED = SCRIPTS + ("style.css", "favicon.svg", "boards.json", "console.json")
 
@@ -45,7 +50,16 @@ def _js_value(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
-def stage(www, console_data):
+def minify_js(path):
+    """terser in place: compress, and short names for everything inside the bundle (--toplevel: no other script
+    uses its names). It keeps "use strict" first and escapes "</script"."""
+    if not os.path.exists(TERSER):
+        print("[console_bundle] installing terser (tools/minify/package-lock.json)")
+        subprocess.run(["npm", "ci", "--no-audit", "--no-fund", "--prefix", MINIFY], check=True)
+    subprocess.run(["node", TERSER, path, "-c", "-m", "--toplevel", "-o", path], check=True)
+
+
+def stage(www, console_data, minify=True):
     html = _read(www, "index.html")
     css = light_css(_read(www, "style.css"))
     icon = urllib.parse.quote(_read(www, "favicon.svg").strip(), safe=" =:/'")
@@ -61,6 +75,8 @@ def stage(www, console_data):
         f.write(html)
     with open(os.path.join(www, "app.js"), "w", encoding="utf-8") as f:
         f.write('"use strict";\n' + "\n;\n".join(parts))
+    if minify:
+        minify_js(os.path.join(www, "app.js"))
     for name in DROPPED:
         path = os.path.join(www, name)
         if os.path.exists(path):

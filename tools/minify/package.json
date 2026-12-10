@@ -1,0 +1,8 @@
+{
+  "name": "qrpickle-minify",
+  "private": true,
+  "description": "Build-only: terser makes the web console's app.js smaller at staging (scripts/console_bundle.py). Nothing of it ships.",
+  "dependencies": {
+    "terser": "5.51.4"
+  }
+}
