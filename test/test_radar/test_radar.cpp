@@ -132,6 +132,17 @@ void test_short_age() {
     TEST_ASSERT_TRUE(strlen(b) < sizeof(b));
 }
 
+void test_printable_keeps_text_and_utf8() {
+    char a[] =
+        "Mobile\tQRV\x01 145.500 Qu\xC3\xA9"
+        "bec\x7F";
+    printable(a);
+    TEST_ASSERT_EQUAL_STRING(
+        "Mobile QRV  145.500 Qu\xC3\xA9"
+        "bec ",
+        a);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_auto_range_empty);
@@ -148,5 +159,6 @@ int main(int, char**) {
     RUN_TEST(test_order_by_distance);
     RUN_TEST(test_fake_inside_range);
     RUN_TEST(test_short_age);
+    RUN_TEST(test_printable_keeps_text_and_utf8);
     return UNITY_END();
 }

@@ -167,7 +167,10 @@ namespace ui {
             size_t k = strlen(buf);
             k += snprintf(buf + k, sizeof(buf) - k, "\n%s\n%s", s.type, age);
             if (k < sizeof(buf) && s.course_speed[0]) k += snprintf(buf + k, sizeof(buf) - k, "\n%s", s.course_speed);
-            if (k < sizeof(buf)) snprintf(buf + k, sizeof(buf) - k, "\n\n%s", s.comment[0] ? s.comment : "(no comment)");
+            char cmt[sizeof(s.comment)];
+            strlcpy(cmt, s.comment, sizeof(cmt));
+            rm::printable(cmt);  // tabs and telemetry bytes would draw as empty boxes
+            if (k < sizeof(buf)) snprintf(buf + k, sizeof(buf) - k, "\n\n%s", cmt[0] ? cmt : "(no comment)");
             set_text(g.lbl_d_call, s.callsign);
             set_text(g.lbl_d_text, buf);
         }

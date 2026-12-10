@@ -88,6 +88,13 @@ namespace ui::radar {
         else snprintf(out, n, "%uh", (unsigned)(age_s / 3600));
     }
 
+    // A comment as heard: control characters (tabs, telemetry bytes) become spaces, so the font draws no empty
+    // boxes; UTF-8 letters (0x80 and up) stay.
+    inline void printable(char* s) {
+        for (; s && *s; s++)
+            if ((unsigned char)*s < 0x20 || *s == 0x7F) *s = ' ';
+    }
+
     // Screenshot builds: a made-up position per slot, the same every time, inside the range.
     inline void fake_position(size_t i, float range_km, float& dist_km, int& bearing_deg) {
         bearing_deg = (int)((i * 137u + 23u) % 360u);
