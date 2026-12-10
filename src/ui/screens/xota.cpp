@@ -50,7 +50,8 @@ namespace ui {
     static char footer_age[32] = "";
     static parts::Footer footer;  // page_parts.h; lbl_comment is its left text
     static bool failed_shown = false;  // the comment bar shows the POTA download failure
-    static lv_obj_t* lbl_loading = nullptr; 
+    static lv_obj_t* lbl_loading = nullptr;
+    static lv_obj_t* lbl_nomatch = nullptr;  // "No 20m CW spots now": a filtered list that came out empty
     static lv_obj_t* status_dot = nullptr;
     static lv_timer_t* ui_timer = nullptr;
     static lv_timer_t* delayed_fetch_timer = nullptr;
@@ -364,6 +365,15 @@ namespace ui {
 
             for (int i = vis; i < MAX_UI_ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
             lv_obj_set_hidden(list_container, false);
+            char why[48] = "";
+            if (vis == 0 && flt.any()) {
+                const char* chosen[] = {flt.band, flt.mode, flt.qrp_word()};
+                ui::filter::no_match_text(why, sizeof(why), chosen, 3, "spots");
+            }
+            if (lbl_nomatch) {
+                lv_label_set_text(lbl_nomatch, why);
+                lv_obj_set_hidden(lbl_nomatch, !why[0]);
+            }
         }
     }
 
@@ -456,7 +466,7 @@ namespace ui {
         lbl_hdr_ref = lv_label_create(head); lv_label_set_text(lbl_hdr_ref, "PARK"); lv_obj_set_style_text_font(lbl_hdr_ref, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_hdr_ref, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(lbl_hdr_ref, LV_ALIGN_LEFT_MID, 40, 0);
 
         btn_freq = lv_button_create(head);
-        lv_obj_set_size(btn_freq, 44, 20);
+        lv_obj_set_size(btn_freq, 36, 20);  // "160m" (24 px) + padding and border
         lv_obj_align(btn_freq, LV_ALIGN_LEFT_MID, 106, 0);  // over the frequency column
         lv_obj_set_style_bg_color(btn_freq, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_freq, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_freq, 1, 0); lv_obj_set_style_radius(btn_freq, 3, 0); lv_obj_set_style_pad_all(btn_freq, 0, 0);
         lv_obj_add_event_cb(btn_freq, cycle_cb, LV_EVENT_CLICKED, (void*)1);
@@ -465,8 +475,8 @@ namespace ui {
         parts::header_button_style(btn_freq);
 
         btn_mode = lv_button_create(head);
-        lv_obj_set_size(btn_mode, 28, 20);
-        lv_obj_align(btn_mode, LV_ALIGN_LEFT_MID, 154, 0);  // over the mode column
+        lv_obj_set_size(btn_mode, 36, 20);  // "OTHER", "PSK31" (30 px) + padding and border (owner 2026-12-10)
+        lv_obj_align(btn_mode, LV_ALIGN_LEFT_MID, 146, 0);  // over the mode column
         lv_obj_set_style_bg_color(btn_mode, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_mode, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_mode, 1, 0); lv_obj_set_style_radius(btn_mode, 3, 0); lv_obj_set_style_pad_all(btn_mode, 0, 0);
         lv_obj_add_event_cb(btn_mode, cycle_cb, LV_EVENT_CLICKED, (void*)2);
         lv_obj_t* l4 = lv_label_create(btn_mode);
@@ -519,6 +529,13 @@ namespace ui {
         lv_obj_align(lbl_loading, LV_ALIGN_CENTER, 0, 10);
         lv_obj_set_hidden(lbl_loading, true);
 
+        lbl_nomatch = lv_label_create(scr);
+        lv_obj_set_style_text_font(lbl_nomatch, &font_jetbrains_10, 0);  // as APRS's "Inbox empty"
+        lv_obj_set_style_text_color(lbl_nomatch, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_align(lbl_nomatch, LV_ALIGN_TOP_MID, 0, LIST_TOP + 12);
+        lv_label_set_text(lbl_nomatch, "");
+        lv_obj_set_hidden(lbl_nomatch, true);
+
         for(int i=0; i<MAX_UI_ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
             lv_obj_set_size(r, SCREEN_W, 20);
@@ -551,7 +568,7 @@ namespace ui {
             if(delayed_fetch_timer) { lv_timer_delete(delayed_fetch_timer); delayed_fetch_timer = nullptr; }
             services::SotaManager::stop();
             if(status_dot) { lv_obj_delete(status_dot); status_dot = nullptr; }
-            scr = list_container = lbl_comment = lbl_loading = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = btn_sort = lbl_time = nullptr;
+            scr = list_container = lbl_comment = lbl_loading = lbl_nomatch = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = btn_sort = lbl_time = nullptr;
             footer = {};
 
             if (rows) {

@@ -85,6 +85,34 @@ void test_band_name_far_above_the_table_is_empty() {
     TEST_ASSERT_EQUAL_STRING("", ham_bands::name_mhz(1.0e9f));
 }
 
+// An empty filtered list says why and keeps the choice (owner 2026-12-10, 2B).
+void test_no_match_text_names_the_filters() {
+    char out[40];
+    const char* xota[] = {"20m", "CW", ""};
+    ui::filter::no_match_text(out, sizeof(out), xota, 3, "spots");
+    TEST_ASSERT_EQUAL_STRING("No 20m CW spots now", out);
+    const char* aprs[] = {"Runner"};
+    ui::filter::no_match_text(out, sizeof(out), aprs, 1, "stations");
+    TEST_ASSERT_EQUAL_STRING("No Runner stations now", out);
+    const char* qrp[] = {"", "", "QRP"};
+    ui::filter::no_match_text(out, sizeof(out), qrp, 3, "spots");
+    TEST_ASSERT_EQUAL_STRING("No QRP spots now", out);
+    char tiny[8];
+    ui::filter::no_match_text(tiny, sizeof(tiny), xota, 3, "spots");
+    TEST_ASSERT_EQUAL_UINT(7, strlen(tiny));  // cut, always terminated
+}
+
+void test_spot_filter_qrp_word() {
+    ui::filter::Spots f;
+    TEST_ASSERT_EQUAL_STRING("", f.qrp_word());
+    f.qrp = 1;
+    TEST_ASSERT_EQUAL_STRING("QRP", f.qrp_word());
+    f.qrp = 2;
+    TEST_ASSERT_EQUAL_STRING("non-QRP", f.qrp_word());
+    TEST_ASSERT_FALSE(ui::filter::Spots{}.any());
+    TEST_ASSERT_TRUE(f.any());
+}
+
 void test_spot_filter_keeps_matching_spots() {
     ui::filter::Spots f;
     TEST_ASSERT_TRUE(f.keeps(24.935f, "SSB", false));
@@ -123,6 +151,8 @@ int main(int, char**) {
     RUN_TEST(test_band_names);
     RUN_TEST(test_band_order_follows_the_table);
     RUN_TEST(test_band_name_far_above_the_table_is_empty);
+    RUN_TEST(test_no_match_text_names_the_filters);
+    RUN_TEST(test_spot_filter_qrp_word);
     RUN_TEST(test_spot_filter_keeps_matching_spots);
     RUN_TEST(test_spot_filter_skips_its_own_button);
     return UNITY_END();

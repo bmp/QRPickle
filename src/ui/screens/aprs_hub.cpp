@@ -46,6 +46,7 @@ namespace ui {
     static lv_obj_t* btn_hdr_type = nullptr;
     static lv_obj_t* btn_hdr_dist = nullptr;
     static lv_obj_t* lbl_comment = nullptr;
+    static lv_obj_t* lbl_nomatch = nullptr;  // "No Runner stations now": the type filter left the list empty
     static lv_timer_t* ui_timer = nullptr;
 
     // One label per row (services::aprs_row_text lines the columns up in the monospace font; the
@@ -178,6 +179,15 @@ namespace ui {
                 }
                 for (int i = vis; i < ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
                 lv_obj_set_hidden(list_container, false);
+                char why[48] = "";
+                if (vis == 0 && type_sel[0]) {
+                    const char* chosen[] = {type_sel};
+                    ui::filter::no_match_text(why, sizeof(why), chosen, 1, "stations");
+                }
+                if (lbl_nomatch) {
+                    lv_label_set_text(lbl_nomatch, why);
+                    lv_obj_set_hidden(lbl_nomatch, !why[0]);
+                }
 
                 if (lv_tabview_get_tab_active(tabview) == 0) traffic_footer(vis);
             } else {
@@ -374,6 +384,13 @@ namespace ui {
         lv_obj_set_scrollable(list_container, true);
         lv_obj_set_hidden(list_container, true);
 
+        lbl_nomatch = lv_label_create(t1);
+        lv_obj_set_style_text_font(lbl_nomatch, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_nomatch, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_align(lbl_nomatch, LV_ALIGN_TOP_MID, 0, 22 + 12);
+        lv_label_set_text(lbl_nomatch, "");
+        lv_obj_set_hidden(lbl_nomatch, true);
+
         for (int i = 0; i < ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
             lv_obj_set_size(r, SCREEN_W, parts::ROW_H);
@@ -458,7 +475,7 @@ namespace ui {
 
         lv_obj_add_event_cb(scr, [](lv_event_t*){
             if(ui_timer) { lv_timer_delete(ui_timer); ui_timer = nullptr; }
-            scr = list_container = msg_container = lbl_comment = tabview = btn_hdr_type = btn_hdr_dist = nullptr;
+            scr = list_container = msg_container = lbl_comment = lbl_nomatch = tabview = btn_hdr_type = btn_hdr_dist = nullptr;
             lbl_b_status = lbl_b_txcount = lbl_b_last = lbl_b_next = lbl_b_loc = lbl_b_sym = lbl_b_payload = nullptr;
             if (rows) { free(rows); rows = nullptr; }
         }, LV_EVENT_DELETE, NULL);
