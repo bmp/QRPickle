@@ -2,6 +2,41 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.3.9 (2026-12-10)
+
+Newer ESP32 framework (Arduino core 3.3.13), quicker PSK Reporter downloads, DX memory freed, web console reloads when busy
+
+Before you update
+- Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then, once
+  the CYD has run for a minute with WiFi, `littlefs.bin`. The files bring the web console's reload while
+  the CYD is busy (below), their version and the About tab's software list; until they are updated, the
+  start-up and System screens show their version in amber.
+- Install `littlefs.bin` through the web console's filesystem upload (System Info, Wireless Maintenance): it
+  keeps profiles and logos. A USB install from the website erases saved profiles and uploaded logos (settings
+  stay unless "Erase device" is ticked): back up first, see
+  [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files).
+- After the file upload, reload the web console (Ctrl+F5, or Cmd+Shift+R on a Mac) so the browser doesn't
+  show the old page.
+- If the new firmware fails its start-up check and goes back to v0.3.8 after the new files were installed,
+  the start-up and System screens show the files' version in amber and the web console asks to update the
+  firmware; everything else works. Updating the firmware first avoids this.
+- Coming from v0.3.7 or older: also read the "Before you update" lists of the releases you skip, in the
+  [changelog](https://github.com/bmp/QRPickle/blob/main/CHANGELOG.md) (v0.3.8 moved Settings to the menu and
+  shows Open-Meteo weather when OpenWeather has no key; v0.3.7 brought backups with passwords and keys).
+
+Changed
+- The firmware runs on Arduino core 3.3.13 / ESP-IDF 5.5.6 (was 3.3.12), with the framework's latest fixes.
+
+Fixed
+- PSK Reporter: a download takes about 2 seconds instead of 5. The end of the reply wasn't noticed, so each
+  download waited 3 seconds more, writing "Bad file number" lines to the USB log, and other downloads waited
+  for it.
+- DX cluster: when the cluster closed the connection, the connection and its memory stayed open until the DX
+  page was opened again.
+- Web console: opened while the CYD was downloading (for example its update check 2 minutes after a start), it
+  could stay blank until reloaded by hand (since v0.3.7). The page now waits and reloads by itself; for the
+  console's own files this needs the new `littlefs.bin`.
+
 ## v0.3.8 (2026-12-08)
 
 One status button, a System screen, weather without an OpenWeather key, icons in the theme's colours, two restart fixes

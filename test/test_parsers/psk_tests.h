@@ -44,6 +44,35 @@ static void test_psk_other_lines_and_missing_fields() {
     TEST_ASSERT_EQUAL_STRING("2m", services::psk::band(144174000));
 }
 
+// The reply is complete only when its closing tag arrives (review 2026-12-10): a reset ends the connection early,
+// and a proxy may close it without TLS's close message.
+static void test_psk_reply_end() {
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("</receptionReports>"));
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("</receptionReports>\r"));
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("  </receptionReports>  "));
+    // An empty reply may close its root at once.
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("<receptionReports currentSeconds=\"1796318009\"/>"));
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("<receptionReports />\r"));
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("<receptionReports >"));  // the opening tag
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("<receptionReports currentSeconds=\"1796318009\">"));
+    // A report ends with "/>" too.
+    TEST_ASSERT_FALSE(services::psk::is_reply_end(
+        R"(  <receptionReport receiverCallsign="EA8DHH" receiverLocator="IL18vl" flowStartSeconds="1796318009" mode="FT8" />)"));
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("  <lastSequenceNumber value=\"75526170645\"/>"));
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("</receptionRepor"));  // cut off
+    TEST_ASSERT_FALSE(services::psk::is_reply_end(""));
+    TEST_ASSERT_FALSE(services::psk::is_reply_end(nullptr));
+    // XML allows a space before the closing tag's '>' (the opening tag has one: "<receptionReports >").
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("</receptionReports >"));
+    TEST_ASSERT_TRUE(services::psk::is_reply_end("</receptionReports\t>\r"));
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("</receptionReportsX>"));  // another name
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("<receptionReportsX/>"));
+    // The root closes at its own '>', not at the line's end: a child on the same line doesn't end the reply.
+    TEST_ASSERT_FALSE(services::psk::is_reply_end("<receptionReports currentSeconds=\"1\"><lastSequenceNumber value=\"7\"/>"));
+    // A report sharing the closing tag's line: the reply ends there (the reader parses the report first).
+    TEST_ASSERT_TRUE(services::psk::is_reply_end(R"(<receptionReport receiverCallsign="K1ABC" flowStartSeconds="1" /></receptionReports>)"));
+}
+
 static void test_psk_countries() {
     char seen[4][6];
     size_t n = 0;

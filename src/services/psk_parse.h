@@ -59,6 +59,26 @@ namespace services {
             return r.t != 0;
         }
 
+        // The reply's last line: its closing tag (</receptionReports>, a space allowed before '>'), or an empty
+        // reply's root closed at once (<receptionReports .../>). Only this makes a reply complete: a connection can
+        // end early (a reset, a proxy closing it). A report's tag is <receptionReport, without the 's'.
+        inline bool is_reply_end(const char* line) {
+            if (!line) return false;
+            static const size_t NAME = sizeof("receptionReports") - 1;
+            if (const char* p = strstr(line, "</receptionReports")) {
+                p += 2 + NAME;
+                while (isspace((unsigned char)*p)) p++;
+                if (*p == '>') return true;
+            }
+            if (const char* p = strstr(line, "<receptionReports")) {
+                p += 1 + NAME;
+                if (*p != '/' && *p != '>' && !isspace((unsigned char)*p)) return false;  // a longer name
+                const char* gt = strchr(p, '>');  // the root's own end
+                return gt && gt > p && gt[-1] == '/';
+            }
+            return false;
+        }
+
         // The amateur band of a frequency ("20m"), or "" outside them.
         inline const char* band(uint32_t hz) {
             struct B {

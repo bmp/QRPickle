@@ -35,6 +35,9 @@ namespace services {
     static constexpr uint32_t REFUSED_WAIT_MS = 30 * 60 * 1000;  // after HTTP 429 (its limit is per IP)
     static constexpr uint32_t READ_DEADLINE_MS = 20000;  // the whole reply; NetLock is held meanwhile
     static constexpr int MAX_LINES = 1000;  // a busy station has hundreds an hour
+    // No byte for this long, still open: the reply stalled (shown cut). As long as the request's timeout: TCP's
+    // resends after a lost packet take ~1 s, then ~2 s (3 s cut replies short on a weak link; review 2026-12-10).
+    static constexpr uint32_t IDLE_MS = 8000;
     static constexpr size_t MAX_COUNTRIES = 48;
 
     bool PskManager::fetch_if_due() {
@@ -128,18 +131,49 @@ namespace services {
             }
             size_t n = 0, n_seen = 0;
             uint16_t total = 0;
-            bool cut = false;
+            // Bytes are read only while available() reports them. PSKReporter answers HTTP/1.0 and closes, and a
+            // closed TLS client must not be read: core 3.3's stop_ssl_socket() leaves its socket number at 0, so
+            // every read() retried a socket option on it and logged "fail on 0, errno: 9" every 10 ms until the
+            // stream's 3 s timeout ran out, on each fetch (readBytesUntil, measured 2026-12-10).
+            // The reply is complete only with its closing tag (psk::is_reply_end): reading stops there, without
+            // waiting for the close. A connection that ends before it (a reset; a proxy closing it) is cut.
             Stream& s = http.getStream();
-            s.setTimeout(3000);
             const uint32_t t0 = millis();
-            for (int lines = 0;; lines++) {
-                if (lines >= MAX_LINES || millis() - t0 > READ_DEADLINE_MS) {
-                    cut = http.connected() || s.available();  // more was coming
+            uint32_t last_data = t0;
+            bool complete = false;  // the closing tag arrived
+            const char* ended = nullptr;  // why reading stopped without it (the log); "closed" may follow the tag
+            for (int lines = 0; !complete && !ended; lines++) {
+                if (lines >= MAX_LINES) {
+                    ended = "line limit";
                     break;
                 }
-                const size_t len = s.readBytesUntil('\n', w->line, sizeof(w->line) - 1);
-                if (!len && !s.available() && !http.connected()) break;
+                size_t len = 0;
+                bool whole = false;  // the line ended with '\n'
+                while (!ended) {  // one line
+                    if (millis() - t0 > READ_DEADLINE_MS) {
+                        ended = "deadline";
+                    } else if (s.available() > 0) {
+                        const int ch = s.read();
+                        if (ch < 0) continue;
+                        last_data = millis();
+                        if (ch == '\n') {
+                            whole = true;
+                            break;
+                        }
+                        if (len < sizeof(w->line) - 1) w->line[len++] = (char)ch;
+                    } else if (!http.connected()) {
+                        ended = "closed";
+                    } else if (millis() - last_data > IDLE_MS) {
+                        ended = "stalled";  // still open but silent
+                    } else {
+                        vTaskDelay(pdMS_TO_TICKS(10));
+                    }
+                }
                 w->line[len] = '\0';
+                // The loop ends after this line; a report sharing the tag's line is still counted below. The last
+                // line may have no '\n'.
+                complete = psk::is_reply_end(w->line);
+                if (!whole && !complete) continue;  // cut off mid-way: not a report (mode, SNR or country missing)
                 psk::Report r;
                 if (!psk::parse_line(w->line, r)) continue;
                 if (total < UINT16_MAX) total++;
@@ -161,21 +195,30 @@ namespace services {
                 }
                 n = top_n::insert(w->found, n, MAX_ROWS, row, [](const PskRow& a, const PskRow& b) { return a.t > b.t; });
             }
-            portENTER_CRITICAL(&rows_mux);
-            if (rows) {
-                memcpy(rows, w->found, n * sizeof(PskRow));
-                row_count = n;
+            if (!complete && !total) {
+                // No report and no closing tag (an empty or cut body, an error text): a failure, not "nobody heard
+                // you"; the last list stays (review 2026-12-10).
+                free(w);
+                Serial.printf("[PSK] Failed: no reports and no closing tag (%s)\n", ended ? ended : "?");
+            } else {
+                portENTER_CRITICAL(&rows_mux);
+                if (rows) {
+                    memcpy(rows, w->found, n * sizeof(PskRow));
+                    row_count = n;
+                }
+                reports = total;
+                countries = (uint16_t)n_seen;
+                capped = !complete;  // more was coming
+                result = true;
+                portEXIT_CRITICAL(&rows_mux);
+                free(w);
+                failed = false;
+                dirty = true;
+                if (reports) hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
+                Serial.printf("[PSK] %u%s reports, %u countries\n", (unsigned)reports, capped ? "+" : "",
+                              (unsigned)countries);
+                if (!complete) Serial.printf("[PSK] The reply ended without its closing tag (%s)\n", ended ? ended : "?");
             }
-            reports = total;
-            countries = (uint16_t)n_seen;
-            capped = cut;
-            result = true;
-            portEXIT_CRITICAL(&rows_mux);
-            free(w);
-            failed = false;
-            dirty = true;
-            if (reports) hw::led_rgb::trigger_traffic_pulse();  // data ingress (docs/LEDColours.md)
-            Serial.printf("[PSK] %u%s reports, %u countries\n", (unsigned)reports, capped ? "+" : "", (unsigned)countries);
         } else {
             Serial.printf("[PSK] Failed. HTTP code %d\n", code);
         }

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-QRPickle is ESP32 firmware for a ham-radio dashboard running on the "Cheap Yellow Display" (CYD: ESP32, 4MB flash, **no PSRAM**, ILI9341 320x240 + XPT2046 touch). Arduino framework (core 3.3.12 / ESP-IDF 5.5, pioarduino platform; since v0.3.0) on PlatformIO, UI in LVGL 9, plus an on-device web console served from LittleFS.
+QRPickle is ESP32 firmware for a ham-radio dashboard running on the "Cheap Yellow Display" (CYD: ESP32, 4MB flash, **no PSRAM**, ILI9341 320x240 + XPT2046 touch). Arduino framework (core 3.3 / ESP-IDF 5.5, pioarduino platform, exact pin in `platformio.ini`; since v0.3.0) on PlatformIO, UI in LVGL 9, plus an on-device web console served from LittleFS.
 
 ## Commands
 
