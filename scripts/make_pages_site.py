@@ -243,7 +243,9 @@ def main():
 
     fw = os.path.join(a.build_dir, "firmware.bin")
     sha = hashlib.sha256(Path(fw).read_bytes()).hexdigest()
-    notes = " ".join(Path(a.notes_file).read_text(encoding="utf-8", errors="replace").split())[:127]
+    # Devices show "vX.Y.Z: <summary>": the first line only (release_notes.py checks that it fits in 127).
+    first = Path(a.notes_file).read_text(encoding="utf-8", errors="replace").strip().split("\n", 1)[0]
+    notes = " ".join(first.split())[:127]
 
     shutil.copy(fw, os.path.join(ota, "firmware.bin"))
     with open(os.path.join(ota, "ota.json"), "w") as f:

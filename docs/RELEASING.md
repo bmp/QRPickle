@@ -87,7 +87,7 @@ Summarise what changed since the last release for users: `git log <last tag>..HE
 ```markdown
 ## v0.2.2 (2026-10-12)
 
-One-line summary of the release (devices show "v0.2.2: <this line> ..." up to 127 characters)
+One-line summary of the release (devices show "v0.2.2: <this line>", at most 127 characters with the version: the summary at most 119; `release_notes.py` checks it from v0.4.0)
 
 Before you update
 - ...
