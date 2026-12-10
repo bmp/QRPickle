@@ -11,6 +11,7 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.join(env.subst("$PROJECT_DIR"), "scripts"))
+import check_fs_budget  # noqa: E402  (the console's blocks and the reserve)
 import about_credits  # noqa: E402  (the About tab's software list, from THIRD_PARTY_NOTICES.md)
 import gen_console  # noqa: E402  (the web console's data, from docs/settings.toml and features.toml)
 
@@ -52,4 +53,7 @@ if os.path.isdir(src):
             before += len(raw)
             after += os.path.getsize(path + ".gz")
     env.Replace(PROJECT_DATA_DIR=dst)
+    # A warning until the v0.4 console replaces today's (console phase 1, Task 9 makes it an error).
+    if check_fs_budget.run(dst, env.subst("$PROJECT_DIR")):
+        print("[fs_budget] WARNING: over budget (an error once the v0.4 console lands)")
     print(f"[gzip_data] web console {before:,} B -> {after:,} B gzipped; filesystem built from {dst}")

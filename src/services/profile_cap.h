@@ -13,6 +13,15 @@ namespace services {
 
         constexpr size_t MAX_PROFILES = 6;
 
+        // The files partition's fixed costs in 4 KB blocks, measured 2026-12-10 (above). scripts/check_fs_budget.py
+        // reads them: the shipped files + these + MAX_PROFILES profiles + a 4-block reserve must fit the partition.
+        constexpr size_t DIRECTORY_BLOCKS = 8;  // LittleFS's directories
+        constexpr size_t LOGO_BLOCKS = 6;  // two logos at their largest
+        constexpr size_t FEED_BLOCKS = 4;  // the satellite feed
+        constexpr size_t SPARE_BLOCKS = 2;  // copy-on-write
+        constexpr size_t TEMP_BLOCKS = 4;  // one temporary copy at a time (the feed's download; a logo's is 3)
+        constexpr size_t PROFILE_BLOCKS = 1;  // per profile
+
         // Whether a save may go ahead with `stored` profiles on the CYD: a new profile only while there is room,
         // an existing one always (also when more were kept from before the cap).
         constexpr bool may_save(size_t stored, bool exists) { return exists || stored < MAX_PROFILES; }

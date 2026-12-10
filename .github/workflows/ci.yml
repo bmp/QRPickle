@@ -76,7 +76,7 @@ jobs:
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
           python3 -m unittest scripts/test_gen_editions.py
-          python3 -m unittest scripts/test_gen_console.py scripts/test_image_marker.py
+          python3 -m unittest scripts/test_gen_console.py scripts/test_image_marker.py scripts/test_check_fs_budget.py
           python3 -m unittest scripts/test_world_map.py
           python3 -m unittest scripts/test_gen_licenses.py
           python3 -m unittest scripts/test_tls_errors.py
