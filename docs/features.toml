@@ -243,3 +243,84 @@ editions = ["full"]
 id = "SD_CACHE"
 name = "Offline cache on the SD card"
 editions = ["full"]
+
+# The CYD menu and the web console's menu (v0.4): each screen's short name, in the CYD menu's order.
+# scripts/gen_console.py writes src/ui/menu_gen.h from it (the CYD) and the console's menu; short names are at
+# most 12 characters (the CYD menu's buttons). option: shown only in editions that build it.
+[[menu]]
+short = "Dashboard"
+dest = "DEST_DASHBOARD"
+screen = "Dashboard"
+
+[[menu]]
+short = "Weather"
+dest = "DEST_WEATHER"
+screen = "Weather"
+
+[[menu]]
+short = "Network"
+dest = "DEST_NETWORK"
+screen = "Network, Settings, Cloud OTA"
+
+[[menu]]
+short = "Settings"
+dest = "DEST_SETTINGS"
+screen = "Network, Settings, Cloud OTA"
+
+[[menu]]
+short = "DX Cluster"
+dest = "DEST_SPOTS"
+screen = "DX Cluster"
+
+[[menu]]
+short = "xOTA"
+dest = "DEST_XOTA"
+screen = "xOTA"
+
+[[menu]]
+short = "APRS"
+dest = "DEST_APRS"
+screen = "APRS"
+
+[[menu]]
+short = "Bands"
+dest = "DEST_PROP"
+screen = "Band Conditions"
+
+[[menu]]
+short = "HamAlert"
+dest = "DEST_HAMALERT"
+screen = "HamAlert"
+
+[[menu]]
+short = "Cloud OTA"
+dest = "DEST_CLOUD_OTA"
+screen = "Network, Settings, Cloud OTA"
+
+[[menu]]
+short = "Satellites"
+dest = "DEST_SATELLITES"
+screen = "Satellites"
+
+[[menu]]
+short = "PSK"
+dest = "DEST_PSK"
+screen = "PSK"
+option = "PSK"
+
+[[menu]]
+short = "Map"
+dest = "DEST_MAP"
+screen = "Map"
+
+[[menu]]
+short = "System"
+dest = "DEST_SYSTEM"
+screen = "System"
+
+# The web console's Common settings (v0.4, owner 2026-12-10): docs/settings.toml keys, in this order.
+common = ["wifi_list", "callsign", "grid", "theme_id", "brightness", "timeout", "wx_src", "cycle_en"]
+
+# The web console's Credits page: the first line (the rest comes from THIRD_PARTY_NOTICES.md).
+[credits]
+intro = "QRPickle, an open-source ham radio dashboard for the ESP32 Cheap Yellow Display, by Bharath M. Palavalli (VU3GLJ), made with LLMs. MIT licence: (c) 2026 Bharath M. Palavalli (VU3GLJ)."

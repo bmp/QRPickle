@@ -1,5 +1,6 @@
 #include "../core/edition_gen.h"
 #include "sidebar.h"
+#include "menu_gen.h"
 #include "layout.h"
 #include "theme.h"
 #include "fonts.h"
@@ -10,25 +11,9 @@ namespace ui {
     static lv_obj_t* menu_scr = nullptr; 
     static SidebarCallbacks callbacks{};
 
-    struct Item { const char* label; DestScreen dest; };
-    static const Item ITEMS[] = {
-        {"Dashboard", DEST_DASHBOARD},
-        {"Weather", DEST_WEATHER},
-        {"Network", DEST_NETWORK},
-        {"Settings", DEST_SETTINGS},
-        {"DX Cluster", DEST_SPOTS},
-        {"xOTA", DEST_XOTA},
-        {"APRS", DEST_APRS},  // Now routes to unified module
-        {"Bands", DEST_PROP},  // Band Conditions (was "Propagation" before v0.3.3); the title too (menu_label)
-        {"HamAlert", DEST_HAMALERT},
-        {"Cloud OTA", DEST_CLOUD_OTA},
-        {"Satellites", DEST_SATELLITES},
-#if QRP_HAS(PSK)
-        {"PSK", DEST_PSK},  // PSKReporter: who hears me (v0.3.5)
-#endif
-        {"Map", DEST_MAP},  // world map: greyline, ISS, PSK (v0.3.6)
-        {"System", DEST_SYSTEM}};  // parts and settings (v0.3.8)
-    static constexpr int ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
+    // The menu's names and order: docs/features.toml [[menu]] (short names) -> src/ui/menu_gen.h (v0.4).
+    static constexpr const auto& ITEMS = menu_gen::ITEMS;
+    static constexpr int ITEM_COUNT = menu_gen::COUNT;
 
     const char* menu_label(DestScreen dest) {
         for (const auto& it : ITEMS)

@@ -9,3 +9,4 @@ src/core/metadata.h
 # JavaScript tests follow the web console style (data/www), not .clang-format (C/C++)
 test/js/*
 src/ui/world_map_data.cpp
+src/ui/menu_gen.h

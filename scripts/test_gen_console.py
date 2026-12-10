@@ -108,5 +108,81 @@ class Build(unittest.TestCase):
         self.assertTrue(set(gen_console.firmware_keys()) <= keys)
 
 
+FEATURES = {
+    "option": [{"id": "PSK", "name": "PSK", "editions": ["standard", "full"]}],
+    "screen": [{"name": "Dashboard"}, {"name": "PSK"}],
+    "menu": [
+        {"short": "Dashboard", "dest": "DEST_DASHBOARD", "screen": "Dashboard"},
+        {"short": "PSK", "dest": "DEST_PSK", "screen": "PSK", "option": "PSK"},
+    ],
+    "common": ["callsign"],
+    "credits": {"intro": "QRPickle, MIT."},
+}
+
+
+def menu_problems(change=None):
+    f = copy.deepcopy(FEATURES)
+    if change:
+        change(f)
+    return gen_console.menu_problems(f, {s["key"] for s in BASE["setting"]})
+
+
+class Menu(unittest.TestCase):
+    def test_base_is_valid(self):
+        self.assertEqual(menu_problems(), [])
+
+    def test_short_names_are_unique(self):
+        out = menu_problems(lambda f: f["menu"][1].update(short="Dashboard"))
+        self.assertIn("menu: short name 'Dashboard' twice", out)
+
+    def test_short_names_fit_the_menu(self):
+        out = menu_problems(lambda f: f["menu"][1].update(short="Pskreporter12"))
+        self.assertIn("menu: short name 'Pskreporter12' is longer than 12 characters", out)
+
+    def test_menu_screen_must_exist(self):
+        out = menu_problems(lambda f: f["menu"][1].update(screen="Ghost"))
+        self.assertIn("menu: 'PSK' names screen 'Ghost', not a [[screen]]", out)
+
+    def test_unknown_option(self):
+        out = menu_problems(lambda f: f["menu"][1].update(option="NOPE"))
+        self.assertIn("menu: 'PSK' option 'NOPE' is not a features.toml [[option]]", out)
+
+    def test_common_keys_exist(self):
+        out = menu_problems(lambda f: f["common"].append("ghost"))
+        self.assertIn("common: 'ghost' is not in docs/settings.toml", out)
+
+    def test_header_wraps_options(self):
+        h = gen_console.menu_header(copy.deepcopy(FEATURES))
+        self.assertIn('{"Dashboard", DEST_DASHBOARD},', h)
+        self.assertIn('#if QRP_HAS(PSK)\n        {"PSK", DEST_PSK},\n#endif', h)
+
+    def test_menu_data_for_the_console(self):
+        m = gen_console.menu_data(copy.deepcopy(FEATURES))
+        self.assertEqual(m[1], {"short": "PSK", "screen": "PSK", "option": "PSK"})
+
+    def test_repository_header_is_current(self):
+        self.assertEqual([e for e in gen_console.run(check=True) if "menu_gen.h" in e], [])
+
+
+class Credits(unittest.TestCase):
+    NOTICES = """## In the firmware
+
+| Component | Licence | Copyright |
+|---|---|---|
+| **LVGL** 9 | MIT | © LVGL Kft |
+| Solar-terrestrial data (fetched at run time) | Free use | HAMQSL.com |
+| Atkinson Hyperlegible font | SIL OFL 1.1 | © Braille Institute |
+
+## Elsewhere
+"""
+
+    def test_credits_sorted_into_kinds(self):
+        c = gen_console.credits_data(self.NOTICES, {"credits": {"intro": "QRPickle, MIT."}})
+        self.assertEqual(c["intro"], "QRPickle, MIT.")
+        self.assertEqual([r["name"] for r in c["data"]], ["Solar-terrestrial data (fetched at run time)"])
+        self.assertEqual([r["name"] for r in c["fonts_images"]], ["Atkinson Hyperlegible font"])
+        self.assertEqual(c["software"][0], {"name": "LVGL 9", "licence": "MIT", "holder": "© LVGL Kft"})
+
+
 if __name__ == "__main__":
     unittest.main()
