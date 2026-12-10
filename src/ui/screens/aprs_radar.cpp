@@ -62,6 +62,7 @@ namespace ui {
             bool drawn_picking = false;  // the scope was last drawn with a station picked
             char pt_call[MAXN][16] = {};
             char row_call[rm::PAGE][16] = {};
+            char press_call[16] = "";  // the station under the finger at the press (a re-sort before release can't swap it)
         };
         Page g;
 
@@ -268,13 +269,18 @@ namespace ui {
             }
         }
 
-        void scope_clicked(lv_event_t*) {
+        // The press decides which station: the list may re-sort (300 ms timer) before the finger lifts.
+        void scope_pressed(lv_event_t*) {
             lv_point_t p;
             lv_indev_get_point(lv_indev_active(), &p);
             lv_area_t a;
             lv_obj_get_coords(g.scope, &a);
             const int i = rm::nearest(g.pts, g.pt_n, p.x - (a.x1 + SCOPE / 2), p.y - (a.y1 + SCOPE / 2), rm::REACH_PX);
-            if (i >= 0) pick(g.pt_call[i]);
+            strlcpy(g.press_call, i >= 0 ? g.pt_call[i] : "", sizeof(g.press_call));
+        }
+
+        void scope_clicked(lv_event_t*) {
+            if (g.press_call[0]) pick(g.press_call);
             else if (g.picked[0]) pick(nullptr);  // a tap anywhere else goes back
             else return;
             update(nullptr);
@@ -312,10 +318,14 @@ namespace ui {
             return o;
         }
 
-        void row_clicked(lv_event_t* e) {
+        void row_pressed(lv_event_t* e) {
             const int k = (int)(intptr_t)lv_event_get_user_data(e);
-            if (!g.row_call[k][0]) return;
-            pick(g.row_call[k]);
+            strlcpy(g.press_call, g.row_call[k], sizeof(g.press_call));
+        }
+
+        void row_clicked(lv_event_t*) {
+            if (!g.press_call[0]) return;
+            pick(g.press_call);
             update(nullptr);
         }
 
@@ -367,8 +377,11 @@ namespace ui {
         lv_obj_set_style_pad_all(g.scope, 0, 0);
         lv_obj_set_scrollable(g.scope, false);
         lv_obj_add_event_cb(g.scope, draw_scope, LV_EVENT_DRAW_POST, nullptr);
+        lv_obj_add_event_cb(g.scope, scope_pressed, LV_EVENT_PRESSED, nullptr);
         lv_obj_add_event_cb(g.scope, scope_clicked, LV_EVENT_CLICKED, nullptr);
-        lv_obj_set_ext_click_area(g.scope, 3);  // the 3 px left of it: dots at the edge stay in reach
+        // Taps up to 16 px outside the scope still count, so a dot at its edge has most of the 24 px reach
+        // (REACH_PX). The panel, created later, wins where they overlap; home's box (x >= 256) is far away.
+        lv_obj_set_ext_click_area(g.scope, 16);
         const char* const NESW[4] = {"N", "E", "S", "W"};
         const lv_align_t AL[4] = {LV_ALIGN_TOP_MID, LV_ALIGN_RIGHT_MID, LV_ALIGN_BOTTOM_MID, LV_ALIGN_LEFT_MID};
         const int DX[4] = {0, -2, 0, 2}, DY[4] = {1, 0, -1, 0};
@@ -422,7 +435,8 @@ namespace ui {
             lv_obj_align(g.rows[k].call, LV_ALIGN_TOP_LEFT, 0, 0);
             g.rows[k].info = label(b, &font_jetbrains_10, COLOR_TEXT_MUTED, "");
             lv_obj_align(g.rows[k].info, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-            lv_obj_add_event_cb(b, row_clicked, LV_EVENT_CLICKED, (void*)(intptr_t)k);
+            lv_obj_add_event_cb(b, row_pressed, LV_EVENT_PRESSED, (void*)(intptr_t)k);
+            lv_obj_add_event_cb(b, row_clicked, LV_EVENT_CLICKED, nullptr);
             hide(b, true);
         }
         g.lbl_empty = label(g.list_box, &font_jetbrains_10, COLOR_TEXT_MUTED, "No stations yet");
