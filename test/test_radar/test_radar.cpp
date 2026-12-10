@@ -1,6 +1,7 @@
 // The APRS radar's arithmetic (src/ui/radar_model.h): positions on the scope, the range steps, the station
 // nearest a tap, when a station counts as stale, the list order and the screenshot builds' made-up positions.
 #include <unity.h>
+#include <string.h>
 #include "../../src/ui/radar_model.h"
 
 using namespace ui::radar;
@@ -115,6 +116,22 @@ void test_fake_inside_range() {
     }
 }
 
+void test_short_age() {
+    char b[8];
+    short_age(b, sizeof(b), 0);
+    TEST_ASSERT_EQUAL_STRING("now", b);
+    short_age(b, sizeof(b), 59);
+    TEST_ASSERT_EQUAL_STRING("now", b);
+    short_age(b, sizeof(b), 60);
+    TEST_ASSERT_EQUAL_STRING("1m", b);
+    short_age(b, sizeof(b), 3599);
+    TEST_ASSERT_EQUAL_STRING("59m", b);
+    short_age(b, sizeof(b), 7200);
+    TEST_ASSERT_EQUAL_STRING("2h", b);
+    short_age(b, sizeof(b), 0xFFFFFFFFu);  // never longer than its buffer
+    TEST_ASSERT_TRUE(strlen(b) < sizeof(b));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_auto_range_empty);
@@ -130,5 +147,6 @@ int main(int, char**) {
     RUN_TEST(test_stale_wrap);
     RUN_TEST(test_order_by_distance);
     RUN_TEST(test_fake_inside_range);
+    RUN_TEST(test_short_age);
     return UNITY_END();
 }

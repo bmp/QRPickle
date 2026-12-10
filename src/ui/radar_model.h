@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 namespace ui::radar {
 
@@ -78,6 +79,13 @@ namespace ui::radar {
         const size_t k = n < max ? n : max;
         for (size_t i = 0; i < k; i++) out[i] = idx[i];
         return k;
+    }
+
+    // A list row's age, short enough for the 100 px panel: "now", "5m", "2h".
+    inline void short_age(char* out, size_t n, uint32_t age_s) {
+        if (age_s < 60) snprintf(out, n, "now");
+        else if (age_s < 3600) snprintf(out, n, "%um", (unsigned)(age_s / 60));
+        else snprintf(out, n, "%uh", (unsigned)(age_s / 3600));
     }
 
     // Screenshot builds: a made-up position per slot, the same every time, inside the range.

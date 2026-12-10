@@ -84,7 +84,9 @@ ui_navigate_local(PAGE_X)
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
 - Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
-  only Touch calibration hides it.
+  only Touch calibration hides it. The APRS Radar (v0.4) has no back button: the APRS page's radar
+  button leads in, home leads out; its list rows and buttons are 34 px tall and end 7 px above home's tap
+  area, and a tap on the radar picks the station nearest the finger (`src/ui/radar_model.h`).
 - **Status button** (owner 2026-12-08, v0.3.8; it replaced the row of settings, WiFi, thunderstorm, sleep,
   cycling and update icons): one button left of the clock, the WiFi glyph (connected: `BAND_GOOD`, else
   muted) in the default font like the menu icon, and a 6 px amber dot when something needs a look
