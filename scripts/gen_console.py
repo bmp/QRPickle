@@ -144,13 +144,14 @@ def menu_problems(features, setting_keys):
 
 def menu_header(features):
     lines = [f"// {NOTE}", "#pragma once", '#include "../core/edition_gen.h"', '#include "sidebar.h"', "",
-             "namespace ui::menu_gen {", "", "    struct Item {", "        const char* label;", "        DestScreen dest;",
-             "    };", "", "    // The CYD menu, in this order (short names: docs/features.toml [[menu]]).",
+             "namespace ui::menu_gen {", "", "    struct Item {", "        const char* label;",
+             "        DestScreen dest;", "    };", "", "    // The CYD menu, in this order (short names: docs/features.toml [[menu]]).",
              "    inline constexpr Item ITEMS[] = {"]
     for m in features.get("menu", []):
         row = f'        {{"{m["short"]}", {m["dest"]}}},'
         lines += [f"#if QRP_HAS({m['option']})", row, "#endif"] if m.get("option") else [row]
-    lines += ["    };", "    inline constexpr int COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);", "", "}  // namespace ui::menu_gen", ""]
+    lines += ["    };", "    inline constexpr int COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);", "",
+              "}  // namespace ui::menu_gen", ""]
     return "\n".join(lines)
 
 

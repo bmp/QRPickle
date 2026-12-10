@@ -1,225 +1,225 @@
 {
- "note": "Today's (v0.3.9) web console: every setting and action, and where it goes in the v0.4 console. Nothing is dropped except what 'removed' lists (owner 2026-12-10).",
- "settings": [
-  "callsign",
-  "grid",
-  "ssid",
-  "password",
-  "apikey",
-  "wx_src",
-  "tz_auto",
-  "psk_en",
-  "psk_win",
-  "lat",
-  "lon",
-  "latlon_set",
-  "alt_m",
-  "alt_set",
-  "band_groups",
-  "cycle_en",
-  "cycle_screens",
-  "cycle_s",
-  "cycle_order",
-  "host_name",
-  "space_url",
-  "sat_categories",
-  "sat_min_el",
-  "pass_alert_en",
-  "pass_alert_min",
-  "offset",
-  "brightness",
-  "auto_bright",
-  "theme_id",
-  "timeout",
-  "fc_slots",
-  "unit_temp",
-  "unit_pres",
-  "unit_wind",
-  "unit_dist",
-  "clock_12h",
-  "dx_url_p",
-  "dx_port_p",
-  "dx_url_s",
-  "dx_port_s",
-  "solar_url",
-  "aprs_en",
-  "aprs_pass",
-  "aprs_ssid",
-  "aprs_cmt",
-  "aprs_icn",
-  "aprs_watch",
-  "aprs_macros",
-  "wifi_list",
-  "hamalert_pass"
- ],
- "actions": [
-  {
-   "id": "config_load",
-   "endpoint": "/api/config",
-   "today": "Basic Settings / Advanced: the form",
-   "new": "settings"
-  },
-  {
-   "id": "config_save",
-   "endpoint": "/api/config/save",
-   "today": "Save Configuration",
-   "new": "settings"
-  },
-  {
-   "id": "cycle_list",
-   "endpoint": "/api/cycle_list",
-   "today": "Basic Settings: screens to cycle and their order",
-   "new": "settings"
-  },
-  {
-   "id": "status",
-   "endpoint": "/api/status",
-   "today": "System Info: uptime, heap, RSSI, sensors, versions, web files",
-   "new": "system"
-  },
-  {
-   "id": "board",
-   "endpoint": "/api/board",
-   "today": "System Info: board model, status, how found, screen ID, sensor; board setting; touch calibration",
-   "new": "system"
-  },
-  {
-   "id": "boards_list",
-   "endpoint": "/boards.json",
-   "today": "System Info: Report this board (board list)",
-   "new": "settings"
-  },
-  {
-   "id": "reboot",
-   "endpoint": "/api/system/reboot",
-   "today": "Reboot Device",
-   "new": "system"
-  },
-  {
-   "id": "update_upload",
-   "endpoint": "/api/system/update",
-   "today": "System Info: upload firmware / filesystem",
-   "new": "updates"
-  },
-  {
-   "id": "cloud_check",
-   "endpoint": "/api/cloud_ota/check",
-   "today": "Cloud OTA: Check for Updates",
-   "new": "updates"
-  },
-  {
-   "id": "cloud_flash",
-   "endpoint": "/api/cloud_ota/flash",
-   "today": "Cloud OTA: Execute Remote Flash",
-   "new": "updates"
-  },
-  {
-   "id": "profiles_list",
-   "endpoint": "/api/profiles",
-   "today": "Profiles: Stored Profiles",
-   "new": "profiles"
-  },
-  {
-   "id": "profiles_get",
-   "endpoint": "/api/profiles/get",
-   "today": "Profiles: Edit in Settings Form",
-   "new": "profiles"
-  },
-  {
-   "id": "profiles_load",
-   "endpoint": "/api/profiles/load",
-   "today": "Profiles: Apply to Device",
-   "new": "profiles"
-  },
-  {
-   "id": "profiles_save",
-   "endpoint": "/api/profiles/save",
-   "today": "Profiles: Save Current Form as New Profile",
-   "new": "profiles"
-  },
-  {
-   "id": "profiles_delete",
-   "endpoint": "/api/profiles/delete",
-   "today": "Profiles: Delete",
-   "new": "profiles"
-  },
-  {
-   "id": "backup_secrets",
-   "endpoint": "/api/backup/secrets",
-   "today": "Profiles: Download Backup (with passwords and keys)",
-   "new": "profiles"
-  },
-  {
-   "id": "backup_restore",
-   "endpoint": "/api/backup/restore",
-   "today": "Profiles: Restore from Backup",
-   "new": "profiles"
-  },
-  {
-   "id": "logos_list",
-   "endpoint": "/api/logos",
-   "today": "Advanced: Left/Right logo",
-   "new": "settings"
-  },
-  {
-   "id": "logos_get",
-   "endpoint": "/api/logos/get",
-   "today": "Advanced: logo preview",
-   "new": "settings"
-  },
-  {
-   "id": "logos_upload",
-   "endpoint": "/api/logos/upload",
-   "today": "Advanced: logo Upload",
-   "new": "settings"
-  },
-  {
-   "id": "logos_delete",
-   "endpoint": "/api/logos/delete",
-   "today": "Advanced: logo Use built-in",
-   "new": "settings"
-  },
-  {
-   "id": "splash_preview",
-   "endpoint": "/api/splash/preview",
-   "today": "Advanced: Preview on the device",
-   "new": "settings"
-  },
-  {
-   "id": "sd",
-   "endpoint": "/api/sd",
-   "today": "System Info: SD card",
-   "new": "system"
-  },
-  {
-   "id": "sd_list",
-   "endpoint": "/api/sd/list",
-   "today": "System Info: SD screenshots List",
-   "new": "system"
-  },
-  {
-   "id": "sd_shot",
-   "endpoint": "/api/sd/screenshot",
-   "today": "System Info: Take screenshot",
-   "new": "system"
-  },
-  {
-   "id": "aprs_messages",
-   "endpoint": "/api/aprs/messages",
-   "today": "APRS Msg: inbox",
-   "new": "aprs_messages"
-  },
-  {
-   "id": "aprs_send",
-   "endpoint": "/api/aprs/send",
-   "today": "APRS Msg: Transmit Message",
-   "new": "aprs_messages"
-  }
- ],
- "removed": [
-  {
-   "endpoint": "/api/about",
-   "why": "Credits is generated from the sources (owner 2026-12-10, '1. Yes')"
-  }
- ]
+    "note": "Today's (v0.3.9) web console: every setting and action, and where it goes in the v0.4 console. Nothing is dropped except what 'removed' lists (owner 2026-12-10).",
+    "settings": [
+        "callsign",
+        "grid",
+        "ssid",
+        "password",
+        "apikey",
+        "wx_src",
+        "tz_auto",
+        "psk_en",
+        "psk_win",
+        "lat",
+        "lon",
+        "latlon_set",
+        "alt_m",
+        "alt_set",
+        "band_groups",
+        "cycle_en",
+        "cycle_screens",
+        "cycle_s",
+        "cycle_order",
+        "host_name",
+        "space_url",
+        "sat_categories",
+        "sat_min_el",
+        "pass_alert_en",
+        "pass_alert_min",
+        "offset",
+        "brightness",
+        "auto_bright",
+        "theme_id",
+        "timeout",
+        "fc_slots",
+        "unit_temp",
+        "unit_pres",
+        "unit_wind",
+        "unit_dist",
+        "clock_12h",
+        "dx_url_p",
+        "dx_port_p",
+        "dx_url_s",
+        "dx_port_s",
+        "solar_url",
+        "aprs_en",
+        "aprs_pass",
+        "aprs_ssid",
+        "aprs_cmt",
+        "aprs_icn",
+        "aprs_watch",
+        "aprs_macros",
+        "wifi_list",
+        "hamalert_pass"
+    ],
+    "actions": [
+        {
+            "id": "config_load",
+            "endpoint": "/api/config",
+            "today": "Basic Settings / Advanced: the form",
+            "new": "settings"
+        },
+        {
+            "id": "config_save",
+            "endpoint": "/api/config/save",
+            "today": "Save Configuration",
+            "new": "settings"
+        },
+        {
+            "id": "cycle_list",
+            "endpoint": "/api/cycle_list",
+            "today": "Basic Settings: screens to cycle and their order",
+            "new": "settings"
+        },
+        {
+            "id": "status",
+            "endpoint": "/api/status",
+            "today": "System Info: uptime, heap, RSSI, sensors, versions, web files",
+            "new": "system"
+        },
+        {
+            "id": "board",
+            "endpoint": "/api/board",
+            "today": "System Info: board model, status, how found, screen ID, sensor; board setting; touch calibration",
+            "new": "system"
+        },
+        {
+            "id": "boards_list",
+            "endpoint": "/boards.json",
+            "today": "System Info: Report this board (board list)",
+            "new": "settings"
+        },
+        {
+            "id": "reboot",
+            "endpoint": "/api/system/reboot",
+            "today": "Reboot Device",
+            "new": "system"
+        },
+        {
+            "id": "update_upload",
+            "endpoint": "/api/system/update",
+            "today": "System Info: upload firmware / filesystem",
+            "new": "updates"
+        },
+        {
+            "id": "cloud_check",
+            "endpoint": "/api/cloud_ota/check",
+            "today": "Cloud OTA: Check for Updates",
+            "new": "updates"
+        },
+        {
+            "id": "cloud_flash",
+            "endpoint": "/api/cloud_ota/flash",
+            "today": "Cloud OTA: Execute Remote Flash",
+            "new": "updates"
+        },
+        {
+            "id": "profiles_list",
+            "endpoint": "/api/profiles",
+            "today": "Profiles: Stored Profiles",
+            "new": "profiles"
+        },
+        {
+            "id": "profiles_get",
+            "endpoint": "/api/profiles/get",
+            "today": "Profiles: Edit in Settings Form",
+            "new": "profiles"
+        },
+        {
+            "id": "profiles_load",
+            "endpoint": "/api/profiles/load",
+            "today": "Profiles: Apply to Device",
+            "new": "profiles"
+        },
+        {
+            "id": "profiles_save",
+            "endpoint": "/api/profiles/save",
+            "today": "Profiles: Save Current Form as New Profile",
+            "new": "profiles"
+        },
+        {
+            "id": "profiles_delete",
+            "endpoint": "/api/profiles/delete",
+            "today": "Profiles: Delete",
+            "new": "profiles"
+        },
+        {
+            "id": "backup_secrets",
+            "endpoint": "/api/backup/secrets",
+            "today": "Profiles: Download Backup (with passwords and keys)",
+            "new": "profiles"
+        },
+        {
+            "id": "backup_restore",
+            "endpoint": "/api/backup/restore",
+            "today": "Profiles: Restore from Backup",
+            "new": "profiles"
+        },
+        {
+            "id": "logos_list",
+            "endpoint": "/api/logos",
+            "today": "Advanced: Left/Right logo",
+            "new": "settings"
+        },
+        {
+            "id": "logos_get",
+            "endpoint": "/api/logos/get",
+            "today": "Advanced: logo preview",
+            "new": "settings"
+        },
+        {
+            "id": "logos_upload",
+            "endpoint": "/api/logos/upload",
+            "today": "Advanced: logo Upload",
+            "new": "settings"
+        },
+        {
+            "id": "logos_delete",
+            "endpoint": "/api/logos/delete",
+            "today": "Advanced: logo Use built-in",
+            "new": "settings"
+        },
+        {
+            "id": "splash_preview",
+            "endpoint": "/api/splash/preview",
+            "today": "Advanced: Preview on the device",
+            "new": "settings"
+        },
+        {
+            "id": "sd",
+            "endpoint": "/api/sd",
+            "today": "System Info: SD card",
+            "new": "system"
+        },
+        {
+            "id": "sd_list",
+            "endpoint": "/api/sd/list",
+            "today": "System Info: SD screenshots List",
+            "new": "system"
+        },
+        {
+            "id": "sd_shot",
+            "endpoint": "/api/sd/screenshot",
+            "today": "System Info: Take screenshot",
+            "new": "system"
+        },
+        {
+            "id": "aprs_messages",
+            "endpoint": "/api/aprs/messages",
+            "today": "APRS Msg: inbox",
+            "new": "aprs_messages"
+        },
+        {
+            "id": "aprs_send",
+            "endpoint": "/api/aprs/send",
+            "today": "APRS Msg: Transmit Message",
+            "new": "aprs_messages"
+        }
+    ],
+    "removed": [
+        {
+            "endpoint": "/api/about",
+            "why": "Credits is generated from the sources (owner 2026-12-10, '1. Yes')"
+        }
+    ]
 }
