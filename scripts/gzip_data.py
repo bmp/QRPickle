@@ -45,7 +45,8 @@ if os.path.isdir(src):
             before += len(raw)
             after += os.path.getsize(path + ".gz")
     env.Replace(PROJECT_DATA_DIR=dst)
-    # A warning until the v0.4 console replaces today's (console phase 1, Task 9 makes it an error).
+    # The console's blocks and the 4-block reserve: the build fails when either is broken (v0.4).
     if check_fs_budget.run(dst, env.subst("$PROJECT_DIR")):
-        print("[fs_budget] WARNING: over budget (an error once the v0.4 console lands)")
+        print("[fs_budget] ERROR: over the LittleFS budget (scripts/check_fs_budget.py)")
+        env.Exit(1)
     print(f"[gzip_data] web console {before:,} B -> {after:,} B gzipped; filesystem built from {dst}")

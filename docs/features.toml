@@ -113,7 +113,7 @@ home = "detects the board from its screen or lets you choose it; untested boards
 
 [[group.item]]
 name = "Screenshots"
-text = "hold the home button for 2 seconds on any page, or use the web console's System Info tab, and the screen is saved on the SD card (FAT32) as /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
+text = "hold the home button for 2 seconds on any page, or use the web console's System page, and the screen is saved on the SD card (FAT32) as /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
 home_name = "Screenshots to the SD card"
 home = "hold the home button and the screen is saved on the card; download it from the web console."
 
@@ -142,7 +142,7 @@ title = "Web console and updates"
 
 [[group.item]]
 name = "Web console"
-text = "every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging and system information. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
+text = "a dashboard of what the CYD has downloaded and how fresh it is; every setting, grouped and searchable, the common ones first; accounts and keys on one page; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
 home_name = "Easy to run"
 home = "set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi."
 
@@ -152,7 +152,7 @@ text = "right after installing, the website's [Set up over USB](https://quixotic
 
 [[group.item]]
 name = "Updates"
-text = "firmware upload in the web console, or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)."
+text = "firmware or web files upload in the web console, which checks the file first (another edition or an older version asks once; a file that would leave the CYD unable to start, such as v0.3's or another flash layout's, is refused before anything is written), or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)."
 
 [[group]]
 title = "How it fits on an ESP32 without PSRAM"

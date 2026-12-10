@@ -27,7 +27,7 @@ INFO = {
     "app0": ("**`app0`**", "Firmware slot 1", "`firmware.bin`"),
     "app1": ("**`app1`**", "Firmware slot 2: updates (web upload or Cloud OTA) are written to whichever "
              "slot isn't running, so a failed update can roll back", "Not written"),
-    "spiffs": ("**`spiffs`**", "LittleFS: web console (`www/`), images, about text, saved profiles",
+    "spiffs": ("**`spiffs`**", "LittleFS: web console (`www/`), images, saved profiles",
                "`littlefs.bin`"),
 }
 FIXED = [("bootloader", 0x1000, None), ("table", 0x8000, None)]  # set by the ESP32, not in the CSV

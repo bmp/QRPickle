@@ -78,7 +78,7 @@ The full flash map, from the start of the chip. The bootloader and the partition
 | `0x00E000` | **`otadata`** | `0x002000` (8 KB) | Which app slot boots (`app0` or `app1`) | `boot_app0.bin` (boot `app0`) |
 | `0x010000` | **`app0`** | `0x1E0000` (1.875 MB) | Firmware slot 1 | `firmware.bin` |
 | `0x1F0000` | **`app1`** | `0x1E0000` (1.875 MB) | Firmware slot 2: updates (web upload or Cloud OTA) are written to whichever slot isn't running, so a failed update can roll back | Not written |
-| `0x3D0000` | **`spiffs`** | `0x030000` (192 KB) | LittleFS: web console (`www/`), images, about text, saved profiles | `littlefs.bin` |
+| `0x3D0000` | **`spiffs`** | `0x030000` (192 KB) | LittleFS: web console (`www/`), images, saved profiles | `littlefs.bin` |
 <!-- END generated: partitions -->
 
 This is the layout since v0.4 (larger firmware slots, a smaller file system). Releases before v0.4 used another layout: a CYD moves to this one with one full install over USB, which keeps the settings but erases the files (profiles, logos): download a backup first. Don't update an older version with the firmware alone (web console, Cloud OTA or the firmware-only command below). Changing `partitions.csv` again would need the same move for every CYD in use.
@@ -106,6 +106,6 @@ pio run --target upload
 ```
 
 ### 4. Over-The-Air (OTA) Updates
-Once deployed in the field, further updates can be pushed wirelessly. Compile your firmware in PlatformIO to generate `firmware.bin` or `littlefs.bin`, open the System Info tab on the Web UI, and push the payload directly over your local network.
+Once deployed in the field, further updates can be pushed wirelessly. Compile your firmware in PlatformIO to generate `firmware.bin` or `littlefs.bin`, open the web console's **Updates** page (From a file), and push the payload directly over your local network.
 
 Designed for operational reliability out in the field. Keep the signal clean, the power consumption managed, and the heap layout stable. 73!

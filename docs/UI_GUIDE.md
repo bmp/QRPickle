@@ -442,6 +442,28 @@ still works). It has a little less heap than a release build once capturing: jud
 behaviour on the `cyd` build. The splash shot restarts the device and always shows the saved theme,
 so take it once, not per theme.
 
+## Web console
+
+The console in the browser (v0.4; `data/www`, bundled at build time by `scripts/console_bundle.py`). The
+owner's layout decisions (2026-12-10 and 2026-12-11):
+
+- **One width.** The header, the bar under it, the menu and every page share one column (`44rem`); nothing
+  runs to the window's edges except the header's background. Below 600 px the column is the screen.
+- **Header:** ☰ (left), **QRPickle** (centred, large), search and the light/dark switch (right). Under it a
+  bar: where you are (Dashboard › page) on the left, the CYD's status on the right, always shown ("All well"
+  or a chip per thing that needs you, from `/api/status` `attention`).
+- **Menu:** drops down under the header at the column's left edge, as tall as its entries. Its entries come
+  from `docs/features.toml` (`[[menu]]` short names, the same as the CYD's menu) plus the fixed pages.
+- **Settings:** generated from `docs/settings.toml`; a new setting goes there (and in `config_json`), never
+  hand-written in `app.js`. Common settings first, then Station, Network, Screen, Services, Hardware; every
+  group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
+- **Footer:** QRPickle (repository) | version (its release) | the author's callsign (author's page).
+- **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
+- **Size:** LittleFS gives each file whole 4 KB blocks. The console is two files: `index.html` under 4 KB
+  compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 10 blocks
+  (`scripts/check_fs_budget.py` fails the build). Measure before adding a page.
+- A new console page needs a mockup and the owner's OK first, like a new CYD screen.
+
 ## Checklists
 
 **Mockup of a new or changed screen** (before any code; owner 2026-12-03)

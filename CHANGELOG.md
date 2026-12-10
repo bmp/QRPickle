@@ -18,6 +18,15 @@ Before you update
 - The APRS radar has a new layout: the radar with the nearest stations listed beside it; tap a row, or the radar
   near a station, for its details. "< APRS" (bottom right, beside home) goes back to the APRS screens, and the
   menu button stays at the top left.
+- The web console is new: a Dashboard, then pages for Accounts and keys, Settings (grouped and searchable, the
+  common ones first), Profiles, Updates, System and Credits, opened from the ☰ menu; light or dark. Settings
+  have moved from the old tabs: Settings › Network holds WiFi, the device name and the admin password; Settings ›
+  Screen › Start screen logos the splash logos; System the SD card screenshots. The USB install above brings
+  the new web files; a CYD updated by firmware alone keeps the old console until its web files are updated.
+- The web console checks a file before installing it: another edition or an older version asks once, and a v0.3
+  firmware or a v0.3 `littlefs.bin` (another flash layout) is refused before anything is written.
+- Building QRPickle yourself now needs Node.js and npm (the web console is made smaller at build time;
+  docs/DEVELOPMENT.md).
 
 ## v0.3.9 (2026-12-10)
 
