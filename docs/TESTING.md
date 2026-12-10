@@ -13,6 +13,7 @@ everything in the first table on every push and pull request.
 | `scripts/test_source_tables.py` | Every setting in both the NVS and the JSON table, NVS keys (unique, at most 15 characters); every theme defines every base colour | `python3 -m unittest scripts/test_source_tables.py` |
 | `test/js/logo_test.mjs`, `scripts/test_png_to_bin_lvgl9.py` | The web console's logo converter and the Python image converter (same bytes, same rounding, LittleFS blocks) | `node test/js/logo_test.mjs` |
 | `test/js/install_plan_test.mjs`, `scripts/test_make_pages_site.py` | Installer modes and addresses, overlap/size/protected-area checks, the erase question in every manifest; the site builder's offsets, manifests and sizes | `node test/js/install_plan_test.mjs` |
+| `test/js/busy_retry_test.mjs`, `test/js/busy_reload_test.mjs` | The web console while the CYD refuses requests during a download (503): its requests ask again, and a refused script or stylesheet reloads the page (at most 5 times in a row) | `node test/js/busy_retry_test.mjs`, `node test/js/busy_reload_test.mjs` |
 | `tools/space_feed/test_build_feed.py` | Feed builder: categories, ARISS parsing, the source list (validation, fallbacks, credit, own events) | `python3 -m unittest discover -s tools/space_feed` |
 | Build guards (pre/post-build scripts) | Secrets in sources, licences, LVGL widgets/symbols, static DRAM and image size | `pio run -e cyd` |
 | `pio check`, `ruff`, `scripts/check_format.sh` | cppcheck (high/medium), Python lint, C/C++ format of changed lines | see CLAUDE.md |

@@ -4,6 +4,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QRPickle Interface Console</title>
+    <script id="busy-reload">
+        // A file the CYD refused while it downloads (503) leaves the console broken: reload once the download is
+        // over. At most 5 times in a row, so a file that is really missing doesn't reload it forever.
+        // Test: test/js/busy_reload_test.mjs
+        (function () {
+            const KEY = "qrpBusyReloads";
+            let reloading = false;
+            window.addEventListener("error", e => {
+                const t = e.target;
+                if (reloading || !t || !(t.tagName === "SCRIPT" || (t.tagName === "LINK" && t.rel === "stylesheet"))) return;
+                const n = Number(sessionStorage.getItem(KEY) || 0);
+                if (n >= 5) return;
+                sessionStorage.setItem(KEY, String(n + 1));
+                reloading = true;
+                setTimeout(() => location.reload(), 3000);
+            }, true);
+            window.addEventListener("load", () => { if (!reloading) sessionStorage.removeItem(KEY); });
+        })();
+    </script>
     <link rel="stylesheet" href="style.css">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
 </head>
