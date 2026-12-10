@@ -6,7 +6,8 @@
 //   TEST COLOURS <0-3>|OFF | TEST COLOURFIX <0-3> | TEST LED R|G|B|OFF                 (v0.3.4 board check)
 //   EXPORT | PUT SETTINGS <bytes> | PUT PROFILE <name> <bytes> | PUT LOGO left|right <bytes>, DATA
 //   lines, COMMIT                                                                    (v0.3.7 backups over USB)
-// The board answers READY, ACK BEGIN, ACK PUT, ACK <seq> or ERR length|seq|timeout|command|name|busy. The JSON
+// The board answers READY, ACK BEGIN, ACK PUT, ACK <seq> or ERR length|seq|timeout|command|name|busy; a COMMIT also
+// ERR json|write|failed, or full (v0.4: a new profile while the board keeps its most, profile_cap.h). The JSON
 // (at most MAX_JSON bytes, chunks of at most MAX_DATA) is malloc'd at BEGIN and freed by done(),
 // an error or the timeout, so the protocol costs no RAM while nobody is setting up.
 #include <stddef.h>

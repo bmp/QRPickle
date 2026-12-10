@@ -327,13 +327,15 @@ async function putPart(port, head, text, opts) {
         await port.write("QRPSETUP COMMIT");
         return nextReply(port, 10000, opts.now);
     }, opts);
-    if (r?.type !== "ok" || !/^PUT\b/.test(r.what)) throw new Error(`The board refused ${head.toLowerCase()} (${r?.code || "no answer"}).`);
+    if (r?.type !== "ok" || !/^PUT\b/.test(r.what))
+        throw Object.assign(new Error(`The board refused ${head.toLowerCase()} (${r?.code || "no answer"}).`), { code: r?.code || "no answer" });
     return r.what.slice(3).trim();
 }
 
 // Writes a backup file to the board: each profile, each logo, then the settings with the secrets (one change on
 // the board; a restart, if the network changed, comes last). The secrets are opened first: a wrong passphrase
-// sends nothing. Resolves to { profiles, logos, admin_changed, restart, missing }.
+// sends nothing. A new profile the board has no room for ("ERR full", v0.4) is skipped and the rest goes on (an
+// existing one can still be updated). Resolves to { profiles, logos, admin_changed, restart, missing, skipped }.
 async function restoreBackup(port, file, passphrase, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
                                                        log = () => {} } = {}) {
     if (file?.format !== "qrpickle-backup" || typeof file.profiles !== "object") throw new Error("This is not a QRPickle backup file.");
@@ -345,9 +347,11 @@ async function restoreBackup(port, file, passphrase, { now = () => Date.now(), s
     const opts = { now, sleep, log };
     await hello(port, now);
     const names = Object.keys(file.profiles).filter(n => PROFILE_NAME_RE.test(n));
+    const skipped = [];
     for (const name of names) {
         log(`Profile ${name}...`);
-        await putPart(port, `PROFILE ${name}`, JSON.stringify(file.profiles[name]), opts);
+        try { await putPart(port, `PROFILE ${name}`, JSON.stringify(file.profiles[name]), opts); }
+        catch (e) { if (e.code !== "full") throw e; skipped.push(name); }
     }
     const sides = Object.keys(file.logos || {}).filter(s => s === "left" || s === "right");
     for (const side of sides) {
@@ -363,8 +367,8 @@ async function restoreBackup(port, file, passphrase, { now = () => Date.now(), s
         try { result = JSON.parse(await putPart(port, "SETTINGS", JSON.stringify(body), opts) || "{}"); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
         if (result.status !== "success") throw new Error("The board could not apply the settings, passwords and keys; try again.");
     }
-    return { profiles: names.length, logos: sides.length, admin_changed: !!result.admin_changed, restart: !!result.restart,
-             missing: result.missing || [] };
+    return { profiles: names.length - skipped.length, logos: sides.length, admin_changed: !!result.admin_changed,
+             restart: !!result.restart, missing: (result.missing || []).filter(m => !skipped.includes(m)), skipped };
 }
 
 if (typeof module !== "undefined") {

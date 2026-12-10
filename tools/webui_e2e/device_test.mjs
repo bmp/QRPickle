@@ -12,6 +12,9 @@ const ORIGINAL_PW = process.env.QRP_ADMIN_PW;
 if (!IP || !ORIGINAL_PW) { console.error("usage: QRP_ADMIN_PW=... node device_test.mjs <device-ip> [devtools-port]"); process.exit(2); }
 const BASE = `http://${IP}`;
 const TEST_PROFILE = "E2E_Test";
+// The profile cap (src/services/profile_cap.h MAX_PROFILES) and the test profiles made to reach it.
+const CAP = 6, capProfiles = ["E2E_Cap_over"];
+const removeCapProfiles = async () => { for (const name of capProfiles.splice(0)) await api(`/api/profiles/delete?name=${name}`, { method: "POST" }); };
 const TEST_PW = "E2e!" + randomBytes(4).toString("hex");   // 12 printable chars, no spaces
 
 let password = ORIGINAL_PW;   // what the browser answers to the login prompt
@@ -250,6 +253,26 @@ try {
     await sleep(1500);
     check((await apiJson("/api/profiles")).includes(TEST_PROFILE), "profile listed by the device");
 
+    // v0.4: the CYD keeps at most CAP profiles (src/services/profile_cap.h). Fill it up with empty test profiles
+    // (restore: no live secrets copied into them), then a new one is refused in the console, an existing one isn't.
+    // Leftovers of an aborted run go first; the clean-up below (finally) removes the test profiles on every path.
+    for (const name of (await apiJson("/api/profiles")).filter(n => /^E2E_Cap_/.test(n)))
+        await api(`/api/profiles/delete?name=${name}`, { method: "POST" });
+    for (let i = 1; (await apiJson("/api/profiles")).length < CAP && i <= CAP; i++) {
+        const name = `E2E_Cap_${i}`;
+        if ((await api("/api/profiles/save", { method: "POST", body: { name, config: {}, restore: true } })).status === 200) capProfiles.push(name);
+    }
+    check((await apiJson("/api/profiles")).length >= CAP, `profile cap: filled to ${CAP}`);
+    const over = await api("/api/profiles/save", { method: "POST", body: { name: "E2E_Cap_over", config: {}, restore: true } });
+    const overBody = await over.json().catch(() => ({}));
+    check(over.status === 409 && overBody.status === "full" && overBody.max === CAP, "profile cap: a new profile past it is refused (409)");
+    await js(`document.getElementById("new-profile-name").value = "E2E_Cap_over"; saveProfile()`);
+    check(!!await dialog(new RegExp(`at most ${CAP} profiles: delete one first`)), "profile cap: the console says to delete one first");
+    check((await api("/api/profiles/save", { method: "POST", body: { name: TEST_PROFILE, config: {} } })).status === 200,
+          "profile cap: an existing profile can still be saved");
+    await removeCapProfiles();
+    check(!(await apiJson("/api/profiles")).some(n => /^E2E_Cap_/.test(n)), "profile cap: test profiles removed");
+
     const newTheme = (original.theme_id + 1) % 7, newMacro = "E2E macro " + Date.now() % 10000;
     await js(`document.getElementById("profile-select").value = ${JSON.stringify(TEST_PROFILE)}; handleProfileSelectionChange(); editSelectedProfile()`);
     await sleep(1500);
@@ -429,6 +452,7 @@ try {
     }
     await sleep(2000);
     await api(`/api/profiles/delete?name=${TEST_PROFILE}`, { method: "POST" });
+    await removeCapProfiles().catch(() => {});
     const after = await apiJson("/api/config");
     const same = JSON.stringify(after) === JSON.stringify(original);
     check(same, "device settings restored exactly");

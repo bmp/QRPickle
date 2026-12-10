@@ -232,7 +232,7 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
                    profiles: { Home: { theme_id: 2 }, Field: { theme_id: 3 } }, logos: { left: "GRQAAAIAAgAEAAAAAAECAwQFBgf/////" },
                    secrets_plain: PLAIN };
     // A board with EXPORT and PUT, simulated time; badCrc: the END line's CRC is wrong.
-    function backupBoard({ badCrc = false, busyTimes = 0,
+    function backupBoard({ badCrc = false, busyTimes = 0, full = [], profileErr = null,
                            settingsReply = 'QRPSETUP OK PUT {"status":"success","admin_changed":true,"restart":false,"missing":[]}' } = {}) {
         let clock = 0, busy = busyTimes, put = null;
         const out = [], sent = [], puts = [];
@@ -257,6 +257,8 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
                 } else if (line === "QRPSETUP COMMIT") {
                     if (busy > 0) { busy--; out.push("QRPSETUP ERR busy"); return; }
                     assert.equal(new TextEncoder().encode(put.text).length, put.want);
+                    if (full.includes(put.head)) { out.push("QRPSETUP ERR full"); return; }
+                    if (profileErr && put.head.startsWith("PROFILE")) { out.push(`QRPSETUP ERR ${profileErr}`); return; }
                     puts.push({ head: put.head, body: JSON.parse(put.head.startsWith("LOGO") ? `"${put.text}"` : put.text) });
                     out.push(put.head === "SETTINGS" ? settingsReply : "QRPSETUP OK PUT");
                 }
@@ -284,6 +286,19 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
     assert.equal(b.puts[2].body, FILE.logos.left);
     assert.equal(res.admin_changed, true);
     assert.equal(res.profiles, 2);
+    assert.deepEqual(res.skipped, []);
+    // v0.4: a profile the board has no room for is skipped; the next one, the logos and the settings still go
+    b = backupBoard({ full: ["PROFILE Home"],
+                      settingsReply: 'QRPSETUP OK PUT {"status":"success","missing":["Home","Field"]}' });
+    const part = await restoreBackup(b, file, "correct horse", bopts(b));
+    assert.deepEqual(b.puts.map(x => x.head), ["PROFILE Field", "LOGO left", "SETTINGS"]);
+    assert.deepEqual(part.skipped, ["Home"]);
+    assert.equal(part.profiles, 1);
+    assert.deepEqual(part.missing, ["Field"], "a skipped profile isn't reported again as missing its secrets");
+    // any other refusal still stops the restore
+    b = backupBoard({ profileErr: "write" });
+    await assert.rejects(restoreBackup(b, file, "correct horse", bopts(b)), /refused profile home \(write\)/);
+    assert.equal(b.puts.length, 0);
     // a wrong passphrase: nothing is sent to the board
     b = backupBoard();
     await assert.rejects(restoreBackup(b, file, "wrong horse", bopts(b)), /passphrase/);

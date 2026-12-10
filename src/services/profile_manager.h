@@ -19,10 +19,18 @@ namespace services {
         // Settings missing from the file keep the live values; the result is sanitized.
         bool read_profile(const char* name, config::Config& out, Secrets secrets);
 
+        enum class SaveResult : uint8_t {
+            Ok,
+            Invalid,  // not a valid profile name
+            Full,  // a new profile while profile_cap::MAX_PROFILES are stored (v0.4)
+            Failed  // the file couldn't be written
+        };
+
         // Creates or updates a profile from web console JSON (keys as in /api/config). An existing
         // profile is the base for an edit; a new one starts from the live settings, with the live
         // secrets unless `without_live_secrets` (restoring a backup, which never contains secrets).
-        bool save_profile_from_json(const char* name, JsonObjectConst json, bool without_live_secrets);
+        // A new profile is refused when the CYD keeps its most (profile_cap.h); an existing one can always be saved.
+        SaveResult save_profile_from_json(const char* name, JsonObjectConst json, bool without_live_secrets);
 
         bool delete_profile(const char* name);
 

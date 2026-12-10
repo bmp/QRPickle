@@ -6,6 +6,7 @@
 #include "../../src/config/config_validation.cpp"  // host-safe; compiled into this test only
 #include "../../src/config/config_json.h"
 #include "../../src/config/config_json.cpp"
+#include "../../src/services/profile_cap.h"
 
 using namespace config;
 
@@ -1019,6 +1020,21 @@ void test_secrets_missing_key_keeps_value() {
     TEST_ASSERT_EQUAL_STRING("admin-pass", dst.admin_password);
 }
 
+
+// The profile cap (v0.4, owner 2026-12-10): layout B's 192 KB files partition holds the web console, two logos and
+// this many profiles (one 4 KB block each; measured budget in services/profile_cap.h).
+static void test_profile_cap() {
+    using services::profile_cap::MAX_PROFILES;
+    using services::profile_cap::may_save;
+    TEST_ASSERT_EQUAL_size_t(6, MAX_PROFILES);
+    TEST_ASSERT_TRUE(may_save(0, false));
+    TEST_ASSERT_TRUE(may_save(MAX_PROFILES - 1, false));  // the last free place
+    TEST_ASSERT_FALSE(may_save(MAX_PROFILES, false));  // full: no new profile
+    TEST_ASSERT_TRUE(may_save(MAX_PROFILES, true));  // an existing one can always be updated
+    TEST_ASSERT_FALSE(may_save(MAX_PROFILES + 3, false));  // more than the cap (from before it): still no new one
+    TEST_ASSERT_TRUE(may_save(MAX_PROFILES + 3, true));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_valid_config_is_normalised_not_reverted);
@@ -1067,5 +1083,6 @@ int main(int, char**) {
     RUN_TEST(test_secrets_round_trip);
     RUN_TEST(test_secrets_without_admin);
     RUN_TEST(test_secrets_missing_key_keeps_value);
+    RUN_TEST(test_profile_cap);
     return UNITY_END();
 }

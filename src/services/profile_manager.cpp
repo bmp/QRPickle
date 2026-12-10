@@ -1,6 +1,7 @@
 #include "profile_manager.h"
 #include "../config/config_json.h"
 #include "../config/config_validation.h"
+#include "profile_cap.h"
 #include <LittleFS.h>
 
 namespace services {
@@ -19,8 +20,9 @@ namespace services {
             while (file) {
                 String name = String(file.name());
                 if (name.endsWith(".json")) {
-                    name.replace(".json", "");
-                    list.push_back(name);
+                    name.remove(name.length() - 5);
+                    // Only names that can be opened and deleted: an odd file can't fill a place the user can't free.
+                    if (config::is_valid_profile_name(name.c_str())) list.push_back(name);
                 }
                 file = dir.openNextFile();
             }
@@ -59,8 +61,12 @@ namespace services {
             return ok;
         }
 
-        bool save_profile_from_json(const char* name, JsonObjectConst json, bool without_live_secrets) {
-            if (!config::is_valid_profile_name(name)) return false;
+        SaveResult save_profile_from_json(const char* name, JsonObjectConst json, bool without_live_secrets) {
+            if (!config::is_valid_profile_name(name)) return SaveResult::Invalid;
+            // The list is read only for a new name. A console save (async_tcp task) and a USB restore (main loop) at the
+            // same moment could both pass with one place left: one profile over, inside the budget's spare blocks.
+            const bool exists = LittleFS.exists(path_for(name));
+            if (!exists && !profile_cap::may_save(get_profile_list().size(), false)) return SaveResult::Full;
             config::Config c;
             if (!read_profile(name, c, Secrets::Own)) {
                 c = config::get();
@@ -68,7 +74,7 @@ namespace services {
             }
             config::from_json(c, json);
             config::sanitize(c, config::get());
-            return write_profile(name, c);
+            return write_profile(name, c) ? SaveResult::Ok : SaveResult::Failed;
         }
 
         bool profile_secrets_to_json(const char* name, JsonObject out) {

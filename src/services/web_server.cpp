@@ -4,6 +4,7 @@
 #include "mdns_lite.h"
 #include "net_lock.h"
 #include "web_busy.h"
+#include "profile_cap.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
@@ -612,8 +613,16 @@ void web_server_init() {
                  DeserializationError err = deserializeJson(doc, body, total);
                  if (!err && doc["name"].is<const char*>() && config::is_valid_profile_name(doc["name"].as<const char*>()) && !doc["config"].isNull()) {
                      String p_name = doc["name"].as<String>();
-                     if (services::profile_manager::save_profile_from_json(p_name.c_str(), doc["config"].as<JsonObjectConst>(), doc["restore"] | false)) {
+                     using SR = services::profile_manager::SaveResult;
+                     const SR res = services::profile_manager::save_profile_from_json(p_name.c_str(), doc["config"].as<JsonObjectConst>(), doc["restore"] | false);
+                     if (res == SR::Ok) {
                          request->send(200, "application/json", "{\"status\":\"success\"}");
+                         return;
+                     }
+                     if (res == SR::Full) {  // v0.4: the console tells the user to delete one first
+                         char reply[40];
+                         snprintf(reply, sizeof(reply), "{\"status\":\"full\",\"max\":%u}", (unsigned)services::profile_cap::MAX_PROFILES);
+                         request->send(409, "application/json", reply);
                          return;
                      }
                  }

@@ -838,7 +838,8 @@ async function executeWirelessOTA() {
                     waitForDevice().then(async up => {
                         const failed = up ? await restoreKeep(keep) : ["device did not come back"];
                         if (failed.length) {
-                            alert("Restore incomplete: " + failed.join(", ") + ". Your profiles and logos are downloaded as a file; restore it under Profiles.");
+                            alert("Restore incomplete: " + failed.join(", ") + ". Your profiles and logos are downloaded as a file; restore it under Profiles" +
+                                  (failed.some(f => f.includes("profile list is full")) ? " after deleting profiles to make room." : "."));
                             offerKeepDownload(keep);
                         } else {
                             alert(`Filesystem updated; ${n} profile(s) and ${l} logo(s) restored.`);
@@ -906,13 +907,21 @@ function postProfile(name, config, restore = false) {
     });
 }
 
+// The CYD keeps a limited number of profiles (v0.4): a new one past it is answered 409 {"status":"full","max":N}.
+async function profileFullText(res) {
+    if (res.status !== 409) return null;
+    const max = (await res.json().catch(() => ({}))).max;
+    return `The CYD keeps at most ${max || "a few"} profiles: delete one first.`;
+}
+
 function saveProfile() {
     const pName = document.getElementById("new-profile-name").value.trim();
     if (!PROFILE_NAME_RE.test(pName)) { alert("Profile name: 1-24 letters, digits, - or _ (no spaces)."); return; }
     // Blank secret fields take the device's current ones.
     postProfile(pName, collectForm())
-        .then(res => res.ok ? alert(`Profile "${pName}" saved.`) : alert("Server rejected the profile."))
-        .then(() => {
+        .then(async res => {
+            if (!res.ok) { alert(await profileFullText(res) || "Server rejected the profile."); return; }  // the name stays
+            alert(`Profile "${pName}" saved.`);
             document.getElementById("new-profile-name").value = "";
             fetchProfilesList();
         })
@@ -1078,12 +1087,14 @@ async function collectKeep() {
     return keep;
 }
 
-async function restoreKeep(keep) {
+// refused: profiles the CYD had no room for (409), not reported again as missing their passwords and keys.
+async function restoreKeep(keep, refused = []) {
     const failed = [];
     for (const [name, cfg] of Object.entries(keep.profiles || {})) {
         if (!PROFILE_NAME_RE.test(name)) continue;
         const res = await postProfile(name, cfg, true);
-        if (!res.ok) failed.push(name);
+        if (res.status === 409) refused.push(name);
+        if (!res.ok) failed.push(res.status === 409 ? `${name} (the CYD's profile list is full)` : name);
     }
     for (const [side, data] of Object.entries(keep.logos || {})) {
         if (side !== "left" && side !== "right") continue;
@@ -1094,7 +1105,7 @@ async function restoreKeep(keep) {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secrets: keep.secrets })
         });
         if (!res.ok) failed.push("the profiles' passwords and keys");
-        else for (const m of (await res.json().catch(() => ({}))).missing || []) failed.push(`passwords and keys of profile ${m}`);
+        else for (const m of (await res.json().catch(() => ({}))).missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
     }
     return failed;
 }
@@ -1201,7 +1212,8 @@ async function restoreBackup(input) {
             return;
         }
     }
-    const failed = await restoreKeep({ profiles: backup.profiles, logos: backup.logos || {} });
+    const refused = [];
+    const failed = await restoreKeep({ profiles: backup.profiles, logos: backup.logos || {} }, refused);
     if (backup.secrets) {
         // Settings and secrets in one request: the CYD stages them as one change (and restarts once, if needed).
         const res = await fetch("/api/backup/restore", {
@@ -1210,7 +1222,7 @@ async function restoreBackup(input) {
         });
         const r = await res.json().catch(() => ({}));
         if (!res.ok) failed.push("device settings, passwords and keys");
-        for (const m of r.missing || []) failed.push(`passwords and keys of profile ${m}`);
+        for (const m of r.missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
         if (res.ok && (r.admin_changed || r.restart)) {
             alert((failed.length ? "Restore finished with errors: " + failed.join(", ") + ". " : "Backup restored. ") +
                   (r.admin_changed ? "The admin password was restored: log in again with it. " : "") +

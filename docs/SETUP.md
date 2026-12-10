@@ -159,7 +159,8 @@ add it again.
 ## 7. Save your setup
 
 - **Profiles** tab → **Save Current Form as New Profile** (e.g. "Home", "Field"); switch between them
-  later on the device or in the console.
+  later on the device or in the console. The CYD keeps a few profiles (the console says when it is full); delete one
+  to make room.
 - **Profiles → Backup and Restore → Download Backup** keeps all settings, profiles and splash logos in a file; tick
   **Include passwords and keys** to keep those too, encrypted with a passphrase. Make one before updating the web console
   files or installing over USB: [Back up before updating the files](#back-up-before-updating-the-files).

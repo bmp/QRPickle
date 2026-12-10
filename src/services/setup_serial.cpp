@@ -352,8 +352,9 @@ namespace services {
                     return;
                 }
                 // As the console's restore: an existing profile keeps its own secrets; a new one starts without.
-                const bool ok = profile_manager::save_profile_from_json(r.name, in.as<JsonObjectConst>(), true);
-                Serial.println(ok ? "QRPSETUP OK PUT" : "QRPSETUP ERR write");
+                const auto res = profile_manager::save_profile_from_json(r.name, in.as<JsonObjectConst>(), true);
+                using SR = profile_manager::SaveResult;
+                Serial.println(res == SR::Ok ? "QRPSETUP OK PUT" : (res == SR::Full ? "QRPSETUP ERR full" : "QRPSETUP ERR write"));
                 return;
             }
             // Settings with the secrets: one staged change (one restart if the network changed).
