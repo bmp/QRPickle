@@ -171,11 +171,14 @@ async function show(ev) {
     drawCrumb();
     const main = $("#page");
     const box = document.createElement("div");
+    // A busy CYD can take seconds (busy_retry): the old page must not stay on screen under the new page's name.
+    const slow = setTimeout(() => { if (tok === S.nav) main.innerHTML = '<p class="m">Loading…</p>'; }, 300);
     try {
         await PAGE[page](box, arg);
     } catch (e) {
         box.innerHTML = `<p class="warn">The CYD didn't answer (${esc(e.message)}).</p><p><button data-act="reload">Try again</button></p>`;
     }
+    clearTimeout(slow);
     if (tok !== S.nav) return;
     main.replaceChildren(box);
     if (box.ready) box.ready();
