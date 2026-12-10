@@ -10,6 +10,7 @@
 #include "../privacy.h"
 #include "../fonts.h"
 #include "../radar_model.h"
+#include "../ui.h"
 #include "../../services/aprs_manager.h"
 #include "../../services/freshness.h"
 #include "../../config/config.h"
@@ -346,6 +347,8 @@ namespace ui {
             update(nullptr);
         }
 
+        void aprs_clicked(lv_event_t*) { ui_navigate_local(PAGE_APRS); }  // back to the APRS screens
+
         void screen_deleted(lv_event_t*) {
             if (g.ui_timer) {
                 lv_timer_delete(g.ui_timer);
@@ -453,11 +456,18 @@ namespace ui {
         lv_obj_set_pos(g.lbl_d_call, 2, ROW_H + 4);
         g.lbl_d_text = label(g.detail_box, &font_jetbrains_10, COLOR_TEXT_MAIN, "");
         lv_obj_set_pos(g.lbl_d_text, 2, ROW_H + 24);
-        lv_obj_set_width(g.lbl_d_text, PANEL_W - 4);
-        lv_label_set_long_mode(g.lbl_d_text, LV_LABEL_LONG_WRAP);
+        lv_obj_set_size(g.lbl_d_text, PANEL_W - 4, SCREEN_H - ROW_H - 2 - (ROW_H + 24));  // ends above "< APRS"
+        lv_label_set_long_mode(g.lbl_d_text, LV_LABEL_LONG_DOT);
         hide(g.detail_box, true);
 
         // Home: the shell's home button in its corner box, below the panel (UI guide).
+        // "< APRS" left of home's corner box, back to the APRS screens (owner 2026-12-10). The menu button is the
+        // shell's own (ui.cpp shows it over this page).
+        lv_obj_t* aprs = button(g.scr, PANEL_X, SCREEN_H - ROW_H, CORNER_X - 4 - PANEL_X, ROW_H);
+        lv_obj_set_style_pad_hor(aprs, 0, 0);  // the label is ~36 px: the full width inside the border
+        lv_obj_center(label(aprs, &font_jetbrains_10, COLOR_TEXT_MAIN, LV_SYMBOL_LEFT " APRS"));
+        lv_obj_add_event_cb(aprs, aprs_clicked, LV_EVENT_CLICKED, nullptr);
+
         lv_obj_add_event_cb(g.scr, screen_deleted, LV_EVENT_DELETE, nullptr);
         lv_obj_add_event_cb(g.scr, back_clicked, LV_EVENT_CLICKED, nullptr);  // a tap anywhere else goes back
 

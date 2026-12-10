@@ -13,6 +13,9 @@ namespace ui {
 
     // Generates the top diagnostics panel inside the parent screen instance
     lv_obj_t* status_bar_create(lv_obj_t* parent, StatusBarCallbacks cb);
+    // The menu button: a child of the screen, not of the bar, at the bar's top-left, so full-screen pages (the
+    // APRS radar) can keep it while the bar is hidden. ui.cpp shows and hides it with the bar.
+    lv_obj_t* status_bar_menu_button();
 
     // Thread-safe text setters to change screen names dynamically
     void status_bar_set_title(const char* title);

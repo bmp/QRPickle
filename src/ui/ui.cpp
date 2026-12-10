@@ -56,6 +56,7 @@ namespace ui {
     static void sidebar_selection_cb(DestScreen dest);
     static void open_settings_screen();
     static bool full_screen(LocalPage p);
+    static void show_menu_button(bool shown);
     void display_update();
 
     static lv_obj_t* view_container = nullptr;
@@ -177,6 +178,7 @@ namespace ui {
 
         status_bar_obj = status_bar_create(main_screen, sb_cb);
         lv_obj_set_hidden(status_bar_obj, true);
+        show_menu_button(false);  // not over the splash
 
         SidebarCallbacks sb_panels;
         sb_panels.on_select = [](DestScreen dest) { sidebar_selection_cb(dest); };
@@ -188,6 +190,7 @@ namespace ui {
         draw_splash_screen(view_container, []() {
             lv_obj_clean(view_container);
             lv_obj_set_hidden(status_bar_obj, false);
+            show_menu_button(true);
 
             lv_obj_set_size(view_container, SCREEN_W, CONTENT_H);
             lv_obj_align(view_container, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -238,8 +241,17 @@ namespace ui {
     static bool full_screen(LocalPage p) { return p == PAGE_APRS_RADAR || p == PAGE_APRS_MSG || p == PAGE_TOUCH_CAL; }
 
     // The status bar back and the page area below it.
+    // The menu button lives beside the bar (status_bar_menu_button): shown with it, and over the APRS radar.
+    static void show_menu_button(bool shown) {
+        lv_obj_t* m = status_bar_menu_button();
+        if (!m) return;
+        lv_obj_set_hidden(m, !shown);
+        if (shown) lv_obj_move_foreground(m);
+    }
+
     static void show_shell() {
         if (status_bar_obj) lv_obj_set_hidden(status_bar_obj, false);
+        show_menu_button(true);
         lv_obj_set_size(view_container, SCREEN_W, CONTENT_H);
         lv_obj_align(view_container, LV_ALIGN_BOTTOM_MID, 0, 0);
     }
@@ -286,6 +298,8 @@ namespace ui {
             if (page == PAGE_APRS_RADAR) draw_aprs_radar_page(view_container);
             if (page == PAGE_APRS_MSG) draw_aprs_msg_page(view_container);
             if (page == PAGE_TOUCH_CAL) draw_touch_cal_page(view_container);
+            // The radar keeps the menu button (owner 2026-12-10); APRS Messages has its own controls there.
+            show_menu_button(page == PAGE_APRS_RADAR);
             if (global_home_btn) lv_obj_move_foreground(global_home_btn);
             return;
         }

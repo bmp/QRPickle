@@ -16,7 +16,8 @@ Before you update
   more restores the first 6 and names the rest, which stay in the backup file; delete profiles you no longer
   need before making that backup, or choose which to restore later by deleting others first.
 - The APRS radar has a new layout: the radar with the nearest stations listed beside it; tap a row, or the radar
-  near a station, for its details. Its back button is gone: home (bottom right) leaves the screen.
+  near a station, for its details. "< APRS" (bottom right, beside home) goes back to the APRS screens, and the
+  menu button stays at the top left.
 
 ## v0.3.9 (2026-12-10)
 

@@ -45,7 +45,9 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
   more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
 - **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and get 320 x 240;
-  the home button stays in its corner (touch calibration hides it); they must offer their own way back.
+  the home button stays in its corner (touch calibration hides it); they must offer their own way back. The
+  menu button is the shell's (`status_bar_menu_button()`, a child of the screen at the bar's top-left): the
+  APRS radar keeps it, APRS messages and touch calibration hide it (`ui.cpp` `show_menu_button`).
 
 ## The shell and navigation
 
@@ -84,9 +86,9 @@ ui_navigate_local(PAGE_X)
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
 - Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
-  only Touch calibration hides it. The APRS Radar (v0.4) has no back button: the APRS page's radar
-  button leads in, home leads out; its list rows and buttons are 34 px tall and end well above home's tap
-  area, and a tap on the radar picks the station nearest the finger (`src/ui/radar_model.h`).
+  only Touch calibration hides it. The APRS Radar (v0.4) leads back with "< APRS" left of home's box
+  and keeps the menu button; its list rows and buttons are 34 px tall, and a tap on the radar picks the
+  station nearest the finger (`src/ui/radar_model.h`).
 - **Status button** (owner 2026-12-08, v0.3.8; it replaced the row of settings, WiFi, thunderstorm, sleep,
   cycling and update icons): one button left of the clock, the WiFi glyph (connected: `BAND_GOOD`, else
   muted) in the default font like the menu icon, and a 6 px amber dot when something needs a look
