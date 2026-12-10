@@ -26,3 +26,14 @@ static void test_web_files_state_and_text() {
     warning(State::Older, "v0.3.4", "v0.3.5", small, sizeof(small));  // cut, terminated
     TEST_ASSERT_EQUAL_size_t(7, strlen(small));
 }
+
+// v0.4 (review 2026-12-10): the status dot asks for an upload only when one helps: older, unstamped or missing
+// files. Newer files (a rollback after a filesystem upload) only show on the Cloud OTA screen.
+static void test_web_files_needs_upload() {
+    using namespace web_files;
+    TEST_ASSERT_FALSE(needs_upload(State::Match));
+    TEST_ASSERT_TRUE(needs_upload(State::Older));
+    TEST_ASSERT_TRUE(needs_upload(State::Unstamped));
+    TEST_ASSERT_TRUE(needs_upload(State::NoFiles));
+    TEST_ASSERT_FALSE(needs_upload(State::Newer));
+}

@@ -214,6 +214,7 @@ int main(int, char**) {
     RUN_TEST(test_wmo_codes);
     RUN_TEST(test_open_meteo_url);
     RUN_TEST(test_web_files_state_and_text);
+    RUN_TEST(test_web_files_needs_upload);
     RUN_TEST(test_web_busy_pages);
     RUN_TEST(test_psk_report_line);
     RUN_TEST(test_psk_other_lines_and_missing_fields);

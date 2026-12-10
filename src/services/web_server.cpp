@@ -46,6 +46,7 @@
 #include "weather_manager.h"
 #include "../core/local_time.h"
 #include "../core/web_files.h"
+#include "../ui/status_facts.h"
 #include "../hw/sdcard.h"
 #include <FS.h>
 #include <algorithm>
@@ -487,6 +488,12 @@ void web_server_init() {
         doc["author_call"] = meta::AUTHOR_CALL;
         if (const char* wf = web_files::version()) doc["web_files"] = wf;  // "" = before v0.3.5 (core/web_files.h)
         else doc["web_files"] = nullptr;
+        {  // what needs the owner: the CYD's Status panel rule (ui/status_summary.h), for the console's status strip
+            const char* ids[ui::status::MAX_NEEDS];
+            JsonArray need = doc["attention"].to<JsonArray>();
+            const size_t n = ui::status::needs(ui::status::device_facts(), ids, ui::status::MAX_NEEDS);
+            for (size_t i = 0; i < n; i++) need.add(ids[i]);
+        }
         {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
             JsonObject tz = doc["tz"].to<JsonObject>();
             tz["known"] = local_time::auto_known();
@@ -788,6 +795,12 @@ void web_server_init() {
         const String st = request->hasParam("state") ? request->getParam("state")->value() : "none";
         storm_force = st == "now" ? 1 : st == "soon" ? 2
                                                      : 0;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // Reports the web files as needing an upload (1) or as they are (0): the Status panel's WEB FILES row.
+    server.on("/api/debug/web_files", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        ui::status::debug_force_web_files(request->hasParam("on") && request->getParam("on")->value() == "1");
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
     // Closes every open dialog (the Status panel between screenshots).

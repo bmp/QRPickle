@@ -30,5 +30,7 @@ namespace ui {
     void status_bar_set_cycle(int state);
     // Thunderstorm alert (owner 2026-12-03): the dot until the LED was silenced; a row in the panel.
     void status_bar_set_storm(bool shown, bool silenced);
+    // The web console's files don't match the firmware (v0.4): the dot and a row in the panel.
+    void status_bar_set_web_files_stale(bool stale);
 
 }  // namespace ui

@@ -2,6 +2,7 @@
 #include "board_notice.h"
 #include "ui.h"
 #include "layout.h"
+#include "status_facts.h"
 #include "status_bar.h"
 #include "screen_cycle.h"
 #include "sidebar.h"
@@ -76,10 +77,11 @@ namespace ui {
         if (char* space = strchr(clock, ' ')) *space = '\0';
         status_bar_set_clock(clock);
 
-        status_bar_set_wifi(WiFi.isConnected());
-        status_bar_set_storm(services::storm_alert::state() != services::storm::State::None,
-                             services::storm_alert::silenced());
-        status_bar_set_update_available(services::cloud_ota::is_update_available());  // was never set before v0.4
+        const status::Facts f = status::device_facts();  // the web console's status strip reads the same
+        status_bar_set_wifi(f.wifi);
+        status_bar_set_storm(f.storm, f.storm_silenced);
+        status_bar_set_update_available(f.update);  // was never set before v0.4
+        status_bar_set_web_files_stale(f.web_files_stale);
     }
 
     static void sidebar_selection_cb(DestScreen dest) {

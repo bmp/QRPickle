@@ -22,6 +22,10 @@ namespace web_files {
         return c == 0 ? State::Match : (c < 0 ? State::Older : State::Newer);
     }
 
+    // The status dot and the web console's status strip ask for a littlefs.bin upload only when one helps (v0.4):
+    // newer files (after a rollback) show only on the Cloud OTA screen.
+    inline bool needs_upload(State s) { return s == State::Older || s == State::Unstamped || s == State::NoFiles; }
+
     // The CYD's warning line; false (out empty) when they match.
     inline bool warning(State s, const char* files, const char* firmware, char* out, size_t n) {
         if (!out || !n) return false;

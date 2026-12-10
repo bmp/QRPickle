@@ -93,9 +93,12 @@ ui_navigate_local(PAGE_X)
   cycling and update icons): one button left of the clock, the WiFi glyph (connected: `BAND_GOOD`, else
   muted) in the default font like the menu icon, and a 6 px amber dot when something needs a look
   (`status::attention()` in `status_summary.h`, host-tested in `test_status`: no WiFi, a thunderstorm whose
-  LED isn't silenced, a firmware update). A tap opens the **Status panel** (`status_panel.cpp`, the
+  LED isn't silenced, a firmware update, web files that need a littlefs.bin upload (v0.4)). The facts are read
+  in one place (`status_facts.cpp`), which `/api/status` "attention" also uses, so the web console's status
+  strip shows the same. A tap opens the **Status panel** (`status_panel.cpp`, the
   message-box style) over any page: one row per item with its own button (WiFi -> Network, thunderstorm
-  -> Weather, which silences the LED, update -> Cloud OTA, screen cycling -> Pause/Resume), then Sleep,
+  -> Weather, which silences the LED, update -> Cloud OTA, web files: no button, the fix is an upload;
+  screen cycling -> Pause/Resume), then Sleep,
   Settings and Close. **A new status item is a panel row (and, if the owner should look, part of
   `attention()`), never another bar icon.** Measured 2026-12-08: the icons and the text are centred within
   1 px of the bar's middle in every theme.

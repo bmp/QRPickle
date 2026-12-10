@@ -7,6 +7,7 @@
 #include "screen_cycle.h"
 #include "../config/config.h"
 #include "../services/display_manager.h"
+#include "../core/web_files.h"
 #include <WiFi.h>
 #include <stdio.h>
 
@@ -131,6 +132,12 @@ namespace ui {
         if (f.update) {
             add_row(content, LV_SYMBOL_UPLOAD, COLOR_ACCENT_PRIMARY, "UPDATE", "a newer firmware is available",
                     COLOR_ACCENT_PRIMARY, "Cloud OTA >", [](lv_event_t*) { close_then(callbacks.on_update); });
+        }
+        if (f.web_files_stale) {  // the fix is an upload in the web console or over USB: no button
+            add_row(content, LV_SYMBOL_UPLOAD, COLOR_STATUS_WARN, "WEB FILES",
+                    web_files::state() == web_files::State::NoFiles ? "missing: write littlefs.bin"
+                                                                    : "older than the firmware: update littlefs.bin",
+                    COLOR_STATUS_WARN, nullptr, nullptr);
         }
         if (f.cycle) {
             const char* action = "";

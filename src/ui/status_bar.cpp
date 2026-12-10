@@ -155,6 +155,12 @@ namespace ui {
         refresh_status_button();
     }
 
+    void status_bar_set_web_files_stale(bool stale) {
+        if (facts.web_files_stale == stale && lbl_status) return;
+        facts.web_files_stale = stale;
+        refresh_status_button();
+    }
+
     void status_bar_set_storm(bool shown, bool silenced) {
         if (facts.storm == shown && facts.storm_silenced == silenced && lbl_status) return;
         facts.storm = shown;
