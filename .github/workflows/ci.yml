@@ -76,6 +76,7 @@ jobs:
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
           python3 -m unittest scripts/test_gen_editions.py
+          python3 -m unittest scripts/test_gen_console.py
           python3 -m unittest scripts/test_world_map.py
           python3 -m unittest scripts/test_gen_licenses.py
           python3 -m unittest scripts/test_tls_errors.py
@@ -105,6 +106,9 @@ jobs:
 
       - name: Edition files match docs/features.toml (v0.4)
         run: python3 scripts/check_editions.py
+
+      - name: Web console sources agree (docs/settings.toml vs config_json, v0.4)
+        run: python3 scripts/check_console.py
 
       - name: World map data matches assets/map (v0.3.6)
         run: python3 -I scripts/gen_world_map.py --check

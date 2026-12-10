@@ -4,6 +4,7 @@
 # decompress transparently. The sources in data/ stay plain text; nothing compressed is committed.
 Import("env")
 import gzip
+import json
 import os
 import re
 import shutil
@@ -11,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(env.subst("$PROJECT_DIR"), "scripts"))
 import about_credits  # noqa: E402  (the About tab's software list, from THIRD_PARTY_NOTICES.md)
+import gen_console  # noqa: E402  (the web console's data, from docs/settings.toml and features.toml)
 
 COMPRESS = (".html", ".js", ".css", ".svg", ".json")
 
@@ -26,6 +28,9 @@ if os.path.isdir(src):
     if os.path.isdir(os.path.join(dst, "www")):
         with open(os.path.join(dst, "www", "version.txt"), "w", encoding="utf-8") as f:
             f.write(fw_version + "\n")
+        # The console's data (v0.4): built from its sources at every build, never committed.
+        with open(os.path.join(dst, "www", "console.json"), "w", encoding="utf-8") as f:
+            json.dump(gen_console.build(env.subst("$PROJECT_DIR")), f, ensure_ascii=False, separators=(",", ":"))
     about = os.path.join(dst, "about.txt")
     if os.path.isfile(about):
         with open(os.path.join(env.subst("$PROJECT_DIR"), "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:

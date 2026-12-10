@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Tests for scripts/gen_console.py. Run: python3 -m unittest scripts/test_gen_console.py"""
+import copy
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_console  # noqa: E402
+
+KEYS = ["callsign", "apikey", "theme_id"]
+OPTIONS = {"OPENWEATHER", "PSK"}
+BASE = {
+    "setting": [
+        {"key": "callsign", "group": "station", "section": "Station", "label": "Callsign", "type": "text"},
+        {"key": "apikey", "group": "services", "section": "Weather", "label": "Key", "type": "secret",
+         "option": "OPENWEATHER", "account": 5},
+        {"key": "theme_id", "group": "screen", "section": "Display", "label": "Theme", "type": "choice",
+         "choices": [{"value": 0, "label": "Classic"}]},
+    ],
+    "panel": [{"id": "board", "group": "hardware", "section": "Board", "label": "Board"}],
+}
+
+
+def problems(change=None, keys=KEYS):
+    d = copy.deepcopy(BASE)
+    if change:
+        change(d)
+    return gen_console.problems(d, keys, OPTIONS)
+
+
+class Problems(unittest.TestCase):
+    def test_base_is_valid(self):
+        self.assertEqual(problems(), [])
+
+    def test_repository_source_is_valid(self):
+        self.assertEqual(gen_console.run(check=True), [])
+
+    def test_every_firmware_key_needs_an_entry(self):
+        self.assertIn("unit_temp: in config_json, not in docs/settings.toml", problems(keys=KEYS + ["unit_temp"]))
+
+    def test_entry_without_firmware_key(self):
+        def add(d):
+            d["setting"].append({"key": "nope", "group": "station", "section": "S", "label": "L", "type": "text"})
+        self.assertIn("nope: in docs/settings.toml, not in config_json", problems(add))
+
+    def test_api_only_entry_needs_no_firmware_key(self):
+        def add(d):
+            d["setting"].append({"key": "admin_pw", "group": "network", "section": "Login", "label": "Admin",
+                                 "type": "widget", "widget": "admin_pw", "api_only": True})
+        self.assertEqual(problems(add), [])
+
+    def test_group_must_be_one_of_five(self):
+        out = problems(lambda d: d["setting"][0].update(group="misc"))
+        self.assertTrue(any("callsign: group 'misc'" in p and "station" in p and "network" in p for p in out), out)
+
+    def test_choice_needs_choices(self):
+        out = problems(lambda d: d["setting"][2].pop("choices"))
+        self.assertIn("theme_id: a choice needs choices", out)
+
+    def test_unknown_option_id(self):
+        out = problems(lambda d: d["setting"][1].update(option="SPACESHIP"))
+        self.assertIn("apikey: option 'SPACESHIP' is not a features.toml [[option]]", out)
+
+    def test_unknown_option_on_a_choice(self):
+        out = problems(lambda d: d["setting"][2]["choices"][0].update(option="NOPE"))
+        self.assertIn("theme_id: option 'NOPE' is not a features.toml [[option]]", out)
+
+    def test_duplicate_key(self):
+        out = problems(lambda d: d["setting"].append(copy.deepcopy(d["setting"][0])))
+        self.assertIn("callsign: listed twice", out)
+
+    def test_unknown_type(self):
+        out = problems(lambda d: d["setting"][0].update(type="slider"))
+        self.assertTrue(any(p.startswith("callsign: type 'slider'") for p in out), out)
+
+    def test_part_of_must_name_an_entry(self):
+        out = problems(lambda d: d["setting"][0].update(part_of="ghost"))
+        self.assertIn("callsign: part_of 'ghost' is not an entry", out)
+
+    def test_widget_needs_a_name(self):
+        out = problems(lambda d: d["setting"][0].update(type="widget"))
+        self.assertIn("callsign: a widget needs widget = \"<name>\"", out)
+
+    def test_secret_never_has_a_default(self):
+        out = problems(lambda d: d["setting"][1].update(default="abc"))
+        self.assertIn("apikey: a secret has no default", out)
+
+    def test_panel_group_checked(self):
+        out = problems(lambda d: d["panel"][0].update(group="garage"))
+        self.assertTrue(any("board: group 'garage'" in p for p in out), out)
+
+
+class Build(unittest.TestCase):
+    def test_build_orders_by_group_then_file_order(self):
+        out = gen_console.settings_data(copy.deepcopy(BASE))
+        self.assertEqual([s["key"] for s in out["settings"]], ["callsign", "theme_id", "apikey"])
+        self.assertEqual([g["id"] for g in out["groups"]], list(gen_console.GROUPS))
+
+    def test_build_keeps_only_console_fields(self):
+        out = gen_console.settings_data(copy.deepcopy(BASE))
+        self.assertEqual(out["settings"][2]["option"], "OPENWEATHER")
+        self.assertEqual(out["panels"][0]["id"], "board")
+
+    def test_repository_build_has_every_key(self):
+        data = gen_console.build()
+        keys = {s["key"] for s in data["settings"]}
+        self.assertTrue(set(gen_console.firmware_keys()) <= keys)
+
+
+if __name__ == "__main__":
+    unittest.main()
