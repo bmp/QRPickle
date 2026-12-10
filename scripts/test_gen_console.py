@@ -100,6 +100,8 @@ class Build(unittest.TestCase):
         out = gen_console.settings_data(copy.deepcopy(BASE))
         self.assertEqual([s["key"] for s in out["settings"]], ["callsign", "theme_id", "apikey"])
         self.assertEqual([g["id"] for g in out["groups"]], list(gen_console.GROUPS))
+        # The Settings page's order (owner 2026-12-11: Network after Station).
+        self.assertEqual(list(gen_console.GROUPS), ["station", "network", "screen", "services", "hardware"])
 
     def test_build_keeps_only_console_fields(self):
         out = gen_console.settings_data(copy.deepcopy(BASE))

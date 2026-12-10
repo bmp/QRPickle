@@ -52,8 +52,14 @@ class Bundle(unittest.TestCase):
     def test_comments_and_indentation_go_code_stays(self):
         js = console_bundle.light_js('// a comment\n    const a = "x // y";\n\n    // more\n    f(a);\n')
         self.assertEqual(js, 'const a = "x // y";\nf(a);')
-        css = console_bundle.light_css("/* note */\n  a { b: c; }\n\n")
-        self.assertEqual(css, "a { b: c; }")
+        css = console_bundle.light_css("/* note */\n  a > b, c { d: 0 auto; e: calc(1px + 2px); }\n\n")
+        self.assertEqual(css, "a>b,c{d:0 auto;e:calc(1px + 2px);}")
+
+    def test_index_fits_one_block(self):
+        # LittleFS gives each file whole 4 KB blocks: the shell page stays in one (owner 2026-12-11).
+        import gzip
+        self.assertLess(len(gzip.compress(self.read("index.html").encode(), 9)), 4096)
+        self.assertNotIn("// ", self.read("index.html"))  # inline scripts' comments go too
 
     def test_bundle_is_strict(self):
         self.assertTrue(self.read("app.js").startswith('"use strict";\n'))

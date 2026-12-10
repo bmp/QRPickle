@@ -82,23 +82,28 @@ function toggleMenu(open) {
     $("#ham").textContent = open ? "✕" : "☰";
     $("#ham").setAttribute("aria-expanded", String(open));
     if (open) {
-        m.style.paddingTop = $("header").offsetHeight + 12 + "px";  // below the header, also when it wraps
+        m.style.top = $("header").getBoundingClientRect().bottom + "px";  // under the header, also when it wraps
         drawMenu();
     }
 }
 function drawStrip() {
-    $("#strip").innerHTML = ((S.status && S.status.attention) || []).map((id) => {
+    // Always shown (owner 2026-12-11): what needs the owner, or that all is well; empty until the CYD answers.
+    const att = S.status ? S.status.attention || [] : null;
+    $("#strip").innerHTML = !att ? "" : !att.length ? '<span class="chip"><span class="led ok"></span>All well</span>' : att.map((id) => {
         const [text, href] = NEEDS[id] || [id, "#/"];
-        return `<a class="chip" href="${href}"><span class="led warn"></span>${esc(text)}</a>`;
+        return `<a class="chip" href="${href}"><span class="led warn"></span>${esc(text)} ›</a>`;
     }).join("");
 }
 function drawCrumb() {
-    $("#crumb").innerHTML = S.page === "dashboard" ? "· Dashboard" : `<a href="#/">‹ Dashboard</a> / ${esc(TITLES[S.page])}`;
+    $("#crumb").innerHTML = S.page === "dashboard" ? "Dashboard" : `<a href="#/">Dashboard</a> › ${esc(TITLES[S.page])}`;
     document.title = "QRPickle · " + TITLES[S.page];
 }
 function drawFoot() {
     const s = S.status || {};
-    $("#foot").textContent = ["QRPickle", s.fw_version, (S.cfg && S.cfg.callsign) || s.author_call].filter(Boolean).join(" | ");
+    const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${esc(text)}</a>`;
+    $("#foot").innerHTML = [a("https://github.com/bmp/QRPickle", "QRPickle"),
+        s.fw_version ? a(`https://github.com/bmp/QRPickle/releases/tag/${encodeURIComponent(s.fw_version)}`, s.fw_version) : "",
+        a("https://ham.bharathpalavalli.com/", s.author_call || "VU3GLJ")].filter(Boolean).join(" | ");
 }
 
 function searchIndex() {
@@ -165,7 +170,6 @@ async function show(ev) {
     closeSearch();
     drawCrumb();
     const main = $("#page");
-    main.className = page === "credits" ? "wide" : "";
     const box = document.createElement("div");
     try {
         await PAGE[page](box, arg);
@@ -281,11 +285,13 @@ const WIDGET = {
         const ids = [...new Set(listed), ...list.map((e) => e.id).filter((id) => !listed.includes(id))];
         const mask = Number(S.form.cycle_screens ?? 127);
         // Not in this edition (/api/cycle_list "built": false): kept hidden, so its tick and place are saved as they are.
+        let n = 0;
         return '<ol class="cyc">' + ids.map((id) => {
-            const e = list.find((x) => x.id === id);
-            return `<li data-id="${id}"${e.built === false ? " hidden" : ""}><label><input type="checkbox" data-f="cyc"${mask & (1 << id) ? " checked" : ""}> ` +
-                `${esc(e.name)}</label> <button type="button" data-act="cyc-move" data-d="-1" aria-label="Move up">↑</button>` +
-                `<button type="button" data-act="cyc-move" data-d="1" aria-label="Move down">↓</button></li>`;
+            const e = list.find((x) => x.id === id), on = !!(mask & (1 << id)) && e.built !== false;
+            return `<li data-id="${id}"${e.built === false ? " hidden" : ""}><span class="no">${on ? ++n : ""}</span>` +
+                `<label><input type="checkbox" data-f="cyc"${mask & (1 << id) ? " checked" : ""}> ${esc(e.name)}</label>` +
+                '<button type="button" data-act="cyc-move" data-d="-1" aria-label="Move up">↑</button>' +
+                '<button type="button" data-act="cyc-move" data-d="1" aria-label="Move down">↓</button></li>';
         }).join("") + "</ol>";
     },
     macros() {
@@ -303,6 +309,8 @@ function readCycle(host) {
     const lis = $$("li", host);
     S.form.cycle_order = lis.map((li) => li.dataset.id).join(",");
     S.form.cycle_screens = lis.reduce((m, li) => m | ($("input", li).checked ? 1 << Number(li.dataset.id) : 0), 0);
+    let n = 0;  // the ticked screens' places in the cycle
+    for (const li of lis) $(".no", li).textContent = !li.hidden && $("input", li).checked ? ++n : "";
 }
 
 // An edit in any control: into S.form, then the same setting's other copies (Common, Most changed) follow.
@@ -583,8 +591,9 @@ PAGE.settings = async (box, arg) => {
     let h = S.editing ? `<div class="banner">Editing profile <b>${esc(S.editing)}</b>: Save writes to the profile, not to the CYD. ` +
         '<button data-act="stop-edit">Stop editing</button></div>' : "";
     h += '<h2>Settings</h2><input type="search" id="sf" placeholder="Show only settings matching…" aria-label="Filter settings"> <span id="sfn" class="hint"></span>';
-    h += '<div id="tops"><h3>Common settings</h3>' + C.common.filter((k) => SET[k] && visible(SET[k])).map((k) => ctl(SET[k], "c")).join("");
-    if (mine.length) h += '<h3>Most changed here</h3><p class="hint">Counted in this browser.</p>' + mine.map((k) => ctl(SET[k], "y")).join("");
+    const top = (id, title, hint, body) => `<details class="grp" data-top id="g-${id}"><summary><h3>${title}</h3> <span class="hint">${hint}</span></summary>${body}</details>`;
+    h += '<div id="tops">' + top("common", "Common settings", "The ones most people change", C.common.filter((k) => SET[k] && visible(SET[k])).map((k) => ctl(SET[k], "c")).join(""));
+    if (mine.length) h += top("mine", "Most changed here", "Counted in this browser", mine.map((k) => ctl(SET[k], "y")).join(""));
     h += "</div>";
     for (const g of C.groups) {
         const sets = C.settings.filter((s) => s.group === g.id && visible(s));
@@ -593,8 +602,9 @@ PAGE.settings = async (box, arg) => {
         if (!sections.length) continue;
         h += `<details class="grp" id="g-${g.id}"><summary><h3>${esc(g.label)}</h3> <span class="hint">${esc(sections.join(", "))}</span></summary>`;
         for (const sec of sections) {
-            h += `<h4 id="sec-${g.id}-${esc(sec.replace(/\W+/g, "-"))}">${esc(sec)}</h4>` + sets.filter((s) => s.section === sec).map((s) => ctl(s)).join("") +
-                panels.filter((p) => p.section === sec).map(panelHtml).join("");
+            const body = sets.filter((s) => s.section === sec).map((s) => ctl(s)).join("") + panels.filter((p) => p.section === sec).map(panelHtml).join("");
+            const id = `sec-${g.id}-${esc(sec.replace(/\W+/g, "-"))}`;
+            h += sections.length > 1 ? `<details class="sec" id="${id}"><summary><h4>${esc(sec)}</h4></summary>${body}</details>` : `<h4 id="${id}">${esc(sec)}</h4>${body}`;
         }
         h += "</details>";
     }
@@ -610,11 +620,10 @@ function focusSetting(arg) {
     if (!arg) return;
     const [g, sec] = arg.split("/");
     let target = $(`#g-${CSS.escape(g)}`);
-    if (target && sec) target = $(`#sec-${g}-${sec.replace(/\W+/g, "-")}`) || target;
-    if (!target || target.tagName === "DETAILS") target = $(`details.grp [data-set="${CSS.escape(arg)}"]`) || target;
+    if (target && sec) target = $(`#${CSS.escape(`sec-${g}-${sec.replace(/\W+/g, "-")}`)}`) || target;
+    if (!target || target.tagName === "DETAILS") target = $(`details.grp:not([data-top]) [data-set="${CSS.escape(arg)}"]`) || target;
     if (!target) return;
-    const d = target.closest("details") || (target.tagName === "DETAILS" ? target : null);
-    if (d) d.open = true;
+    for (let d = target.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
     target.scrollIntoView({ block: "center" });
     if (target.classList.contains("set")) {
         target.classList.add("flash");
@@ -628,7 +637,7 @@ function filterSettings(q) {
     const on = !!q.trim();
     $("#tops").hidden = on;
     let n = 0;
-    for (const d of $$("details.grp")) {
+    for (const d of $$("details.grp:not([data-top]), details.sec")) {
         d.open = on || d.open;
         for (const el of $$("[data-set]", d)) {
             const show = !on || ids.has(el.dataset.set);
@@ -1206,8 +1215,8 @@ PAGE.credits = async (box) => {
         `<tr><td>${esc(r.name)}</td><td>${esc(r.licence)}</td><td>${esc(r.holder)}</td></tr>`).join("") + "</table>";
     box.innerHTML = `<h2>Credits</h2><p>${esc(c.intro || "QRPickle")}</p>` +
         "<h3>Data</h3>" + table(c.data) + "<h3>Fonts and images</h3>" + table(c.fonts_images) + "<h3>Software</h3>" + table(c.software) +
-        '<p class="hint">The licence texts come with every release (LICENSES/) and are on ' +
-        '<a href="https://bmp.github.io/QRPickle/licenses/" target="_blank" rel="noopener">the website</a>; every part is listed in ' +
+        '<p class="hint">The licence texts come with every release and are in the repository\'s ' +
+        '<a href="https://github.com/bmp/QRPickle/tree/main/LICENSES" target="_blank" rel="noopener">LICENSES</a> folder; every part is listed in ' +
         '<a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>. Thank you to everyone above.</p>';
 };
 

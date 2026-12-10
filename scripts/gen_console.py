@@ -27,8 +27,8 @@ import gen_features  # noqa: E402  (features.toml loader)
 
 SOURCE = "docs/settings.toml"
 FIELDS = "src/config/config_json.cpp"
-GROUPS = {"station": "Station", "screen": "Screen", "services": "Services", "hardware": "Hardware",
-          "network": "Network"}
+GROUPS = {"station": "Station", "network": "Network", "screen": "Screen", "services": "Services",
+          "hardware": "Hardware"}  # the Settings page's order (owner 2026-12-11: Network after Station)
 TYPES = ("text", "secret", "number", "bool", "choice", "bits", "widget")
 # What the console gets of each entry (the rest is for the check).
 KEEP = ("key", "group", "section", "label", "words", "type", "choices", "min", "max", "help", "option", "account",

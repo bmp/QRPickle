@@ -31,18 +31,19 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
 </head>
 <body>
-    <header>
-        <button id="ham" aria-label="Menu" aria-expanded="false" aria-controls="menu">☰</button>
-        <a class="ttl" href="#/">QRPickle</a>
-        <span id="crumb"></span>
+    <header><div class="hd">
+        <div class="hl"><button id="ham" aria-label="Menu" aria-expanded="false" aria-controls="menu">☰</button></div>
+        <div class="hm"><a class="ttl" href="#/">QRPickle</a></div>
+        <div class="hr">
         <div id="find" role="search">
             <button id="find-open" aria-label="Search">🔍</button>
             <input id="q" type="search" placeholder="Search settings, pages, accounts…" autocomplete="off" aria-label="Search" aria-controls="hits">
             <div id="hits" hidden></div>
         </div>
-        <span id="strip" role="status"></span>
         <button id="theme" aria-label="Switch light or dark">☾</button>
-    </header>
+        </div>
+    </div>
+    <div class="sub"><span id="crumb"></span><span id="strip" role="status"></span></div></header>
     <nav id="menu" hidden></nav>
     <main id="page"><p class="m">Loading…</p></main>
     <footer id="foot">QRPickle</footer>
