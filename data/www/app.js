@@ -21,7 +21,8 @@ function renderCycle(order, mask) {
     const ids = [...new Set(listed), ...cycleList.map(e => e.id).filter(id => !listed.includes(id))];
     ol.innerHTML = ids.map(id => {
         const e = cycleList.find(x => x.id === id);
-        return `<li data-id="${id}"><label><input type="checkbox"${mask & (1 << id) ? " checked" : ""}> ${esc(e.name)}</label>` +
+        // Not in this edition (/api/cycle_list "built": false): kept hidden, so its tick and place are saved as they are.
+        return `<li data-id="${id}"${e.built === false ? ' class="hidden"' : ""}><label><input type="checkbox"${mask & (1 << id) ? " checked" : ""}> ${esc(e.name)}</label>` +
             `<button type="button" class="btn btn-secondary" aria-label="Move up" onclick="moveCycle(this, -1)">&uarr;</button>` +
             `<button type="button" class="btn btn-secondary" aria-label="Move down" onclick="moveCycle(this, 1)">&darr;</button></li>`;
     }).join("");
@@ -120,10 +121,14 @@ function openSystemTab() {
     if (b) b.click();
 }
 
-// What the device reports once per page load (GET /api/status): the web files banner and System Info card, the
-// weather service's time zone next to its box and the ground height in the altitude hint.
+// What the device reports once per page load (GET /api/status): the edition's options, the web files banner and
+// System Info card, the weather service's time zone next to its box and the ground height in the altitude hint.
 function showDeviceStatus() {
     fetch("/api/status").then(r => r.json()).then(s => {
+        // The edition's options (v0.4): settings of a feature this firmware doesn't have are hidden (data-option),
+        // still loaded and saved as they are. Firmware without the list (before v0.4) shows everything.
+        if (Array.isArray(s.options))
+            document.querySelectorAll("[data-option]").forEach(el => el.classList.toggle("hidden", !s.options.includes(el.dataset.option)));
         const warn = webFilesText(s.web_files, s.fw_version || "");
         document.getElementById("web-files-banner")?.classList.toggle("hidden", !warn);
         const wt = document.getElementById("web-files-text");
@@ -164,8 +169,11 @@ function cycleMaskValue() {
 
 function moveCycle(btn, dir) {
     const li = btn.closest("li"), ol = li.parentElement;
-    if (dir < 0 && li.previousElementSibling) ol.insertBefore(li, li.previousElementSibling);
-    if (dir > 0 && li.nextElementSibling) ol.insertBefore(li.nextElementSibling, li);
+    // Past the next shown entry: entries this edition doesn't have stay hidden in between (renderCycle).
+    const step = (el, next) => { do el = next ? el.nextElementSibling : el.previousElementSibling; while (el && el.classList.contains("hidden")); return el; };
+    const prev = step(li, false), next = step(li, true);
+    if (dir < 0 && prev) ol.insertBefore(li, prev);
+    if (dir > 0 && next) ol.insertBefore(li, next.nextElementSibling);
 }
 
 // Secrets are write-only (review 1.3): the device says whether one is saved and, for 6+

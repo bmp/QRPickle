@@ -311,8 +311,15 @@ try {
 
     await js(`document.getElementById("profile-select").value = ${JSON.stringify(TEST_PROFILE)}; deleteSelectedProfile()`);
     await dialog(/Delete profile/);
-    await sleep(2000);
-    check(!(await apiJson("/api/profiles")).includes(TEST_PROFILE), "Delete");
+    // Until the delete has happened: while a download needs the memory the CYD answers 503 and the console asks
+    // again for up to 10 s (busy_retry.js); restoring before that let the late delete remove the restored profile
+    // (2026-12-10, a run 40 s after boot, during the Cloud OTA check).
+    let deleted = false;
+    for (let i = 0; i < 15 && !deleted; i++) {
+        await sleep(1000);
+        deleted = !(await apiJson("/api/profiles")).includes(TEST_PROFILE);
+    }
+    check(deleted, "Delete");
 
     await js(`restoreBackup({ files: [new File([${JSON.stringify(backupText)}], "backup.json")], value: "" })`);
     check(!!await dialog(/Restore the device settings/), "Restore asks for confirmation");

@@ -1,3 +1,5 @@
+#include "../../core/edition_gen.h"
+#if QRP_HAS(PSK)  // the editions that have the PSK screen (docs/features.toml)
 #include "psk_view.h"
 #include "../layout.h"
 #include "../theme.h"
@@ -263,3 +265,4 @@ namespace ui {
     }
 
 }  // namespace ui
+#endif  // QRP_HAS(PSK)

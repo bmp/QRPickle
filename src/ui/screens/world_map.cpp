@@ -1,3 +1,4 @@
+#include "../../core/edition_gen.h"
 #include "world_map.h"
 #include "../corner.h"
 #include "../fonts.h"
@@ -8,9 +9,13 @@
 #include "../page_parts.h"
 #include "../band_badge.h"
 #include "../world_map_data.h"
+#if QRP_HAS(PSK)
 #include "psk_view.h"
+#endif
 #include "../../config/config.h"
+#if QRP_HAS(PSK)
 #include "../../services/psk_manager.h"
+#endif
 #include "../../services/space_manager.h"
 #include "../../services/sun_calc.h"
 #include <cmath>
@@ -30,11 +35,20 @@ namespace ui {
                    TAB_PSK,
                    TAB_COUNT };
         Tab active_tab = TAB_GREYLINE;  // kept between visits
+        // The tabs this edition has (docs/features.toml); the others aren't drawn and can't be opened.
+        constexpr bool TAB_BUILT[TAB_COUNT] = {true, true, QRP_HAS(PSK) != 0};
+        constexpr int tabs_built() {
+            int n = 0;
+            for (bool b : TAB_BUILT) n += b;
+            return n;
+        }
 
         constexpr int TAB_H = 24, MAP_Y = TAB_H, FOOTER_Y = MAP_Y + WORLD_MAP_H;  // 184
         constexpr int COL_W = 4, COLS = WORLD_MAP_W / COL_W, ROW_STEP = 2, ROWS = WORLD_MAP_H / ROW_STEP;
         constexpr int ISS_SHOW = 90;  // track points shown (minutes ahead)
+#if QRP_HAS(PSK)
         constexpr int PSK_MAX = (int)services::PskManager::MAX_ROWS;
+#endif
 
         // Six band groups, low to high: the PSK dots and the legend.
         constexpr int BAND_GROUPS = 6;
@@ -42,6 +56,7 @@ namespace ui {
         const ThemeToken GROUP_COLOR[BAND_GROUPS] = {COLOR_SENSOR_PRES, COLOR_ACCENT_SECONDARY, COLOR_BAND_GOOD,
                                                      COLOR_STATUS_WARN, COLOR_SENSOR_TEMP, COLOR_ACCENT_PRIMARY};
 
+#if QRP_HAS(PSK)
         int band_group(const char* band) {
             const int m = atoi(band);  // "20m" -> 20; "70cm" -> 70 (cm: above 6 m)
             if (!band[0]) return -1;
@@ -52,6 +67,7 @@ namespace ui {
             if (m >= 15) return 3;
             return 4;  // 12, 10
         }
+#endif
 
         struct Dot {
             int16_t x, y;
@@ -74,9 +90,11 @@ namespace ui {
             bool has_home;
             int16_t iss_x[ISS_SHOW], iss_y[ISS_SHOW];
             int iss_n;
+#if QRP_HAS(PSK)
             Dot psk[PSK_MAX];
             int psk_n;  // with a locator (on the map)
             size_t psk_total;  // rows held
+#endif
         };
 
         struct Screen {
@@ -151,11 +169,13 @@ namespace ui {
                     fill(layer, ox + m.iss_x[0] - 3, oy + m.iss_y[0] - 3, ox + m.iss_x[0] + 3, oy + m.iss_y[0] + 3,
                          theme_color(COLOR_TEXT_MAIN), LV_OPA_COVER, LV_RADIUS_CIRCLE);
             }
+#if QRP_HAS(PSK)
             if (active_tab == TAB_PSK && !privacy::SCREENSHOT_BUILD) {  // the mockup: hidden in screenshots
                 for (int i = 0; i < m.psk_n; i++)
                     fill(layer, ox + m.psk[i].x - 2, oy + m.psk[i].y - 2, ox + m.psk[i].x + 2, oy + m.psk[i].y + 2,
                          theme_color(GROUP_COLOR[m.psk[i].group]), LV_OPA_COVER, LV_RADIUS_CIRCLE);
             }
+#endif
             // The sun, and the station (not in screenshots: it would show where the station is).
             fill(layer, ox + m.sun_x - 4, oy + m.sun_y - 4, ox + m.sun_x + 4, oy + m.sun_y + 4,
                  theme_color(COLOR_STATUS_WARN), LV_OPA_COVER, LV_RADIUS_CIRCLE);
@@ -215,6 +235,7 @@ namespace ui {
                     } else snprintf(buf, sizeof(buf), "ISS: no pass in the next 24 h");
                 }
             } else {
+#if QRP_HAS(PSK)
                 char a[40];
                 const bool stale = fresh_text(a, sizeof(a), services::fresh::PSK);
                 const char* why = psk_state_text(buf, sizeof(buf), s.m->psk_total);
@@ -226,6 +247,7 @@ namespace ui {
                              (unsigned)services::PskManager::report_count(), s.m->psk_n, a);
                     if (stale) color = COLOR_STATUS_WARN;
                 }
+#endif
             }
             if (buf[0]) lv_label_set_text(s.footer, buf);
             lv_obj_set_style_text_color(s.footer, theme_color(color), 0);
@@ -292,6 +314,7 @@ namespace ui {
                 services::SpaceManager::unlock();
             }
 
+#if QRP_HAS(PSK)
             // PSK: who heard you, where their locator is.
             m.psk_n = 0;
             services::PskRow rows[PSK_MAX];
@@ -303,6 +326,7 @@ namespace ui {
                 m.psk[m.psk_n++] = {(int16_t)map_x(rows[i].lon10 / 10.0f), (int16_t)map_y(rows[i].lat10 / 10.0f),
                                     (int8_t)g};
             }
+#endif
             update_footer(now, lat, lon, m.has_home);
             lv_obj_invalidate(s.map);
         }
@@ -310,16 +334,20 @@ namespace ui {
         void show_tab(Tab t) {
             active_tab = t;
             for (int i = 0; i < TAB_COUNT; i++) {
+                if (!s.tab_btn[i]) continue;  // not in this edition
                 const bool on = i == t;
                 lv_obj_set_style_text_color(s.tab_lbl[i], theme_color(on ? COLOR_ACCENT_PRIMARY : COLOR_TEXT_MUTED), 0);
                 lv_obj_set_style_border_width(s.tab_btn[i], on ? 2 : 0, 0);
             }
             for (int i = 0; i < BAND_GROUPS; i++) lv_obj_set_hidden(s.legend[i], t != TAB_PSK);
+#if QRP_HAS(PSK)
             if (t == TAB_PSK) services::PskManager::fetch_if_due();
+#endif
             update();
         }
 
         void tick(lv_timer_t*) {
+#if QRP_HAS(PSK)
             if (active_tab == TAB_PSK) {
                 services::PskManager::fetch_if_due();  // at most every 5 min (the manager keeps the spacing)
                 if (services::PskManager::is_dirty()) {
@@ -328,12 +356,13 @@ namespace ui {
                     return;
                 }
             }
+#endif
             if ((uint32_t)time(nullptr) - s.last_utc >= 60) update();  // the shading moves 0.25 deg a minute
         }
     }  // namespace
 
     void world_map_open_tab(int tab) {
-        if (tab >= 0 && tab < TAB_COUNT) active_tab = (Tab)tab;
+        if (tab >= 0 && tab < TAB_COUNT && TAB_BUILT[tab]) active_tab = (Tab)tab;
     }
 
     bool world_map_shows_psk(bool map_open) { return map_open && active_tab == TAB_PSK; }
@@ -358,11 +387,13 @@ namespace ui {
         lv_obj_set_style_radius(tabs, 0, 0);
         lv_obj_set_style_pad_all(tabs, 0, 0);
         lv_obj_set_scrollable(tabs, false);
-        const int tab_w = SCREEN_W / TAB_COUNT;
-        for (int i = 0; i < TAB_COUNT; i++) {
+        const int shown = tabs_built(), tab_w = SCREEN_W / shown;
+        for (int i = 0, slot = 0; i < TAB_COUNT; i++) {
+            if (!TAB_BUILT[i]) continue;
             lv_obj_t* b = lv_button_create(tabs);
-            lv_obj_set_size(b, i == TAB_COUNT - 1 ? SCREEN_W - i * tab_w : tab_w, TAB_H);
-            lv_obj_set_pos(b, i * tab_w, 0);
+            lv_obj_set_size(b, slot == shown - 1 ? SCREEN_W - slot * tab_w : tab_w, TAB_H);
+            lv_obj_set_pos(b, slot * tab_w, 0);
+            slot++;
             lv_obj_set_style_radius(b, 0, 0);
             lv_obj_set_style_shadow_width(b, 0, 0);
             lv_obj_set_style_bg_color(b, theme_color(COLOR_BG_PANEL), 0);

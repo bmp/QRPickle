@@ -1,3 +1,4 @@
+#include "../core/edition_gen.h"
 #include "../services/psk_manager.h"
 #include "../services/net_lock.h"
 #include "screen_cycle.h"
@@ -88,7 +89,7 @@ namespace ui {
             if (services::net_lock_busy()) return;
             uint8_t order[cycle_list::COUNT];  // the web console's order (sanitised; the table's as a fallback)
             if (!config::parse_cycle_order(cfg.cycle_order, order)) config::parse_cycle_order("", order);
-            const int pos = config::cycle_next(order, cfg.cycle_screens, index);
+            const int pos = config::cycle_next(order, cfg.cycle_screens & cycle_list::built_bits(), index);
             const cycle_list::Entry* e = pos >= 0 ? cycle_list::find(order[pos]) : nullptr;
             if (e) {
                 index = pos;
@@ -111,9 +112,11 @@ namespace ui {
             const auto cycles = [&](cycle_list::Target t) { return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(t)); };
             if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
             if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
+#if QRP_HAS(PSK)
             if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP),
                                                    cycles(cycle_list::Target::Psk)))
                 Serial.println("[Mem] PSK list freed");
+#endif
         }
 
         void init() {

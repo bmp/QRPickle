@@ -877,6 +877,7 @@ void web_server_init() {
             JsonObject o = arr.add<JsonObject>();
             o["id"] = e.id;
             o["name"] = e.name;  // string literals: stored by pointer
+            if (!cycle_list::built(e.target)) o["built"] = false;  // kept (setting) but hidden: not in this edition
         }
         serializeJson(doc, *response);
         request->send(response);

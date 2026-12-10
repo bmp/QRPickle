@@ -1,3 +1,4 @@
+#include "../core/edition_gen.h"
 #include "sidebar.h"
 #include "layout.h"
 #include "theme.h"
@@ -22,7 +23,9 @@ namespace ui {
         {"HamAlert", DEST_HAMALERT},
         {"Cloud OTA", DEST_CLOUD_OTA},
         {"Satellites", DEST_SATELLITES},
+#if QRP_HAS(PSK)
         {"PSK", DEST_PSK},  // PSKReporter: who hears me (v0.3.5)
+#endif
         {"Map", DEST_MAP},  // world map: greyline, ISS, PSK (v0.3.6)
         {"System", DEST_SYSTEM}};  // parts and settings (v0.3.8)
     static constexpr int ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);

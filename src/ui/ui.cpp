@@ -1,3 +1,4 @@
+#include "../core/edition_gen.h"
 #include "board_notice.h"
 #include "ui.h"
 #include "layout.h"
@@ -107,8 +108,10 @@ namespace ui {
             ui_navigate_local(PAGE_CLOUD_OTA);
         } else if (dest == DEST_SATELLITES) {
             ui_navigate_local(PAGE_SATELLITES);
+#if QRP_HAS(PSK)
         } else if (dest == DEST_PSK) {
             ui_navigate_local(PAGE_PSK);
+#endif
         } else if (dest == DEST_MAP) {
             ui_navigate_local(PAGE_MAP);
         } else if (dest == DEST_SYSTEM) {
@@ -242,6 +245,9 @@ namespace ui {
     }
 
     void ui_navigate_local(LocalPage page) {
+#if !QRP_HAS(PSK)
+        if (page == PAGE_PSK) page = PAGE_DASHBOARD;  // not in this edition
+#endif
         // The on-screen keyboard is a modal on the top layer: a page change (home, menu, cycling)
         // closes it, or it stays over the next page.
         keyboard_hide();
@@ -325,9 +331,11 @@ namespace ui {
             } else if (page == PAGE_SATELLITES) {
                 status_bar_set_title(menu_label(DEST_SATELLITES));
                 draw_satellites_page(view_container);
+#if QRP_HAS(PSK)
             } else if (page == PAGE_PSK) {
                 status_bar_set_title(menu_label(DEST_PSK));
                 draw_psk_page(view_container);
+#endif
             } else if (page == PAGE_MAP) {
                 status_bar_set_title(menu_label(DEST_MAP));
                 draw_world_map_page(view_container);

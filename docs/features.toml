@@ -62,7 +62,7 @@ home = "who hears your signal right now, from PSKReporter: band, mode, signal re
 
 [[screen]]
 name = "Map"
-shows = "A world map with night and twilight shaded and the sun and your station marked (GREYLINE), the ISS's track for the next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter, coloured by band (PSK)"
+shows = "A world map with night and twilight shaded and the sun and your station marked (GREYLINE), the ISS's track for the next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter, coloured by band (PSK, in the editions with the PSK screen)"
 data = "Land outlines from [Natural Earth](https://www.naturalearthdata.com) (public domain), built into the firmware; the sun worked out on the device; ISS and PSK from the Satellites and PSK screens' data"
 home_name = "World map"
 home = "the greyline, the ISS track and who heard you, on one world map."
@@ -201,7 +201,7 @@ editions = ["standard", "full"]
 
 [[option]]
 id = "PSK"
-name = "PSK screen (PSKReporter)"
+name = "PSK screen and the map's PSK tab (PSKReporter)"
 editions = ["standard", "full"]
 
 [[option]]

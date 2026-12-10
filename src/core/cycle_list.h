@@ -2,10 +2,12 @@
 // The screens and tabs screen cycling can show: the one list (owner 2026-12-03: it was hand-copied in the
 // settings, screen_cycle.cpp and the web console, and HamAlert, the APRS list, Satellites and new tabs were
 // missing). screen_cycle.cpp shows an entry; config validates the setting against it; the web console gets
-// it from GET /api/cycle_list. A new screen or tab: ask the owner whether it cycles, then add it here only.
+// it from GET /api/cycle_list. A screen an edition leaves out: built(). A new screen or tab: ask the owner
+// whether it cycles, then add it here only.
 // ids are stored (setting bits and order): never renumber; new entries get the next id. Host-safe.
 #include <stddef.h>
 #include <stdint.h>
+#include "edition_gen.h"
 
 namespace cycle_list {
 
@@ -64,5 +66,18 @@ namespace cycle_list {
     }
 
     constexpr uint16_t ALL_BITS = (uint16_t)((1u << COUNT) - 1);
+
+    // Whether this edition has the screen (docs/features.toml). An entry that isn't built stays in the table, so
+    // its tick and place in the order are kept for an edition that has it; cycling skips it and the web console
+    // hides it (GET /api/cycle_list "built").
+    constexpr bool built(Target t) { return t != Target::Psk || QRP_HAS(PSK); }
+
+    // The mask bits of the entries this edition has.
+    constexpr uint16_t built_bits() {
+        uint16_t m = 0;
+        for (const Entry& e : ENTRIES)
+            if (built(e.target)) m |= (uint16_t)(1u << e.id);
+        return m;
+    }
 
 }  // namespace cycle_list

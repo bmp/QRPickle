@@ -214,15 +214,15 @@
                     <button type="button" class="btn btn-secondary secret-clear" onclick="clearSecret('cfg-hamalert-pass')">Clear saved value</button>
                 </div>
 
-                <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">PSKReporter (who hears me)</label>
-                <div class="form-group">
+                <label data-option="psk" style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">PSKReporter (who hears me)</label>
+                <div data-option="psk" class="form-group">
                     <label>PSK Screen</label>
                     <select id="cfg-psk-en">
                         <option value="1">On (asks PSKReporter while the screen shows)</option>
                         <option value="0">Off</option>
                     </select>
                 </div>
-                <div class="form-group">
+                <div data-option="psk" class="form-group">
                     <label>Reports of the Last</label>
                     <select id="cfg-psk-win">
                         <option value="15">15 minutes</option>
@@ -230,7 +230,7 @@
                         <option value="60">60 minutes</option>
                     </select>
                 </div>
-                <p class="hint" style="grid-column: span 2;">Only your callsign is sent, at most once every 5 minutes (PSKReporter's request). Data: <a href="https://pskreporter.info/" target="_blank" rel="noopener">pskreporter.info</a> (Philip Gladstone, N1DQ).</p>
+                <p data-option="psk" class="hint" style="grid-column: span 2;">Only your callsign is sent, at most once every 5 minutes (PSKReporter's request). Data: <a href="https://pskreporter.info/" target="_blank" rel="noopener">pskreporter.info</a> (Philip Gladstone, N1DQ).</p>
 
                 <label style="grid-column: span 2; font-weight: bold; border-bottom: 1px solid var(--border); padding-bottom: 5px; color: var(--accent); margin-top: 10px;">APRS-IS Global Network Parameters</label>
                 

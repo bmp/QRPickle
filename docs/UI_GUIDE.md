@@ -316,7 +316,8 @@ refresh).
 ## Map screen
 
 `src/ui/screens/world_map.cpp` (menu: Map, `PAGE_MAP`; not in cycling), laid out like Band Conditions: tabs
-GREYLINE / ISS / PSK, a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
+GREYLINE / ISS / PSK (an edition without an option leaves its tab out and the others share the width:
+`TAB_BUILT`), a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
 the corner; the PSK tab adds a band legend above it.
 
 - The land is 803 horizontal runs built into the firmware (`src/ui/world_map_data.cpp` from
@@ -335,7 +336,8 @@ the corner; the PSK tab adds a band legend above it.
 
 ## PSK screen
 
-`src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15), laid out like the DX list: a summary
+`src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15; only in the editions with the PSK option,
+`docs/features.toml`), laid out like the DX list: a summary
 line ("HEARD YOU (60 min): 23 reports, 14 countries"; "N+" when the reply was longer than the firmware
 reads), a 24 px column header with the SORT button over the distance column (NEW / CLOSE), up to 20 rows
 of one `font_jetbrains_10` label each (CALL, BAND, MODE, SNR, distance, AGE) and a footer with the source
