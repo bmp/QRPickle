@@ -20,4 +20,6 @@ QRP_ADMIN_PW=<admin password> node tools/webui_e2e/device_test.mjs <device-ip> 9
 kill %1
 ```
 
-(Flatpak Ungoogled Chromium: see `tools/webui_screenshots/README.md`.) The password comes only from the environment. Expect `RESULT pass=57 fail=0`.
+(Flatpak Ungoogled Chromium: see `tools/webui_screenshots/README.md`.) The password comes only from the environment. Expect `RESULT pass=83 fail=0` (85 with `QRP_LITTLEFS`, 2026-12-10).
+A console that doesn't load within 15 s counts as a FAIL: the test prints what the page got and what the CYD was
+doing (uptime, refused requests, screen, last jobs), then reloads once so the other checks still run.
