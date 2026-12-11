@@ -168,6 +168,14 @@ void test_fs_refuses_other_files() {
     TEST_ASSERT_NOT_NULL(image_marker::fs_refusal(b, sizeof(b), 0x30000));
 }
 
+// A v0.4 image that runs from a slot of another size (layout A's 0x1C0000, after a v0.3 web upload) is on the
+// wrong table: the CYD says "install over USB once". An unknown running slot (0) isn't flagged.
+void test_runs_on_the_layout_it_was_built_for() {
+    TEST_ASSERT_FALSE(image_marker::wrong_layout(0x1E0000, 0x1E0000));
+    TEST_ASSERT_TRUE(image_marker::wrong_layout(0x1C0000, 0x1E0000));
+    TEST_ASSERT_FALSE(image_marker::wrong_layout(0, 0x1E0000));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_reads_marker_from_head);
@@ -187,5 +195,6 @@ int main(int, char**) {
     RUN_TEST(test_fs_image_of_this_partition_fits);
     RUN_TEST(test_fs_image_of_layout_a_is_refused);
     RUN_TEST(test_fs_refuses_other_files);
+    RUN_TEST(test_runs_on_the_layout_it_was_built_for);
     return UNITY_END();
 }

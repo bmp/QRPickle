@@ -23,6 +23,21 @@ class Features(unittest.TestCase):
         self.assertIn("<strong>DX Cluster:</strong>", out)
         self.assertNotIn("{{", out)
 
+    def test_editions_table(self):
+        # One row per option, a column per edition (features.toml [[edition]] order), planned options marked.
+        d = g.load(ROOT)
+        md = g.editions_table(d).splitlines()
+        self.assertEqual(md[0], "| Feature | Shack | Portable | Mini |")
+        self.assertEqual(len(md), 2 + len(d["option"]))
+        row = next(r for r in md if r.startswith("| Satellite passes"))
+        self.assertEqual(row.split("|")[2:5], [" ✓ ", " ✓ ", " – "])
+        gps = next(r for r in md if r.startswith("| GPS"))
+        self.assertIn("planned", gps)
+        html = g.editions_html(d)
+        self.assertIn('id="editions"', html)  # the installer links ../#editions
+        self.assertEqual(html.count("<tr>"), 1 + len(d["option"]))
+        self.assertIn("non-commercial", html)  # Open-Meteo's free service: said where an edition is picked
+
     def test_markdown_to_html(self):
         self.assertEqual(g.md_inline("a [b](https://x.y/z) **c** `d` <e> & f"),
                          'a <a href="https://x.y/z">b</a> <strong>c</strong> <code>d</code> &lt;e&gt; &amp; f')

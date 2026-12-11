@@ -29,7 +29,8 @@ You do not need to install VS Code or PlatformIO to use QRPickle. Pre-compiled b
 **[Download the latest release binaries](https://github.com/bmp/QRPickle/releases/latest)** (every release also lists `firmware.bin.sha256` for integrity checks)
 
 The release folder contains the following files:
-* `firmware.bin` (The core C++ application)
+* `firmware.bin` (The core C++ application, the default edition), or `firmware-<edition>.bin` for another edition
+  ([editions](FEATURES.md)): write the one you want in place of `firmware.bin` below
 * `littlefs.bin` (The Web UI and filesystem data)
 * `bootloader.bin` & `partitions.bin` (Low-level ESP32 boot structures)
 * `License`, `THIRD_PARTY_NOTICES.md` and the font licences (`OFL-*.txt`) (in the ZIP)

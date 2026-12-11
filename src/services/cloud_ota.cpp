@@ -6,6 +6,7 @@
 #include "ota_ca_certs.h"
 #include "../core/crashlog.h"
 #include "cloud_ota.h"
+#include "../core/image_marker.h"
 #include "ota_manager.h"
 #include "version.h"
 #include "hamalert_manager.h"
@@ -37,8 +38,9 @@ namespace services {
         static std::atomic<uint32_t> last_check_ms{0};  // when the last check finished (0 = none yet)
         static char last_error[96] = "";  // why the last check failed ("" = it didn't)
 
-        // Where CI publishes ota.json + firmware.bin: https://<owner>.github.io/<repo>/ota/
-        // (derived from meta::GITHUB_REPO). GitHub's release download host is not reachable with
+        // Where CI publishes ota.json + firmware.bin: https://<owner>.github.io/<repo>/ota/<edition>/ (derived from
+        // meta::GITHUB_REPO; since v0.4, one channel per edition). ota/ota.json stays the last v0.3 release: v0.3
+        // CYDs read it and have layout A, which a v0.4 image doesn't fit (make_pages_site.py). GitHub's release download host is not reachable with
         // this mbedTLS (review 2.9). Test builds may override with -DQRP_OTA_BASE_URL=\"http://...\".
         static String base_url() {
 #ifdef QRP_OTA_BASE_URL
@@ -46,7 +48,8 @@ namespace services {
 #else
             String repo(meta::GITHUB_REPO);
             int slash = repo.indexOf('/');
-            return "https://" + repo.substring(0, slash) + ".github.io/" + repo.substring(slash + 1) + "/ota/";
+            return "https://" + repo.substring(0, slash) + ".github.io/" + repo.substring(slash + 1) + "/ota/" +
+                   meta::FW_EDITION_ID + "/";
 #endif
         }
 
@@ -83,6 +86,11 @@ namespace services {
                 attempts++;
             }
             if (WiFi.status() != WL_CONNECTED) return;
+            if (image_marker::on_wrong_layout()) {  // no image on this channel would be taken: say why instead
+                snprintf(last_error, sizeof(last_error), "%s", "this CYD has the old flash layout: install over USB once");
+                last_check_ms = millis();
+                return;
+            }
             // Certificate verification needs the date: at boot WiFi comes up before NTP has set the
             // clock, and a handshake started then fails ("X509 - Certificate verification failed").
             for (int i = 0; i < 30 && time(nullptr) < 1700000000; i++) vTaskDelay(1000 / portTICK_PERIOD_MS);

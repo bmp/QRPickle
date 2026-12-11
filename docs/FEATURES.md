@@ -19,7 +19,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | **PSK** | Who heard your signal in the last 15, 30 or 60 minutes: their call, band, mode, signal report, distance and how long ago, newest or closest first, with the number of reports and countries | [PSKReporter](https://pskreporter.info) (Philip Gladstone, N1DQ): only your callsign is sent, at most every 5 minutes while the screen shows |
 | **Map** | A world map with night and twilight shaded and the sun and your station marked (GREYLINE), the ISS's track for the next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter, coloured by band (PSK, in the editions with the PSK screen) | Land outlines from [Natural Earth](https://www.naturalearthdata.com) (public domain), built into the firmware; the sun worked out on the device; ISS and PSK from the Satellites and PSK screens' data |
 | **Weather** | Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (an amber dot on the status button, a row in its panel, and the LED) when one is reported now or expected within 3 hours | BME280 sensor (optional, [wiring](HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0; non-commercial use only) or [OpenWeather](https://openweathermap.org) (your free API key; needed on a device sold or used commercially; without a key the device uses Open-Meteo); nearby stations from APRS-IS (needs APRS on) |
-| **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org` |
+| **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for updates (one channel per edition); time from `pool.ntp.org` |
 | **System** | what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts (battery, clock, GPS) as "not checked yet" | the CYD itself (menu, System) |
 
 **On the device**
@@ -44,6 +44,46 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 * WiFi transmit power is capped (15 dBm) to avoid brownouts on the CYD's regulator.
 * Guides for hardware, releasing, debugging and assets: [docs/](README.md).
 <!-- END generated: features -->
+
+## Editions
+
+<!-- BEGIN generated: editions (scripts/gen_features.py from docs/features.toml) -->
+Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition.
+
+| Feature | Shack | Portable | Mini |
+| :--- | :---: | :---: | :---: |
+| Weather screen, forecast and thunderstorm alert (Open-Meteo) | ✓ | ✓ | ✓ |
+| Weather from OpenWeather (your own key) | ✓ | ✓ | ✓ |
+| Band conditions (solar data, day and night ratings) | ✓ | ✓ | ✓ |
+| DX Cluster | ✓ | ✓ | ✓ |
+| xOTA (POTA and SOTA) | ✓ | ✓ | ✓ |
+| HamAlert | ✓ | ✓ | ✓ |
+| APRS (stations heard, radar, beacon, APRS weather nearby) | ✓ | ✓ | ✓ |
+| APRS messaging | ✓ | ✓ | ✓ |
+| PSK screen and the map's PSK tab (PSKReporter) | ✓ | ✓ | ✓ |
+| Satellite passes, ISS events and the map's ISS tab | ✓ | ✓ | – |
+| World map (greyline) | ✓ | ✓ | ✓ |
+| Set up over USB | ✓ | ✓ | ✓ |
+| Cloud OTA (updates over WiFi from the website) | ✓ | ✓ | ✓ |
+| Profiles (home, mobile and field setups) | ✓ | ✓ | ✓ |
+| Backup and restore in the web console | ✓ | ✓ | ✓ |
+| The qrpickle.local address | ✓ | ✓ | ✓ |
+| BARC logo on the start screen (your own logos stay) | ✓ | ✓ | ✓ |
+| Indoor sensor (BME280) | ✓ | ✓ | ✓ |
+| Web console: Spots page (DX Cluster, POTA, SOTA, HamAlert) | ✓ | ✓ | – |
+| Web console: Weather page | ✓ | ✓ | – |
+| Web console: Band conditions page | ✓ | ✓ | – |
+| Web console: PSK page | ✓ | ✓ | – |
+| Web console: Satellites page | ✓ | ✓ | – |
+| Web console: APRS page (radar and stations heard) | ✓ | ✓ | – |
+| Web console: screenshot of the CYD's screen | ✓ | ✓ | ✓ |
+| SD card (screenshots on the card; logs and backups planned) | – | ✓ | – |
+| GPS (position, time, track log on the SD card) | – | planned | – |
+| Clock module (DS3231) | – | planned | – |
+| Battery monitor (INA219) | – | planned | – |
+| Motion sensor | – | planned | – |
+| Offline cache on the SD card | – | planned | – |
+<!-- END generated: editions -->
 
 ## Device Interface
 

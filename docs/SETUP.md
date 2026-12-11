@@ -200,6 +200,10 @@ choose the file under **Backup file** and click **Restore** (over USB). A file m
   file). The console checks a file before sending it: another edition or an older version asks once, and a file the
   CYD couldn't start from (a v0.3 firmware, another flash layout's `littlefs.bin`) is refused before anything is written.
   [Back up](#back-up-before-updating-the-files) before uploading them.
+- **From v0.3 to v0.4:** v0.4 divides the flash differently, so the move takes one **Full install** from the
+  website's [installer](https://quixotic.bharathpalavalli.com/QRPickle/install/) (pick the edition; leave "Erase
+  device" unticked). Settings stay; [back up](#back-up-before-updating-the-files) profiles and logos first and restore
+  them afterwards. Cloud OTA on v0.3 doesn't offer v0.4; after the move it updates v0.4 as before.
 
 ## Troubleshooting
 

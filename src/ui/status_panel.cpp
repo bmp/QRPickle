@@ -118,6 +118,10 @@ namespace ui {
         lv_obj_set_style_pad_row(content, 0, 0);
 
         char buf[64];
+        if (f.old_layout) {  // first: updates and web files can't be fixed until then; the fix is a USB install
+            add_row(content, LV_SYMBOL_UPLOAD, COLOR_STATUS_WARN, "FLASH LAYOUT", "old (v0.3): install over USB once",
+                    COLOR_STATUS_WARN, nullptr, nullptr);
+        }
         if (f.wifi) snprintf(buf, sizeof(buf), "%s   %d dBm", privacy::ssid(WiFi.SSID().c_str()), (int)WiFi.RSSI());
         else snprintf(buf, sizeof(buf), "%s", "not connected");
         add_row(content, LV_SYMBOL_WIFI, f.wifi ? COLOR_STATUS_OK : COLOR_STATUS_WARN, "WI-FI", buf,

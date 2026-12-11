@@ -83,6 +83,7 @@ namespace ui {
         status_bar_set_storm(f.storm, f.storm_silenced);
         status_bar_set_update_available(f.update);  // was never set before v0.4
         status_bar_set_web_files_stale(f.web_files_stale);
+        status_bar_set_old_layout(f.old_layout);
     }
 
     static void sidebar_selection_cb(DestScreen dest) {

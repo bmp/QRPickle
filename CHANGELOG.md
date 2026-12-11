@@ -9,7 +9,9 @@ Before you update
   v0.3 takes one install over USB from the website; don't use Cloud OTA or the web console's firmware upload
   for it. Your settings, WiFi and passwords stay (don't tick "Erase device"); saved profiles and uploaded logos are
   erased: download a backup first (Profiles → Backup and Restore, with "Include passwords and keys") and
-  restore it afterwards.
+  restore it afterwards. A v0.3 CYD's Cloud OTA keeps saying v0.3.9 is the newest: v0.4 is only on the website's
+  installer, which now asks for the edition (Shack is the usual one). If a v0.4 firmware does reach a v0.3 CYD
+  (the old web console's upload), it runs and its Status panel says "FLASH LAYOUT: old": install over USB once.
 - Auto brightness now works the right way round: brighter in a bright room, dim in the dark (until v0.3.8 the
   screen got brighter in the dark). If you set it to suit the old behaviour, check it once after updating.
 - The CYD keeps at most 6 profiles (the space for files is smaller in this version). Restoring a backup with

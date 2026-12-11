@@ -193,8 +193,13 @@ namespace services {
             char prev[17] = {0};
             p.getString("prev", prev, sizeof(prev));
             const esp_partition_t* running = esp_ota_get_running_partition();
-            if (running && strcmp(running->label, prev) == 0) {
-                // Already back on the fallback slot (rolled back or never switched): disarm.
+            const esp_partition_t* back = esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_ANY, prev);
+            esp_app_desc_t back_desc;
+            // No firmware to fall back to: a USB install since the guard was armed (after the move to layout B the other
+            // slot starts at a new address with no image there; the old record stays in NVS). Nothing to roll back to.
+            const bool nothing_there = !back || esp_ota_get_partition_description(back, &back_desc) != ESP_OK;
+            if ((running && strcmp(running->label, prev) == 0) || nothing_there) {
+                // Already back on the fallback slot (rolled back or never switched), or no fallback: disarm.
                 p.putUChar("trials", 0);
                 p.end();
                 return;

@@ -68,7 +68,7 @@ Nothing here is automatic; tick each one that applies before the version bump.
 - [ ] Rebuild the website's screen tour: `python3 scripts/make_screens_gif.py` (add a new screen's file name to its `ORDER` list), and commit `docs/pics/qrpickle-tour.gif`.
 
 **Website**
-- [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/ota.json` has it).
+- [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/<edition>/ota.json` has it for every edition; `ota/ota.json` stays v0.3.9 for v0.3 CYDs).
 - [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning. Since v0.3.7 the step (`scripts/publish_quixotic.sh`) waits for bmp/quixotic's build, re-runs its failed jobs once (GitHub's artifact hand-over failed once, v0.3.6) and fails unless the live site serves the new version.
 
 ### 1c. Size review (every release, owner 2026-12-03)
@@ -133,10 +133,11 @@ On GitHub → **Actions** → "Auto-Build and Release":
 3. Builds the firmware and filesystem.
 4. Builds the PDF manual.
 5. Publishes the release with these files:
-   - `firmware.bin`, `firmware.bin.sha256`, `littlefs.bin`
+   - `firmware.bin`, `firmware.bin.sha256`, `littlefs.bin` (`firmware.bin` is the default edition)
+   - `firmware-<id>.bin` and `firmware-<id>.bin.sha256` for each other edition (`make_pages_site.py --other-editions`)
    - `bootloader.bin`, `partitions.bin`, `boot_app0.bin` (for the installer's version list)
    - a ZIP containing everything, plus the licence texts
-6. Downloads the images of earlier releases (v0.2.0 and later) and publishes **GitHub Pages**: `ota/ota.json` + `ota/firmware.bin` (what devices update from), the `install/` page with a version list, and the microsite pages (built by `scripts/make_pages_site.py`).
+6. Downloads the images of earlier releases (v0.2.0 and later) and publishes **GitHub Pages**: `ota/<edition>/ota.json` + `firmware.bin` for every edition (what v0.4 devices update from; `ota/ota.json` stays the last layout A release, which v0.3 devices read), the `install/` page with a version list, and the microsite pages (built by `scripts/make_pages_site.py`).
 
 Merging the release PR also starts `pages.yml` (site-only rebuilds); it sees that `main` already says the new version and skips itself ("the release workflow publishes the site"), so it can't publish the old release over the new one.
 
@@ -154,7 +155,7 @@ The **"New image healthy"** line has to appear. If the new firmware can't run fo
 
 | Step | Behaviour |
 |---|---|
-| Check | Reads `https://bmp.github.io/QRPickle/ota/ota.json` (with HamAlert/APRS paused for memory); offers it only if newer and it has a valid SHA-256 |
+| Check | Reads `https://bmp.github.io/QRPickle/ota/<edition>/ota.json` (with HamAlert/APRS paused for memory); offers it only if newer and it has a valid SHA-256 |
 | Download | Streams `firmware.bin` into the inactive app slot |
 | Integrity | Compares against the SHA-256 in `ota.json`; refuses on mismatch, and never flashes a release without one |
 | Safety net | Trial-boot guard: no healthy boot within 3 tries → previous version restored |

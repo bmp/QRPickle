@@ -6,6 +6,9 @@
 
 intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console and stay on the device."
 
+# The editions table (README, FEATURES.md, the website and its installer): this line above it, then one row per option.
+editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition."
+
 [[screen]]
 name = "Dashboard"
 shows = "Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups"
@@ -77,7 +80,7 @@ home = "local and UTC time with the time zone set from your location, an optiona
 [[screen]]
 name = "Network, Settings, Cloud OTA"
 shows = "WiFi, station and display settings on the device; updates"
-data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org`"
+data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for updates (one channel per edition); time from `pool.ntp.org`"
 
 [[screen]]
 name = "System"
@@ -333,26 +336,31 @@ editions = ["portable"]
 id = "GPS"
 name = "GPS (position, time, track log on the SD card)"
 editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "RTC"
 name = "Clock module (DS3231)"
 editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "BATTERY"
 name = "Battery monitor (INA219)"
 editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "ACCEL"
 name = "Motion sensor"
 editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "SD_CACHE"
 name = "Offline cache on the SD card"
 editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 needs = ["SD"]
 
 # The CYD menu and the web console's menu (v0.4): each screen's short name, in the CYD menu's order.

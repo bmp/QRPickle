@@ -22,7 +22,7 @@ const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings
     bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
 // The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
-const NEEDS = { wifi: ["WiFi isn't connected", "#/accounts/wifi_list"], storm: ["Geomagnetic storm", "#/"],
+const NEEDS = { layout: ["Old flash layout: install v0.4 over USB once", "#/updates"], wifi: ["WiFi isn't connected", "#/accounts/wifi_list"], storm: ["Thunderstorm nearby", "#/"],
     update: ["Update available", "#/updates"], web_files: ["Web files don't match the firmware", "#/updates"] };
 
 // Page state: the device's status and settings, the form being edited (device or a profile).
@@ -894,10 +894,12 @@ async function readProfilesAndLogos() {
     for (const name of await profileNames()) {
         const res = await fetch(`/api/profiles/get?name=${encodeURIComponent(name)}`);
         if (res.ok) profiles[name] = stripTails(await res.json());
+        else if (res.status !== 404) throw new Error(`profile ${name}: HTTP ${res.status}`);  // busy past the retries: ask
     }
     for (const side of ["left", "right"]) {
         const res = await fetch(`/api/logos/get?side=${side}`);
         if (res.ok) logos[side] = b64(new Uint8Array(await res.arrayBuffer()));
+        else if (res.status !== 404) throw new Error(`${side} logo: HTTP ${res.status}`);  // 404: no logo on that side
     }
     return { profiles, logos };
 }

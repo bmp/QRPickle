@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { MODES, AREAS, planInstall, manifestFor } = require("../../web-installer/install-plan.js");
+const { MODES, AREAS, planInstall, manifestFor, forEdition, areasFor } = require("../../web-installer/install-plan.js");
 
 const PARTS = [  // as versions.json lists them (scripts/make_pages_site.py)
     { path: "bootloader.bin", offset: "0x1000" }, { path: "partitions.bin", offset: "0x8000" },
@@ -54,4 +54,45 @@ for (const m of MODES) {
     assert.equal(man.name, m.dialog);
     assert.ok(man.builds[0].parts.every(x => x.path.startsWith("https://example.org/install/v0.2.6/")));
 }
+// v0.4 (layout B): each version brings its own addresses and areas (versions.json from its partitions.bin).
+const B_PARTS = PARTS.map(p => p.path === "littlefs.bin" ? { ...p, offset: "0x3D0000" } : p);
+const B_AREAS = AREAS.map(a => a.name === "firmware slot app0" ? { ...a, end: 0x1F0000 }
+    : a.name === "firmware slot app1" ? { ...a, start: 0x1F0000, end: 0x3D0000 }
+    : a.name.startsWith("web console") ? { ...a, start: 0x3D0000 } : a);
+const VB = { version: "v0.4.0", manifest: "v0.4.0/manifest.json", layout: "B", areas: B_AREAS,
+             sizes: { ...V.sizes, "littlefs.bin": 196608 },
+             editions: [{ id: "shack", name: "Shack", firmware: "firmware.bin", size: 1561776 },
+                        { id: "mini", name: "Mini", firmware: "firmware-mini.bin", size: 1485200 }] };
+assert.deepEqual(areasFor(VB), B_AREAS);
+assert.deepEqual(areasFor(V), AREAS);  // versions.json before v0.4 had no areas: layout A
+p = planInstall("full", VB, B_PARTS);
+assert.deepEqual(p.errors, []);
+assert.deepEqual(p.parts.at(-1), { path: "littlefs.bin", offset: 0x3D0000, end: 0x400000 });
+// Layout A's littlefs address on a layout B version lands in app1: named as such.
+p = planInstall("custom", VB, B_PARTS, B_PARTS.map(x => ({ path: x.path, text: x.path === "littlefs.bin" ? "0x390000" : x.offset, ticked: x.path === "littlefs.bin" })));
+assert.deepEqual(p.errors, []);
+
+// Firmware only keeps the board's layout: across the v0.3/v0.4 line it says to use Full install.
+p = planInstall("firmware", VB, B_PARTS);
+assert.ok(p.warnings.some(w => /v0\.3\.x or older.*Full install/.test(w)), p.warnings.join("|"));
+p = planInstall("firmware", { ...V, layout: "A" }, PARTS);
+assert.ok(p.warnings.some(w => /v0\.4 or newer.*Full install/.test(w)));
+assert.deepEqual(planInstall("full", VB, B_PARTS).warnings, []);
+// A firmware larger than layout A's slot (0x1C0000) would overrun it on a v0.3 board: said plainly.
+p = planInstall("firmware", { ...VB, sizes: { ...VB.sizes, "firmware.bin": 0x1C0001 } }, B_PARTS);
+assert.ok(p.warnings.some(w => /won't start/.test(w)), p.warnings.join("|"));
+assert.ok(!planInstall("firmware", VB, B_PARTS).warnings.some(w => /won't start/.test(w)));
+
+// Editions: the chosen one's firmware file and size; the default one is firmware.bin.
+const mini = forEdition(VB, "mini");
+assert.equal(mini.sizes["firmware.bin"], 1485200);
+assert.equal(VB.sizes["firmware.bin"], 1580880);  // the version itself is unchanged
+p = planInstall("full", mini, B_PARTS);
+let man = manifestFor("full", mini, p.parts, "https://example.org/install/v0.4.0/manifest.json");
+assert.ok(man.builds[0].parts.some(x => x.path === "https://example.org/install/v0.4.0/firmware-mini.bin" && x.offset === 0x10000));
+assert.ok(!man.builds[0].parts.some(x => x.path.endsWith("/firmware.bin")));
+assert.equal(forEdition(VB, "shack").sizes["firmware.bin"], 1561776);
+assert.equal(forEdition(V, "shack"), V);  // before editions: the version as it is
+man = manifestFor("full", V, planInstall("full", V, PARTS).parts, "https://example.org/install/v0.2.6/manifest.json");
+assert.ok(man.builds[0].parts.some(x => x.path.endsWith("/v0.2.6/firmware.bin")));
 console.log("install_plan_test: OK");

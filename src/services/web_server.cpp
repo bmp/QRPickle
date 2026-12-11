@@ -4,6 +4,7 @@
 #include "mdns_lite.h"
 #include "net_lock.h"
 #include "web_busy.h"
+#include "web_slots.h"
 #include "profile_cap.h"
 #include "fs_priority.h"
 #include "fresh_registry.h"
@@ -214,6 +215,10 @@ static void logo_info(JsonObject o, const char* side) {
 }
 
 static std::atomic<uint32_t> web_refused{0};  // requests closed for lack of memory (mem.web_refused)
+static std::atomic<uint32_t> web_queued{0};  // requests sent a 503 because WEB_SLOTS were busy (mem.web_queued)
+// Requests served at once (web_slots.h; measured 2026-12-11 with six asked at once).
+static web_slots::Slots<3> web_slots_in_use;
+static web_slots::Slots<1> web_large_in_use;  // web_slots::large(): one at a time
 
 namespace {
 #if QRP_HAS(SD)
@@ -310,6 +315,26 @@ void web_server_init() {
             next();
             return;
         }
+        // A slot for this request until its connection closes (web_slots.h); over the cap, a 503 the console retries.
+        // onDisconnect replaces the request's handler: a route or body callback that sets its own would drop this
+        // release (only the update upload does, and it is let through above; a lost release frees after STALE_MS).
+        const uint32_t now = millis();
+        const bool counted = web_slots::counted(request->url().c_str());
+        const int slot = counted ? web_slots_in_use.take(now) : -1;
+        const bool large = slot >= 0 && web_slots::large(request->url().c_str());
+        const int large_slot = large ? web_large_in_use.take(now) : -1;
+        if (large && large_slot < 0) web_slots_in_use.give(slot);
+        if (counted && (slot < 0 || (large && large_slot < 0))) {
+            web_queued++;
+            if (request->method() == HTTP_GET && web_busy::is_page(request->url().c_str()))
+                request->send(503, "text/html", web_busy::PAGE);
+            else request->send(503);
+            return;
+        }
+        if (counted) request->onDisconnect([slot, large_slot]() {
+            web_slots_in_use.give(slot);
+            web_large_in_use.give(large_slot);
+        });
         const uint32_t free_b = heap_caps_get_free_size(MALLOC_CAP_8BIT);
         const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         if (!mem::web_can_serve(free_b, block, services::net_lock_busy(), services::net_lock_start_free())) {
@@ -449,6 +474,7 @@ void web_server_init() {
         mem["lvgl_max_used"] = m.lvgl_max_used;
         mem["frag_pct"] = mem::frag_pct(m.heap_free, m.largest_block);
         mem["web_refused"] = web_refused.load();
+        mem["web_queued"] = web_queued.load();
         mem["netlock_restart"] = services::net_lock_last_stuck();  // task that held the network > 180 s
         JsonObject pages = mem["lvgl_page_peak"].to<JsonObject>();  // ui::LocalPage number -> bytes
         for (int i = 0; i < mem_stats::PAGES; i++)

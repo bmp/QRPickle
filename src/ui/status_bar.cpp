@@ -161,6 +161,12 @@ namespace ui {
         refresh_status_button();
     }
 
+    void status_bar_set_old_layout(bool old) {
+        if (facts.old_layout == old && lbl_status) return;
+        facts.old_layout = old;
+        refresh_status_button();
+    }
+
     void status_bar_set_storm(bool shown, bool silenced) {
         if (facts.storm == shown && facts.storm_silenced == silenced && lbl_status) return;
         facts.storm = shown;

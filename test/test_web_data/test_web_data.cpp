@@ -3,6 +3,7 @@
 #include <unity.h>
 #include <string.h>
 #include "../../src/services/web_data_json.h"
+#include "../../src/services/web_slots.h"
 
 using namespace web_data;
 
@@ -159,9 +160,88 @@ static void test_nothing_is_written_after_the_buffer_is_full() {
     TEST_ASSERT_EQUAL_STRING("[1]", b);
 }
 
+// At most N requests at once (each costs 10-25 KB of heap until it is sent; six at once ran the CYD out of memory,
+// 2026-12-11). A slot frees when its request ends; one held past STALE_MS frees itself (a lost callback can't lock
+// the console out), and that request's late end can't free the slot's next holder.
+void test_slots_cap_requests() {
+    web_slots::Slots<3> s;
+    const int a = s.take(0), b = s.take(1), c = s.take(2);
+    TEST_ASSERT_TRUE(a >= 0 && b >= 0 && c >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, s.take(3));
+    TEST_ASSERT_EQUAL_INT(3, s.busy(3));
+    s.give(b);
+    TEST_ASSERT_EQUAL_INT(2, s.busy(4));
+    TEST_ASSERT_TRUE(s.take(4) >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, s.take(5));
+}
+
+void test_stale_slot_frees_itself() {
+    web_slots::Slots<1> s;
+    const int old = s.take(1000);
+    TEST_ASSERT_EQUAL_INT(-1, s.take(1000 + web_slots::STALE_MS - 1));
+    const int now = s.take(1000 + web_slots::STALE_MS);
+    TEST_ASSERT_TRUE(now >= 0);
+    s.give(old);  // the stale request ends late: the new holder keeps its slot
+    TEST_ASSERT_EQUAL_INT(-1, s.take(1000 + web_slots::STALE_MS + 1));
+    s.give(now);
+    TEST_ASSERT_TRUE(s.take(1000 + web_slots::STALE_MS + 2) >= 0);
+}
+
+void test_give_twice_or_unknown_is_harmless() {
+    web_slots::Slots<2> s;
+    const int a = s.take(0);
+    s.give(a);
+    s.give(a);
+    s.give(-1);
+    s.give(12345);
+    TEST_ASSERT_EQUAL_INT(0, s.busy(1));
+    TEST_ASSERT_TRUE(s.take(1) >= 0 && s.take(1) >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, s.take(1));
+}
+
+void test_millis_wrap() {
+    web_slots::Slots<1> s;
+    const uint32_t t = 0xFFFFFFF0u;
+    s.take(t);
+    TEST_ASSERT_EQUAL_INT(-1, s.take(t + 100));  // wrapped past 0: not stale
+    TEST_ASSERT_TRUE(s.take(t + web_slots::STALE_MS) >= 0);
+}
+
+// Large responses (~25 KB of heap each while they are sent: three app.js at once left 5 KB) go one at a time.
+void test_large_responses() {
+    TEST_ASSERT_TRUE(web_slots::large("/app.js"));
+    TEST_ASSERT_TRUE(web_slots::large("/api/logos/get"));
+    TEST_ASSERT_TRUE(web_slots::large("/api/sd/file"));
+    TEST_ASSERT_FALSE(web_slots::large("/boards.json"));  // 1-3 KB: v0.3.9's console loads them with app.js
+    TEST_ASSERT_FALSE(web_slots::large("/board_report.js"));
+    TEST_ASSERT_FALSE(web_slots::large("/"));
+    TEST_ASSERT_FALSE(web_slots::large("/api/status"));
+    TEST_ASSERT_FALSE(web_slots::large("/api/sd/list"));
+    TEST_ASSERT_FALSE(web_slots::large("/api/screenshot"));  // one at a time by itself (web_shot)
+    TEST_ASSERT_FALSE(web_slots::large(nullptr));
+}
+
+// The cap counts the API and large files; small static files (v0.3.9's console loads five at once) pass freely.
+void test_counted_requests() {
+    TEST_ASSERT_TRUE(web_slots::counted("/api/status"));
+    TEST_ASSERT_TRUE(web_slots::counted("/api/screenshot"));
+    TEST_ASSERT_TRUE(web_slots::counted("/app.js"));
+    TEST_ASSERT_FALSE(web_slots::counted("/"));
+    TEST_ASSERT_FALSE(web_slots::counted("/style.css"));
+    TEST_ASSERT_FALSE(web_slots::counted("/busy_retry.js"));
+    TEST_ASSERT_FALSE(web_slots::counted("/board_report.js"));
+    TEST_ASSERT_FALSE(web_slots::counted(nullptr));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_page_ids_round_trip);
+    RUN_TEST(test_slots_cap_requests);
+    RUN_TEST(test_stale_slot_frees_itself);
+    RUN_TEST(test_give_twice_or_unknown_is_harmless);
+    RUN_TEST(test_millis_wrap);
+    RUN_TEST(test_large_responses);
+    RUN_TEST(test_counted_requests);
     RUN_TEST(test_string_escaping);
     RUN_TEST(test_bad_utf8_replaced);
     RUN_TEST(test_null_string_is_empty);

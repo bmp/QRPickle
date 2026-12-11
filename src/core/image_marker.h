@@ -74,6 +74,15 @@ namespace image_marker {
     // image_marker.cpp).
     Marker running();
 
+    // An image running from a slot of another size than it was built for is on another layout's table (a v0.4 image
+    // that a v0.3 web upload put on layout A): it runs, but its updates and web files won't fit until one USB
+    // install. 0 = the running slot isn't known: not flagged.
+    constexpr bool wrong_layout(uint32_t running_slot, uint32_t built_slot) {
+        return running_slot != 0 && running_slot != built_slot;
+    }
+    // This image (firmware only: image_marker.cpp).
+    bool on_wrong_layout();
+
     // An upload's first bytes, collected across chunks until the marker can be read (nothing is written before).
     struct Head {
         static constexpr size_t NEED = OFFSET + sizeof(Marker);

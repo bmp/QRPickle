@@ -25,4 +25,9 @@ namespace image_marker {
         return m;
     }
 
+    bool on_wrong_layout() {
+        static const bool wrong = wrong_layout(running().slot_size, QRP_APP_SLOT_SIZE);  // the table never changes
+        return wrong;
+    }
+
 }  // namespace image_marker

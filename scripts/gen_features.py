@@ -3,7 +3,8 @@
 
   docs/FEATURES.md    the full "Features and data sources" section (screens table and groups)
   README.md           the short "What it shows" list (each feature's home_name and home line)
-  website home page   home_html(), called by scripts/make_pages_site.py (fills {{FEATURES}})
+  docs/FEATURES.md    the editions table (one row per [[option]], a column per [[edition]])
+  website home page   home_html() and editions_html(), called by scripts/make_pages_site.py ({{FEATURES}})
 
 `--check` (also scripts/check_features.py, before every build and in CI) fails when a generated
 section is out of date. Run: python3 -I scripts/gen_features.py [--check]
@@ -73,6 +74,31 @@ def home_html(d):
     return "\n".join(lines + ["</ul>"])
 
 
+def editions_table(d):
+    """Markdown: one row per option, a column per edition; planned options say so."""
+    eds = d["edition"]
+    out = ["| Feature | " + " | ".join(e["name"] for e in eds) + " |", "| :--- |" + " :---: |" * len(eds)]
+    for o in d["option"]:
+        mark = "planned" if o.get("planned") else "✓"
+        out.append(f"| {o['name']} | " + " | ".join(mark if e["id"] in o["editions"] else "–" for e in eds) + " |")
+    return "\n".join(out)
+
+
+def editions_html(d):
+    """The website's editions section (id "editions": the installer links to it)."""
+    eds = d["edition"]
+    rows = ["<tr><th>Feature</th>" + "".join(f"<th>{html.escape(e['name'])}</th>" for e in eds) + "</tr>"]
+    for o in d["option"]:
+        mark = "planned" if o.get("planned") else "✓"
+        rows.append(f"<tr><td>{md_inline(o['name'])}</td>" +
+                    "".join(f"<td>{mark if e['id'] in o['editions'] else '–'}</td>" for e in eds) + "</tr>")
+    purposes = "".join(f"<li><strong>{html.escape(e['name'])}:</strong> {md_inline(e.get('purpose', ''))}</li>"
+                       for e in eds)
+    return "\n".join(['<section id="editions"><h3>Editions</h3>', f"<p>{md_inline(d['editions_intro'])}</p>",
+                      f'<ul class="editions">{purposes}</ul>', '<table class="editions">', *rows,
+                      "</table></section>"])
+
+
 def validate(d):
     errors = []
     for s in d.get("screen", []):
@@ -88,6 +114,7 @@ def validate(d):
 def targets(d):
     """(file, marker key, body) for every generated section."""
     return [(FEATURES_DOC, "features", relink(readme_section(d), "docs")),
+            (FEATURES_DOC, "editions", d["editions_intro"] + "\n\n" + editions_table(d)),
             (README, "feature summary", summary_section(d))]
 
 

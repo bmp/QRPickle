@@ -32,5 +32,7 @@ namespace ui {
     void status_bar_set_storm(bool shown, bool silenced);
     // The web console's files don't match the firmware (v0.4): the dot and a row in the panel.
     void status_bar_set_web_files_stale(bool stale);
+    // A v0.4 image on layout A's table (image_marker::on_wrong_layout): the dot and a row in the panel.
+    void status_bar_set_old_layout(bool old);
 
 }  // namespace ui

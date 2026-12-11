@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site published by CI on each release (review 2.9, ESP Web Tools).
 
-  <out>/ota/ota.json + firmware.bin              -> Cloud OTA (devices read this over WiFi)
+  <out>/ota/<edition>/ota.json + firmware.bin    -> Cloud OTA of each edition (v0.4 devices read it over WiFi)
+  <out>/ota/ota.json + firmware.bin              -> the last layout A release (v0.3 devices read it)
   <out>/install/index.html + versions.json       -> browser installer (ESP Web Tools) with a version list
   <out>/install/<version>/manifest.json + *.bin  -> full-flash images at their flash addresses
   <out>/install/manifest.json + *.bin            -> the latest version (stable links)
   <out>/index.html, manual/, space/              -> the microsite: home with a screen tour, the manual
                                                      as one page, the satellite feed
 
+The build dir also holds firmware-<id>.bin for each edition but the default one (--other-editions lists them).
 Usage: python3 scripts/make_pages_site.py --build-dir .pio/build/cyd --out site \
            --version v0.2.1 --notes-file notes.txt [--boot-app0 PATH] [--previous-dir DIR] [--keep 5]
 --previous-dir holds one folder per earlier release (v0.2.0/, ...) with the five .bin files and an
@@ -28,6 +30,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_features  # noqa: E402  (the feature list: docs/features.toml)
+import image_marker  # noqa: E402  (the marker every v0.4 image carries: core/image_marker.h)
 from pathlib import Path
 
 PARTITIONS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "partitions.csv")
@@ -48,31 +51,86 @@ def partition_offsets(path=PARTITIONS_CSV):
     return {name: off for name, (off, _) in partition_table(path).items()}
 
 
-_P = partition_offsets()
-# Layout A: every release from v0.2.0 to v0.3.x. The installer offers older versions with the offsets below and
-# all CYDs share one Cloud OTA channel (ota/ota.json), so the site is built only while partitions.csv is layout A.
-# v0.4 moves to layout B (one USB install per CYD): per-version installer offsets and an OTA channel that v0.3
-# never reads come first (docs/TASKS.md, v0.4 release blockers).
-LAYOUT_A = {"nvs": (0x9000, 0x5000), "otadata": (0xE000, 0x2000), "app0": (0x10000, 0x1C0000),
-            "app1": (0x1D0000, 0x1C0000), "spiffs": (0x390000, 0x70000)}
+# The flash layouts QRPickle has used. Layout A: every release from v0.2.0 to v0.3.x. Layout B: v0.4 on (one USB
+# install per CYD; NVS and otadata stay, so settings are kept). Each version's own partitions.bin says which it is:
+# the installer writes every version at its own addresses. v0.3 CYDs read ota/ota.json, so that stays the newest
+# layout A release; layout B images go to ota/<edition>/ (cloud_ota.cpp). Any other table is refused until the
+# installer and the OTA channels know it.
+LAYOUTS = {
+    "A": {"nvs": (0x9000, 0x5000), "otadata": (0xE000, 0x2000), "app0": (0x10000, 0x1C0000),
+          "app1": (0x1D0000, 0x1C0000), "spiffs": (0x390000, 0x70000)},
+    "B": {"nvs": (0x9000, 0x5000), "otadata": (0xE000, 0x2000), "app0": (0x10000, 0x1E0000),
+          "app1": (0x1F0000, 0x1E0000), "spiffs": (0x3D0000, 0x30000)},
+}
+
+
+def layout_name(table):
+    """"A", "B" or None for a {name: (offset, size)} table."""
+    return next((k for k, v in LAYOUTS.items() if v == table), None)
 
 
 def layout_refusal(table):
-    """Why the site can't be built with this partition table ({name: (offset, size)}), or None."""
-    if table == LAYOUT_A:
+    """Why the site can't be built with this partition table, or None."""
+    if layout_name(table):
         return None
-    return ("partitions.csv is not layout A: the installer would write older versions at the new addresses and "
-            "ota/ota.json would offer this firmware to v0.3 CYDs (docs/TASKS.md, v0.4 release blockers)")
+    return ("partitions.csv is neither layout A nor B: the installer and Cloud OTA don't know where its images go "
+            "(make_pages_site.py LAYOUTS)")
 
 
-# The five images and where they go. The bootloader and the partition table sit at the ESP32's fixed
-# addresses; the rest come from partitions.csv (layout A, the same for every version v0.2.0 to v0.3.x).
-PARTS = [("bootloader.bin", 0x1000), ("partitions.bin", 0x8000), ("boot_app0.bin", _P["otadata"]),
-         ("firmware.bin", _P["app0"]), ("littlefs.bin", _P["spiffs"])]
+def read_partition_bin(data):
+    """{name: (offset, size)} from an ESP32 partition table image (partitions.bin)."""
+    import struct
+    out = {}
+    for i in range(0, len(data) - 31, 32):
+        magic, _type, _sub, off, size, label, _flags = struct.unpack_from("<HBBII16sI", data, i)
+        if magic != 0x50AA:
+            break
+        out[label.split(b"\0", 1)[0].decode("ascii", "replace")] = (off, size)
+    return out
+
+
+def parts_for(table):
+    """The five images and where they go: the bootloader and the partition table at the ESP32's fixed addresses,
+    the rest from the table."""
+    return [("bootloader.bin", 0x1000), ("partitions.bin", 0x8000), ("boot_app0.bin", table["otadata"][0]),
+            ("firmware.bin", table["app0"][0]), ("littlefs.bin", table["spiffs"][0])]
+
+
+def areas_for(table):
+    """The flash areas the installer names and guards (install-plan.js)."""
+    def end(n):
+        return table[n][0] + table[n][1]
+    return [
+        {"name": "bootloader", "start": 0x1000, "end": 0x8000},
+        {"name": "partition table", "start": 0x8000, "end": 0x9000},
+        {"name": "settings (nvs)", "start": table["nvs"][0], "end": end("nvs"),
+         "keep": "your settings (WiFi, callsign, keys)", "guard": True},
+        {"name": "start-slot record (otadata)", "start": table["otadata"][0], "end": end("otadata"), "guard": True,
+         "owner": "boot_app0.bin"},
+        {"name": "firmware slot app0", "start": table["app0"][0], "end": end("app0")},
+        {"name": "firmware slot app1", "start": table["app1"][0], "end": end("app1"),
+         "keep": "the second firmware slot (app1)"},
+        {"name": "web console files (LittleFS)", "start": table["spiffs"][0], "end": end("spiffs"),
+         "keep": "the web console files and your saved profiles"},
+    ]
+
+
+PARTS = parts_for(partition_table())  # this version's
+NAMES = [n for n, _ in PARTS]
 # What each image is, for the installer's custom mode.
 PART_INFO = {"bootloader.bin": "ESP32 bootloader", "partitions.bin": "Partition table",
              "boot_app0.bin": "otadata: start from app0", "firmware.bin": "Firmware (app0)",
              "littlefs.bin": "Web console files (LittleFS); erases saved profiles"}
+
+
+def editions():
+    """[(id, name, purpose)] from docs/features.toml, the default edition first."""
+    import tomllib
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "features.toml"), "rb") as f:
+        eds = tomllib.load(f)["edition"]
+    return [(e["id"], e["name"], e.get("purpose", "")) for e in sorted(eds, key=lambda e: not e.get("default"))]
+
+
 # The first release with the web login and this installer; older ones are never offered.
 MIN_VERSION = (0, 2, 0)
 VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
@@ -90,20 +148,38 @@ def full_notes(path, version):
     return text[len(version) + 2:] if text.startswith(version + ": ") else text
 
 
-def write_version(inst, version, files, notes):
-    """install/<version>/: the five images plus an ESP Web Tools manifest."""
+def write_version(inst, version, files, notes, edition_files=None):
+    """install/<version>/: the five images (firmware.bin = the default edition), the other editions'
+    firmware-<id>.bin and an ESP Web Tools manifest, at the addresses of the version's own partitions.bin."""
     vdir = os.path.join(inst, version)
     os.makedirs(vdir)
-    parts = []
-    for name, offset in PARTS:
+    table = read_partition_bin(Path(files["partitions.bin"]).read_bytes())
+    layout = layout_name(table)
+    if not layout:
+        raise SystemExit(f"{version}: its partitions.bin is neither layout A nor B")
+    parts = parts_for(table)
+    for name, _ in parts:
         shutil.copy(files[name], os.path.join(vdir, name))
-        parts.append({"path": name, "offset": offset})
     with open(os.path.join(vdir, "manifest.json"), "w") as f:
         json.dump({"name": "QRPickle", "version": version, "new_install_prompt_erase": True,
-                   "builds": [{"chipFamily": "ESP32", "parts": parts}]}, f, indent=2)
+                   "builds": [{"chipFamily": "ESP32", "parts": [{"path": n, "offset": o} for n, o in parts]}]},
+                  f, indent=2)
     # Sizes let the installer's custom mode check that images don't overlap or leave the flash.
-    sizes = {name: os.path.getsize(os.path.join(vdir, name)) for name, _ in PARTS}
-    return {"version": version, "manifest": f"{version}/manifest.json", "notes": notes, "sizes": sizes}
+    sizes = {name: os.path.getsize(os.path.join(vdir, name)) for name, _ in parts}
+    eds = []
+    for i, (eid, ename, purpose) in enumerate(editions()):
+        if i == 0:
+            eds.append({"id": eid, "name": ename, "purpose": purpose, "firmware": "firmware.bin",
+                        "size": sizes["firmware.bin"]})
+        elif edition_files and eid in edition_files:
+            fname = f"firmware-{eid}.bin"
+            shutil.copy(edition_files[eid], os.path.join(vdir, fname))
+            size = os.path.getsize(os.path.join(vdir, fname))
+            eds.append({"id": eid, "name": ename, "purpose": purpose, "firmware": fname, "size": size})
+    return {"version": version, "manifest": f"{version}/manifest.json", "notes": notes, "sizes": sizes,
+            "layout": layout, "parts": [{"path": n, "offset": f"0x{o:X}", "what": PART_INFO[n]} for n, o in parts],
+            "areas": areas_for(table), "editions": eds}
+
 
 def find_boot_app0(explicit):
     if explicit:
@@ -172,7 +248,9 @@ def render_pages(out, ref):
             head, text = m.group(1).rstrip(), text.replace(m.group(0), "")
         body, _, scripts = text.partition("<!-- scripts -->\n")
         if "{{FEATURES}}" in body:  # the feature list's single source: docs/features.toml
-            body = body.replace("{{FEATURES}}", gen_features.home_html(gen_features.load(REPO_ROOT)))
+            feats = gen_features.load(REPO_ROOT)
+            listing = gen_features.home_html(feats) + "\n" + gen_features.editions_html(feats)
+            body = body.replace("{{FEATURES}}", listing)
         if "{{MANUAL}}" in body:
             body = body.replace("{{MANUAL}}", manual_html(ref))
         root = "../" if folder else ""
@@ -217,17 +295,102 @@ def copy_licences(out):
                 "licences.</p>\n<ul>\n" + items + "\n</ul>\n")
 
 
-def ota_doc(version, notes, sha):
-    """ota.json: the release CI builds is the default edition (`cyd`); the CYD offers it only to that edition
-    (services/version.h ota_for_edition). Per-edition channels: docs/TASKS.md, Editions."""
-    import tomllib
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "docs", "features.toml"), "rb") as f:
-        edition = next(e["id"] for e in tomllib.load(f)["edition"] if e.get("default"))
+def ota_doc(version, notes, sha, edition):
+    """ota.json of one edition's channel (ota/<edition>/; the CYD also checks the name: services/version.h)."""
     return {"version": version, "notes": notes, "firmware": "firmware.bin", "sha256": sha, "edition": edition}
 
 
+def device_notes(version, text):
+    """What a CYD shows: "vX.Y.Z: <first line>", at most 127 characters."""
+    first = text.strip().split("\n", 1)[0]
+    first = first[len(version) + 2:] if first.startswith(version + ": ") else first
+    return " ".join(f"{version}: {first}".split())[:127]
+
+
+def image_problem(data, edition, version, table):
+    """Why an image can't be published as `edition` `version` for this layout, or None (its marker decides:
+    a mixed-up copy would be offered, downloaded, refused by the CYD and retried)."""
+    found = image_marker.read(data)
+    if not found:
+        return "no image marker (not a v0.4 firmware)"
+    got_ed, got_ver, slot = found
+    if got_ed != edition:
+        return f"the image is edition {got_ed!r}, not {edition!r}"
+    if got_ver != version:
+        return f"the image is version {got_ver}, not {version}"
+    if slot != table["app0"][1]:
+        return f"the image is for another flash layout (slot 0x{slot:X})"
+    return None
+
+
+def legacy_problem(data):
+    """ota/ota.json is read by v0.3 CYDs (layout A): only an image without a v0.4 marker may go there."""
+    return "a v0.4 image (it has a marker) can't go to the v0.3 channel" if image_marker.read(data) else None
+
+
+def legacy_channel(layout, version, firmware, previous_dir, notes=""):
+    """(version, firmware, notes) for ota/ota.json: this version when it is layout A (a v0.3.x fix), else the newest
+    layout A release; none found on layout B is an error (v0.3 CYDs would lose their update channel)."""
+    if layout == "A":
+        return version, firmware, notes
+    found = newest_layout_a(previous_dir)
+    if not found:
+        raise SystemExit("make_pages_site: no layout A release in --previous-dir for ota/ota.json (v0.3 CYDs read it)")
+    return found
+
+
+def write_ota(out, version, notes, firmware, legacy):
+    """ota/<edition>/ota.json + firmware.bin for each {edition: path}; ota/ota.json + firmware.bin = legacy
+    (version, firmware path, release notes) or nothing: the channel v0.3 CYDs read stays at the last layout A
+    release."""
+    ota = os.path.join(out, "ota")
+    table = partition_table()
+    for eid, path in firmware.items():
+        why = image_problem(Path(path).read_bytes()[:4096], eid, version, table)
+        if why:
+            raise SystemExit(f"make_pages_site: ota/{eid}/: {why} ({path})")
+    if legacy and legacy_problem(Path(legacy[1]).read_bytes()[:4096]):
+        raise SystemExit(f"make_pages_site: ota/ota.json: {legacy_problem(Path(legacy[1]).read_bytes()[:4096])}")
+    for eid, path in firmware.items():
+        os.makedirs(os.path.join(ota, eid), exist_ok=True)
+        shutil.copy(path, os.path.join(ota, eid, "firmware.bin"))
+        sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        with open(os.path.join(ota, eid, "ota.json"), "w") as f:
+            json.dump(ota_doc(version, notes, sha, eid), f)
+    if legacy:
+        name, path, text = legacy
+        os.makedirs(ota, exist_ok=True)
+        shutil.copy(path, os.path.join(ota, "firmware.bin"))
+        sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        with open(os.path.join(ota, "ota.json"), "w") as f:
+            json.dump({"version": name, "notes": device_notes(name, text), "firmware": "firmware.bin",
+                       "sha256": sha}, f)
+
+
+def newest_layout_a(previous_dir):
+    """(version, firmware path, notes) of the newest layout A release in previous_dir, or None."""
+    if not previous_dir or not os.path.isdir(previous_dir):
+        return None
+    found = []
+    for name in os.listdir(previous_dir):
+        folder = os.path.join(previous_dir, name)
+        ver = parse_version(name)
+        pbin, fw = os.path.join(folder, "partitions.bin"), os.path.join(folder, "firmware.bin")
+        if ver and os.path.isfile(pbin) and os.path.isfile(fw) and \
+                layout_name(read_partition_bin(Path(pbin).read_bytes())) == "A":
+            notes = os.path.join(folder, "notes.txt")
+            found.append((ver, name, fw, Path(notes).read_text(encoding="utf-8", errors="replace")
+                          if os.path.isfile(notes) else ""))
+    if not found:
+        return None
+    _, name, fw, notes = max(found)
+    return name, fw, notes
+
+
 def main():
+    if sys.argv[1:] == ["--other-editions"]:  # release.yml and dev.sh build qrpickle-<id> for each
+        print(" ".join(e[0] for e in editions()[1:]))
+        return
     if sys.argv[1:] == ["--check-layout"]:  # release.yml runs this before it creates the GitHub Release
         refusal = layout_refusal(partition_table())
         raise SystemExit(f"make_pages_site: {refusal}" if refusal else 0)
@@ -248,54 +411,53 @@ def main():
         raise SystemExit(f"--version must look like v1.2.3, got {a.version!r}")
 
     shutil.rmtree(a.out, ignore_errors=True)
-    ota, inst = os.path.join(a.out, "ota"), os.path.join(a.out, "install")
-    os.makedirs(ota); os.makedirs(inst)
+    inst = os.path.join(a.out, "install")
+    os.makedirs(inst)
 
-    fw = os.path.join(a.build_dir, "firmware.bin")
-    sha = hashlib.sha256(Path(fw).read_bytes()).hexdigest()
     # Devices show "vX.Y.Z: <summary>": the first line only (release_notes.py checks that it fits in 127).
-    first = Path(a.notes_file).read_text(encoding="utf-8", errors="replace").strip().split("\n", 1)[0]
-    notes = " ".join(first.split())[:127]
-
-    shutil.copy(fw, os.path.join(ota, "firmware.bin"))
-    with open(os.path.join(ota, "ota.json"), "w") as f:
-        json.dump(ota_doc(a.version, notes, sha), f)
-
-    current = {name: os.path.join(a.build_dir, name) for name, _ in PARTS}
+    notes = device_notes(a.version, Path(a.notes_file).read_text(encoding="utf-8", errors="replace"))
+    current = {name: os.path.join(a.build_dir, name) for name in NAMES}
     current["boot_app0.bin"] = find_boot_app0(a.boot_app0)
-    for path in current.values():
+    # Every edition is built and published: firmware.bin is the default edition, firmware-<id>.bin the others.
+    eds = editions()
+    edition_files = {eid: os.path.join(a.build_dir, f"firmware-{eid}.bin") for eid, _, _ in eds[1:]}
+    for path in list(current.values()) + list(edition_files.values()):
         if not os.path.isfile(path):
             raise SystemExit(f"missing {path}")
-    entries = [write_version(inst, a.version, current, full_notes(a.notes_file, a.version))]
+    firmware = {eds[0][0]: current["firmware.bin"], **edition_files}
+    if layout_name(partition_table()) == "A":  # a v0.3.x fix: before editions, ota/ota.json only
+        firmware = {}
+    write_ota(a.out, a.version, notes, firmware,
+              legacy_channel(layout_name(partition_table()), a.version, current["firmware.bin"], a.previous_dir, notes))
+    entries = [write_version(inst, a.version, current, full_notes(a.notes_file, a.version), edition_files)]
 
     previous = []
     if a.previous_dir and os.path.isdir(a.previous_dir):
         for name in os.listdir(a.previous_dir):
             ver = parse_version(name)
             folder = os.path.join(a.previous_dir, name)
-            files = {p: os.path.join(folder, p) for p, _ in PARTS}
+            files = {p: os.path.join(folder, p) for p in NAMES}
             if ver is None or ver < MIN_VERSION or name == a.version:
                 continue
             if not all(os.path.isfile(f) for f in files.values()):
                 print(f"skipping {name}: incomplete")
                 continue
-            previous.append((ver, name, files, full_notes(os.path.join(folder, "notes.txt"), name)))
-    for _, name, files, pnotes in sorted(previous, reverse=True)[:max(a.keep - 1, 0)]:
-        entries.append(write_version(inst, name, files, pnotes))
+            eds_prev = {eid: os.path.join(folder, f"firmware-{eid}.bin") for eid, _, _ in eds[1:]}
+            eds_prev = {k: v for k, v in eds_prev.items() if os.path.isfile(v)}
+            previous.append((ver, name, files, full_notes(os.path.join(folder, "notes.txt"), name), eds_prev))
+    for _, name, files, pnotes, eds_prev in sorted(previous, reverse=True)[:max(a.keep - 1, 0)]:
+        entries.append(write_version(inst, name, files, pnotes, eds_prev))
     entries[1:] = sorted(entries[1:], key=lambda e: parse_version(e["version"]), reverse=True)
 
     with open(os.path.join(inst, "versions.json"), "w") as f:
-        json.dump({"latest": a.version, "versions": entries,
-                   "parts": [{"path": n, "offset": f"0x{o:X}", "what": PART_INFO[n]} for n, o in PARTS]},
-                  f, indent=2)
+        json.dump({"latest": a.version, "versions": entries}, f, indent=2)
     # Stable links to the latest version (install/manifest.json and its files).
-    for name, _ in PARTS:
+    for name in os.listdir(os.path.join(inst, a.version)):
         shutil.copy(os.path.join(inst, a.version, name), os.path.join(inst, name))
-    shutil.copy(os.path.join(inst, a.version, "manifest.json"), os.path.join(inst, "manifest.json"))
     # The microsite pages (home, install, manual, space); images come from this ref.
     render_pages(a.out, a.ref or a.version)
     open(os.path.join(a.out, ".nojekyll"), "w").close()
-    print(f"site: {a.out}  version {a.version}  firmware sha256 {sha}")
+    print(f"site: {a.out}  version {a.version}  editions " + ", ".join(e[0] for e in eds))
     print("installer versions: " + ", ".join(e["version"] for e in entries))
 
 if __name__ == "__main__":

@@ -30,11 +30,11 @@ This project is inspired by [cburns42/HamClockCYD](https://github.com/cburns42/H
 - **Easy to run:** set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi.
 <!-- END generated: feature summary -->
 
-Every screen, its data sources and screenshots: **[Features and screens](docs/FEATURES.md)**.
+Every screen, its data sources and screenshots: **[Features and screens](docs/FEATURES.md)**; what each edition (Shack, Portable, Mini) builds in: **[Editions](docs/FEATURES.md#editions)**.
 
 ## Install in two minutes
 
-1. Open the **[web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)** in Chrome or Edge, connect the CYD with a USB data cable and click **Install**.
+1. Open the **[web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)** in Chrome or Edge, connect the CYD with a USB data cable, pick the edition (Shack is the usual one) and click **Install**.
 2. Enter your WiFi, callsign and location on the **[Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/)** page, or join the `QRPickle-Setup` hotspot the CYD opens.
 3. Open the address shown on the CYD's Network screen in your browser: that's the web console.
 

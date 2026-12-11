@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: '3.14'   # pioarduino (core 3) needs <= 3.14
 
-      # Before anything is published: the installer and Cloud OTA assume layout A (v0.4 release blockers).
+      # Before anything is published: the installer and Cloud OTA know layouts A (v0.2.0-v0.3.x) and B (v0.4 on).
       - name: Flash layout the site can publish
         run: python3 scripts/make_pages_site.py --check-layout
 
@@ -70,6 +70,14 @@ jobs:
           pio test -e native
           pio run
           pio run -t buildfs
+          # Every edition (docs/features.toml): cyd is the default one; the others are qrpickle-<id>. One littlefs.bin
+          # serves all (the console asks the CYD what it has).
+          EDITIONS=$(python3 -I scripts/make_pages_site.py --other-editions)
+          echo "OTHER_EDITIONS=$EDITIONS" >> "$GITHUB_ENV"
+          for id in $EDITIONS; do
+            pio run -e "qrpickle-$id"
+            cp ".pio/build/qrpickle-$id/firmware.bin" ".pio/build/cyd/firmware-$id.bin"
+          done
 
       - name: Install Pandoc
         run: |
@@ -92,6 +100,7 @@ jobs:
           for f in bootloader.bin partitions.bin firmware.bin littlefs.bin; do
             cp ".pio/build/cyd/$f" staging_release/
           done
+          for id in $OTHER_EDITIONS; do cp ".pio/build/cyd/firmware-$id.bin" staging_release/; done   # the other editions
           # All five flash images as separate assets: the installer's version list downloads them.
           cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin staging_release/
           # Licence texts travel with the binaries (the fonts' OFL requires it).
@@ -99,6 +108,9 @@ jobs:
           cp -r LICENSES staging_release/   # every component's licence text (scripts/gen_licenses.py)
           # Checksum for manual verification (devices read theirs from ota.json on Pages).
           sha256sum staging_release/firmware.bin | cut -d' ' -f1 > staging_release/firmware.bin.sha256
+          for id in $OTHER_EDITIONS; do
+            sha256sum "staging_release/firmware-$id.bin" | cut -d' ' -f1 > "staging_release/firmware-$id.bin.sha256"
+          done
           (cd staging_release && zip -r "../QRPickle_Release_${{ env.FW_VERSION }}.zip" .)
 
       - name: Create GitHub Release
@@ -110,6 +122,8 @@ jobs:
             QRPickle_Release_${{ env.FW_VERSION }}.zip
             staging_release/firmware.bin
             staging_release/firmware.bin.sha256
+            staging_release/firmware-*.bin
+            staging_release/firmware-*.bin.sha256
             staging_release/littlefs.bin
             staging_release/bootloader.bin
             staging_release/partitions.bin
@@ -130,6 +144,9 @@ jobs:
             if gh release download "$tag" -D "previous/$tag" -p bootloader.bin -p partitions.bin \
                  -p boot_app0.bin -p firmware.bin -p littlefs.bin; then
               gh release view "$tag" --json body -q .body > "previous/$tag/notes.txt"
+              # v0.4 on: the other editions' firmware (none before; the pattern may match nothing)
+              gh release download "$tag" -D "previous/$tag" -p 'firmware-*.bin' 2>/dev/null || true
+              rm -f "previous/$tag"/*.sha256
             else
               rm -rf "previous/$tag"   # releases before v0.2.0 lack some files
             fi

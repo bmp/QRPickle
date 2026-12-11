@@ -58,6 +58,20 @@ void test_web_files_stale_needs_attention() {
     TEST_ASSERT_EQUAL_INT(2, row_count(f));  // WiFi, web files
 }
 
+// v0.4 on a CYD that still has layout A (a v0.3 web upload of a v0.4 image): one USB install fixes it.
+void test_old_layout_needs_attention_first() {
+    Facts f = calm();
+    f.old_layout = true;
+    TEST_ASSERT_TRUE(attention(f));
+    TEST_ASSERT_EQUAL_INT(2, row_count(f));  // WiFi, flash layout
+    f.wifi = false;
+    f.update = true;
+    const char* ids[MAX_NEEDS];
+    TEST_ASSERT_EQUAL_UINT(3, needs(f, ids, MAX_NEEDS));
+    TEST_ASSERT_EQUAL_STRING("layout", ids[0]);  // above everything: nothing else helps until it is fixed
+    TEST_ASSERT_EQUAL_STRING("wifi", ids[1]);
+}
+
 void test_needs_lists_ids_in_order() {
     Facts f = calm();
     f.wifi = false;
@@ -77,7 +91,8 @@ void test_every_need_fits_max_needs() {
     Facts f{};
     f.storm = true;
     f.update = true;
-    f.web_files_stale = true;  // wifi false: all four
+    f.web_files_stale = true;
+    f.old_layout = true;  // wifi false: all five
     const char* ids[MAX_NEEDS];
     TEST_ASSERT_EQUAL_UINT(MAX_NEEDS, needs(f, ids, MAX_NEEDS));
 }
@@ -93,13 +108,14 @@ void test_needs_respects_max() {
 }
 
 void test_needs_and_the_dot_agree() {
-    for (int m = 0; m < 32; m++) {
+    for (int m = 0; m < 64; m++) {
         Facts f{};
         f.wifi = m & 1;
         f.storm = m & 2;
         f.storm_silenced = m & 4;
         f.update = m & 8;
         f.web_files_stale = m & 16;
+        f.old_layout = m & 32;
         const char* ids[8];
         TEST_ASSERT_EQUAL(attention(f), needs(f, ids, 8) > 0);
     }
@@ -114,6 +130,7 @@ int main(int, char**) {
     RUN_TEST(test_cycling_never_shows_the_dot);
     RUN_TEST(test_rows_follow_the_facts);
     RUN_TEST(test_web_files_stale_needs_attention);
+    RUN_TEST(test_old_layout_needs_attention_first);
     RUN_TEST(test_needs_lists_ids_in_order);
     RUN_TEST(test_needs_respects_max);
     RUN_TEST(test_every_need_fits_max_needs);
