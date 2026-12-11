@@ -53,9 +53,30 @@ def relink(text, from_dir):
     return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", fix, text)
 
 
+def edition_note(d, option_id):
+    """"not in Mini" / "Portable only" for a home item tied to an [[option]] (its `option` key); "" in every edition."""
+    if not option_id:
+        return ""
+    o = next(o for o in d["option"] if o["id"] == option_id)
+    eds = d["edition"]
+    has = [e["name"] for e in eds if e["id"] in o["editions"]]
+    lacks = [e["name"] for e in eds if e["id"] not in o["editions"]]
+    if not lacks:
+        return ""
+    if len(has) == 1:
+        return f"{has[0]} only"
+    return "not in " + " or ".join(lacks)
+
+
 def summary_section(d):
     items = d["screen"] + [i for g in d["group"] for i in g["item"]]
-    return "\n".join(f"- **{i['home_name']}:** {i['home']}" for i in items if "home" in i)
+    out = []
+    for i in items:
+        if "home" in i:
+            note = edition_note(d, i.get("option"))
+            head = f"**{i['home_name']}** ({note}):" if note else f"**{i['home_name']}:**"
+            out.append(f"- {head} {i['home']}")
+    return "\n".join(out)
 
 
 def md_inline(text):
@@ -69,8 +90,11 @@ def md_inline(text):
 def home_html(d):
     items = d["screen"] + [i for g in d["group"] for i in g["item"]]
     lines = ['<ul class="features">']
-    lines += [f"  <li><strong>{md_inline(i['home_name'])}:</strong> {md_inline(i['home'])}</li>"
-              for i in items if "home" in i]
+    for i in items:
+        if "home" in i:
+            note = edition_note(d, i.get("option"))
+            tag = f' <span class="ed">{html.escape(note)}</span>' if note else ""
+            lines.append(f"  <li><strong>{md_inline(i['home_name'])}:</strong>{tag} {md_inline(i['home'])}</li>")
     return "\n".join(lines + ["</ul>"])
 
 
@@ -84,19 +108,25 @@ def editions_table(d):
     return "\n".join(out)
 
 
+NUMBER = {2: "two", 3: "three", 4: "four", 5: "five"}
+REPO_URL = "https://github.com/bmp/QRPickle"
+
+
 def editions_html(d):
-    """The website's editions section (id "editions": the installer links to it)."""
+    """The website's editions section (id "editions": the installer links to it): only the options that differ
+    between editions; the full table is docs/FEATURES.md."""
     eds = d["edition"]
     rows = ["<tr><th>Feature</th>" + "".join(f"<th>{html.escape(e['name'])}</th>" for e in eds) + "</tr>"]
-    for o in d["option"]:
+    for o in (o for o in d["option"] if len(o["editions"]) < len(eds)):
         mark = "planned" if o.get("planned") else "✓"
         rows.append(f"<tr><td>{md_inline(o['name'])}</td>" +
                     "".join(f"<td>{mark if e['id'] in o['editions'] else '–'}</td>" for e in eds) + "</tr>")
     purposes = "".join(f"<li><strong>{html.escape(e['name'])}:</strong> {md_inline(e.get('purpose', ''))}</li>"
                        for e in eds)
     return "\n".join(['<section id="editions"><h3>Editions</h3>', f"<p>{md_inline(d['editions_intro'])}</p>",
-                      f'<ul class="editions">{purposes}</ul>', '<table class="editions">', *rows,
-                      "</table></section>"])
+                      f'<ul class="editions">{purposes}</ul>', '<table class="editions">', *rows, "</table>",
+                      f"<p class=\"m\">Everything else is in all {NUMBER.get(len(eds), len(eds))} editions "
+                      f'(<a href="{REPO_URL}/blob/main/docs/FEATURES.md#editions">the full table</a>).</p></section>'])
 
 
 def validate(d):
@@ -108,6 +138,8 @@ def validate(d):
     for i in d.get("screen", []) + [i for g in d.get("group", []) for i in g.get("item", [])]:
         if ("home" in i) != ("home_name" in i):
             errors.append(f"'{i.get('name')}': home and home_name go together")
+        if "option" in i and i["option"] not in {o["id"] for o in d.get("option", [])}:
+            errors.append(f"'{i.get('name')}': option '{i['option']}' isn't an [[option]]")
     return errors
 
 

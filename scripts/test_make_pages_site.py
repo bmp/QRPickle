@@ -22,9 +22,9 @@ class Site(unittest.TestCase):
             text = Path(path).read_text(encoding="utf-8")
             for src in re.findall(r'<script src="\.\./([^"]+)"', text):
                 self.assertIn(src, site.SITE_FILES + site.WWW_FILES, f"{frag} loads {src}, which the site doesn't copy")
-        self.assertIn(("setup.html", "setup", "Set up"), site.PAGES)
-        self.assertIn(("check.html", "check", "Check board"), site.PAGES)  # v0.3.4
-        self.assertIn(("space.html", "space", None), site.PAGES)  # built, not in the menu (linked from the manual)
+        self.assertIn(("setup.html", "setup", "Set up over USB"), site.PAGES)
+        self.assertIn(("check.html", "check", "Check your board"), site.PAGES)  # v0.3.4
+        self.assertIn(("space.html", "space", "Space feed"), site.PAGES)  # in the ☰ menu since v0.4
 
     def test_known_layouts(self):
         # v0.2.0 to v0.3.x: layout A; v0.4 on: layout B (partitions.csv). Any other table is refused until the
@@ -204,6 +204,53 @@ def partition_bin(table):
                    for n, (off, size) in table.items())
     out += struct.pack("<H", 0xEBEB) + b"\xff" * 14 + bytes(16)  # the MD5 entry
     return out + b"\xff" * (0xC00 - len(out))
+
+class Pages(unittest.TestCase):
+    """The microsite's pages in the web console's look (owner 2026-12-11: layout A, the console's twin)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        real, site.manual_html = site.manual_html, lambda ref: "<h1>Manual</h1>"
+        try:
+            site.render_pages(cls.tmp.name, "main", "v9.8.7")
+        finally:
+            site.manual_html = real
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def page(self, folder=""):
+        return Path(os.path.join(self.tmp.name, folder, "index.html")).read_text(encoding="utf-8")
+
+    def test_every_page_has_the_whole_menu(self):
+        for _, folder, _ in site.PAGES:
+            html = self.page(folder)
+            root = "../" if folder else ""
+            for f in ("", "install/", "setup/", "check/", "manual/", "space/", "#editions"):
+                self.assertIn(f'href="{root}{f}"', html, (folder, f))
+            for _, url in site.EXTERNAL_NAV:
+                self.assertIn(f'href="{url}"', html)
+            self.assertEqual(html.count('class="here"'), 1, folder)
+
+    def test_console_look(self):
+        # The console's own style.css, copied next to the pages, comes before the site's additions.
+        html = self.page("install")
+        self.assertLess(html.index('href="../console.css"'), html.index('href="../site.css"'))
+        self.assertEqual(Path(os.path.join(self.tmp.name, "console.css")).read_bytes(),
+                         Path(os.path.join(site.REPO_ROOT, "data", "www", "style.css")).read_bytes())
+        self.assertIn('id="ham"', html)
+        self.assertIn('id="theme"', html)
+        self.assertIn("v9.8.7", html)  # the release chip
+        self.assertIn('<a href="../">Home</a> / Install on a CYD', html)  # where you are
+
+    def test_nothing_of_the_old_site_lost(self):
+        html = self.page()
+        for link in ("THIRD_PARTY_NOTICES.md", 'href="licenses/"', "https://quixotic.bharathpalavalli.com/",
+                     "posts/20260525174115-qrpickle/", 'id="editions"', 'src="tour.gif"'):
+            self.assertIn(link, html)
+        self.assertNotIn("{{", html)
 
 if __name__ == "__main__":
     unittest.main()

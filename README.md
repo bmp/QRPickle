@@ -18,7 +18,7 @@ This project is inspired by [cburns42/HamClockCYD](https://github.com/cburns42/H
 - **HamAlert:** spots matching your own triggers.
 - **APRS:** stations heard (list and radar), messages and your position beacon, over APRS-IS.
 - **Band conditions:** 11 bands rated for day and night at your location, greyline and sunrise/sunset, from HAMQSL.com solar data.
-- **Satellites:** the next passes of popular amateur satellites over your station, ISS SSTV events and school contacts, with an LED reminder.
+- **Satellites** (not in Mini): the next passes of popular amateur satellites over your station, ISS SSTV events and school contacts, with an LED reminder.
 - **PSK:** who hears your signal right now, from PSKReporter: band, mode, signal report and distance.
 - **World map:** the greyline, the ISS track and who heard you, on one world map.
 - **Weather and clock:** local and UTC time with the time zone set from your location, an optional sensor, current weather and forecast (no key needed), nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock.

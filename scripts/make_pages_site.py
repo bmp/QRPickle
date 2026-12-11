@@ -192,16 +192,18 @@ def find_boot_app0(explicit):
 
 SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web-installer")
 REPO_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-# The microsite's pages: (fragment in web-installer/pages, output folder, menu label; None = not in the menu).
-# Owner 2026-12-04: a short menu; Releases and the Space feed are linked from the manual (INSTALL.md, the
-# Satellites row of the features table).
-PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install"), ("setup.html", "setup", "Set up"),
-         ("check.html", "check", "Check board"),
-         ("manual.html", "manual", "Manual"),
-         ("space.html", "space", None)]
+# The microsite's pages: (fragment in web-installer/pages, output folder, the name where you are and in the menu).
+PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install on a CYD"),
+         ("setup.html", "setup", "Set up over USB"), ("check.html", "check", "Check your board"),
+         ("manual.html", "manual", "Manual"), ("space.html", "space", "Space feed")]
+# The ☰ menu, grouped as in the web console (owner 2026-12-11: website layout A, the console's twin):
+# page folders, "#..." anchors on Home, or full addresses (EXTERNAL_NAV).
+MENU = [("Start", ["", "install", "setup", "check"]), ("Read", ["manual", "#editions", "space"])]
+ANCHORS = {"#editions": "Editions"}
 # Files next to the pages (web-installer/), copied as they are; pages load them as "../<name>".
 SITE_FILES = ("site.css", "site.js", "install-plan.js", "setup-usb.js", "backup-crypto.js")
 WWW_FILES = ("board_report.js", "boards.json")  # shared with the web console (data/www)
+CONSOLE_CSS = "console.css"  # the web console's data/www/style.css: the site's look is the console's
 # mailto with the address as HTML entities, as on bharathpalavalli.com (fewer harvesters).
 CONTACT = "".join(f"&#{ord(c)};" for c in "mailto:vu3glj@disroot.org")
 EXTERNAL_NAV = [("Source", "https://github.com/bmp/QRPickle"),
@@ -232,13 +234,30 @@ def manual_html(ref):
 
 
 
-def render_pages(out, ref):
+def menu_html(root, here):
+    """The ☰ menu of a page (root "../" below Home); the page itself is marked "here"."""
+    names = {f: label for _, f, label in PAGES}
+    out = []
+    for group, items in MENU:
+        out.append(f"    <h4>{group}</h4>")
+        for item in items:
+            if item.startswith("#"):
+                out.append(f'    <a href="{root}{item}">{ANCHORS[item]}</a>')
+            else:
+                mark = ' class="here"' if item == here else ""
+                out.append(f'    <a href="{root}{item + "/" if item else ""}"{mark}>{names[item]}</a>')
+    out.append("    <h4>Elsewhere</h4>")
+    out += [f'    <a href="{url}">{label}</a>' for label, url in EXTERNAL_NAV]
+    return "\n".join(out)
+
+
+def render_pages(out, ref, version):
     """Every page = web-installer/layout.html around a fragment from web-installer/pages."""
-    layout = Path(os.path.join(SITE, "layout.html")).read_text(encoding="utf-8")
-    # The subtitle is the README's first "## " heading, as on the manual's cover.
+    layout = Path(os.path.join(SITE, "layout.html")).read_text(encoding="utf-8").replace("{{VERSION}}", version)
+    # The subtitle is the README's first "## " heading, as on the manual's cover (Home's lead).
     readme = Path(os.path.join(REPO_ROOT, "README.md")).read_text(encoding="utf-8")
-    layout = layout.replace("{{SUBTITLE}}", re.search(r"(?m)^## (.+)$", readme).group(1).strip())
-    for frag, folder, _ in PAGES:
+    subtitle = re.search(r"(?m)^## (.+)$", readme).group(1).strip()
+    for frag, folder, label in PAGES:
         text = Path(os.path.join(SITE, "pages", frag)).read_text(encoding="utf-8")
         title = re.search(r"<!-- title: (.*?) -->", text).group(1)
         text = re.sub(r"<!-- title: .*? -->\n", "", text)
@@ -253,13 +272,12 @@ def render_pages(out, ref):
             body = body.replace("{{FEATURES}}", listing)
         if "{{MANUAL}}" in body:
             body = body.replace("{{MANUAL}}", manual_html(ref))
+        body = body.replace("{{SUBTITLE}}", subtitle)
         root = "../" if folder else ""
-        active = ' class="active"'
-        nav = [f'      <a href="{root}{f + "/" if f else ""}"{active if f == folder else ""}>{label}</a>'
-               for _, f, label in PAGES if label]
-        nav += [f'      <a href="{url}">{label}</a>' for label, url in EXTERNAL_NAV]
+        crumb = label if not folder else f'<a href="{root}">Home</a> / {label}'
         page = (layout.replace("{{TITLE}}", title).replace("{{ROOT}}", root).replace("{{HEAD}}", head)
-                .replace("{{NAV}}", "\n".join(nav)).replace("{{BODY}}", body.rstrip())
+                .replace("{{CRUMB}}", crumb).replace("{{NAV}}", menu_html(root, folder))
+                .replace("{{BODY}}", body.rstrip())
                 .replace("{{SCRIPTS}}", scripts.rstrip()))
         dest = os.path.join(out, folder) if folder else out
         os.makedirs(dest, exist_ok=True)
@@ -270,6 +288,7 @@ def render_pages(out, ref):
     # v0.3.2: the board list, report links and board photos (Set up over USB, Install)
     for name in WWW_FILES:
         shutil.copy(os.path.join(REPO_ROOT, "data", "www", name), os.path.join(out, name))
+    shutil.copy(os.path.join(REPO_ROOT, "data", "www", "style.css"), os.path.join(out, CONSOLE_CSS))
     os.makedirs(os.path.join(out, "boards"), exist_ok=True)
     for name in sorted(os.listdir(os.path.join(REPO_ROOT, "boards", "img"))):
         if name.endswith(".jpg"):
@@ -455,7 +474,7 @@ def main():
     for name in os.listdir(os.path.join(inst, a.version)):
         shutil.copy(os.path.join(inst, a.version, name), os.path.join(inst, name))
     # The microsite pages (home, install, manual, space); images come from this ref.
-    render_pages(a.out, a.ref or a.version)
+    render_pages(a.out, a.ref or a.version, a.version)
     open(os.path.join(a.out, ".nojekyll"), "w").close()
     print(f"site: {a.out}  version {a.version}  editions " + ", ".join(e[0] for e in eds))
     print("installer versions: " + ", ".join(e["version"] for e in entries))

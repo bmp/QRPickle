@@ -5,32 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{TITLE}}</title>
   <meta name="description" content="QRPickle: a field-friendly ham radio dashboard for the ESP32 Cheap Yellow Display">
+  <!-- The web console's own style.css (data/www, copied by make_pages_site.py), then the site's additions. -->
+  <link rel="stylesheet" href="{{ROOT}}console.css">
   <link rel="stylesheet" href="{{ROOT}}site.css">
-  <script>  // theme before first paint (no flash): dark unless set to light
-    if (localStorage.getItem("theme") === "light") document.documentElement.setAttribute("data-theme", "light");
+  <script>  // a light or dark choice made with the header's switch, before the first paint (else: the browser's)
+    try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
 {{HEAD}}
 </head>
 <body>
   <header>
-    <div class="header-row">
-      <div>
-        <a href="{{ROOT}}" class="title"><h1>QRPickle</h1></a>
-        <p class="subtitle">{{SUBTITLE}}</p>
-      </div>
-      <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle light/dark mode" onclick="toggleTheme()">☀️ | 🌙</button>
+    <div class="hd">
+      <div class="hl"><button id="ham" aria-label="Menu" aria-expanded="false" aria-controls="menu">&#9776;</button></div>
+      <div class="hm"><a class="ttl" href="{{ROOT}}">QRPickle</a></div>
+      <div class="hr"><button id="theme" aria-label="Switch light or dark">&#9790;</button></div>
     </div>
-    <nav>
-{{NAV}}
-    </nav>
+    <div class="sub">
+      <span id="crumb">{{CRUMB}}</span>
+      <span id="strip"><a class="chip" href="{{ROOT}}install/"><span class="led ok"></span>{{VERSION}} · latest</a></span>
+    </div>
   </header>
+  <nav id="menu" hidden>
+{{NAV}}
+  </nav>
   <main>
 {{BODY}}
   </main>
-  <footer><small>QRPickle by Bharath M. Palavalli (VU3GLJ) is MIT-licensed and includes fonts under the SIL Open Font License 1.1 and other
-     components: see the <a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a>
-     and their <a href="{{ROOT}}licenses/">licence texts</a>.
-     Part of <a href="https://quixotic.bharathpalavalli.com/">Quixotic Pursuits</a>.</small></footer>
+  <footer>QRPickle | {{VERSION}} | VU3GLJ
+    <span class="lic">QRPickle by Bharath M. Palavalli (VU3GLJ) is MIT-licensed and includes fonts under the SIL Open
+      Font License 1.1 and other components: see the
+      <a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a> and their
+      <a href="{{ROOT}}licenses/">licence texts</a>. Part of <a href="https://quixotic.bharathpalavalli.com/">Quixotic Pursuits</a>.</span>
+  </footer>
   <script src="{{ROOT}}site.js"></script>
 {{SCRIPTS}}
 </body>

@@ -35,7 +35,13 @@ class Features(unittest.TestCase):
         self.assertIn("planned", gps)
         html = g.editions_html(d)
         self.assertIn('id="editions"', html)  # the installer links ../#editions
-        self.assertEqual(html.count("<tr>"), 1 + len(d["option"]))
+        # The website lists only what differs between editions (owner 2026-12-11: the ✓ rows hid the differences).
+        differ = [o for o in d["option"] if len(o["editions"]) < len(d["edition"])]
+        self.assertEqual(html.count("<tr>"), 1 + len(differ))
+        self.assertIn("Satellite passes", html)
+        self.assertNotIn("<td>DX Cluster</td>", html)
+        self.assertIn("in all three editions", html)
+        self.assertIn("docs/FEATURES.md#editions", html)
         self.assertIn("non-commercial", html)  # Open-Meteo's free service: said where an edition is picked
 
     def test_markdown_to_html(self):
@@ -63,6 +69,26 @@ class Features(unittest.TestCase):
         d = g.load(ROOT)
         n = sum("home" in i for i in d["screen"] + [i for gr in d["group"] for i in gr["item"]])
         self.assertEqual(g.summary_section(d).count("\n- **") + 1, n)
+
+    def test_home_line_names_the_editions_it_is_in(self):
+        # A feature built into only some editions says so on the home list and in the README summary.
+        eds = [{"id": "shack", "name": "Shack"}, {"id": "portable", "name": "Portable"}, {"id": "mini", "name": "Mini"}]
+        opts = [{"id": "SAT", "name": "s", "editions": ["shack", "portable"]},
+                {"id": "SD", "name": "d", "editions": ["portable"]}, {"id": "ALL", "name": "a",
+                                                                       "editions": ["shack", "portable", "mini"]}]
+        d = {"edition": eds, "option": opts}
+        self.assertEqual(g.edition_note(d, "SAT"), "not in Mini")
+        self.assertEqual(g.edition_note(d, "SD"), "Portable only")
+        self.assertEqual(g.edition_note(d, "ALL"), "")
+        self.assertEqual(g.edition_note(d, None), "")
+        real = g.load(ROOT)
+        self.assertIn('<span class="ed">not in Mini</span>', g.home_html(real))
+        self.assertIn("**Satellites** (not in Mini):", g.summary_section(real))
+
+    def test_home_option_must_exist(self):
+        d = {"intro": "", "screen": [{"name": "A", "shows": "s", "data": "d", "home": "x", "home_name": "A",
+                                      "option": "NOPE"}], "group": [], "option": []}
+        self.assertEqual(len(g.validate(d)), 1)
 
     def test_home_without_home_name_is_an_error(self):
         d = {"intro": "", "screen": [{"name": "A", "shows": "s", "data": "d", "home": "x"}], "group": []}

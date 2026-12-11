@@ -51,6 +51,7 @@ home = "11 bands rated for day and night at your location, greyline and sunrise/
 
 [[screen]]
 name = "Satellites"
+option = "SATELLITES"  # editions that have it: [[option]] SATELLITES (home list, README)
 shows = "The next passes over your station of popular amateur satellites (FM, linear, SSTV, voice beacons, optionally APRS) with times, directions and frequencies, and the Doppler shift to tune for (at rise, overhead, set and during the pass); ISS SSTV events and ARISS school contacts"
 data = "A feed built every 6 hours from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), [CelesTrak](https://celestrak.org) orbits and [ARISS](https://www.ariss.org) ([about the feed](https://quixotic.bharathpalavalli.com/QRPickle/space/)); passes computed on the device, your location is never sent"
 home_name = "Satellites"
