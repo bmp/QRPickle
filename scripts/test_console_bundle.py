@@ -68,12 +68,15 @@ class Bundle(unittest.TestCase):
         with open(path, encoding="utf-8") as f:
             html = f.read()
         with open(path, "w", encoding="utf-8") as f:
-            f.write(html.replace("</body>", "<SCRIPT>\n// gone\nf();\n</Script >\n</body>"))
+            f.write(html.replace("</body>", "<SCRIPT>\n// gone\nf();\n</Script >\n"
+                                 "<script>\n// also gone\ng();\n</script\t\n bar>\n</body>"))
         console_bundle.stage(www, {"settings": []}, minify=False)
         with open(path, encoding="utf-8") as f:
             out = f.read()
         self.assertNotIn("// gone", out)
+        self.assertNotIn("// also gone", out)
         self.assertIn("f();", out)
+        self.assertIn("g();", out)
 
     def test_screen_styles_travel_in_app_js(self):
         # The CYD screen pages' styles (screens.css) aren't in the shell page: it stays in one block.
