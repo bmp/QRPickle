@@ -110,7 +110,7 @@ namespace ui {
             char msg[32];
             strlcpy(msg, ok ? "Screenshot saved" : why, sizeof(msg));  // the name is too long for the title
             status_bar_flash(msg, 3000);  // in the title's place (mockup)
-            if (ok) hw::sdcard::refresh();  // the file count for the web console and System Info
+            if (ok) hw::sdcard::refresh();  // the file count for the web console and the System screen
         }
 
         void last(char* name, size_t n, bool* ok) {

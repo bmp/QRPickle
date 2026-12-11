@@ -12,10 +12,10 @@ static void test_web_files_state_and_text() {
     TEST_ASSERT_FALSE(warning(State::Match, "v0.3.5", "v0.3.5", t, sizeof(t)));
     TEST_ASSERT_EQUAL_INT(State::Older, state_of("v0.3.4", "v0.3.5"));
     TEST_ASSERT_TRUE(warning(State::Older, "v0.3.4", "v0.3.5", t, sizeof(t)));
-    TEST_ASSERT_EQUAL_STRING("Web files v0.3.4, firmware v0.3.5: update littlefs.bin (web console, System Info)", t);
+    TEST_ASSERT_EQUAL_STRING("Web files v0.3.4, firmware v0.3.5: update littlefs.bin (web console, Updates)", t);
     TEST_ASSERT_EQUAL_INT(State::Unstamped, state_of("", "v0.3.5"));  // files from before v0.3.5
     TEST_ASSERT_TRUE(warning(State::Unstamped, "", "v0.3.5", t, sizeof(t)));
-    TEST_ASSERT_EQUAL_STRING("Web files from before v0.3.5: update littlefs.bin (web console, System Info)", t);
+    TEST_ASSERT_EQUAL_STRING("Web files from before v0.3.5: update littlefs.bin (web console, Updates)", t);
     TEST_ASSERT_EQUAL_INT(State::Newer, state_of("v0.3.6", "v0.3.5"));
     TEST_ASSERT_TRUE(warning(State::Newer, "v0.3.6", "v0.3.5", t, sizeof(t)));
     TEST_ASSERT_EQUAL_STRING("Web files v0.3.6 are newer than the firmware v0.3.5: update the firmware", t);

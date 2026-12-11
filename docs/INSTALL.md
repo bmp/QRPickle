@@ -31,7 +31,7 @@ You do not need to install VS Code or PlatformIO to use QRPickle. Pre-compiled b
 The release folder contains the following files:
 * `firmware.bin` (The core C++ application, the default edition), or `firmware-<edition>.bin` for another edition
   ([editions](FEATURES.md)): write the one you want in place of `firmware.bin` below
-* `littlefs.bin` (The Web UI and filesystem data)
+* `littlefs.bin` (the web console and other files)
 * `bootloader.bin` & `partitions.bin` (Low-level ESP32 boot structures)
 * `License`, `THIRD_PARTY_NOTICES.md` and the font licences (`OFL-*.txt`) (in the ZIP)
 * `boot_app0.bin` (marks the first app slot as the one to start)
@@ -66,7 +66,7 @@ into download mode by itself there). Other Chromium-based browsers on Linux may 
 
 ## Partition System & Memory Map
 
-This project utilizes a heavily customized partition table (`partitions.csv`) to fit a complex FreeRTOS application, LVGL graphics, a Web UI, and an Over-The-Air (OTA) update system into a standard 4MB ESP32 flash chip.
+This project utilizes a heavily customized partition table (`partitions.csv`) to fit a complex FreeRTOS application, LVGL graphics, a web console, and an Over-The-Air (OTA) update system into a standard 4MB ESP32 flash chip.
 
 The full flash map, from the start of the chip. The bootloader and the partition table sit at fixed addresses before the first partition; the rest comes from `partitions.csv`:
 
@@ -93,8 +93,8 @@ Supported boards (no soldering needed). What else you need (USB cable, the optio
 
 The supported boards and their status: [board list](BOARDS.md).
 
-### 2. Uploading the Filesystem (Web UI & Profiles)
-Before the firmware will function fully (especially the Web UI), you must write the `data/` folder to the LittleFS partition.
+### 2. Uploading the Filesystem (Web Console & Profiles)
+Before the firmware will function fully (especially the web console), you must write the `data/` folder to the LittleFS partition.
 ```bash
 pio run --target uploadfs
 ```

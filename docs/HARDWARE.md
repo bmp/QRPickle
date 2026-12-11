@@ -127,7 +127,7 @@ Match the wires by the labels printed next to CN1, not by position or colour. Th
 ### Checking it works
 
 - On the device, the dashboard shows the indoor values instead of `--`.
-- In the web console, **System Info** shows the temperature, and `/api/status` reports `"sensor_online": true`.
+- In the web console, the **Dashboard** (Hardware) and **System** show the temperature, and `/api/status` reports `"sensor_online": true`.
 
 ## Power
 

@@ -111,7 +111,7 @@ namespace ui {
                 char text[200];
                 const bool touch = hw::board::selection().touch_on;
                 snprintf(text, sizeof(text), "%s hasn't been tested yet. Please tell us how it works: it takes a minute.%s",
-                         hw::board::active().name, touch ? "" : "\nReport it in the web console (System Info) or over USB.");
+                         hw::board::active().name, touch ? "" : "\nReport it in the web console (Settings > Hardware) or over USB.");
                 lv_obj_t* m = msg_box::open("Untested board", text);
                 if (touch) {
                     msg_box::button(m, "Show report code", msg_box::Button::Primary, [](lv_event_t* e) {

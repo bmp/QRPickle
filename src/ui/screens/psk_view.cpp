@@ -43,7 +43,7 @@ namespace ui {
         const config::Config& cfg = config::get();
         const uint32_t wait_min = (services::PskManager::next_fetch_s() + 59) / 60;
         const char* empty = nullptr;
-        if (!cfg.psk_enabled) empty = "PSKReporter is off (web console, Advanced)";
+        if (!cfg.psk_enabled) empty = "PSKReporter is off (web console, Settings > Services)";
         else if (!cfg.callsign[0]) empty = "Set your callsign first (web console)";
         else if (n == 0) {
             if (services::PskManager::is_fetching()) empty = "Asking PSKReporter...";

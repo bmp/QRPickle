@@ -121,9 +121,9 @@ Three editions, by use; each builds in only what it needs, and settings are the 
 
 Screenshots are taken on the device (`tools/device_screens.py`, Classic theme); network names, addresses and positions are replaced or hidden in them. **Smart sleep:** after the screen timeout the backlight turns off; a touch wakes it (the first touch only wakes).
 
-## Web Management Console
+## Web Console
 
-When on the same network, open `http://qrpickle.local` or the device's IP address (Network screen) to access the integrated Web UI. The UI interacts with the C++ backend via asynchronous REST API endpoints.
+When on the same network, open `http://qrpickle.local` or the device's IP address (Network screen) to open the web console (log in as `admin`, see below). It works on a phone or a computer, light or dark, and talks to the CYD through its REST API (`/api/...`).
 
 | **Dashboard** | **Settings** |
 | :---: | :---: |
@@ -143,7 +143,7 @@ The web console and the `QRPickle-Setup` hotspot are password-protected.
 
 - **Username:** `admin`
 - **Password:** generated on first boot. It's shown on the device's **Network** screen (the serial boot log masks it). The same password is the WPA2 key for the setup hotspot.
-- **Changing it:** Basic Settings → **Admin Password** (8-16 characters, no spaces), then **Save Configuration**. The browser then asks you to log in again, and the setup hotspot uses the new password.
+- **Changing it:** **Settings › Network › Login** → **Admin password** (8-16 characters, no spaces), then **Save**. The browser then asks you to log in again, and the setup hotspot uses the new password.
 
 Saved secrets (WiFi password, API keys, passcodes) are never shown again in the web console. Leave those fields blank to keep the stored values.
 
@@ -151,4 +151,4 @@ Saved secrets (WiFi password, API keys, passcodes) are never shown again in the 
 
 ## Time Zone Note
 
-With **Automatic from my location** ticked (web console, Basic Settings; on for new installs), QRPickle takes the UTC offset of your station's position from the weather service, summer time included. Unticked, it uses the offset you type (half-hour steps): where clocks change, change it twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.
+With **Time zone automatic from my location** ticked (web console, Settings › Station › Time; on for new installs), QRPickle takes the UTC offset of your station's position from the weather service, summer time included. Unticked, it uses the offset you type (half-hour steps): where clocks change, change it twice a year. Most ham-radio activity is logged in UTC, which is always shown correctly.

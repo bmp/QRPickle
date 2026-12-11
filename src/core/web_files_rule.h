@@ -33,10 +33,10 @@ namespace web_files {
         switch (s) {
             case State::Match: return false;
             case State::Older:
-                snprintf(out, n, "Web files %s, firmware %s: update littlefs.bin (web console, System Info)", files, firmware);
+                snprintf(out, n, "Web files %s, firmware %s: update littlefs.bin (web console, Updates)", files, firmware);
                 break;
             case State::Unstamped:
-                snprintf(out, n, "Web files from before v0.3.5: update littlefs.bin (web console, System Info)");
+                snprintf(out, n, "Web files from before v0.3.5: update littlefs.bin (web console, Updates)");
                 break;
             case State::Newer:
                 snprintf(out, n, "Web files %s are newer than the firmware %s: update the firmware", files, firmware);
