@@ -130,6 +130,25 @@ AsyncTCP queue (a few hundred bytes), 5 static WiFi RX buffers (1.6 KB, slower d
 Cloud OTA), a smaller TLS receive buffer (servers send 16 KB records), dynamic TLS buffers
 (fragmented the heap in the platform spike).
 
+## Flash (v0.4, 2026-12-11)
+
+Full edition, one build per step (`firmware.bin`, app slot 1,966,080 B):
+
+| Step | Image | Saved |
+|---|---|---|
+| Before | 1,723,536 B (87.7%) | |
+| mbedTLS client only, unused key exchanges, ciphers and curves off (`custom_sdkconfig`) | 1,689,504 B | 34,032 B |
+| LVGL's string and `sprintf` functions from the C library (`lv_conf.h`) | 1,685,584 B | 3,920 B |
+| Link-time optimisation (`build_unflags = -fno-lto`, the platform's switch) | 1,589,136 B (80.8%) | 96,448 B |
+
+Lite 1,572,032 B (80.0%), Standard 1,584,688 B (80.6%). Checked on the CYD: IRAM code unchanged
+(68,015 B: nothing that must run from RAM moved), the panic hook still wraps `esp_panic_handler`,
+`new (std::nothrow)` still only calls `malloc`, every HTTPS download and the certificate-checked
+Cloud OTA check work, WiFi and the sensor as before. PSK stays on (plain PSK only): Arduino's
+`ssl_client.cpp` refuses to build without it. LVGL itself (169 KB) is nearly all in use; its checks
+and logs were already off. Where the flash goes: a link map (`-Wl,-Map`) split by library and
+source file; string literals are merged into one block filed under the first object that has one.
+
 ## Measuring
 
 - `/api/status` → `mem`: `heap_min_free`, `largest_block` (8-bit, now and lowest since boot),
