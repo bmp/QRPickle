@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <atomic>
 
 // Heap figures (host-safe; test/test_parsers).
 namespace mem {
@@ -9,6 +10,14 @@ namespace mem {
     inline uint8_t frag_pct(uint32_t free_b, uint32_t largest) {
         if (!free_b || largest >= free_b) return 0;
         return (uint8_t)((uint64_t)(free_b - largest) * 100 / free_b);  // rounded down
+    }
+
+    // Lowers m to v when v is lower, from any task; true when it did (a new low).
+    inline bool lower_to(std::atomic<uint32_t>& m, uint32_t v) {
+        uint32_t cur = m.load();
+        while (v < cur)
+            if (m.compare_exchange_weak(cur, v)) return true;
+        return false;
     }
 
     // Whether the web server may answer a request: below these limits building any response can fail,

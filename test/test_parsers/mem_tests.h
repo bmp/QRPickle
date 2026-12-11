@@ -4,6 +4,19 @@
 #include "../../src/services/tls_error.h"
 #include <string.h>
 
+// The lowest free heap actually measured (mem_stats: the main loop and the job sampler, two tasks): only ever lowered.
+inline void test_mem_lower_to() {
+    std::atomic<uint32_t> m{UINT32_MAX};
+    TEST_ASSERT_TRUE(mem::lower_to(m, 50000));  // the first reading
+    TEST_ASSERT_EQUAL_UINT32(50000, m.load());
+    TEST_ASSERT_FALSE(mem::lower_to(m, 60000));  // higher: kept
+    TEST_ASSERT_FALSE(mem::lower_to(m, 50000));  // the same: not a new low
+    TEST_ASSERT_TRUE(mem::lower_to(m, 21716));
+    TEST_ASSERT_EQUAL_UINT32(21716, m.load());
+    TEST_ASSERT_TRUE(mem::lower_to(m, 0));
+    TEST_ASSERT_EQUAL_UINT32(0, m.load());
+}
+
 inline void test_mem_frag_pct() {
     TEST_ASSERT_EQUAL_UINT8(52, mem::frag_pct(74000, 34804));  // the v0.2.7 baseline
     TEST_ASSERT_EQUAL_UINT8(0, mem::frag_pct(0, 0));  // nothing free: not "100 % fragmented"

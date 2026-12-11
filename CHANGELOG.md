@@ -38,6 +38,9 @@ Before you update
   firmware or a v0.3 `littlefs.bin` (another flash layout) is refused before anything is written.
 - Building QRPickle yourself now needs Node.js and npm (the web console is made smaller at build time;
   docs/DEVELOPMENT.md).
+- For your own tools reading `/api/status`: `mem.heap_min_free` is now the lowest free memory actually measured.
+  The figure it showed before (ESP-IDF's worst case, which could read a few hundred bytes while the real lowest
+  was ~18 KB) is `mem.heap_min_worst`, and `mem.alloc_failed` counts memory requests that really failed.
 
 ## v0.3.9 (2026-12-10)
 

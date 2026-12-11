@@ -156,7 +156,14 @@ source file; string literals are merged into one block filed under the first obj
 
 ## Measuring
 
-- `/api/status` → `mem`: `heap_min_free`, `largest_block` (8-bit, now and lowest since boot),
+- `/api/status` → `mem`: `heap_min_free` (since v0.4 the lowest free heap measured: every main-loop pass and
+  every 50 ms during a job; `low` says when, on which page, in which job; a short dip between samples on another
+  task, e.g. a web request or an APRS reconnect, can be missed: `alloc_failed` is the backstop), `heap_min_worst` (ESP-IDF's
+  `heap_caps_get_minimum_free_size()`: each region's own lowest added up, reached at different times, so it can
+  read a few hundred bytes while the measured lowest is ~18 KB; a worst case, never a reading; it was
+  `heap_min_free` until v0.4, so older figures here are this one), `alloc_failed` (allocations the heap couldn't
+  meet: count, last size, capabilities and time; some are handled, e.g. a download put off), `largest_block`
+  (8-bit, now and lowest since boot),
   `frag_pct` (how much of the free heap is outside the largest block), `lvgl_used`,
   `lvgl_max_used`, `lvgl_page_peak` (per page), `web_refused`, `stack_free`, and `jobs`: the last
   downloads with their duration and free/largest before, lowest during (sampled every 50 ms) and

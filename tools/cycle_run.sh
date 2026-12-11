@@ -22,7 +22,7 @@ done
 npages=$(echo $pages | tr ' ' '\n' | sort -u | grep -c .)
 for i in 1 2 3 4 5; do curl -s -m 10 $A -X POST -H "Content-Type: application/json" -d "$(cat "$SAVED")" -o /dev/null -w "%{http_code}" http://$IP/api/config/save | grep -q 200 && { echo "settings restored"; break; }; sleep 10; done
 sleep 60
-m=$(curl -s -m 8 $A http://$IP/api/status | python3 -c "import json,sys; d=json.load(sys.stdin); m=d['mem']; print('uptime',d['uptime'],'min_free',m['heap_min_free'],'largest',m['largest_block'],'largest_min',m['largest_block_min'],'lvgl_max',m['lvgl_max_used'],'refused',m['web_refused'],'stacks',m['stack_free'])" 2>/dev/null)
+m=$(curl -s -m 8 $A http://$IP/api/status | python3 -c "import json,sys; d=json.load(sys.stdin); m=d['mem']; print('uptime',d['uptime'],'min_free',m['heap_min_free'],'min_worst',m.get('heap_min_worst'),'alloc_failed',(m.get('alloc_failed') or {}).get('count'),'largest',m['largest_block'],'largest_min',m['largest_block_min'],'lvgl_max',m['lvgl_max_used'],'refused',m['web_refused'],'stacks',m['stack_free'])" 2>/dev/null)
 cause=$(tr -cd '\11\12\15\40-\176' < $LOG | grep -m1 -E "abort\(\) was called|Guru Meditation|panic" )
 echo "cycling $MIN min: polls ok $ok, no answer $miss, restarts $restarts, pages shown $npages | ${cause:-no abort}"
 [ "$npages" -ge 2 ] || echo "NOT CYCLING: fewer than 2 pages shown (screen asleep, cycling paused or no status answers); the run is invalid"

@@ -225,6 +225,7 @@ int main(int, char**) {
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);
     RUN_TEST(test_mem_frag_pct);
+    RUN_TEST(test_mem_lower_to);
     RUN_TEST(test_mem_web_can_serve);
     RUN_TEST(test_tls_error_text);
     RUN_TEST(test_xota_row_text_columns);

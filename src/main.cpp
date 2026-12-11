@@ -44,6 +44,7 @@ static void heap_step(const char* what) {
 }
 
 void setup() {
+    mem_stats::begin();  // count failed allocations from the start
     hw::led_rgb::init();
     hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_HW);
     Serial.begin(115200);

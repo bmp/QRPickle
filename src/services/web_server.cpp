@@ -429,8 +429,14 @@ void web_server_init() {
         const auto& m = mem_stats::get();  // main loop: every 5 s (heap_min_free and low: every pass)
         JsonObject mem = doc["mem"].to<JsonObject>();
         mem["heap_free"] = m.heap_free;  // 8-bit (byte-addressable); "heap" above also counts IRAM
-        mem["heap_min_free"] = m.heap_min_free;
-        JsonObject low = mem["low"].to<JsonObject>();  // when the lowest free heap happened (v0.3.5)
+        mem["heap_min_free"] = m.heap_min_free;  // the lowest measured (v0.4; mem_stats.h)
+        mem["heap_min_worst"] = m.heap_min_worst;  // ESP-IDF's per-region sum: a worst case, never a reading
+        JsonObject failed = mem["alloc_failed"].to<JsonObject>();  // allocations the heap couldn't meet
+        failed["count"] = m.alloc_failed;
+        failed["last_size"] = m.alloc_failed_size;
+        failed["last_caps"] = m.alloc_failed_caps;
+        failed["last_at_s"] = m.alloc_failed_at_s;
+        JsonObject low = mem["low"].to<JsonObject>();  // when heap_min_free happened (v0.3.5)
         low["at_s"] = m.low_at_s;
         low["page"] = m.low_page;
         low["job"] = (const char*)m.low_job;
