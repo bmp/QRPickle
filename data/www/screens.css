@@ -12,6 +12,11 @@ svg.radar text { fill: var(--muted); font-size: 9px; }
 svg.radar .me { fill: var(--accent); stroke: none; }
 svg.radar .st { cursor: pointer; } svg.radar .st circle { fill: var(--ok); stroke: none; }
 svg.radar .st.on circle { fill: var(--warn); } svg.radar .st.on text { fill: var(--text); font-weight: bold; }
+/* Tables scroll sideways on a narrow screen instead of breaking calls and numbers; descriptions (.w) wrap. */
+.wide { overflow-x: auto; }
+.wide td, .wide th { white-space: nowrap; overflow-wrap: normal; }
+.wide td.w, .wide .hint { white-space: normal; min-width: 8em; }
+th.r { text-align: right; }
 tr[data-call] { cursor: pointer; } tr.sel { background: var(--panel); }
 
 @media (max-width: 600px) {

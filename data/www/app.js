@@ -1267,15 +1267,17 @@ function pickTab(el) {
     $$("button", bar).forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-selected", String(k === i)); });
     for (let sec = bar.nextElementSibling, k = 0; sec && sec.tagName === "SECTION"; sec = sec.nextElementSibling, k++) sec.hidden = k !== i;
 }
+// A screen page's tables in a box that scrolls sideways on a phone (screens.css .wide).
+const wide = (html) => html.replace(/<table>/g, '<div class="wide"><table>').replace(/<\/table>/g, "</table></div>");
 // A data page: draws d, asks again every `ms` while shown.
 async function dataPage(box, id, ms, draw) {
     const u = await units();
     let d = await screen(id);
-    box.innerHTML = draw(d, u);
+    box.innerHTML = wide(draw(d, u));
     box.ready = () => every(ms, async () => {
         try {
             d = await screen(id);
-            box.innerHTML = draw(d, u);
+            box.innerHTML = wide(draw(d, u));
         } catch (e) { /* the next tick asks again */ }
     });
     return () => d;
@@ -1296,7 +1298,7 @@ PAGE.spots = async (box) => {
             ` <select data-sf="mode" aria-label="Mode">${opt(spotChoices(d.rows, 4), f.mode, "All modes")}</select></div>` +
             (kept.length ? '<table><tr><th>UTC</th><th>Call</th><th class="r">kHz</th><th>Mode</th><th>Where / ref</th><th>Spotter</th><th class="r">Dist.</th><th></th></tr>' +
                 kept.map((r) => `<tr><td>${esc(r[1])}</td><td><a class="n" href="https://www.qrz.com/db/${encodeURIComponent(r[2])}" target="_blank" rel="noopener">${esc(r[2])}</a></td>` +
-                    `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td>${esc([r[5], r[6]].filter(Boolean).join(" · "))}</td><td>${esc(r[7])}</td>` +
+                    `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td class="w">${esc([r[5], r[6]].filter(Boolean).join(" · "))}</td><td>${esc(r[7])}</td>` +
                     `<td class="r">${r[8] >= 0 ? fmtUnit("dist", r[8], u.unit_dist) : ""}</td><td><span class="src">${SRC[r[0]] || ""}</span></td></tr>`).join("") + "</table>"
                 : `<p class="m">${d.rows.length ? "No spot matches these filters." : "No spots yet."}</p>`) +
             `<p class="hint">Newest first${d.more ? " (the oldest are left out here)" : ""}. A call opens QRZ.com in a new tab.</p>` +
@@ -1309,7 +1311,7 @@ PAGE.spots = async (box) => {
         if (t.dataset.src) f.off[t.dataset.src] = !t.checked;
         else if (t.dataset.sf) f[t.dataset.sf] = t.value;
         else return;
-        box.innerHTML = draw(again(), await units());
+        box.innerHTML = wide(draw(again(), await units()));
     };
 };
 
@@ -1378,7 +1380,7 @@ PAGE.psk = async (box) => {
     box.onchange = async (e) => {
         if (e.target.dataset.psk === undefined) return;
         S.pskBy = e.target.value;
-        box.innerHTML = draw(cur, await units());
+        box.innerHTML = wide(draw(cur, await units()));
     };
 };
 
@@ -1389,7 +1391,7 @@ PAGE.sats = async (box) => {
                 `<td class="r">${Math.round((p[3] - p[1]) / 60)} min</td><td>${compass(p[5])} / ${compass(p[6])}</td></tr>`).join("") + "</table>"
             : `<p class="m">${d.computing ? "Working out the passes…" : d.feed ? "No pass in the next 24 hours." : "No satellite data yet."}</p>`;
         const ev = d.events.length ? "<h3>Events</h3><table><tr><th>When</th><th>What</th><th>Frequency</th></tr>" +
-            d.events.map((e) => `<tr><td>${dayHm(e[1])}</td><td>${e[0] === 1 ? "SSTV" : "ARISS contact"}: ${esc(e[3])}<div class="hint">${esc(e[4])}${e[7] ? " · above the horizon here" : ""}</div></td>` +
+            d.events.map((e) => `<tr><td>${dayHm(e[1])}</td><td class="w">${e[0] === 1 ? "SSTV" : "ARISS contact"}: ${esc(e[3])}<div class="hint">${esc(e[4])}${e[7] ? " · above the horizon here" : ""}</div></td>` +
                 `<td>${e[5] ? (e[5] / 1e6).toFixed(3) + " MHz" : ""} ${esc(e[6])}</td></tr>`).join("") + "</table>" : "";
         return "<h2>Satellites</h2>" + passes + ev +
             `<p class="hint">Passes for the next 24 hours from your station's position, worked out ${sinceUtc(d.passes_at)}; feed ${sinceUtc(d.at)}${d.failed ? `, the last download failed ${sinceUtc(d.failed)}` : ""}. Times are this browser's.</p>`;
@@ -1429,7 +1431,7 @@ PAGE.aprs = async (box) => {
         '<p class="hint"><a href="#/settings/services/APRS">APRS settings ›</a></p>';
     const u = await units();
     let d = await screen("aprs");
-    const paint = () => { const el = $("#aprs-st", box); if (el) el.innerHTML = draw(d, u); };
+    const paint = () => { const el = $("#aprs-st", box); if (el) el.innerHTML = wide(draw(d, u)); };
     paint();
     box.onclick = (e) => {
         const g = e.target.closest("[data-call]");
