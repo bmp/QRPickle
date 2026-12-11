@@ -32,7 +32,8 @@ Before you update
   or setting an edition leaves out isn't shown; its settings stay stored, so switching editions keeps them.
 - SD card screenshots are now in the Portable edition only. In Shack (the usual edition) and Mini, holding the home
   button goes home like a tap, and System shows the SD card as "not in this edition"; screenshots you took stay
-  on the card. Take screenshots from the web console instead (its Screenshot button).
+  on the card. Take screenshots from the web console instead: its 📷 button (at the top of every page, and on
+  System) saves what the CYD shows as a PNG in your downloads, in every edition.
 - The web console checks a file before installing it: another edition or an older version asks once, and a v0.3
   firmware or a v0.3 `littlefs.bin` (another flash layout) is refused before anything is written.
 - Building QRPickle yourself now needs Node.js and npm (the web console is made smaller at build time;

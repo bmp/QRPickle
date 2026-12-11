@@ -113,9 +113,9 @@ home = "detects the board from its screen or lets you choose it; untested boards
 
 [[group.item]]
 name = "Screenshots"
-text = "hold the home button for 2 seconds on any page, or use the web console's System page, and the screen is saved on the SD card (FAT32) as /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
-home_name = "Screenshots to the SD card"
-home = "hold the home button and the screen is saved on the card; download it from the web console."
+text = "the web console's 📷 button (at the top of every page, and on System) shows what the CYD's screen shows and saves it as a PNG in your downloads. The Portable edition also saves them on the SD card (FAT32): hold the home button for 2 seconds on any page, or use System, for /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
+home_name = "Screenshots"
+home = "one tap in the web console saves what the CYD shows as a PNG; the Portable edition also saves them on an SD card."
 
 [[group.item]]
 name = "Units and clock"

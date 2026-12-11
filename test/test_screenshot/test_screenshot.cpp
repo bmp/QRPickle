@@ -1,7 +1,9 @@
-// Screenshots to the SD card (src/ui/screenshot_bmp.h): the BMP header and the file names.
+// Screenshots to the SD card (src/ui/screenshot_bmp.h): the BMP header and the file names; the web console's
+// screenshot stream (src/ui/web_shot_stream.h): which part of the BMP a request for bytes gets.
 #include <unity.h>
 #include <string.h>
 #include "../../src/ui/screenshot_bmp.h"
+#include "../../src/ui/web_shot_stream.h"
 
 using namespace ui::screenshot;
 
@@ -68,11 +70,54 @@ void test_order() {
     TEST_ASSERT_FALSE(older("qrpickle-20261204T200923-v0.3.6.bmp", "qrpickle-20261204T200923-v0.3.6.bmp"));
 }
 
+void test_stream_pieces() {
+    namespace ws = ui::web_shot;
+    TEST_ASSERT_EQUAL(HEADER + 320u * 240u * 2u, ws::TOTAL);
+    TEST_ASSERT_EQUAL(240 / ws::ROWS, ws::BANDS);
+    TEST_ASSERT_EQUAL(320u * ws::ROWS * 2u, ws::BAND_BYTES);
+    // The header first, cut where the pixels start.
+    ws::Piece p = ws::piece(0, 4000);
+    TEST_ASSERT_EQUAL(ws::HEADER_PART, p.band);
+    TEST_ASSERT_EQUAL(0, p.offset);
+    TEST_ASSERT_EQUAL(HEADER, p.len);
+    p = ws::piece(10, 5);
+    TEST_ASSERT_EQUAL(ws::HEADER_PART, p.band);
+    TEST_ASSERT_EQUAL(10, p.offset);
+    TEST_ASSERT_EQUAL(5, p.len);
+    // Pixels: band 0 from the header's end; a piece never crosses into the next band.
+    p = ws::piece(HEADER, 4000);
+    TEST_ASSERT_EQUAL(0, p.band);
+    TEST_ASSERT_EQUAL(0, p.offset);
+    TEST_ASSERT_EQUAL(ws::BAND_BYTES, p.len);
+    p = ws::piece(HEADER + ws::BAND_BYTES - 100, 4000);
+    TEST_ASSERT_EQUAL(0, p.band);
+    TEST_ASSERT_EQUAL(ws::BAND_BYTES - 100, p.offset);
+    TEST_ASSERT_EQUAL(100, p.len);
+    p = ws::piece(HEADER + ws::BAND_BYTES, 1000);
+    TEST_ASSERT_EQUAL(1, p.band);
+    TEST_ASSERT_EQUAL(0, p.offset);
+    TEST_ASSERT_EQUAL(1000, p.len);
+    // The last band ends at the file's end; then nothing.
+    p = ws::piece(ws::TOTAL - 1, 4000);
+    TEST_ASSERT_EQUAL(ws::BANDS - 1, p.band);
+    TEST_ASSERT_EQUAL(ws::BAND_BYTES - 1, p.offset);
+    TEST_ASSERT_EQUAL(1, p.len);
+    p = ws::piece(ws::TOTAL, 4000);
+    TEST_ASSERT_EQUAL(ws::END_PART, p.band);
+    TEST_ASSERT_EQUAL(0, p.len);
+    TEST_ASSERT_EQUAL(0, ws::piece(HEADER, 0).len);  // no room: nothing
+    // Whether a piece finishes its band (the band's buffer can take the next one).
+    TEST_ASSERT_TRUE(ws::ends_band(ws::piece(HEADER + ws::BAND_BYTES - 100, 4000)));
+    TEST_ASSERT_FALSE(ws::ends_band(ws::piece(HEADER, 1000)));
+    TEST_ASSERT_FALSE(ws::ends_band(ws::piece(0, 4000)));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_bmp_header);
     RUN_TEST(test_file_name);
     RUN_TEST(test_is_screenshot);
     RUN_TEST(test_order);
+    RUN_TEST(test_stream_pieces);
     return UNITY_END();
 }

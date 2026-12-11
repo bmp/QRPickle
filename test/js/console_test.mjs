@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware } =
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -240,4 +240,8 @@ assert.equal(inFirmware({ key: "apikey", type: "secret" }, cfgOld), true);
 assert.equal(inFirmware({ key: "hamalert_pass", type: "secret" }, cfgOld), false);
 assert.equal(inFirmware({ key: "altitude", type: "widget" }, cfgOld), true);
 assert.equal(inFirmware({ key: "psk_win", type: "choice" }, null), true); // not loaded yet: as before
+// The web console's screenshot: named like the SD card's (qrpickle-<local time>-<version>), as a PNG.
+assert.equal(shotName(new Date(2026, 11, 4, 20, 9, 3), "v0.4.0"), "qrpickle-20261204T200903-v0.4.0.png");
+assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), ""), "qrpickle-20260101T000000.png"); // version unknown
+assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), "v1/../x"), "qrpickle-20260101T000000-v1x.png"); // a safe name
 console.log("console_test: OK");

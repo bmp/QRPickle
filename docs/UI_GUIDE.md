@@ -468,6 +468,10 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
   Which edition shows which page: its option in `docs/features.toml` ([[option]] `WEB_*`, `PSK`, `SATELLITES`;
   `CYD_PAGES` in `core.js`). A page the edition doesn't have isn't in the menu or search, its Dashboard row links to
   settings instead, its address shows "Not in this edition", and `/api/screen` answers 404.
+- **Screenshot** (📷 in the header, and a section on System; owner 2026-12-11, mockup B; option `WEB_SHOT`):
+  `GET /api/screenshot` sends what the CYD shows as a 320 x 240 BMP, redrawn band by band as the browser reads it
+  (`src/ui/web_shot.h`, 1.3-2.6 s); the browser saves it as a PNG named like the SD card's. Nothing is stored
+  on the CYD. One at a time (503 while one runs). The SD card's own screenshots stay in the Portable edition.
 - **Size:** LittleFS gives each file whole 4 KB blocks. The console is two files: `index.html` under 4 KB
   compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 14 blocks
   (`scripts/check_fs_budget.py` fails the build). Measure before adding a page.

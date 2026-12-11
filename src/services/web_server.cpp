@@ -54,6 +54,7 @@
 #include <algorithm>
 #include <new>
 #include "../ui/screenshot.h"
+#include "../ui/web_shot.h"
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
 #include "../ui/msg_box.h"
@@ -797,6 +798,30 @@ void web_server_init() {
         r->addHeader("Cache-Control", "no-store");
         request->send(r);
     });
+
+    // What the CYD shows, as a BMP (v0.4, every edition; ui/web_shot.h): the main loop redraws it band by band as the
+    // browser reads it, and the filler waits for each band. One at a time: 503 while one runs.
+#if QRP_HAS(WEB_SHOT)
+    server.on("/api/screenshot", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const uint32_t shot = ui::web_shot::begin();
+        if (!shot) return request->send(503, "application/json", "{\"status\":\"busy\"}");
+        AsyncWebServerResponse* r = request->beginResponse(
+            "image/bmp", ui::web_shot::TOTAL,
+            [shot, padded = false](uint8_t* out, size_t max, size_t index) mutable -> size_t {
+                const size_t n = ui::web_shot::fill(shot, out, max, index);
+                if (n || padded || !max) return n;
+                // Ended short: one more byte, so that its acknowledgement makes the library ask again, get the 0 and
+                // close the connection. A 0 answered to a poll left it open with nothing in flight, and the browser
+                // waited for the missing bytes until its own time limit (2026-12-11).
+                padded = true;
+                out[0] = 0;
+                return 1;
+            });
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    });
+#endif  // QRP_HAS(WEB_SHOT)
 
 #ifdef QRP_SCREEN_TOOLS
     // Screenshot build only (cyd-screens): tools/device_screens.py drives these.

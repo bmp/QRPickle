@@ -26,7 +26,7 @@ header { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--ru
 .hl { justify-self: start; }
 .hm { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
 .hr { justify-self: end; display: flex; align-items: center; gap: 6px; min-width: 0; }
-#ham, #theme, #find-open { border: 0; background: none; font-size: 18px; padding: 2px 6px; }
+#ham, #theme, #find-open, #shot-open { border: 0; background: none; font-size: 18px; padding: 2px 6px; }
 .ttl { font-family: serif; font-size: 30px; line-height: 1.1; color: var(--accent); white-space: nowrap; text-decoration: none; }
 #crumb { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #crumb a { text-decoration: none; }
@@ -45,9 +45,13 @@ header { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--ru
 .chip { border: 1px solid var(--rule); border-radius: 999px; padding: 1px 9px; text-decoration: none; }
 
 /* The menu drops down under the header at the page's left edge, as tall as its entries (owner 2026-12-11). */
-nav#menu { position: fixed; z-index: 2; top: 0; left: max(0px, calc((100vw - 44rem) / 2)); width: 250px; max-height: 80vh;
+nav#menu, #shot-panel { position: fixed; z-index: 2; top: 0; left: max(0px, calc((100vw - 44rem) / 2)); width: 250px; max-height: 80vh;
         padding: 12px 16px; overflow: auto; background: var(--panel); border: 1px solid var(--rule); border-top: 0;
         border-radius: 0 0 6px 6px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.25); }
+/* The screenshot (📷): like the menu, at the right edge. */
+#shot-panel { left: auto; right: max(0px, calc((100vw - 44rem) / 2)); width: min(680px, 100vw); box-sizing: border-box; }
+#shot-panel h3 { margin-top: 0; }
+img.shot { width: 100%; image-rendering: pixelated; border: 1px solid var(--rule); }
 nav#menu a { display: block; padding: 4px 0; text-decoration: none; }
 nav#menu a.here { color: var(--accent); }
 nav#menu h4, h3 { color: var(--accent); font-weight: normal; font-variant: small-caps; letter-spacing: .06em; }

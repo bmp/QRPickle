@@ -32,6 +32,7 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 | User | Size | Where | Notes |
 |------|------|-------|-------|
 | LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~0.3 KB (it opens the dashboard under it on a heavy page) |
+| Web console screenshot (v0.4) | 2 x 1,280 B while one is taken | inside the pool | two bands of 2 rows (`ui/web_shot.h`), taken at the start and freed at the end (or 8 s after the browser stops reading); none from the 8-bit heap. No room in the pool: the screenshot is refused |
 | LVGL image cache (`LV_CACHE_DEF_SIZE`) | up to 16 KB | inside the pool | decoded icons from LittleFS; 32 KB ran the pool out (crash) |
 | LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms, and `clip_corner`, which the default theme gives message boxes: `msg_box::open()` turns it off, a dialog drew ~9 KB over its page before, enough to run the pool out over Band Conditions, 2026-12-08) |
 | Display draw buffer | 6.4 KB | static | one `320 x 10` RGB565 strip (the flush is blocking, so a second buffer would never be used) |

@@ -254,6 +254,14 @@ function radarXY(km, bearing, range, r) {
     return [d * Math.sin(a), -d * Math.cos(a)];
 }
 
+// The web console's screenshot file: named like the SD card's (qrpickle-<local time>-<version>), as a PNG.
+function shotName(d, version) {
+    const p = (n) => String(n).padStart(2, '0');
+    const v = String(version || '').replace(/[^A-Za-z0-9.-]/g, '').replace(/\.\.+/g, '');
+    return `qrpickle-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` +
+        (v ? '-' + v : '') + '.png';
+}
+
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName};
 }

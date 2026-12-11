@@ -87,6 +87,7 @@ function toggleMenu(open) {
     }
 }
 function drawStrip() {
+    $('#shot-open').hidden = !has('web_shot');  // an edition without the screenshot (features.toml WEB_SHOT)
     // Always shown (owner 2026-12-11): what needs the owner, or that all is well; empty until the CYD answers.
     const att = S.status ? S.status.attention || [] : null;
     $("#strip").innerHTML = !att ? "" : !att.length ? '<span class="chip"><span class="led ok"></span>All well</span>' : att.map((id) => {
@@ -110,6 +111,7 @@ function searchIndex() {
     const idx = [];
     const opts = S.status && S.status.options;
     for (const [id, label] of Object.entries(TITLES)) if (id !== "absent" && pageShown(id, opts)) idx.push({ kind: "page", id, label, where: "Page" });
+    if (has('web_shot')) idx.push({kind: 'page', id: 'system', label: 'Screenshot of the CYD', words: ['screenshot', 'picture', 'capture'], where: 'System (also 📷 at the top)'});
     for (const a of accounts()) idx.push({ kind: "account", id: a.key, label: a.label, words: ["account"], where: "Accounts and keys" });
     for (const s of C.settings) {
         if (s.part_of || !has(s.option)) continue;
@@ -1139,6 +1141,88 @@ async function runUpload() {
     xhr.send(form);
 }
 
+// The CYD's screenshot (📷 in the header and on System; owner 2026-12-11, every edition). GET /api/screenshot sends
+// a BMP the CYD draws band by band as it is read (a few seconds); the browser shows it and saves it as a PNG.
+const SHOT = {
+    url: '',
+    name: '',
+    busy: false,
+    msg: ''
+};
+const SHOT_BYTES = 66 + 320 * 240 * 2;  // ui/web_shot_stream.h TOTAL
+function shotHtml() {
+    return '<div class="shotbox"><p class="hint">What the CYD shows now, saved as a PNG in this browser\'s downloads. ' +
+        'Nothing is stored on the CYD.</p><p><button class="main" data-act="shot-take">Take a screenshot</button> ' +
+        '<button data-act="shot-save" disabled>Download PNG</button> <span class="hint" role="status"></span></p>' +
+        '<div class="shot-img"></div></div>';
+}
+function drawShots() {
+    for (const box of $$('.shotbox')) {
+        const take = box.querySelector('[data-act="shot-take"]'), save = box.querySelector('[data-act="shot-save"]');
+        take.disabled = SHOT.busy;
+        take.textContent = SHOT.url ? 'Take another' : 'Take a screenshot';
+        save.disabled = SHOT.busy || !SHOT.url;
+        say(box.querySelector('[role=status]'), SHOT.msg);
+        const img = box.querySelector('.shot-img');
+        if (!SHOT.url) img.innerHTML = '';
+        else if (!img.firstChild || img.firstChild.src !== SHOT.url) img.innerHTML = `<img class="shot" src="${SHOT.url}" alt="The CYD's screen">`;
+    }
+}
+async function takeShot() {
+    if (SHOT.busy) return;
+    SHOT.busy = true;
+    SHOT.msg = 'Taking… the CYD draws its screen (a few seconds).';
+    drawShots();
+    let why = '';
+    try {
+        const r = await fetch('/api/screenshot', {cache: 'no-store', signal: AbortSignal.timeout(30000)});
+        if (r.status === 503) why = 'The CYD is busy (another screenshot, or a download): try again in a moment.';
+        else if (!r.ok) why = `The CYD answered ${r.status}.`;
+        else {
+            const bmp = await r.blob();
+            if (bmp.size !== SHOT_BYTES) throw new Error('short');
+            const pic = await createImageBitmap(bmp);
+            const c = document.createElement('canvas');
+            c.width = pic.width;
+            c.height = pic.height;
+            c.getContext('2d').drawImage(pic, 0, 0);
+            const png = await new Promise((res) => c.toBlob(res, 'image/png'));
+            if (!png) throw new Error('png');
+            if (SHOT.url) URL.revokeObjectURL(SHOT.url);
+            const now = new Date();
+            SHOT.url = URL.createObjectURL(png);
+            SHOT.name = shotName(now, S.status && S.status.fw_version);
+            SHOT.msg = `Taken ${now.toLocaleTimeString()} (${SHOT.name})`;
+        }
+    } catch (e) {
+        why = 'The screenshot didn\'t arrive in full (the CYD may be busy or short of memory): try again.';
+    }
+    if (why) SHOT.msg = why;
+    SHOT.busy = false;
+    drawShots();
+}
+function saveShot() {
+    if (!SHOT.url) return;
+    const a = document.createElement('a');
+    a.href = SHOT.url;
+    a.download = SHOT.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+function toggleShot(open) {
+    const p = $('#shot-panel');
+    open = open === undefined ? p.hidden : open;
+    p.hidden = !open;
+    $('#shot-open').setAttribute('aria-expanded', String(open));
+    if (open) {
+        p.style.top = $('header').getBoundingClientRect().bottom + 'px';  // under the header, like the menu
+        p.innerHTML = '<h3>Screenshot of the CYD <button data-act="shot-close" aria-label="Close">✕</button></h3>' + shotHtml();
+        drawShots();
+        if (!SHOT.url && !SHOT.busy) takeShot();  // the button's purpose: one at once
+    } else p.innerHTML = '';
+}
+
 // System: the CYD's details, memory, SD card and screenshots, restart.
 function sdSize(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }
 function drawSystem() {
@@ -1158,14 +1242,16 @@ PAGE.system = async (box) => {
     const [st, b] = await Promise.all([getJSON("/api/status"), getJSON("/api/board").catch(() => null), S.cfg ? null : loadCfg()]);
     S.status = st;
     S.board = b;
-    box.innerHTML = '<h2>System</h2><div id="sys"></div>' +
-        (has("sd") ? '<h3>SD card</h3><div id="sd-summary" class="m">--</div><p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). ' +
-            "On the CYD, hold the home button (bottom right) for 2 seconds.</p><p><button data-act=\"sd-shot\" id=\"sd-shot\">Take a screenshot</button> " +
-            '<button data-act="sd-latest" id="sd-latest" disabled>Download the latest</button> <button data-act="sd-list" id="sd-list-btn">List</button> ' +
-            '<span id="sd-msg" class="hint" role="status"></span></p><ul id="sd-list" hidden></ul>' : "") +
+    box.innerHTML = '<h2>System</h2><div id="sys"></div>' + (has('web_shot') ? '<h3>Screenshot of the CYD</h3>' + shotHtml() : '') +
+        (has('sd') ? '<h3>SD card</h3><div id="sd-summary" class="m">--</div><p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). ' +
+                 'On the CYD, hold the home button (bottom right) for 2 seconds.</p><p><button data-act="sd-shot" id="sd-shot">Take a screenshot to the card</button> ' +
+                 '<button data-act="sd-latest" id="sd-latest" disabled>Download the latest</button> <button data-act="sd-list" id="sd-list-btn">List</button> ' +
+                 '<span id="sd-msg" class="hint" role="status"></span></p><ul id="sd-list" hidden></ul>' :
+                     '') +
         '<h3>Restart</h3><p><button data-act="reboot">Restart the CYD</button> <span id="reboot-msg" class="hint" role="status"></span></p>';
     box.ready = () => {
         drawSystem();
+        drawShots();
         if (has("sd")) fetchSd(true);
         every(5000, async () => { await refreshStatus(); drawSystem(); });
     };
@@ -1485,24 +1571,45 @@ async function aprsSend() {
 // ---- Buttons (data-act) ----
 
 const ACT = {
+    'shot-take': () => takeShot(),
+    'shot-save': () => saveShot(),
+    'shot-close': () => toggleShot(false),
     reload: () => location.reload(),
-    save: (b) => save(b.parentElement.querySelector("[role=status]")),
-    "stop-edit": () => { if (!unsaved() || confirm(LEAVE)) { stopEditing(); S.page = ""; show(); } },
-    peek: (b) => { const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; },
+    save: (b) => save(b.parentElement.querySelector('[role=status]')),
+    'stop-edit': () => {
+        if (!unsaved() || confirm(LEAVE)) {
+            stopEditing();
+            S.page = "";
+            show();
+        }
+    },
+    peek: (b) => {
+        const i = b.previousElementSibling;
+        i.type = i.type === "password" ? "text" : "password";
+    },
     clear: (b) => {
         S.clears[b.dataset.k] = true;
         delete S.secrets[b.dataset.k];
-        for (const i of $$(`input[data-key="${b.dataset.k}"]`)) { i.value = ""; i.placeholder = secretHint(b.dataset.k); }
+        for (const i of $$(`input[data-key="${b.dataset.k}"]`)) {
+            i.value = "";
+            i.placeholder = secretHint(b.dataset.k);
+        }
     },
-    "wifi-move": (b) => {
+    'wifi-move': (b) => {
         const i = Number(b.dataset.i), j = i + Number(b.dataset.d), r = S.form.wifi_list;
         if (j < 0 || j >= r.length) return;
         [r[i], r[j]] = [r[j], r[i]];
         redrawWidget("wifi_list");
     },
-    "wifi-del": (b) => { S.form.wifi_list.splice(Number(b.dataset.i), 1); redrawWidget("wifi_list"); },
-    "wifi-add": () => { if (S.form.wifi_list.length < 5) S.form.wifi_list.push({ ssid: "", password: "", set: false }); redrawWidget("wifi_list"); },
-    "cyc-move": (b) => {
+    'wifi-del': (b) => {
+        S.form.wifi_list.splice(Number(b.dataset.i), 1);
+        redrawWidget("wifi_list");
+    },
+    'wifi-add': () => {
+        if (S.form.wifi_list.length < 5) S.form.wifi_list.push({ssid: "", password: "", set: false});
+        redrawWidget("wifi_list");
+    },
+    'cyc-move': (b) => {
         const li = b.closest("li"), ol = li.parentElement, up = b.dataset.d === "-1";
         // Past the next shown entry: entries this edition doesn't have stay hidden in between.
         const step = (el) => { do el = up ? el.previousElementSibling : el.nextElementSibling; while (el && el.hidden); return el; };
@@ -1510,18 +1617,21 @@ const ACT = {
         if (other) ol.insertBefore(li, up ? other : other.nextElementSibling);
         readCycle(ol.closest("[data-key]"));
     },
-    "logo-up": async (b) => {
+    'logo-up': async (b) => {
         const side = b.dataset.side;
         if (!S.logos[side]) return;
-        try { await postLogo(side, S.logos[side]); alert("Logo saved. It shows from the next restart."); } catch (e) { alert("Logo not saved: " + e.message); }
+        try {
+            await postLogo(side, S.logos[side]);
+            alert("Logo saved. It shows from the next restart.");
+        } catch (e) { alert("Logo not saved: " + e.message); }
         refreshLogos();
     },
-    "logo-del": async (b) => {
+    'logo-del': async (b) => {
         if (!confirm(`Use the built-in ${b.dataset.side} logo again?`)) return;
         await fetch(`/api/logos/delete?side=${b.dataset.side}`, { method: "POST" });
         refreshLogos();
     },
-    "splash-preview": async (b) => {
+    'splash-preview': async (b) => {
         b.disabled = true;
         try {
             const res = await fetch("/api/splash/preview", { method: "POST" });
@@ -1529,13 +1639,13 @@ const ACT = {
         } catch (e) { say($("#splash-msg"), "The CYD didn't answer."); }
         setTimeout(() => { b.disabled = false; say($("#splash-msg"), ""); }, 10000);
     },
-    "board-save": () => {
+    'board-save': () => {
         let v = $("#board-select").value;
         if (S.board && S.board.setting === v + "!") v = S.board.setting; // saving the same board keeps an accepted warning
         postBoard(v);
     },
-    "board-post": (b) => postBoard(b.dataset.v),
-    "touch-cal": async () => {
+    'board-post': (b) => postBoard(b.dataset.v),
+    'touch-cal': async () => {
         const before = JSON.stringify(S.board && S.board.touch_cal);
         await touchPost("/api/touch/calibrate", "The calibration screen is open on the CYD.");
         for (let i = 0; i < 24; i++) { // the new values once saved there (the screen gives up without a touch)
@@ -1544,27 +1654,30 @@ const ACT = {
             if (JSON.stringify(S.board && S.board.touch_cal) !== before) return say($("#touch-msg"), "Saved on the CYD.");
         }
     },
-    "touch-reset": async () => { await touchPost("/api/touch/reset", "Back to the board's values."); setTimeout(PANEL_INIT.board, 500); },
-    "report-open": () => {
+    'touch-reset': async () => {
+        await touchPost("/api/touch/reset", "Back to the board's values.");
+        setTimeout(PANEL_INIT.board, 500);
+    },
+    'report-open': () => {
         const root = $('[data-set="panel-board_report"]'), answers = readAnswers(root);
         if (missingAnswers(answers).length) return reportButton();
         window.open(reportUrl(autoFromBoard(S.board), { back: $("#board-back").value.trim(), ...answers, notes: $("#board-notes").value }), "_blank", "noopener");
     },
-    "prof-apply": async (b) => {
+    'prof-apply': async (b) => {
         if (!confirm(`Apply profile "${b.dataset.n}" to the CYD now?`)) return;
         const res = await fetch(`/api/profiles/load?name=${encodeURIComponent(b.dataset.n)}`, { method: "POST" });
         alert(res.ok ? "Profile applied. If it has another WiFi network, the CYD restarts to join it." : "The profile could not be applied.");
         S.cfg = null;
         show();
     },
-    "prof-edit": (b) => editProfile(b.dataset.n),
-    "prof-del": async (b) => {
+    'prof-edit': (b) => editProfile(b.dataset.n),
+    'prof-del': async (b) => {
         if (!confirm(`Delete profile "${b.dataset.n}"?`)) return;
         const res = await fetch(`/api/profiles/delete?name=${encodeURIComponent(b.dataset.n)}`, { method: "POST" });
         if (!res.ok) alert("The profile could not be deleted.");
         show();
     },
-    "prof-save": async () => {
+    'prof-save': async () => {
         const name = $("#prof-name").value.trim(), msg = $("#prof-msg");
         if (!PROFILE_NAME_RE.test(name)) return say(msg, "Name: 1-24 letters, digits, - or _ (no spaces).");
         startForm(await loadCfg()); // the CYD's settings; blank secrets take the CYD's own
@@ -1574,10 +1687,13 @@ const ACT = {
         say($("#prof-msg"), `Profile "${name}" saved.`);
     },
     backup: downloadBackup,
-    restore: () => $("#restore-file").click(),
+    restore: () => $('#restore-file').click(),
     upload: runUpload,
-    "cloud-check": () => { say($("#cloud"), "Asking…"); cloudCheck(true); },
-    "cloud-flash": async (b) => {
+    'cloud-check': () => {
+        say($("#cloud"), "Asking…");
+        cloudCheck(true);
+    },
+    'cloud-flash': async (b) => {
         if (!confirm("Install the new firmware from the internet now? The CYD stops its other work while it downloads, then restarts.")) return;
         b.hidden = true;
         say($("#cloud"), "Downloading and installing: don't switch the CYD off.");
@@ -1590,9 +1706,9 @@ const ACT = {
         const now = up ? await getJSON("/api/status").catch(() => null) : null;
         say($("#cloud"), now ? `The CYD runs ${now.fw_version} ${editionName(now.edition)} now.` : "The CYD hasn't come back yet: reload this page in a minute.");
     },
-    "sd-shot": sdShot,
-    "sd-list": sdList,
-    "sd-latest": async () => {
+    'sd-shot': sdShot,
+    'sd-list': sdList,
+    'sd-latest': async () => {
         if (sdLast) return sdDownload(sdLast);
         const r = await fetch("/api/sd/list").catch(() => null);
         const d = r && r.ok ? await r.json() : null;
@@ -1605,7 +1721,7 @@ const ACT = {
         say($("#reboot-msg"), "Restarting…");
         say($("#reboot-msg"), (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet.");
     },
-    "aprs-send": aprsSend,
+    'aprs-send': aprsSend,
     tab: pickTab,
 };
 
@@ -1620,14 +1736,20 @@ document.addEventListener("click", (e) => {
     const row = e.target.closest("tr[data-href]");
     if (row && !e.target.closest("a")) location.hash = row.dataset.href;
     if (!$("#menu").hidden && !e.target.closest("#menu, #ham")) toggleMenu(false);
+    if (!$('#shot-panel').hidden && !e.target.closest('#shot-panel, #shot-open')) toggleShot(false);
     if (!e.target.closest("#find")) closeSearch();
 });
 document.addEventListener("input", onEdit);
 document.addEventListener("change", onEdit);
-document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { toggleMenu(false); closeSearch(); }
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        toggleMenu(false);
+        closeSearch();
+        toggleShot(false);
+    }
 });
 $("#ham").addEventListener("click", () => toggleMenu());
+$('#shot-open').addEventListener('click', () => toggleShot());
 $("#theme").addEventListener("click", () => {
     const t = theme() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;

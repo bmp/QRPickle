@@ -19,6 +19,7 @@
 #include "core/web_files.h"
 #include "hw/sdcard.h"
 #include "ui/screenshot.h"
+#include "ui/web_shot.h"
 #include "services/wifi_manager.h"
 #include "services/mdns_lite.h"
 #include "services/web_server.h"
@@ -134,6 +135,7 @@ void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 3); ui::display_update();
     hw::sdcard::update();  // a refresh the web console asked for (v0.3.6)
     ui::screenshot::update();  // a requested SD card screenshot, outside LVGL's own refresh (v0.3.6)
+    ui::web_shot::update();  // the web console's screenshot: the bands its download asks for (v0.4)
     crashlog::mark(crashlog::SLOT_LOOP, 4);
     services::setup_serial_update();  // Setup over USB; queues settings that
     web_server_update();  // web_server_update() applies in this same pass
