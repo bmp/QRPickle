@@ -47,6 +47,16 @@ class GenLicenses(unittest.TestCase):
             with open(os.path.join(root, g.OUT, "LVGL-MIT.txt")) as f:
                 self.assertEqual(f.read(), "MIT licence\n")
 
+    def test_second_copy_with_version_is_the_same_library(self):
+        # PlatformIO keeps a second copy of a library as "<name>@<version>" (seen in CI on PR #43): it is listed.
+        with tempfile.TemporaryDirectory() as root:
+            lib = os.path.join(root, g.LIBDEPS)
+            os.makedirs(os.path.join(lib, "Adafruit Unified Sensor@1.1.15"))
+            os.makedirs(os.path.join(lib, "NewLib@2.0.0"))
+            errors = g.run(root, check=True)
+            self.assertFalse(any("Adafruit Unified Sensor" in e for e in errors), errors)
+            self.assertTrue(any("NewLib@2.0.0 has no licence text" in e for e in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()

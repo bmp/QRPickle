@@ -195,7 +195,8 @@ def run(root, check=False):
     if os.path.isdir(libdeps):
         covered = {e[3].split("/", 1)[0] for e in ENTRIES if e[2] == "lib"}
         for name in sorted(os.listdir(libdeps)):
-            if os.path.isdir(os.path.join(libdeps, name)) and name not in covered | TEST_ONLY:
+            # A second copy of a library is kept as "<name>@<version>": the same library, the same licence.
+            if os.path.isdir(os.path.join(libdeps, name)) and name.split("@", 1)[0] not in covered | TEST_ONLY:
                 errors.append(f"library {name} has no licence text: add it to ENTRIES in scripts/gen_licenses.py")
     for dest, text in want.items():
         path = os.path.join(out, dest)
