@@ -150,21 +150,18 @@ namespace ui {
     static lv_obj_t* lbl_cur_desc = nullptr;
     static lv_obj_t* lbl_cur_loc = nullptr;
 
-    // The description line ends where the temperature's unit ends (+6 px), the location line below it where the
-    // digits end, whatever their width
-    // ("9°C" or "-40°F"; review 2026-12-03: a fixed 180 px ran into it). Returns the width set.
+    // The description and location lines end where the temperature's unit ends (+6 px), whatever its width
+    // ("9°C" or "-40°F"; review 2026-12-03: a fixed 180 px ran into it). The unit is as tall as the digits since
+    // 2026-12-11, so the location line clears it too. Returns the width set.
     static int32_t fit_text_stack() {
         if (!lbl_cur_desc || !lbl_cur_loc || !lbl_cur_tunit) return 180;
         lv_obj_update_layout(lbl_cur_tunit);
-        lv_area_t unit, temp, stack;
+        lv_area_t unit, stack;
         lv_obj_get_coords(lbl_cur_tunit, &unit);
-        lv_obj_get_coords(lbl_cur_temp, &temp);
         lv_obj_get_coords(lv_obj_get_parent(lbl_cur_desc), &stack);
         const int32_t w = LV_CLAMP(60, stack.x2 - unit.x2 - 6, 180);
-        // The location line sits below the raised unit: it only has to clear the digits.
-        const int32_t w_loc = LV_CLAMP(60, stack.x2 - temp.x2 - 6, 180);
         if (lv_obj_get_width(lbl_cur_desc) != w) lv_obj_set_width(lbl_cur_desc, w);
-        if (lv_obj_get_width(lbl_cur_loc) != w_loc) lv_obj_set_width(lbl_cur_loc, w_loc);
+        if (lv_obj_get_width(lbl_cur_loc) != w) lv_obj_set_width(lbl_cur_loc, w);
         return w;
     }
 
@@ -197,14 +194,15 @@ namespace ui {
         lv_obj_set_style_text_font(lbl_cur_temp, &font_jetbrains_24, 0);
         lv_obj_set_style_text_color(lbl_cur_temp, theme_color(COLOR_TEXT_MAIN), 0); 
         lv_label_set_text(lbl_cur_temp, "--");
-        lv_obj_align(lbl_cur_temp, LV_ALIGN_LEFT_MID, 75, 0); 
+        lv_obj_align(lbl_cur_temp, LV_ALIGN_LEFT_MID, 75, 0);
 
-        // Superscript degree utilizing the robust 14pt font
+        // The unit in the number's own size, right beside it ("25°C", as on the Local tab; owner 2026-12-11: the
+        // small raised "°C" looked off). Its own label, so fit_text_stack() measures from its right edge.
         lbl_cur_tunit = lv_label_create(top_deck);
         lv_label_set_text(lbl_cur_tunit, units::temp_unit(config::get().unit_temp));
-        lv_obj_set_style_text_font(lbl_cur_tunit, &font_jetbrains_14, 0);
+        lv_obj_set_style_text_font(lbl_cur_tunit, &font_jetbrains_24, 0);
         lv_obj_set_style_text_color(lbl_cur_tunit, theme_color(COLOR_TEXT_MAIN), 0);
-        lv_obj_align_to(lbl_cur_tunit, lbl_cur_temp, LV_ALIGN_OUT_RIGHT_TOP, 2, 2);
+        lv_obj_align_to(lbl_cur_tunit, lbl_cur_temp, LV_ALIGN_OUT_RIGHT_MID, 0, 0);
 
         lv_obj_t* text_stack = lv_obj_create(top_deck);
         lv_obj_set_size(text_stack, 180, 46);
@@ -601,8 +599,8 @@ namespace ui {
         int32_t desc_w = 180;  // the room right of the temperature (fit_text_stack)
         if (cur.valid) {
             if (lbl_cur_temp) {
-                // The number and its superscript unit are two labels: re-place the unit when the
-                // number's width changes ("9" / "104").
+                // The number and its unit are two labels: re-place the unit when the number's width changes
+                // ("9" / "104").
                 units::fmt_temp(buf, sizeof(buf), cfg.unit_temp, cur.temp, 0);
                 const char* unit = units::temp_unit(cfg.unit_temp);
                 buf[strlen(buf) - strlen(unit)] = '\0';
@@ -610,7 +608,7 @@ namespace ui {
                     lv_label_set_text(lbl_cur_temp, buf);
                     lv_label_set_text(lbl_cur_tunit, unit);
                     lv_obj_update_layout(lbl_cur_temp);
-                    lv_obj_align_to(lbl_cur_tunit, lbl_cur_temp, LV_ALIGN_OUT_RIGHT_TOP, 2, 2);
+                    lv_obj_align_to(lbl_cur_tunit, lbl_cur_temp, LV_ALIGN_OUT_RIGHT_MID, 0, 0);
                 }
                 desc_w = fit_text_stack();
             }
@@ -640,10 +638,12 @@ namespace ui {
             if (lbl_cur_loc) {
                 char age[32], line[sizeof(cur.location) + sizeof(age) + 24];
                 const bool stale = fresh_text(age, sizeof(age), services::fresh::WEATHER);
+                // "Bengaluru - just now": without "updated", it fits beside the full-size "26°C" (owner 2026-12-11).
+                const char* when = strncmp(age, "updated ", 8) == 0 ? age + 8 : age;
                 if (!cur.location[0])  // Open-Meteo: no place name; its name is the credit its licence asks for
-                    snprintf(line, sizeof(line), "%s, %s", services::weather_manager::source_name(), age);
+                    snprintf(line, sizeof(line), "%s, %s", services::weather_manager::source_name(), when);
                 else
-                    snprintf(line, sizeof(line), "%s - %s", cur.location, age);
+                    snprintf(line, sizeof(line), "%s - %s", cur.location, when);
                 lv_label_set_text(lbl_cur_loc, line);
                 lv_obj_set_style_text_color(lbl_cur_loc, theme_color(stale ? COLOR_STATUS_WARN : COLOR_TEXT_MUTED), 0);
             }

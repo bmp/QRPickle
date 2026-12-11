@@ -70,7 +70,8 @@ generate_font() {
 
 # Text fonts also carry the Latin-1 letters (U+00C0-00FF: É, ñ, ü, ...) so names from POTA, OpenWeather
 # and the ARISS feed don't show as boxes (~16 KB of flash for the five fonts, measured 2026-11-20).
-# JetBrains Mono 24 shows only numbers (clock, weather values, splash) and stays ASCII.
+# JetBrains Mono 24 shows only numbers (clock, weather values, splash): ASCII plus the degree sign, which the
+# 14 px fallback otherwise drew small and halfway up beside "25.7" (owner 2026-12-11).
 LATIN1="0x20-0x7F,0xC0-0xFF"
 
 # --- Atkinson Hyperlegible Generations ---
@@ -80,7 +81,7 @@ generate_font "Atkinson Hyperlegible (14px)" 14 "assets/fonts/AtkinsonHyperlegib
 # --- JetBrains Mono Generations ---
 generate_font "JetBrains Mono (10px)" 10 "assets/fonts/JetBrainsMono-Bold.ttf" "src/ui/fonts/font_jetbrains_10_raw.c" "$LATIN1"
 generate_font "JetBrains Mono (14px)" 14 "assets/fonts/JetBrainsMono-Bold.ttf" "src/ui/fonts/font_jetbrains_14_raw.c" "$LATIN1"
-generate_font "JetBrains Mono (24px)" 24 "assets/fonts/JetBrainsMono-Bold.ttf" "src/ui/fonts/font_jetbrains_24_raw.c"
+generate_font "JetBrains Mono (24px)" 24 "assets/fonts/JetBrainsMono-Bold.ttf" "src/ui/fonts/font_jetbrains_24_raw.c" "0x20-0x7F,0xB0"
 
 # --- Icons-only fallback (replaces LVGL's Montserrat 10/14; fonts.cpp) ---
 # Font Awesome 5 code points of every LV_SYMBOL_ QRPickle and its LVGL widgets use, plus the degree

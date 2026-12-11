@@ -1,12 +1,12 @@
 /*
- * Converted from JetBrainsMono-Bold.ttf with lv_font_conv (glyphs 0x20-0x7F).
+ * Converted from JetBrainsMono-Bold.ttf with lv_font_conv (glyphs 0x20-0x7F,0xB0).
  * Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
  * Licensed under the SIL Open Font License, Version 1.1: see assets/fonts/OFL-JetBrainsMono.txt
  */
 /*******************************************************************************
  * Size: 24 px
  * Bpp: 2
- * Opts: --no-compress --no-prefilter --bpp 2 --size 24 --font assets/fonts/JetBrainsMono-Bold.ttf -r 0x20-0x7F --format lvgl --lv-include lvgl.h -o src/ui/fonts/font_jetbrains_24_raw.c
+ * Opts: --no-compress --no-prefilter --bpp 2 --size 24 --font assets/fonts/JetBrainsMono-Bold.ttf -r 0x20-0x7F,0xB0 --format lvgl --lv-include lvgl.h -o src/ui/fonts/font_jetbrains_24_raw.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -841,7 +841,12 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     /* U+007E "~" */
     0xf, 0xd0, 0xa, 0xf, 0xfe, 0x7, 0xcb, 0xef,
     0xd1, 0xf2, 0xf0, 0xfe, 0xfc, 0xfc, 0xf, 0xfe,
-    0x19, 0x0, 0xfd, 0x0
+    0x19, 0x0, 0xfd, 0x0,
+
+    /* U+00B0 "°" */
+    0x7, 0xe0, 0xf, 0xff, 0x7, 0xc2, 0xf2, 0xd0,
+    0x3c, 0xb4, 0xf, 0x1f, 0x7, 0xc3, 0xff, 0xd0,
+    0x2f, 0xd0
 };
 
 
@@ -945,7 +950,8 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
     {.bitmap_index = 4513, .adv_w = 230, .box_w = 12, .box_h = 24, .ofs_x = 1, .ofs_y = -3},
     {.bitmap_index = 4585, .adv_w = 230, .box_w = 4, .box_h = 24, .ofs_x = 5, .ofs_y = -3},
     {.bitmap_index = 4609, .adv_w = 230, .box_w = 11, .box_h = 24, .ofs_x = 2, .ofs_y = -3},
-    {.bitmap_index = 4675, .adv_w = 230, .box_w = 13, .box_h = 6, .ofs_x = 1, .ofs_y = 6}
+    {.bitmap_index = 4675, .adv_w = 230, .box_w = 13, .box_h = 6, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 4695, .adv_w = 230, .box_w = 9, .box_h = 8, .ofs_x = 3, .ofs_y = 11}
 };
 
 /*---------------------
@@ -959,6 +965,10 @@ static const lv_font_fmt_txt_cmap_t cmaps[] =
 {
     {
         .range_start = 32, .range_length = 95, .glyph_id_start = 1,
+        .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY
+    },
+    {
+        .range_start = 176, .range_length = 1, .glyph_id_start = 96,
         .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY
     }
 };
@@ -984,7 +994,7 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
     .cmaps = cmaps,
     .kern_dsc = NULL,
     .kern_scale = 0,
-    .cmap_num = 1,
+    .cmap_num = 2,
     .bpp = 2,
     .kern_classes = 0,
     .bitmap_format = 0,
