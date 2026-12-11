@@ -7,7 +7,8 @@ core.js, app.js, boards.json; the website and the JS tests use them as they are)
 (comments and indentation left out: light_js, light_css; the code itself untouched):
   index.html  with style.css inlined and the favicon as a data: URL, loading one script
   app.js      busy_retry.js + logo.js + board_report.js + core.js + the console's data (QRP_CONSOLE, from
-              scripts/gen_console.py) + boards.json (QRP_BOARDS) + app.js
+              scripts/gen_console.py) + boards.json (QRP_BOARDS) + screens.css (QRP_SCREENS_CSS: the CYD screen
+              pages' styles, added when one opens; the shell page stays in one block) + app.js
 Then terser (build-only, pinned in tools/minify/package.json; owner 2026-12-11) makes app.js about a tenth
 smaller compressed: one block of LittleFS. It is installed from the lock file on first use.
 Called by scripts/gzip_data.py before it gzips the staged files.
@@ -21,7 +22,7 @@ import urllib.parse
 MINIFY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "minify")
 TERSER = os.path.join(MINIFY, "node_modules", "terser", "bin", "terser")
 SCRIPTS = ("busy_retry.js", "logo.js", "board_report.js", "core.js")
-DROPPED = SCRIPTS + ("style.css", "favicon.svg", "boards.json", "console.json")
+DROPPED = SCRIPTS + ("style.css", "screens.css", "favicon.svg", "boards.json", "console.json")
 
 
 def _read(www, name):
@@ -73,6 +74,9 @@ def stage(www, console_data, minify=True):
     boards = json.loads(_read(www, "boards.json")) if has_boards else {"boards": []}
     parts = [light_js(_read(www, n)) for n in SCRIPTS]
     parts.append(f"const QRP_CONSOLE = {_js_value(console_data)};\nconst QRP_BOARDS = {_js_value(boards)};")
+    has_screens = os.path.exists(os.path.join(www, "screens.css"))
+    screens_css = light_css(_read(www, "screens.css")) if has_screens else ""
+    parts.append(f"const QRP_SCREENS_CSS = {_js_value(screens_css)};")
     parts.append(light_js(_read(www, "app.js")))
     with open(os.path.join(www, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)

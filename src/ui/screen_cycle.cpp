@@ -17,6 +17,7 @@
 #include "../services/dx_manager.h"
 #include "../services/pota_manager.h"
 #include "../services/sota_manager.h"
+#include "../services/web_data.h"
 #include <Arduino.h>
 #include <lvgl.h>
 
@@ -104,16 +105,47 @@ namespace ui {
 
         // Frees the spot lists no screen shows (services/list_release.h): xOTA shows POTA and SOTA; a list stays
         // while cycling includes its screen. The DX list is in RTC memory, not the heap (dx_manager.cpp).
+        // The web console's Spots page (web_data.h; owner 2026-12-11): while a browser shows it and the CYD shows
+        // neither Spots nor xOTA, DX and SOTA stay connected and POTA downloads every 30 s, as on the CYD's own
+        // screens (which drive them themselves while shown). When the browser goes, they stop and free as usual.
+        static void web_spots_tick(bool cyd_spots, bool cyd_xota) {
+            static bool ran = false;
+            static uint32_t dx_try_ms = 0;
+            const bool web = web_data::wants(web_data::Page::Spots);
+            if (web && !cyd_spots && !cyd_xota) {
+                ran = true;
+                // A lost link is tried again every 30 s, as the Spots screen does (no log line every 5 s).
+                if (!dx_try_ms || millis() - dx_try_ms > 30000) {
+                    dx_try_ms = millis() | 1;
+                    if (services::DxManager::get_status() == services::DX_STATUS_DISCONNECTED) services::DxManager::start();
+                    if (services::SotaManager::is_stopped()) services::SotaManager::start();
+                }
+                const uint32_t last = services::PotaManager::get_last_fetch_time();
+                if (!services::net_lock_busy() && (!last || millis() - last >= 30000))
+                    services::PotaManager::fetch_async();
+            } else if (ran && !web) {
+                ran = false;
+                dx_try_ms = 0;
+                if (!cyd_spots) services::DxManager::stop();
+                if (!cyd_xota) services::SotaManager::stop();
+            }
+        }
+
         static void release_tick(lv_timer_t*) {
             const auto& cfg = config::get();
             const auto page = ui_active_page();
             const bool xota = page == PAGE_XOTA;
+            web_spots_tick(page == PAGE_SPOTS, xota);
+            const bool web_spots = web_data::wants(web_data::Page::Spots);
             if (page != PAGE_SPOTS) services::DxManager::reap();
             const auto cycles = [&](cycle_list::Target t) { return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(t)); };
-            if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
-            if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
+            if (services::PotaManager::release_spots(xota || web_spots, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
+            if (services::SotaManager::release_spots(xota || web_spots, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
 #if QRP_HAS(PSK)
-            if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP),
+            // The console's PSK page asks for the list as the CYD's PSK screen does (at most every 5 minutes).
+            const bool web_psk = web_data::wants(web_data::Page::Psk);
+            if (web_psk) services::PskManager::fetch_if_due();
+            if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP) || web_psk,
                                                    cycles(cycle_list::Target::Psk)))
                 Serial.println("[Mem] PSK list freed");
 #endif

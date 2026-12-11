@@ -459,8 +459,14 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
   group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
 - **Footer:** QRPickle (repository) | version (its release) | the author's callsign (author's page).
 - **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
+- **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one
+  table, filtered by source, band and mode), Weather, Band conditions, PSK (a table only: the map stays on the
+  CYD), Satellites, APRS (radar and list, a click marks a station in both; messages where the edition has them).
+  Read-only, from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
+  row layouts are in its comments). Readings come metric and the console shows them in the CYD's units; times
+  are the browser's. Their styles are `screens.css`, carried inside `app.js`, so the shell page stays small.
 - **Size:** LittleFS gives each file whole 4 KB blocks. The console is two files: `index.html` under 4 KB
-  compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 10 blocks
+  compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 14 blocks
   (`scripts/check_fs_budget.py` fails the build). Measure before adding a page.
 - A new console page needs a mockup and the owner's OK first, like a new CYD screen.
 

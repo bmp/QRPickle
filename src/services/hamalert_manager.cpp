@@ -77,9 +77,9 @@ namespace services {
         return m;
     }
 
-    size_t HamAlertManager::copy_messages(HamAlertMessage* out, size_t max) {
+    size_t HamAlertManager::copy_messages(HamAlertMessage* out, size_t max, bool clear) {
         xSemaphoreTake(list_mutex(), portMAX_DELAY);
-        dirty = false;
+        if (clear) dirty = false;
         const size_t n = message_count < max ? message_count : max;
         if (messages && n) memcpy(out, messages, n * sizeof(HamAlertMessage));
         xSemaphoreGive(list_mutex());

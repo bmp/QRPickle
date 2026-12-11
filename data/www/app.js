@@ -18,9 +18,14 @@ const SET = Object.fromEntries(C.settings.map((s) => [s.key, s]));
 const GROUP = Object.fromEntries(C.groups.map((g) => [g.id, g.label]));
 const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
 const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings: "Settings", profiles: "Profiles",
-    updates: "Updates", system: "System", credits: "Credits", aprs: "APRS messages" };
-// The CYD's screens with a console page (phase 1: APRS messages only; the data pages come in phase 2).
-const CYD_PAGES = { APRS: { page: "aprs", label: "APRS messages", option: "aprs_msg" } };
+    updates: "Updates", system: "System", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather",
+    bands: "Band conditions", psk: "PSK", sats: "Satellites" };
+// The CYD's screens with a console page (features.toml [[menu]] short name -> page); DX Cluster, xOTA and HamAlert
+// share Spots (owner 2026-12-11: one table). PSK is a table only (no map; owner 2026-12-11).
+const SPOTS = { page: "spots", label: "Spots" };
+const CYD_PAGES = { Weather: { page: "weather", label: "Weather" }, "DX Cluster": SPOTS, xOTA: SPOTS, APRS: { page: "aprs", label: "APRS" },
+    Bands: { page: "bands", label: "Band conditions" }, HamAlert: SPOTS, Satellites: { page: "sats", label: "Satellites", option: "satellites" },
+    PSK: { page: "psk", label: "PSK", option: "psk" } };
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
 const NEEDS = { wifi: ["WiFi isn't connected", "#/accounts/wifi_list"], storm: ["Geomagnetic storm", "#/"],
     update: ["Update available", "#/updates"], web_files: ["Web files don't match the firmware", "#/updates"] };
@@ -108,7 +113,7 @@ function drawFoot() {
 
 function searchIndex() {
     const idx = [];
-    for (const [id, label] of Object.entries(TITLES)) if (id !== "aprs" || has("aprs_msg")) idx.push({ kind: "page", id, label, where: "Page" });
+    for (const [id, label] of Object.entries(TITLES)) if ((id !== "psk" || has("psk")) && (id !== "sats" || has("satellites"))) idx.push({ kind: "page", id, label, where: "Page" });
     for (const a of accounts()) idx.push({ kind: "account", id: a.key, label: a.label, words: ["account"], where: "Accounts and keys" });
     for (const s of C.settings) {
         if (s.part_of || !has(s.option)) continue;
@@ -1223,24 +1228,224 @@ PAGE.credits = async (box) => {
         '<a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>. Thank you to everyone above.</p>';
 };
 
-// APRS messages (On the CYD): send, and the inbox while the page is open.
-PAGE.aprs = async (box) => {
-    if (!has("aprs_msg")) {
-        box.innerHTML = "<h2>APRS messages</h2><p class=\"m\">This edition has no APRS messaging.</p>";
+// ---- The CYD's screens (phase 2): what each shows, from /api/screen (services/web_data.cpp) ----
+
+// The screen pages' styles (screens.css): bundled into app.js (QRP_SCREENS_CSS), added once a screen page opens.
+function screensCss() {
+    if ($("#scss")) return;
+    document.head.insertAdjacentHTML("beforeend", typeof QRP_SCREENS_CSS === "string"
+        ? `<style id="scss">${QRP_SCREENS_CSS}</style>` : '<link id="scss" rel="stylesheet" href="screens.css">');
+}
+// A screen page's data: 202 while the CYD builds it (a moment), then JSON. The last try takes an older one (the CYD
+// doesn't build while a download needs its memory).
+async function screen(id) {
+    screensCss();
+    for (let i = 0; i < 15; i++) {
+        const r = await fetch(`/api/screen?id=${id}${i === 14 ? "&old=1" : ""}`, { cache: "no-store" });
+        if (r.status === 202) { await sleep(400); continue; }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+    }
+    throw new Error("no answer yet");
+}
+const units = async () => S.cfg || loadCfg();
+const hm = (utc) => (utc ? new Date(utc * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--");
+const dayHm = (utc) => (utc ? new Date(utc * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "--");
+const sinceUtc = (utc) => (utc ? ago(Math.max(0, Date.now() / 1000 - utc)) : "never");
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+const compass = (deg) => COMPASS[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+// Tabs like the CYD's (Weather, Band conditions): the choice stays while the page refreshes.
+function tabs(page, names, panes) {
+    const cur = (S.tab && S.tab[page]) || 0;
+    return '<div class="tabs" role="tablist">' + names.map((n, i) =>
+        `<button type="button" role="tab" data-act="tab" data-page="${page}" data-i="${i}" aria-selected="${i === cur}"${i === cur ? ' class="on"' : ""}>${esc(n)}</button>`).join("") +
+        "</div>" + panes.map((p, i) => `<section${i === cur ? "" : " hidden"}>${p}</section>`).join("");
+}
+function pickTab(el) {
+    const i = Number(el.dataset.i), bar = el.parentNode;
+    (S.tab = S.tab || {})[el.dataset.page] = i;
+    $$("button", bar).forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-selected", String(k === i)); });
+    for (let sec = bar.nextElementSibling, k = 0; sec && sec.tagName === "SECTION"; sec = sec.nextElementSibling, k++) sec.hidden = k !== i;
+}
+// A data page: draws d, asks again every `ms` while shown.
+async function dataPage(box, id, ms, draw) {
+    const u = await units();
+    let d = await screen(id);
+    box.innerHTML = draw(d, u);
+    box.ready = () => every(ms, async () => {
+        try {
+            d = await screen(id);
+            box.innerHTML = draw(d, u);
+        } catch (e) { /* the next tick asks again */ }
+    });
+    return () => d;
+}
+
+const SRC = { dx: "DX", pota: "POTA", sota: "SOTA", ha: "HamAlert" };
+const DX_STATE = ["not connected", "dialling", "connecting", "logging in", "connected"];
+PAGE.spots = async (box) => {
+    const f = S.spotF || (S.spotF = { off: {}, band: "", mode: "" });
+    const draw = (d, u) => {
+        const kept = d.rows.filter((r) => keepSpot(r, f));
+        const opt = (vals, cur, all) => `<option value="">${all}</option>` +
+            vals.map((v) => `<option${v === cur ? " selected" : ""}>${esc(v)}</option>`).join("");
+        const pota = d.pota.at < 0 ? "not downloaded yet" : d.pota.failed ? "the last download failed" : "updated " + ago(d.pota.at);
+        return '<h2>Spots</h2><div class="filters">Show: ' + Object.entries(SRC).map(([k, l]) =>
+            `<label><input type="checkbox" data-src="${k}"${f.off[k] ? "" : " checked"}> ${l}</label>`).join(" ") +
+            ` <select data-sf="band" aria-label="Band">${opt(spotChoices(d.rows, 9), f.band, "All bands")}</select>` +
+            ` <select data-sf="mode" aria-label="Mode">${opt(spotChoices(d.rows, 4), f.mode, "All modes")}</select></div>` +
+            (kept.length ? '<table><tr><th>UTC</th><th>Call</th><th class="r">kHz</th><th>Mode</th><th>Where / ref</th><th>Spotter</th><th class="r">Dist.</th><th></th></tr>' +
+                kept.map((r) => `<tr><td>${esc(r[1])}</td><td><a class="n" href="https://www.qrz.com/db/${encodeURIComponent(r[2])}" target="_blank" rel="noopener">${esc(r[2])}</a></td>` +
+                    `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td>${esc([r[5], r[6]].filter(Boolean).join(" · "))}</td><td>${esc(r[7])}</td>` +
+                    `<td class="r">${r[8] >= 0 ? fmtUnit("dist", r[8], u.unit_dist) : ""}</td><td><span class="src">${SRC[r[0]] || ""}</span></td></tr>`).join("") + "</table>"
+                : `<p class="m">${d.rows.length ? "No spot matches these filters." : "No spots yet."}</p>`) +
+            `<p class="hint">Newest first${d.more ? " (the oldest are left out here)" : ""}. A call opens QRZ.com in a new tab.</p>` +
+            `<p class="hint">DX Cluster ${DX_STATE[d.dx] || ""} · POTA ${pota} · SOTA cluster ${d.sota ? "connected" : "not connected"} · ` +
+            `HamAlert ${d.ha ? "connected" : "not connected"}. While this page is open the CYD keeps them running; it asks again every 30 s.</p>`;
+    };
+    const again = await dataPage(box, "spots", 30000, draw);
+    box.onchange = async (e) => {
+        const t = e.target;
+        if (t.dataset.src) f.off[t.dataset.src] = !t.checked;
+        else if (t.dataset.sf) f[t.dataset.sf] = t.value;
+        else return;
+        box.innerHTML = draw(again(), await units());
+    };
+};
+
+PAGE.weather = async (box) => {
+    await dataPage(box, "weather", 60000, (d, u) => {
+        const t = (v) => fmtUnit("temp", v, u.unit_temp), p = (v) => fmtUnit("pres", v, u.unit_pres);
+        const w = (v) => fmtUnit("wind", v, u.unit_wind);
+        const l = d.local, n = d.now;
+        const local = l ? `<p class="big">${t(l.t)}</p>` + kv([["Humidity", `${Math.round(l.h)} %`], ["Pressure", p(l.p)],
+            d.alt != null ? ["Altitude", `${Math.round(d.alt)} m`] : null]) : '<p class="m">No BME280 sensor answered at start.</p>';
+        const online = n ? `<p class="big">${t(n.t)}</p>` + kv([["Sky", esc(n.d)], ["Humidity", `${n.h} %`], ["Pressure", p(n.p)],
+            ["Wind", `${w(n.ws)} from ${compass(n.wd)}`], ["Clouds", `${n.cl} %`], ["Sunrise / sunset", `${hm(n.rise)} / ${hm(n.set)}`],
+            n.loc ? ["Place", esc(n.loc)] : null, ["Report", sinceUtc(n.at)]]) : '<p class="m">No weather report yet.</p>';
+        const fc = d.fc.length ? '<table><tr><th>When</th><th class="r">Temp.</th><th class="r">Rain</th><th class="r">Wind</th></tr>' +
+            d.fc.map((b) => `<tr><td>${dayHm(b[0])}</td><td class="r">${t(b[1])}</td><td class="r">${b[2]} %</td><td class="r">${w(b[3])}</td></tr>`).join("") +
+            "</table>" : '<p class="m">No forecast yet.</p>';
+        const near = d.near.length ? '<table><tr><th>Station</th><th class="r">Dist.</th><th class="r">Temp.</th><th class="r">Humidity</th><th class="r">Pressure</th><th class="r">Wind</th><th class="r">Heard</th></tr>' +
+            d.near.map((s) => `<tr><td>${esc(s[0])}</td><td class="r">${fmtUnit("dist", s[1], u.unit_dist)}</td><td class="r">${t(s[3])}</td>` +
+                `<td class="r">${s[4] == null ? "--" : s[4] + " %"}</td><td class="r">${p(s[5])}</td><td class="r">${s[6] == null ? "--" : w(s[6]) + " " + compass(s[7])}</td>` +
+                `<td class="r">${ago(s[2])}</td></tr>`).join("") + "</table>" : '<p class="m">No APRS weather station heard yet (APRS must be on).</p>';
+        return "<h2>Weather</h2>" + tabs("weather", ["Local", "Online", "Forecast", "Nearby"], [local, online, fc, near]) +
+            `<p class="hint">${esc(d.src)}. Times are this browser's.</p>`;
+    });
+};
+
+PAGE.bands = async (box) => {
+    await dataPage(box, "bands", 60000, (d) => {
+        const r = (n) => { const x = rating(n); return led(x.led, x.text); };
+        const bands = '<table><tr><th>Band</th><th>Day</th><th>Night</th></tr>' +
+            d.bands.map((b) => `<tr><td>${esc(b[0])}</td><td>${r(b[1])}</td><td>${r(b[2])}</td></tr>`).join("") + "</table>" +
+            (d.next_sun ? `<p class="hint">Next ${d.rising ? "sunrise" : "sunset"} at the station: ${hm(d.next_sun)}.</p>` : "");
+        const s = d.solar;
+        const solar = s ? kv([["Solar flux", s.sfi], ["Sunspots", s.ssn], ["A / K index", `${s.a} / ${s.k}`], ["X-ray", esc(s.xray || "--")],
+            ["Geomagnetic field", esc(s.geomag || "--")], ["Noise", esc(s.noise || "--")], ["MUF", esc(s.muf || "--")],
+            ["Solar wind", s.wind == null ? "--" : `${s.wind} km/s`], ["Bz", s.bz == null ? "--" : `${s.bz} nT`], ["Aurora", s.aurora]])
+            : '<p class="m">No solar data yet.</p>';
+        const vhf = s && s.vhf.length ? '<table><tr><th>Path</th><th>Now</th></tr>' + s.vhf.map((v) => `<tr><td>${esc(v[0])}</td><td>${esc(v[1])}</td></tr>`).join("") +
+            '</table><p class="hint">HAMQSL covers Europe and North America only.</p>' : '<p class="m">No VHF conditions in the data.</p>';
+        return "<h2>Band conditions</h2>" + (d.storm ? `<p class="warn">${led("warn", "Geomagnetic storm or flare: the CYD checks every hour.")}</p>` : "") +
+            tabs("bands", ["Bands", "Solar", "VHF"], [bands, solar, vhf]) +
+            `<p class="hint">${d.own ? "Your own solar data source" : "HAMQSL.com (N0NBH)"}, updated ${sinceUtc(d.at)}${d.failed ? `; the last download failed ${sinceUtc(d.failed)}` : ""}.</p>`;
+    });
+};
+
+PAGE.psk = async (box) => {
+    if (!has("psk")) {
+        box.innerHTML = '<h2>PSK</h2><p class="m">This edition has no PSKReporter screen.</p>';
         return;
     }
-    box.innerHTML = '<h2>APRS messages</h2><p class="row"><select id="aprs-quick" aria-label="Quick target"><option value="">Custom</option>' +
+    S.pskBy = S.pskBy || "new";
+    let cur;
+    const draw = (d, u) => {
+        cur = d;
+        const head = d.has ? `<p><b>Heard you (60 min):</b> ${d.n}${d.capped ? "+" : ""} reports, ${d.countries} countries.</p>` : "";
+        const rows = pskSorted(d.rows, S.pskBy);
+        const state = d.refused ? "PSKReporter asked the CYD to wait." : d.failed ? "The last download failed." : d.fetching ? "Downloading…" : "";
+        return "<h2>PSK</h2>" + head + `<p class="row">Sort: <select data-psk aria-label="Sort">` +
+            [["new", "newest"], ["near", "closest"], ["far", "farthest"]].map(([v, l]) => `<option value="${v}"${v === S.pskBy ? " selected" : ""}>${l}</option>`).join("") + "</select></p>" +
+            (rows.length ? '<table><tr><th>Call</th><th>Band</th><th>Mode</th><th class="r">SNR</th><th class="r">Dist.</th><th class="r">Heard</th></tr>' +
+                rows.map((r) => `<tr><td class="n">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="r">${r[3] == null ? "" : r[3]}</td>` +
+                    `<td class="r">${fmtUnit("dist", r[4], u.unit_dist)}</td><td class="r">${sinceUtc(r[5])}</td></tr>`).join("") + "</table>"
+                : `<p class="m">${d.has ? "Nobody reported hearing you in the last hour." : "No reports yet."}</p>`) +
+            `<p class="hint">${esc(state)} Only your callsign is sent to PSKReporter, at most every 5 minutes${d.next ? `; next in ${Math.ceil(d.next / 60)} min` : ""}.</p>`;
+    };
+    await dataPage(box, "psk", 60000, draw);
+    box.onchange = async (e) => {
+        if (e.target.dataset.psk === undefined) return;
+        S.pskBy = e.target.value;
+        box.innerHTML = draw(cur, await units());
+    };
+};
+
+PAGE.sats = async (box) => {
+    await dataPage(box, "sats", 60000, (d) => {
+        const passes = d.passes.length ? '<table><tr><th>Satellite</th><th>Rises</th><th class="r">Highest</th><th class="r">Lasts</th><th>Rises in / sets in</th></tr>' +
+            d.passes.map((p) => `<tr><td class="n">${esc(p[0])}</td><td>${dayHm(p[1])}</td><td class="r">${p[4]}°</td>` +
+                `<td class="r">${Math.round((p[3] - p[1]) / 60)} min</td><td>${compass(p[5])} / ${compass(p[6])}</td></tr>`).join("") + "</table>"
+            : `<p class="m">${d.computing ? "Working out the passes…" : d.feed ? "No pass in the next 24 hours." : "No satellite data yet."}</p>`;
+        const ev = d.events.length ? "<h3>Events</h3><table><tr><th>When</th><th>What</th><th>Frequency</th></tr>" +
+            d.events.map((e) => `<tr><td>${dayHm(e[1])}</td><td>${e[0] === 1 ? "SSTV" : "ARISS contact"}: ${esc(e[3])}<div class="hint">${esc(e[4])}${e[7] ? " · above the horizon here" : ""}</div></td>` +
+                `<td>${e[5] ? (e[5] / 1e6).toFixed(3) + " MHz" : ""} ${esc(e[6])}</td></tr>`).join("") + "</table>" : "";
+        return "<h2>Satellites</h2>" + passes + ev +
+            `<p class="hint">Passes for the next 24 hours from your station's position, worked out ${sinceUtc(d.passes_at)}; feed ${sinceUtc(d.at)}${d.failed ? `, the last download failed ${sinceUtc(d.failed)}` : ""}. Times are this browser's.</p>`;
+    });
+};
+
+// APRS: the radar and the list (click a station in either to mark it in both), messages where the edition has them.
+PAGE.aprs = async (box) => {
+    const msgs = has("aprs_msg");
+    const radar = (st, u) => {
+        const R = 100, far = Math.max(1, ...st.map((s) => s[2]));
+        const step = [1, 2.5, 5].map((m) => m * 10 ** Math.floor(Math.log10(far))).concat(10 ** Math.ceil(Math.log10(far))).find((v) => v >= far);
+        const dots = st.map((s) => {
+            const [x, y] = radarXY(s[2], s[3], step, R), on = s[0] === S.aprsSel;
+            return `<g data-call="${esc(s[0])}" class="st${on ? " on" : ""}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 6 : 4}"/>` +
+                `<text x="${(x + 7).toFixed(1)}" y="${(y + 4).toFixed(1)}">${esc(s[0])}</text></g>`;
+        }).join("");
+        return `<svg class="radar" viewBox="-115 -115 230 230" role="img" aria-label="Stations by distance and bearing">` +
+            '<circle r="100"/><circle r="66.7"/><circle r="33.3"/><line x1="-100" x2="100"/><line y1="-100" y2="100"/>' +
+            `<text x="3" y="-103">N</text><text x="60" y="-4">${fmtUnit("dist", step, u.unit_dist)}</text><circle class="me" r="3"/>${dots}</svg>`;
+    };
+    const draw = (d, u) => {
+        const st = d.st;
+        const list = st.length ? '<table><tr><th>Station</th><th class="r">Dist.</th><th class="r">Heard</th></tr>' +
+            st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ""}><td class="n">${s[7] ? "* " : ""}${esc(s[0])}` +
+                `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(" · "))}</div></td><td class="r">${fmtUnit("dist", s[2], u.unit_dist)}</td>` +
+                `<td class="r">${ago(s[6])}</td></tr>`).join("") + "</table>" : '<p class="m">No station heard yet.</p>';
+        return `<div class="grid2"><div>${radar(st, u)}</div><div>${list}<p class="hint">${d.on ? "Connected to APRS-IS." : "Not connected to APRS-IS."}` +
+            `${st.some((s) => s[7]) ? " * on your watch list." : ""} Click a station, here or on the radar, to mark it in both.</p></div></div>`;
+    };
+    box.innerHTML = '<h2>APRS</h2><div id="aprs-st"><p class="m">Loading…</p></div>' + (msgs ? '<h3>Messages</h3><div id="aprs-inbox" class="inbox m">Loading…</div>' +
+        '<p class="row"><select id="aprs-quick" aria-label="Quick target"><option value="">Custom</option>' +
         '<option value="APSPOT">POTA (APSPOT)</option><option value="SOTA">SOTA</option><option value="SMSGTE">SMS gateway (SMSGTE)</option></select>' +
         '<input type="text" id="aprs-to" maxlength="9" placeholder="To, e.g. VU3GLJ-7" aria-label="To"></p>' +
         '<p class="row"><input type="text" id="aprs-text" maxlength="63" placeholder="Your message or spot" aria-label="Message"> <button class="main" data-act="aprs-send">Send</button></p>' +
-        '<p id="aprs-status" class="m" role="status"></p><h3>Inbox</h3><div id="aprs-inbox" class="inbox m">Loading…</div>' +
+        '<p id="aprs-status" class="m" role="status"></p>' : '<p class="m">This edition has no APRS messaging.</p>') +
         '<p class="hint"><a href="#/settings/services/APRS">APRS settings ›</a></p>';
+    const u = await units();
+    let d = await screen("aprs");
+    const paint = () => { const el = $("#aprs-st", box); if (el) el.innerHTML = draw(d, u); };
+    paint();
+    box.onclick = (e) => {
+        const g = e.target.closest("[data-call]");
+        if (!g) return;
+        S.aprsSel = S.aprsSel === g.dataset.call ? "" : g.dataset.call;
+        paint();
+    };
     box.ready = () => {
+        every(10000, async () => { try { d = await screen("aprs"); paint(); } catch (e) { /* next tick */ } });
+        if (!msgs) return;
         $("#aprs-quick").onchange = (e) => { $("#aprs-to").value = e.target.value; };
         aprsInbox();
         every(5000, aprsInbox);
     };
 };
+
 async function aprsInbox() {
     try {
         const d = await getJSON("/api/aprs/messages");
@@ -1386,6 +1591,7 @@ const ACT = {
         say($("#reboot-msg"), (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet.");
     },
     "aprs-send": aprsSend,
+    tab: pickTab,
 };
 
 // ---- Start ----

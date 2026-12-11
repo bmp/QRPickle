@@ -110,9 +110,9 @@ namespace services {
         msg_dirty = true;
     }
 
-    size_t AprsManager::copy_messages(AprsMessage* out, size_t max) {
+    size_t AprsManager::copy_messages(AprsMessage* out, size_t max, bool clear) {
         Lock lock;
-        msg_dirty = false;
+        if (clear) msg_dirty = false;
         const size_t n = message_count < max ? message_count : max;
         if (messages && n) memcpy(out, messages, n * sizeof(AprsMessage));
         return n;

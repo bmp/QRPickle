@@ -58,7 +58,8 @@ namespace services {
         // The messages (newest last, at most 10), copied under the lock: the APRS task, the device's compose
         // page and the web console add them (review 2026-12-03: unlocked, the count could pass 10). Clears
         // the dirty flag before copying, so a message added meanwhile marks the list again.
-        static size_t copy_messages(AprsMessage* out, size_t max);
+        // clear = false: a reader that isn't the screen (the web console) leaves the flag.
+        static size_t copy_messages(AprsMessage* out, size_t max, bool clear = true);
         static bool is_msg_dirty();
 
         // Thread-safe injection into the TX socket queue

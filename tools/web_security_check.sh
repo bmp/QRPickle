@@ -38,6 +38,20 @@ check "GET /api/sd/file requires auth"           "$(code "$B/api/sd/file?name=SC
 check "POST /api/sd/screenshot requires auth"    "$(code -X POST "$B/api/sd/screenshot")" 401
 check "GET /api/sd/file refuses other names"     "$(code "${auth[@]}" "$B/api/sd/file?name=..%2Fconfig.json")" 400
 check "GET /api/config with auth"                "$(code "${auth[@]}" "$B/api/config")" 200
+check "GET /api/screen requires auth"            "$(code "$B/api/screen?id=spots")" 401
+check "GET /api/screen refuses unknown pages"    "$(code "${auth[@]}" "$B/api/screen?id=..%2Fconfig")" 404
+# A screen page: 202 until the main loop has built its snapshot, then valid JSON.
+for p in spots weather bands sats aprs; do
+    s=202
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        s=$(curl -s -m 10 "${auth[@]}" -o /tmp/qrp_screen.json -w '%{http_code}' "$B/api/screen?id=$p")
+        [ "$s" = 202 ] || break
+        sleep 0.5
+    done
+    if [ "$s" = 200 ] && python3 -I -m json.tool /tmp/qrp_screen.json >/dev/null 2>&1; then s=json; fi
+    check "GET /api/screen?id=$p answers JSON"     "$s" json
+done
+rm -f /tmp/qrp_screen.json
 
 cfg=$(curl -s -m 10 "${auth[@]}" "$B/api/config")
 check "secrets not returned (password empty)"    "$(echo "$cfg" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(all(d.get(k,"")=="" for k in ("password","apikey","aprs_pass","hamalert_pass")))')" True

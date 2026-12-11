@@ -24,8 +24,8 @@ namespace services {
         static bool is_dirty();
         // The alerts (oldest first, at most 10), copied under a lock: the HamAlert task shifts the list while
         // pages read it (review 2026-12-03). Clears the dirty flag before copying, so an alert added meanwhile
-        // marks the list again.
-        static size_t copy_messages(HamAlertMessage* out, size_t max);
+        // marks the list again. clear = false: a reader that isn't the screen (the web console) leaves the flag.
+        static size_t copy_messages(HamAlertMessage* out, size_t max, bool clear = true);
         // JSON spots read and rejected since boot (set/json; /api/status shows them, no content).
         static uint16_t json_spots();
         static uint16_t json_rejected();

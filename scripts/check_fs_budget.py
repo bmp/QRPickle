@@ -12,7 +12,8 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 BLOCK = 4096
-CONSOLE_MAX = 10  # 9 planned; 10 with terser (owner 2026-12-11)
+CONSOLE_MAX = 14  # 9 planned; 10 with terser; 14 with the CYD screen pages (owner 2026-12-11: the most left after
+# the fixed costs, 6 profiles and the 4-block reserve: 48 - 24 - 6 - 4)
 RESERVE = 4
 CAP = "src/services/profile_cap.h"
 COST_NAMES = ("DIRECTORY_BLOCKS", "LOGO_BLOCKS", "FEED_BLOCKS", "SPARE_BLOCKS", "TEMP_BLOCKS", "PROFILE_BLOCKS",

@@ -30,6 +30,8 @@
 #include "../hw/touch.h"
 #include "../ui/screens/touch_cal.h"
 #include "storm_alert.h"
+#include "web_data.h"
+#include "../core/edition_gen.h"
 #include "../core/metadata.h"
 #include "../hw/sensor.h"
 #include "../ui/status_bar.h"
@@ -739,7 +741,7 @@ void web_server_init() {
 
         // A copy on the heap: 800 B on this task's 6 KB stack would eat most of its headroom.
         auto* msgs = (services::AprsMessage*)malloc(10 * sizeof(services::AprsMessage));
-        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10) : 0;
+        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10, false) : 0;  // the CYD's list still redraws
         for (size_t i = 0; i < count; i++) {
             JsonObject obj = arr.add<JsonObject>();
             obj["from"] = msgs[i].from;  // char arrays: the document keeps copies
@@ -749,6 +751,32 @@ void web_server_init() {
 
         serializeJson(doc, *response);
         request->send(response);
+    });
+
+    // The console's screen pages (v0.4): a snapshot the main loop built (web_data.h). None from the last 3 s yet:
+    // 202, and the console asks again in a moment; its last try (&old=1) takes one up to a minute old (the main loop
+    // skips building while a download needs the memory). The filler holds the snapshot until the answer is sent.
+    server.on("/api/screen", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        web_data::Page page;
+        const AsyncWebParameter* id = request->getParam("id");
+        if (!id || !web_data::page_from(id->value().c_str(), page)) return request->send(404);
+#if !QRP_HAS(PSK)
+        if (page == web_data::Page::Psk) return request->send(404);
+#endif
+        web_data::ask(page);
+        auto snap = web_data::get(page, request->hasParam("old") ? 60000 : 3000);
+        if (!snap) return request->send(202, "application/json", "{\"wait\":1}");
+        const size_t len = snap->len;
+        AsyncWebServerResponse* r = request->beginResponse(
+            "application/json", len, [snap](uint8_t* out, size_t max, size_t index) -> size_t {
+                if (index >= snap->len) return 0;
+                const size_t n = snap->len - index < max ? snap->len - index : max;
+                memcpy(out, snap->text + index, n);
+                return n;
+            });
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
     });
 
 #ifdef QRP_SCREEN_TOOLS

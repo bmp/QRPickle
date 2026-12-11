@@ -7,6 +7,7 @@ Used by capture.mjs to regenerate docs/screenshots/. Run from the repo root:
 """
 import json
 import os
+import time
 import re
 import shutil
 import sys
@@ -81,6 +82,50 @@ BOARD = {"id": "2432S028R-2USB", "model": "ESP32-2432S028R", "name": "ESP32-2432
          "touch_cal": {"resistive": True, "calibrated": True, "code": "3815.287.214.3792.0",
                        "x_min": 3815, "x_max": 287, "y_min": 214, "y_max": 3792, "swap": False}}
 CLOUD_OTA = {"available": False, "latest_ver": FW_VERSION, "notes": "", "local_ver": FW_VERSION}
+# The CYD's screen pages (v0.4 phase 2, /api/screen; shapes: src/services/web_data.cpp). Placeholder calls only.
+BAND_RATINGS = [("160m", 1, 2), ("80m", 1, 3), ("60m", 2, 3), ("40m", 2, 3), ("30m", 3, 3), ("20m", 3, 3),
+                ("17m", 3, 2), ("15m", 3, 2), ("12m", 2, 1), ("10m", 2, 1), ("6m", 4, 5)]
+
+
+def screens():
+    now = int(time.time())
+    spots = [["dx", "01:42", "N1CALL", 14074.0, "FT8", "", "CQ DX", "N2CALL", 6400, "20m"],
+             ["pota", "01:41", "N3CALL", 14285.0, "SSB", "US-0001", "QRP", "", 1240, "20m"],
+             ["sota", "01:39", "N4CALL", 7032.0, "CW", "W0/XX-001", "", "", -1, "40m"],
+             ["ha", "01:38", "N5CALL", 21074.0, "FT8", "DXCC", "your trigger", "", 8100, "15m"],
+             ["dx", "01:36", "N6CALL", 18100.0, "FT4", "", "", "N7CALL", 3900, "17m"],
+             ["pota", "01:33", "N8CALL", 7145.0, "SSB", "US-0002", "", "", 820, "40m"]]
+    now_wx = {"t": 24.1, "h": 61, "p": 1011.0, "ws": 3.2, "wd": 315, "cl": 40, "d": "Partly cloudy", "loc": "",
+              "rise": now - 20000, "set": now + 22000, "at": now - 480}
+    forecast = [[now + 3 * 3600 * (i + 1), 24 + i % 5, (i * 13) % 70, 2.0 + i, "02d"] for i in range(8)]
+    near = [["N0CALL-13", 6.2, 300, 26.0, 58, 1010.2, 2.5, 270],
+            ["N1CALL-13", 14.8, 900, None, None, 1008.9, None, None]]
+    vhf = [["6m Es Europe", "Band Closed"], ["2m Es North America", "Band Closed"]]
+    solar = {"sfi": 162, "ssn": 128, "a": 8, "k": 2, "aurora": 1, "wind": 412, "bz": -1.2, "xray": "B5.4",
+             "geomag": "QUIET", "noise": "S1-S2", "muf": "NoRpt", "updated": now - 3600, "vhf": vhf}
+    psk = [["N1CALL", "20m", "FT8", -18, 11240, now - 240], ["N2CALL", "20m", "FT8", -9, 6820, now - 360],
+           ["N3CALL", "15m", "FT8", -12, 6410, now - 720], ["N4CALL", "20m", "FT8", -21, 9050, now - 1200]]
+    passes = [["ISS", now + 3600, now + 3900, now + 4200, 63, 225, 45, 0],
+              ["SO-50", now + 7000, now + 7350, now + 7700, 34, 180, 20, 0],
+              ["AO-91", now + 12000, now + 12270, now + 12540, 18, 300, 120, 0]]
+    events = [[1, now + 86400, now + 3 * 86400, "ISS SSTV event", "PD120 images", 145800000, "SSTV", True]]
+    stations = [["N0CALL-9", "car", 12.6, 35, "45 km/h", "mobile", 120, True],
+                ["N1CALL", "house", 14.8, 250, "", "home station", 300, False],
+                ["N2CALL-7", "handheld", 21.3, 120, "", "", 540, False]]
+    return {
+        "spots": {"dx": 4, "pota": {"at": 95, "failed": False}, "sota": True, "ha": True, "rows": spots},
+        "weather": {"local": {"t": 28.5, "h": 52, "p": 1009.4}, "alt": 914, "src": "Open-Meteo", "now": now_wx,
+                    "fc": forecast, "near": near},
+        "bands": {"has": True, "own": False, "at": now - 720, "failed": 0, "next_sun": now + 22000, "rising": False,
+                  "storm": False, "bands": [list(b) for b in BAND_RATINGS], "groups": [], "solar": solar},
+        "psk": {"has": True, "n": 23, "capped": False, "countries": 14, "fetching": False, "refused": False,
+                "failed": False, "next": 180, "rows": psk},
+        "sats": {"feed": True, "at": now - 3000, "failed": 0, "gen": now - 9000, "passes_at": now - 600,
+                 "computing": False, "passes": passes, "events": events},
+        "aprs": {"on": True, "st": stations},
+    }
+
+
 APRS_MESSAGES = [{"from": "N0CALL-9", "text": "QSY to 145.500, see you there"},
                  {"from": "N0CALL-7", "text": "Activating VU/KA-001 at 0600z"}]
 TYPES = {".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json"}
@@ -118,6 +163,9 @@ class Handler(BaseHTTPRequestHandler):
         }
         if url.path in routes:
             return self.send(routes[url.path]())
+        if url.path == "/api/screen":
+            page = screens().get(q.get("id", [""])[0])
+            return self.send(page) if page is not None else self.send({"status": "not_found"}, code=404)
         if url.path == "/api/profiles/get":
             name = q.get("name", [""])[0]
             if name in PROFILES:

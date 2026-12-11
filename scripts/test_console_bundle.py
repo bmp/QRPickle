@@ -61,6 +61,14 @@ class Bundle(unittest.TestCase):
         self.assertLess(len(gzip.compress(self.read("index.html").encode(), 9)), 4096)
         self.assertNotIn("// ", self.read("index.html"))  # inline scripts' comments go too
 
+    def test_screen_styles_travel_in_app_js(self):
+        # The CYD screen pages' styles (screens.css) aren't in the shell page: it stays in one block.
+        js, html = self.read("app.js"), self.read("index.html")
+        self.assertIn("const QRP_SCREENS_CSS =", js)
+        self.assertIn("svg.radar", js)
+        self.assertNotIn("svg.radar", html)
+        self.assertLess(js.index("const QRP_SCREENS_CSS ="), js.index("const PAGE = {}"))
+
     def test_bundle_is_strict(self):
         self.assertTrue(self.read("app.js").startswith('"use strict";\n'))
 

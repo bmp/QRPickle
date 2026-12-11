@@ -18,7 +18,8 @@ function search(index, query) {
     return first.concat(then).map((e) => ({ kind: e.kind, id: e.id, label: e.label }));
 }
 
-const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "credits", "aprs"];
+const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "credits", "aprs", "spots", "weather",
+    "bands", "psk", "sats"];
 
 // "#/settings/station" -> {page: "settings", arg: "station"}; anything unknown is the Dashboard.
 function route(hash) {
@@ -37,7 +38,8 @@ function menuFor(menu, options, cydPages) {
     const cyd = [];
     for (const m of menu) {
         const p = cydPages[m.short];
-        if (p && has(m.option) && has(p.option)) cyd.push({ label: p.label || m.short, page: p.page });
+        // Several screens may share one page (DX Cluster, xOTA and HamAlert: Spots): listed once, at the first.
+        if (p && has(m.option) && has(p.option) && !cyd.some((c) => c.page === p.page)) cyd.push({ label: p.label || m.short, page: p.page });
     }
     const groups = [{ title: "", items: [{ label: "Dashboard", page: "dashboard" }] }];
     if (cyd.length) groups.push({ title: "On the CYD", items: cyd });
@@ -150,7 +152,51 @@ function uploadQuestion(running, file, editions, names) {
     return null;
 }
 
+
+// ---- The CYD's screen pages (phase 2; /api/screen, services/web_data.cpp) ----
+
+// A Spots row [source, time, call, kHz, mode, ref, note, spotter, km, band] kept by the filters
+// (f.off: sources switched off; f.band, f.mode: "" = all).
+function keepSpot(row, f) {
+    return !f.off[row[0]] && (!f.band || row[9] === f.band) && (!f.mode || row[4] === f.mode);
+}
+// The values of column i for a filter's choices: bands longest first, anything else alphabetically; no empties.
+function spotChoices(rows, i) {
+    const vals = [...new Set(rows.map((r) => r[i]).filter(Boolean))];
+    const metres = (b) => parseFloat(b) / (/cm$/.test(b) ? 100 : 1);
+    return i === 9 ? vals.sort((a, b) => metres(b) - metres(a)) : vals.sort();
+}
+// A band rating (bands::Rating: 0 unknown, 1 poor, 2 fair, 3 good, 4 Es possible, 5 closed): words and LED.
+function rating(n) {
+    return [null, { text: "Poor", led: "warn" }, { text: "Fair", led: "warn" }, { text: "Good", led: "ok" },
+        { text: "Es possible", led: "ok" }, { text: "Closed", led: "off" }][n] || { text: "--", led: "off" };
+}
+// A metric reading in the unit the CYD shows (settings unit_temp, unit_pres, unit_wind, unit_dist: 0 = metric).
+function fmtUnit(kind, v, u) {
+    if (v == null || !Number.isFinite(Number(v)) || (kind === "dist" && v < 0)) return "--";
+    v = Number(v);
+    u = Number(u) || 0;
+    if (kind === "temp") return u === 1 ? `${(v * 9 / 5 + 32).toFixed(1)} °F` : `${v.toFixed(1)} °C`;
+    if (kind === "pres") return u === 1 ? `${(v * 0.0295300).toFixed(2)} inHg` : `${Math.round(v)} hPa`;
+    if (kind === "wind") return [`${v.toFixed(1)} m/s`, `${Math.round(v * 3.6)} km/h`, `${Math.round(v * 2.236936)} mph`,
+        `${Math.round(v * 1.943844)} kn`][u] || `${v.toFixed(1)} m/s`;
+    if (kind === "dist") return u === 1 ? `${Math.round(v * 0.621371)} mi` : `${Math.round(v)} km`;
+    return String(v);
+}
+// PSK rows [call, band, mode, snr, km, heard]: a sorted copy; "new", "near" or "far" (unknown distances last).
+function pskSorted(rows, by) {
+    const km = (r, none) => (r[4] < 0 ? none : r[4]);
+    const cmp = { new: (a, b) => b[5] - a[5], near: (a, b) => km(a, Infinity) - km(b, Infinity),
+        far: (a, b) => km(b, -1) - km(a, -1) }[by] || (() => 0);
+    return rows.slice().sort(cmp);
+}
+// A station on the APRS radar: north up, east right, r pixels for `range` km; beyond it, on the edge.
+function radarXY(km, bearing, range, r) {
+    const d = Math.min(1, km / range) * r, a = (bearing * Math.PI) / 180;
+    return [d * Math.sin(a), -d * Math.cos(a)];
+}
+
 if (typeof module !== "undefined") {
     module.exports = { normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan,
-        uploadQuestion, fsImageProblem, PAGES };
+        uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY };
 }

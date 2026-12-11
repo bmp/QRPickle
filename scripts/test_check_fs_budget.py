@@ -31,11 +31,12 @@ class Budget(unittest.TestCase):
         self.assertEqual((b["console_blocks"], b["total_blocks"]), (3, 4))
 
     def test_console_over_target_fails(self):
-        out = fb.problems({"console_blocks": 11, "total_blocks": 11}, COSTS, fs_blocks=48)
-        self.assertTrue(any("11 blocks" in p and "10" in p for p in out), out)
+        out = fb.problems({"console_blocks": 15, "total_blocks": 15}, COSTS, fs_blocks=48)
+        self.assertTrue(any("15 blocks" in p and "14" in p for p in out), out)
 
     def test_within_budget(self):
-        self.assertEqual(fb.problems({"console_blocks": 10, "total_blocks": 10}, COSTS, fs_blocks=48), [])
+        # 14 (owner 2026-12-11): 48 - 24 fixed - 6 profiles - 4 reserve.
+        self.assertEqual(fb.problems({"console_blocks": 14, "total_blocks": 14}, COSTS, fs_blocks=48), [])
 
     def test_reserve_kept(self):
         # 9 + 8 + 6 + 4 + 2 + 6 + 4 = 39; 48 - 39 = 9 free. A total 6 blocks larger leaves 3: under the reserve.

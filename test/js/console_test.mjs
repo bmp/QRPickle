@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem } =
+const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -128,4 +129,62 @@ assert.match(fsImageProblem(fsImage(0x70), 0x70000, 0x30000), /another flash lay
 assert.match(fsImageProblem(fsImage(0x30), 0x31000, 0x30000), /another flash layout/i); // not the size it says
 assert.match(fsImageProblem(new Uint8Array(64), 0x30000, 0x30000), /not a QRPickle/i); // partitions.bin or other
 assert.match(fsImageProblem(fsImage(0x30).slice(0, 20), 0x30000, 0x30000), /not a QRPickle/i);
+
+// Menu: several CYD screens on one console page (DX Cluster, xOTA, HamAlert: Spots) give one entry.
+const spotMenu = [{ short: "DX Cluster" }, { short: "xOTA" }, { short: "APRS" }, { short: "HamAlert" }];
+const spotPages = { "DX Cluster": { page: "spots", label: "Spots" }, xOTA: { page: "spots", label: "Spots" },
+    HamAlert: { page: "spots", label: "Spots" }, APRS: { page: "aprs", label: "APRS" } };
+assert.deepEqual(menuFor(spotMenu, [], spotPages)[1].items.map((i) => i.page), ["spots", "aprs"]);
+
+// Spots (web_data.cpp rows: source, time, call, kHz, mode, ref, note, spotter, km, band): the filters.
+const rows = [["dx", "01:42", "JA1XYZ", 14074, "FT8", "", "", "VU2AAA", 6400, "20m"],
+    ["pota", "01:41", "W1ABC", 7144, "SSB", "US-1234", "", "", -1, "40m"],
+    ["ha", "01:30", "EA8ZZ", 50313, "FT8", "DXCC", "", "", -1, "6m"],
+    ["sota", "01:20", "VK2QQ", 144300, "SSB", "VK2/SM-012", "", "", -1, "2m"],
+    ["dx", "01:10", "4X6AB", 1, "CW", "", "", "", -1, ""]];
+const all = { off: {}, band: "", mode: "" };
+assert.equal(rows.filter((r) => keepSpot(r, all)).length, 5);
+assert.deepEqual(rows.filter((r) => keepSpot(r, { off: { dx: true }, band: "", mode: "" })).map((r) => r[2]), ["W1ABC", "EA8ZZ", "VK2QQ"]);
+assert.deepEqual(rows.filter((r) => keepSpot(r, { off: {}, band: "20m", mode: "" })).map((r) => r[2]), ["JA1XYZ"]);
+assert.deepEqual(rows.filter((r) => keepSpot(r, { off: {}, band: "", mode: "SSB" })).map((r) => r[2]), ["W1ABC", "VK2QQ"]);
+// Choices: bands longest first (2m after 6m, no empty), modes in alphabetical order.
+assert.deepEqual(spotChoices(rows, 9), ["40m", "20m", "6m", "2m"]);
+assert.deepEqual(spotChoices([["", "", "", 0, "", "", "", "", 0, "70cm"], ["", "", "", 0, "", "", "", "", 0, "160m"]], 9), ["160m", "70cm"]);
+assert.deepEqual(spotChoices(rows, 4), ["CW", "FT8", "SSB"]);
+
+// Band ratings (bands::Rating): words beside the LED.
+assert.deepEqual(rating(3), { text: "Good", led: "ok" });
+assert.deepEqual(rating(1), { text: "Poor", led: "warn" });
+assert.deepEqual(rating(0), { text: "--", led: "off" });
+assert.deepEqual(rating(99), { text: "--", led: "off" });
+
+// Units (config::TEMP_*, PRES_*, WIND_*, DIST_*): readings are metric, the setting picks what is shown.
+assert.equal(fmtUnit("temp", 28.5, 0), "28.5 °C");
+assert.equal(fmtUnit("temp", 0, 1), "32.0 °F");
+assert.equal(fmtUnit("pres", 1013.25, 0), "1013 hPa");
+assert.equal(fmtUnit("pres", 1013.25, 1), "29.92 inHg");
+assert.equal(fmtUnit("wind", 10, 0), "10.0 m/s");
+assert.equal(fmtUnit("wind", 10, 1), "36 km/h");
+assert.equal(fmtUnit("wind", 10, 2), "22 mph");
+assert.equal(fmtUnit("wind", 10, 3), "19 kn");
+assert.equal(fmtUnit("dist", 100, 0), "100 km");
+assert.equal(fmtUnit("dist", 100, 1), "62 mi");
+assert.equal(fmtUnit("dist", -1, 0), "--");
+assert.equal(fmtUnit("temp", null, 0), "--");
+
+// PSK rows (call, band, mode, snr, km, heard): newest, closest, farthest; unknown distances last.
+const psk = [["A", "20m", "FT8", -10, 500, 100], ["B", "20m", "FT8", -5, -1, 300], ["C", "40m", "FT8", 0, 9000, 200]];
+assert.deepEqual(pskSorted(psk, "new").map((r) => r[0]), ["B", "C", "A"]);
+assert.deepEqual(pskSorted(psk, "near").map((r) => r[0]), ["A", "C", "B"]);
+assert.deepEqual(pskSorted(psk, "far").map((r) => r[0]), ["C", "A", "B"]);
+assert.equal(psk[0][0], "A"); // a sorted copy
+
+// Radar: north up, east right; beyond the range: on the edge.
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+let [x, y] = radarXY(10, 0, 20, 100);
+near(x, 0); near(y, -50);
+[x, y] = radarXY(20, 90, 20, 100);
+near(x, 100); near(y, 0);
+[x, y] = radarXY(80, 180, 20, 100);
+near(x, 0); near(y, 100);
 console.log("console_test: OK");

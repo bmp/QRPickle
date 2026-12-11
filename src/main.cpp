@@ -1,6 +1,7 @@
 #include "hw/board.h"
 #include "services/ota_manager.h"
 #include "services/setup_serial.h"
+#include "services/web_data.h"
 #include "core/crashlog.h"
 #include "core/mem_stats.h"
 #include <Arduino.h>
@@ -136,6 +137,7 @@ void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 4);
     services::setup_serial_update();  // Setup over USB; queues settings that
     web_server_update();  // web_server_update() applies in this same pass
+    web_data::update();  // the web console's screen pages: snapshots of what the browser asked for
     crashlog::mark(crashlog::SLOT_LOOP, 5); services::display_manager::update();
     crashlog::mark(crashlog::SLOT_LOOP, 6); services::weather_manager::update();
     services::storm_alert::update();  // thunderstorm: status-bar icon, LED (owner 2026-12-03)
