@@ -760,10 +760,8 @@ void web_server_init() {
         REQUIRE_AUTH(request);
         web_data::Page page;
         const AsyncWebParameter* id = request->getParam("id");
-        if (!id || !web_data::page_from(id->value().c_str(), page)) return request->send(404);
-#if !QRP_HAS(PSK)
-        if (page == web_data::Page::Psk) return request->send(404);
-#endif
+        if (!id || !web_data::page_from(id->value().c_str(), page) || !web_data::built(page))
+            return request->send(404);
         web_data::ask(page);
         auto snap = web_data::get(page, request->hasParam("old") ? 60000 : 3000);
         if (!snap) return request->send(202, "application/json", "{\"wait\":1}");

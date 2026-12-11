@@ -155,6 +155,28 @@ function uploadQuestion(running, file, editions, names) {
 
 // ---- The CYD's screen pages (phase 2; /api/screen, services/web_data.cpp) ----
 
+// features.toml [[menu]] short name -> the console page that shows that screen, and the option (docs/features.toml
+// [[option]], lower case as /api/status gives it) of the editions that have it (owner 2026-12-11: Lite none; Standard
+// PSK, Satellites, APRS; Full all). DX Cluster, xOTA and HamAlert share Spots.
+const SPOTS_PAGE = { page: "spots", label: "Spots", option: "web_spots" };
+const CYD_PAGES = { Weather: { page: "weather", label: "Weather", option: "web_weather" }, "DX Cluster": SPOTS_PAGE,
+    xOTA: SPOTS_PAGE, APRS: { page: "aprs", label: "APRS", option: "web_aprs" },
+    Bands: { page: "bands", label: "Band conditions", option: "web_bands" }, HamAlert: SPOTS_PAGE,
+    Satellites: { page: "sats", label: "Satellites", option: "satellites" }, PSK: { page: "psk", label: "PSK", option: "psk" } };
+// Whether this edition shows a console page (options from /api/status; none given: an older firmware, all pages).
+function pageShown(page, options) {
+    if (!Array.isArray(options)) return true;
+    const p = Object.values(CYD_PAGES).find((x) => x.page === page);
+    return !p || options.map((o) => String(o).toLowerCase()).includes(p.option);
+}
+// The Dashboard's data row (services/freshness.h id) -> its console page, "" when the edition doesn't show it.
+const DATA_PAGES = { solar: "bands", weather: "weather", dx: "spots", pota: "spots", sota: "spots", hamalert: "spots",
+    aprs: "aprs", psk: "psk", feed: "sats" };
+function dataLink(id, options) {
+    const p = DATA_PAGES[id];
+    return p && pageShown(p, options) ? "#/" + p : "";
+}
+
 // A Spots row [source, time, call, kHz, mode, ref, note, spotter, km, band] kept by the filters
 // (f.off: sources switched off; f.band, f.mode: "" = all).
 function keepSpot(row, f) {
@@ -198,5 +220,6 @@ function radarXY(km, bearing, range, r) {
 
 if (typeof module !== "undefined") {
     module.exports = { normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan,
-        uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY };
+        uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES,
+        pageShown, dataLink };
 }

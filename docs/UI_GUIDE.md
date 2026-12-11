@@ -465,6 +465,9 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
   Read-only, from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
   row layouts are in its comments). Readings come metric and the console shows them in the CYD's units; times
   are the browser's. Their styles are `screens.css`, carried inside `app.js`, so the shell page stays small.
+  Which edition shows which page: its option in `docs/features.toml` ([[option]] `WEB_*`, `PSK`, `SATELLITES`;
+  `CYD_PAGES` in `core.js`). A page the edition doesn't have isn't in the menu or search, its Dashboard row links to
+  settings instead, its address shows "Not in this edition", and `/api/screen` answers 404.
 - **Size:** LittleFS gives each file whole 4 KB blocks. The console is two files: `index.html` under 4 KB
   compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 14 blocks
   (`scripts/check_fs_budget.py` fails the build). Measure before adding a page.

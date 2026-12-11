@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY } =
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -187,4 +187,27 @@ near(x, 0); near(y, -50);
 near(x, 100); near(y, 0);
 [x, y] = radarXY(80, 180, 20, 100);
 near(x, 0); near(y, 100);
+
+// Editions (owner 2026-12-11): Lite shows no CYD screen in the console; Standard PSK, Satellites and APRS; Full all.
+// Options as /api/status gives them (docs/features.toml [[option]] editions, lower case).
+const LITE = ["sd"].slice(0, 0), STANDARD = ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd", "web_aprs"],
+    FULL = STANDARD.concat(["gps", "rtc", "battery", "web_spots", "web_weather", "web_bands"]);
+const cydMenu = ["Dashboard", "Weather", "Network", "Settings", "DX Cluster", "xOTA", "APRS", "Bands", "HamAlert",
+    "Satellites", "PSK", "Map", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES" }[short] }));
+const cyd = (opts) => (menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "On the CYD") || { items: [] }).items.map((i) => i.page);
+assert.deepEqual(cyd(LITE), []);
+assert.deepEqual(cyd(STANDARD), ["aprs", "sats", "psk"]);
+assert.deepEqual(cyd(FULL), ["weather", "spots", "aprs", "bands", "sats", "psk"]);
+// A page this edition doesn't show (typed address, old bookmark); every page with an older firmware (no options).
+assert.equal(pageShown("spots", STANDARD), false);
+assert.equal(pageShown("aprs", STANDARD), true);
+assert.equal(pageShown("aprs", LITE), false);
+assert.equal(pageShown("settings", LITE), true);
+assert.equal(pageShown("spots", null), true);
+// The Dashboard's data rows open the source's console page where the edition shows it.
+assert.equal(dataLink("solar", FULL), "#/bands");
+assert.equal(dataLink("solar", STANDARD), "");
+assert.equal(dataLink("pota", FULL), "#/spots");
+assert.equal(dataLink("feed", STANDARD), "#/sats");
+assert.equal(dataLink("ota_check", FULL), "");
 console.log("console_test: OK");

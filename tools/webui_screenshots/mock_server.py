@@ -18,6 +18,18 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import console_bundle  # noqa: E402
+
+# The edition the mock plays (docs/features.toml [[option]]): QRP_MOCK_EDITION=lite|standard|full, default standard
+# (the docs screenshots); the console's Spots, Weather and Band conditions pages need full.
+EDITION_OPTIONS = {
+    "lite": [],
+    "standard": ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd", "web_aprs"],
+    "full": ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd", "gps", "rtc", "battery", "accel",
+             "sd_cache", "web_spots", "web_weather", "web_bands", "web_aprs"],
+}
+EDITION = os.environ.get("QRP_MOCK_EDITION", "standard")
+if EDITION not in EDITION_OPTIONS:
+    sys.exit("QRP_MOCK_EDITION: lite, standard or full")
 import gen_console  # noqa: E402
 
 WWW = os.path.join(tempfile.mkdtemp(prefix="qrp-mock-"), "www")
@@ -63,7 +75,7 @@ STATUS = {**META, "web_files": FW_VERSION,
           "uptime": 5321, "heap": 95064, "rssi": -55, "ip": "192.168.1.50", "mdns_name": "qrpickle",
           "sensor_online": True,
           "temp": 28.5, "humidity": 51.7, "pressure": 913.6,
-          "edition": "standard", "options": ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd"],
+          "edition": EDITION, "options": EDITION_OPTIONS[EDITION],
           "attention": ["update"], "board": {"id": "2432S028R-2USB", "decision": "detected", "warn_mismatch": False},
           "fresh": {k: {"age_s": a, "fails": f, "state": st} for k, a, f, st in (
               ("weather", 480, 0, "FRESH"), ("solar", 720, 0, "FRESH"), ("feed", 3000, 0, "FRESH"),

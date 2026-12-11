@@ -35,6 +35,8 @@ namespace web_data {
     }
 
     // Writes into a caller's buffer, always NUL-terminated. `reserve` bytes stay free for jb_end's closing text.
+    // Once something doesn't fit, nothing more is written (but jb_end): a later short key can't follow a missing
+    // value.
     struct JsonBuf {
         char* p = nullptr;
         size_t cap = 0, len = 0, reserve = 0;
@@ -62,7 +64,7 @@ namespace web_data {
     inline bool jb_room(const JsonBuf& j, size_t n) { return j.cap > j.reserve && j.len + n + 1 <= j.cap - j.reserve; }
 
     inline bool jb_put(JsonBuf& j, const char* s, size_t n) {
-        if (!jb_room(j, n)) {
+        if (j.full || !jb_room(j, n)) {
             j.full = true;
             return false;
         }
@@ -77,9 +79,12 @@ namespace web_data {
     // The closing text: may use the reserve.
     inline bool jb_end(JsonBuf& j, const char* s) {
         const size_t keep = j.reserve;
+        const bool was_full = j.full;
         j.reserve = 0;
+        j.full = false;
         const bool ok = jb_raw(j, s);
         j.reserve = keep;
+        j.full = was_full || !ok;
         return ok;
     }
 
@@ -147,4 +152,26 @@ namespace web_data {
         return n > 0 && (size_t)n < sizeof t ? jb_put(j, t, (size_t)n) : jb_raw(j, "null");
     }
 
+    // A list of rows, each a JSON array: "[[...],[...]]". begin() opens a row (and the list before the first);
+    // end(false) rewinds a row that didn't fit, so the list stays valid; close() ends the list ("[]" when empty) and
+    // may use the reserve, like jb_end. A list started after the buffer was full (its key wasn't written either)
+    // writes nothing, close() included.
+    struct JsonRows {
+        explicit JsonRows(JsonBuf& b) : j(b), skip(b.full) {}
+        JsonBuf& j;
+        bool skip;
+        bool first = true;
+        size_t mark = 0;
+        bool begin() {
+            mark = jb_mark(j);
+            return jb_raw(j, first ? "[[" : ",[");
+        }
+        bool end(bool ok) {
+            ok = ok && jb_raw(j, "]");
+            if (!ok) jb_rewind(j, mark);
+            else first = false;
+            return ok;
+        }
+        bool close() { return !skip && jb_end(j, first ? "[]" : "]"); }
+    };
 }  // namespace web_data

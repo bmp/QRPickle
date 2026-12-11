@@ -22,6 +22,10 @@
 #define QRP_FEAT_BATTERY 0
 #define QRP_FEAT_ACCEL 0
 #define QRP_FEAT_SD_CACHE 0
+#define QRP_FEAT_WEB_SPOTS 0
+#define QRP_FEAT_WEB_WEATHER 0
+#define QRP_FEAT_WEB_BANDS 0
+#define QRP_FEAT_WEB_APRS 0
 #elif defined(QRP_EDITION_FULL)
 #define QRP_EDITION_ID "full"
 #define QRP_EDITION_NAME "Full"
@@ -36,6 +40,10 @@
 #define QRP_FEAT_BATTERY 1
 #define QRP_FEAT_ACCEL 1
 #define QRP_FEAT_SD_CACHE 1
+#define QRP_FEAT_WEB_SPOTS 1
+#define QRP_FEAT_WEB_WEATHER 1
+#define QRP_FEAT_WEB_BANDS 1
+#define QRP_FEAT_WEB_APRS 1
 #else  // Standard (default)
 #define QRP_EDITION_ID "standard"
 #define QRP_EDITION_NAME "Standard"
@@ -50,6 +58,10 @@
 #define QRP_FEAT_BATTERY 0
 #define QRP_FEAT_ACCEL 0
 #define QRP_FEAT_SD_CACHE 0
+#define QRP_FEAT_WEB_SPOTS 0
+#define QRP_FEAT_WEB_WEATHER 0
+#define QRP_FEAT_WEB_BANDS 0
+#define QRP_FEAT_WEB_APRS 1
 #endif
 
 #define QRP_HAS(option) (QRP_FEAT_##option)
@@ -72,6 +84,10 @@ namespace core {
             {"battery", QRP_HAS(BATTERY) != 0},
             {"accel", QRP_HAS(ACCEL) != 0},
             {"sd_cache", QRP_HAS(SD_CACHE) != 0},
+            {"web_spots", QRP_HAS(WEB_SPOTS) != 0},
+            {"web_weather", QRP_HAS(WEB_WEATHER) != 0},
+            {"web_bands", QRP_HAS(WEB_BANDS) != 0},
+            {"web_aprs", QRP_HAS(WEB_APRS) != 0},
         };
     }  // namespace edition
 }  // namespace core

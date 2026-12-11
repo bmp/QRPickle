@@ -18,7 +18,9 @@ namespace web_data {
         char text[1];  // len bytes (and a NUL)
     };
 
-    // Web task: the browser wants this page; the main loop builds it within a pass.
+    // Whether this edition has the page (docs/features.toml [[option]] WEB_*, PSK, SATELLITES); others answer 404.
+    bool built(Page p);
+    // Web task: the browser wants this page; the main loop builds it within a pass (a page not built: ignored).
     void ask(Page p);
     // Web task: the newest snapshot if built within max_age_ms, else null (answer 202 and let the console ask again).
     std::shared_ptr<const Snap> get(Page p, uint32_t max_age_ms);

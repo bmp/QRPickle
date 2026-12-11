@@ -244,6 +244,26 @@ id = "SD_CACHE"
 name = "Offline cache on the SD card"
 editions = ["full"]
 
+[[option]]
+id = "WEB_SPOTS"
+name = "Web console: Spots page (DX Cluster, POTA, SOTA, HamAlert)"
+editions = ["full"]
+
+[[option]]
+id = "WEB_WEATHER"
+name = "Web console: Weather page"
+editions = ["full"]
+
+[[option]]
+id = "WEB_BANDS"
+name = "Web console: Band conditions page"
+editions = ["full"]
+
+[[option]]
+id = "WEB_APRS"
+name = "Web console: APRS page (radar and stations heard)"
+editions = ["standard", "full"]
+
 # The CYD menu and the web console's menu (v0.4): each screen's short name, in the CYD menu's order.
 # scripts/gen_console.py writes src/ui/menu_gen.h from it (the CYD) and the console's menu; short names are at
 # most 12 characters (the CYD menu's buttons). option: shown only in editions that build it.

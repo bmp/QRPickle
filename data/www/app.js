@@ -19,13 +19,8 @@ const GROUP = Object.fromEntries(C.groups.map((g) => [g.id, g.label]));
 const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
 const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings: "Settings", profiles: "Profiles",
     updates: "Updates", system: "System", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather",
-    bands: "Band conditions", psk: "PSK", sats: "Satellites" };
-// The CYD's screens with a console page (features.toml [[menu]] short name -> page); DX Cluster, xOTA and HamAlert
-// share Spots (owner 2026-12-11: one table). PSK is a table only (no map; owner 2026-12-11).
-const SPOTS = { page: "spots", label: "Spots" };
-const CYD_PAGES = { Weather: { page: "weather", label: "Weather" }, "DX Cluster": SPOTS, xOTA: SPOTS, APRS: { page: "aprs", label: "APRS" },
-    Bands: { page: "bands", label: "Band conditions" }, HamAlert: SPOTS, Satellites: { page: "sats", label: "Satellites", option: "satellites" },
-    PSK: { page: "psk", label: "PSK", option: "psk" } };
+    bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
+// The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
 const NEEDS = { wifi: ["WiFi isn't connected", "#/accounts/wifi_list"], storm: ["Geomagnetic storm", "#/"],
     update: ["Update available", "#/updates"], web_files: ["Web files don't match the firmware", "#/updates"] };
@@ -113,7 +108,8 @@ function drawFoot() {
 
 function searchIndex() {
     const idx = [];
-    for (const [id, label] of Object.entries(TITLES)) if ((id !== "psk" || has("psk")) && (id !== "sats" || has("satellites"))) idx.push({ kind: "page", id, label, where: "Page" });
+    const opts = S.status && S.status.options;
+    for (const [id, label] of Object.entries(TITLES)) if (id !== "absent" && pageShown(id, opts)) idx.push({ kind: "page", id, label, where: "Page" });
     for (const a of accounts()) idx.push({ kind: "account", id: a.key, label: a.label, words: ["account"], where: "Accounts and keys" });
     for (const s of C.settings) {
         if (s.part_of || !has(s.option)) continue;
@@ -152,7 +148,8 @@ function unsaved() {
 }
 const LEAVE = "Your changes aren't saved yet. Leave them?";
 async function show(ev) {
-    const { page, arg } = route(location.hash);
+    let { page, arg } = route(location.hash);
+    if (!pageShown(page, S.status && S.status.options)) page = "absent";
     const nav = ev instanceof Event;  // a link or the address bar; other callers re-draw the page on purpose
     // Another place on the Settings page already shown: go there, keep the form.
     if (nav && page === "settings" && S.page === "settings" && S.shownHash !== undefined && $("#sf")) {
@@ -478,6 +475,11 @@ async function save(msgEl) {
 
 // ---- Pages ----
 
+PAGE.absent = async (box) => {
+    box.innerHTML = '<h2>Not in this edition</h2><p class="m">This edition of QRPickle doesn\'t show that CYD screen in the ' +
+        'web console. <a href="#/">Dashboard ›</a></p>';
+};
+
 function kv(rows) {
     return '<dl class="kv">' + rows.filter((r) => r).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("") + "</dl>";
 }
@@ -521,7 +523,8 @@ function dataRow([id, label, option, to], s) {
         state = "warn";
         to = acct;
     }
-    const href = to.startsWith("#") ? to : SET[to] && SET[to].account ? `#/accounts/${to}` : `#/settings/${to}`;
+    const page = state === "warn" ? "" : dataLink(id, s.options);
+    const href = page || (to.startsWith("#") ? to : SET[to] && SET[to].account ? `#/accounts/${to}` : `#/settings/${to}`);
     return `<tr class="go" data-href="${href}"><td><a href="${href}">${led(state, esc(label))}</a></td><td class="r m${state === "warn" ? " warn" : ""}">${esc(words)} ›</td></tr>`;
 }
 function drawDashboard() {

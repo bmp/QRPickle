@@ -113,6 +113,7 @@ namespace ui {
         // CYD's own downloads (solar, PSK) 1.4-2 KB of largest block, and the CYD restarted once. A download starts
         // only with WEB_POTA_FREE / WEB_POTA_BLOCK to spare; a round that doesn't get them within a minute is skipped.
         // When the browser goes, DX stops and the lists free as usual.
+#if QRP_HAS(WEB_SPOTS)
         static constexpr uint32_t WEB_POTA_MS = 120000, WEB_POTA_WAIT_MS = 60000;
         static constexpr uint32_t WEB_POTA_FREE = 56000, WEB_POTA_BLOCK = 36000;
 
@@ -151,13 +152,18 @@ namespace ui {
                 if (!cyd_spots) services::DxManager::stop();
             }
         }
+#endif
 
         static void release_tick(lv_timer_t*) {
             const auto& cfg = config::get();
             const auto page = ui_active_page();
             const bool xota = page == PAGE_XOTA;
+#if QRP_HAS(WEB_SPOTS)
             web_spots_tick(page == PAGE_SPOTS, xota);
             const bool web_spots = web_data::wants(web_data::Page::Spots);
+#else
+            constexpr bool web_spots = false;
+#endif
             if (page != PAGE_SPOTS) services::DxManager::reap();
             const auto cycles = [&](cycle_list::Target t) { return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(t)); };
             if (services::PotaManager::release_spots(xota || web_spots, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");

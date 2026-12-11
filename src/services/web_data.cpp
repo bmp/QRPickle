@@ -42,28 +42,11 @@ namespace web_data {
             // The old snapshot (now in s) is released here, outside the lock (free() mustn't run in it).
         }
 
-        // A row: [ ... ] after a comma when not the first; rewound whole when it doesn't fit.
-        struct Rows {
-            explicit Rows(JsonBuf& b) : j(b) {}
-            JsonBuf& j;
-            bool first = true;
-            size_t mark = 0;
-            bool begin() {
-                mark = jb_mark(j);
-                return jb_raw(j, first ? "[" : ",[");
-            }
-            bool end(bool ok) {
-                ok = ok && jb_raw(j, "]");
-                if (!ok) jb_rewind(j, mark);
-                else first = false;
-                return ok;
-            }
-        };
-
+#if QRP_HAS(WEB_SPOTS)
         // ---- Spots: DX Cluster, POTA, SOTA and HamAlert in one list --------------------------------------------
         // rows: [source, "HH:MM", call, kHz, mode, reference, note, spotter, km (-1 = unknown), band ("" = none;
         // core/ham_bands.h, the one band table: the console filters by it)]
-        bool spot_row(Rows& r, const char* src, const char* time, const char* call, double khz, const char* mode,
+        bool spot_row(JsonRows& r, const char* src, const char* time, const char* call, double khz, const char* mode,
                       const char* ref, const char* note, const char* by, long km) {
             JsonBuf& j = r.j;
             return r.end(r.begin() && jb_str(j, src) && jb_raw(j, ",") && jb_str(j, time) && jb_raw(j, ",") &&
@@ -83,7 +66,7 @@ namespace web_data {
             jb_raw(j, services::SotaManager::is_connected() ? ",\"sota\":true" : ",\"sota\":false");
             jb_raw(j, services::HamAlertManager::is_connected() ? ",\"ha\":true" : ",\"ha\":false");
             jb_raw(j, ",\"rows\":");
-            Rows r{j};
+            JsonRows r{j};
             char hhmm[12];  // "HH:MM"; room for any int16_t the compiler can imagine
             // DX: in RTC memory, written on this loop (dx_manager.cpp).
             const services::DxSpot* dx = services::DxManager::get_spots();
@@ -117,10 +100,11 @@ namespace web_data {
                 spot_row(r, "ha", a.time, a.callsign, atof(a.freq) * 1000.0, a.mode, a.type, a.info, "", a.dist_km);
             }
             free(ha);
-            if (r.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            r.close();
         }
+#endif
 
+#if QRP_HAS(WEB_WEATHER)
         // ---- Weather: the sensor, the weather service, its forecast, APRS weather nearby ------------------------
         void build_weather(JsonBuf& j) {
             jb_raw(j, "{\"local\":");
@@ -172,7 +156,7 @@ namespace web_data {
             }
             // fc: [UTC, °C, rain %, wind m/s, icon]
             jb_raw(j, ",\"fc\":");
-            Rows r{j};
+            JsonRows r{j};
             const auto& f = services::weather_manager::get_forecast();
             for (size_t i = 0; f.valid && i < sizeof f.blocks / sizeof f.blocks[0]; i++) {
                 const auto& b = f.blocks[i];
@@ -181,11 +165,10 @@ namespace web_data {
                       jb_int(j, b.pop) && jb_raw(j, ",") && jb_num(j, b.wind_speed, 1) && jb_raw(j, ",") &&
                       jb_str(j, b.icon));
             }
-            if (r.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            r.close();
             // near: [call, km, age s, °C|null, humidity|null, hPa|null, wind m/s|null, wind from|null]
             jb_raw(j, ",\"near\":");
-            Rows n{j};
+            JsonRows n{j};
             services::AprsWeatherReport w[6];
             const size_t nw = services::AprsManager::weather_reports(w, 6);
             for (size_t i = 0; i < nw; i++) {
@@ -197,10 +180,11 @@ namespace web_data {
                       jb_raw(j, ",") && opt(x.wx.has_press, x.wx.press_hpa, 1) && jb_raw(j, ",") &&
                       opt(x.wx.has_wind, x.wx.wind_ms, 1) && jb_raw(j, ",") && opt(x.wx.has_wind, x.wx.wind_dir, 0));
             }
-            if (n.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            n.close();
         }
+#endif
 
+#if QRP_HAS(WEB_BANDS)
         // ---- Band conditions: day/night per band and group, the solar numbers, VHF ------------------------------
         // Ratings: 0 unknown, 1 poor, 2 fair, 3 good, 4 Es possible, 5 closed (bands::Rating).
         void build_bands(JsonBuf& j) {
@@ -218,19 +202,19 @@ namespace web_data {
             jb_raw(j, v.next_rising ? ",\"rising\":true" : ",\"rising\":false");
             jb_raw(j, v.storm ? ",\"storm\":true" : ",\"storm\":false");
             jb_raw(j, ",\"bands\":");
-            Rows r{j};
+            JsonRows r{j};
             for (int i = 0; i < services::bands::BAND_COUNT; i++)
                 r.end(r.begin() && jb_str(j, services::bands::BANDS[i].name) && jb_raw(j, ",") &&
                       jb_int(j, (long)v.band_day[i]) && jb_raw(j, ",") && jb_int(j, (long)v.band_night[i]));
-            if (r.first) jb_raw(j, "[");
-            jb_raw(j, "],\"groups\":");
-            Rows g{j};
+            r.close();
+            jb_raw(j, ",\"groups\":");
+            JsonRows g{j};
             for (int i = 0; i < services::bands::GROUP_COUNT; i++)
                 g.end(g.begin() && jb_str(j, services::bands::GROUP_NAMES[i]) && jb_raw(j, ",") &&
                       jb_int(j, (long)v.group_day[i]) && jb_raw(j, ",") && jb_int(j, (long)v.group_night[i]));
-            if (g.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            g.close();
             const auto& s = t.solar;
+            const size_t solar_at = jb_mark(j);  // the block is whole or left out (review 2026-12-11)
             jb_raw(j, ",\"solar\":");
             if (s.valid) {
                 jb_raw(j, "{\"sfi\":");
@@ -277,7 +261,9 @@ namespace web_data {
             } else {
                 jb_raw(j, "null");
             }
+            if (j.full) jb_rewind(j, solar_at);
         }
+#endif
 
         // ---- PSK: who heard the station ----------------------------------------------------------------------
 #if QRP_HAS(PSK)
@@ -299,7 +285,7 @@ namespace web_data {
             jb_raw(j, ",\"rows\":");
             auto* rows = (services::PskRow*)malloc(PskManager::MAX_ROWS * sizeof(services::PskRow));
             const size_t n = rows ? PskManager::copy_rows(rows, PskManager::MAX_ROWS) : 0;
-            Rows r{j};
+            JsonRows r{j};
             for (size_t i = 0; i < n; i++) {
                 const auto& x = rows[i];
                 r.end(r.begin() && jb_str(j, x.call) && jb_raw(j, ",") && jb_str(j, x.band) && jb_raw(j, ",") &&
@@ -307,11 +293,11 @@ namespace web_data {
                       jb_raw(j, ",") && jb_int(j, x.dist_km) && jb_raw(j, ",") && jb_int(j, (long)x.t));
             }
             free(rows);
-            if (r.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            r.close();
         }
 #endif
 
+#if QRP_HAS(SATELLITES)
         // ---- Satellites: the passes and events of the next 24 hours ------------------------------------------
         // False while a background task holds the records: try again next pass.
         bool build_sats(JsonBuf& j) {
@@ -331,7 +317,7 @@ namespace web_data {
             jb_raw(j, v.computing ? ",\"computing\":true" : ",\"computing\":false");
             // passes: [name, rise, highest, set, max elevation, azimuth at rise, at set, flags]
             jb_raw(j, ",\"passes\":");
-            Rows r{j};
+            JsonRows r{j};
             const auto* sats = SpaceManager::sats();
             const auto* ps = SpaceManager::passes();
             for (uint8_t i = 0; ps && sats && i < v.pass_count; i++) {
@@ -342,10 +328,10 @@ namespace web_data {
                       jb_int(j, p.max_el) && jb_raw(j, ",") && jb_int(j, p.az_aos) && jb_raw(j, ",") &&
                       jb_int(j, p.az_los) && jb_raw(j, ",") && jb_int(j, p.flags));
             }
-            if (r.first) jb_raw(j, "[");
+            r.close();
             // events: [kind 0 contact / 1 SSTV, start, end, title, detail, Hz, mode, heard here]
-            jb_raw(j, "],\"events\":");
-            Rows e{j};
+            jb_raw(j, ",\"events\":");
+            JsonRows e{j};
             const auto* ev = SpaceManager::events();
             for (uint8_t i = 0; ev && i < v.event_count; i++) {
                 const auto& x = ev[i];
@@ -355,11 +341,12 @@ namespace web_data {
                       jb_str(j, x.mode) && jb_raw(j, x.audible_here ? ",true" : ",false"));
             }
             SpaceManager::unlock();
-            if (e.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            e.close();
             return true;
         }
+#endif
 
+#if QRP_HAS(WEB_APRS)
         // ---- APRS: the stations heard (radar and list) -------------------------------------------------------
         // st: [call, type, km, bearing, course/speed, comment, age s, watched]
         void build_aprs(JsonBuf& j) {
@@ -367,7 +354,7 @@ namespace web_data {
             jb_raw(j, "{\"on\":");
             jb_raw(j, AprsManager::is_connected() ? "true" : "false");
             jb_raw(j, ",\"st\":");
-            Rows r{j};
+            JsonRows r{j};
             const char* watch = config::get().aprs_watch;
             {
                 AprsManager::Lock lock;
@@ -382,9 +369,9 @@ namespace web_data {
                           jb_raw(j, services::aprs_watch::matches(watch, s.callsign) ? ",true" : ",false"));
                 }
             }
-            if (r.first) jb_raw(j, "[");
-            jb_raw(j, "]");
+            r.close();
         }
+#endif
 
         // Builds page p into a new block; false when it can't now (memory, a lock taken): the next pass tries again.
         bool build(Page p) {
@@ -399,15 +386,25 @@ namespace web_data {
             j.reserve = 24;  // the closing text below
             bool ok = true;
             switch (p) {
-                case Page::Spots:   build_spots(j); break;
+#if QRP_HAS(WEB_SPOTS)
+                case Page::Spots: build_spots(j); break;
+#endif
+#if QRP_HAS(WEB_WEATHER)
                 case Page::Weather: build_weather(j); break;
-                case Page::Bands:   build_bands(j); break;
+#endif
+#if QRP_HAS(WEB_BANDS)
+                case Page::Bands: build_bands(j); break;
+#endif
 #if QRP_HAS(PSK)
                 case Page::Psk: build_psk(j); break;
 #endif
+#if QRP_HAS(SATELLITES)
                 case Page::Sats: ok = build_sats(j); break;
+#endif
+#if QRP_HAS(WEB_APRS)
                 case Page::Aprs: build_aprs(j); break;
-                default:         ok = false; break;
+#endif
+                default: ok = false; break;
             }
             if (!ok) {
                 free(s);
@@ -424,7 +421,20 @@ namespace web_data {
         }
     }  // namespace
 
+    bool built(Page p) {
+        switch (p) {
+            case Page::Spots:   return QRP_HAS(WEB_SPOTS);
+            case Page::Weather: return QRP_HAS(WEB_WEATHER);
+            case Page::Bands:   return QRP_HAS(WEB_BANDS);
+            case Page::Psk:     return QRP_HAS(PSK);
+            case Page::Sats:    return QRP_HAS(SATELLITES);
+            case Page::Aprs:    return QRP_HAS(WEB_APRS);
+            default:            return false;
+        }
+    }
+
     void ask(Page p) {
+        if (!built(p)) return;
         if ((uint8_t)p < N) asked_ms[(uint8_t)p] = millis() | 1;
     }
 
