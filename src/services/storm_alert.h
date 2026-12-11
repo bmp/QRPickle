@@ -3,6 +3,8 @@
 // this keeps the result, the user's "silenced" (a tap on the status-bar icon) and drives the LED.
 #include <stdint.h>
 #include "storm.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(WEATHER)
 
 namespace services {
     namespace storm_alert {
@@ -17,3 +19,17 @@ namespace services {
 #endif
     }  // namespace storm_alert
 }  // namespace services
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    namespace storm_alert {
+        inline void update() {}
+        inline storm::State state() { return storm::State::None; }
+        inline uint32_t expected_utc() { return 0; }
+        inline bool silenced() { return false; }
+        inline void silence() {}
+#ifdef QRP_SCREEN_TOOLS
+        inline void debug_force(int) {}
+#endif
+    }  // namespace storm_alert
+}  // namespace services
+#endif  // QRP_HAS(WEATHER)

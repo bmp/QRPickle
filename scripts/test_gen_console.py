@@ -122,10 +122,11 @@ class Build(unittest.TestCase):
 
     def test_editions_with_their_options(self):
         e = {x["id"]: x for x in gen_console.build()["editions"]}
-        self.assertEqual(e["lite"]["name"], "Lite")
-        self.assertNotIn("PSK", e["lite"]["options"])
-        self.assertIn("PSK", e["standard"]["options"])
-        self.assertTrue(e["full"]["purpose"])
+        self.assertEqual(e["mini"]["name"], "Mini")
+        self.assertNotIn("SATELLITES", e["mini"]["options"])
+        self.assertIn("SATELLITES", e["shack"]["options"])
+        self.assertIn("SD", e["portable"]["options"])
+        self.assertTrue(e["portable"]["purpose"])
         self.assertIn("PSK", gen_console.build()["option_names"])
 
     def test_profile_limit_from_profile_cap(self):

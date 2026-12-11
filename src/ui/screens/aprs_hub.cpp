@@ -19,6 +19,8 @@
 #include <cstdio>
 #include <cstring>
 #include <Arduino.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(APRS)
 
 namespace ui {
 
@@ -486,3 +488,4 @@ namespace ui {
         ui_timer = lv_timer_create(update_hub_ui, 300, NULL);
     }
 }
+#endif  // QRP_HAS(APRS)

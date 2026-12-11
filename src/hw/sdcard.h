@@ -5,6 +5,8 @@
 // the main loop's screenshots, and the web server's list and download.
 #include <stdint.h>
 #include <stddef.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(SD)
 
 namespace fs {
     class FS;
@@ -58,3 +60,20 @@ namespace hw {
 
     }  // namespace sdcard
 }  // namespace hw
+#else  // an edition without it: callers compile, nothing runs
+namespace hw {
+    namespace sdcard {
+        struct Info {
+            bool slot = false;
+            bool present = false;
+            const char* fat = "";
+            uint32_t total_mb = 0, free_mb = 0;
+            uint16_t screenshots = 0;
+        };
+        inline void refresh() {}
+        inline void request_refresh() {}
+        inline void update() {}
+        inline Info info() { return Info{}; }
+    }  // namespace sdcard
+}  // namespace hw
+#endif  // QRP_HAS(SD)

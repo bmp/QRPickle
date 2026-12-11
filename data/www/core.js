@@ -34,23 +34,25 @@ function route(hash) {
 // The ☰ menu. On the CYD: the features.toml [[menu]] entries this edition has (options from /api/status, lower
 // case) that have a console page (cydPages: short name -> {page, label, option}); phase 1 has APRS messages only.
 function menuFor(menu, options, cydPages) {
-    const has = (o) => !o || options.map((x) => x.toLowerCase()).includes(o.toLowerCase());
+    // options not known (an older firmware, the status not here yet): everything.
+    const known = Array.isArray(options);
+    const has = (o) => !o || !known || options.map((x) => x.toLowerCase()).includes(o.toLowerCase());
     const cyd = [];
     for (const m of menu) {
         const p = cydPages[m.short];
         // Several screens may share one page (DX Cluster, xOTA and HamAlert: Spots): listed once, at the first.
-        if (p && has(m.option) && has(p.option) && !cyd.some((c) => c.page === p.page)) cyd.push({ label: p.label || m.short, page: p.page });
+        if (p && has(m.option) && has(p.option) && (!p.needs || p.needs.some(has)) && !cyd.some((c) => c.page === p.page)) cyd.push({label: p.label || m.short, page: p.page});
     }
     const groups = [{ title: "", items: [{ label: "Dashboard", page: "dashboard" }] }];
     if (cyd.length) groups.push({ title: "On the CYD", items: cyd });
     groups.push({
-        title: "Set up",
+        title: 'Set up',
         items: [
-            { label: "Accounts and keys", page: "accounts" },
-            { label: "Settings", page: "settings" },
-            { label: "Profiles", page: "profiles" },
-            { label: "Updates", page: "updates" },
-        ],
+            {label: 'Accounts and keys', page: 'accounts'},
+            {label: 'Settings', page: 'settings'},
+            {label: 'Profiles', page: 'profiles'},
+            {label: 'Updates', page: 'updates'},
+        ].filter((i) => pageShown(i.page, options)),
     });
     groups.push({ title: "About", items: [{ label: "System", page: "system" }, { label: "Credits", page: "credits" }] });
     return groups;
@@ -156,18 +158,38 @@ function uploadQuestion(running, file, editions, names) {
 // ---- The CYD's screen pages (phase 2; /api/screen, services/web_data.cpp) ----
 
 // features.toml [[menu]] short name -> the console page that shows that screen, and the option (docs/features.toml
-// [[option]], lower case as /api/status gives it) of the editions that have it (owner 2026-12-11: Lite none; Standard
-// PSK, Satellites, APRS; Full all). DX Cluster, xOTA and HamAlert share Spots.
-const SPOTS_PAGE = { page: "spots", label: "Spots", option: "web_spots" };
-const CYD_PAGES = { Weather: { page: "weather", label: "Weather", option: "web_weather" }, "DX Cluster": SPOTS_PAGE,
-    xOTA: SPOTS_PAGE, APRS: { page: "aprs", label: "APRS", option: "web_aprs" },
-    Bands: { page: "bands", label: "Band conditions", option: "web_bands" }, HamAlert: SPOTS_PAGE,
-    Satellites: { page: "sats", label: "Satellites", option: "satellites" }, PSK: { page: "psk", label: "PSK", option: "psk" } };
-// Whether this edition shows a console page (options from /api/status; none given: an older firmware, all pages).
+// [[option]], lower case as /api/status gives it) of the editions that have it (the web_* options: Shack and
+// Portable, not Mini). DX Cluster, xOTA and HamAlert share Spots.
+// needs: the features the page shows (any one is enough), as services/web_data.cpp built() has them.
+const SPOTS_PAGE = {
+    page: 'spots',
+    label: 'Spots',
+    option: 'web_spots',
+    needs: ['dx', 'xota', 'hamalert']
+};
+const CYD_PAGES = {
+    Weather: {page: 'weather', label: 'Weather', option: 'web_weather', needs: ['weather']},
+    'DX Cluster': SPOTS_PAGE,
+    xOTA: SPOTS_PAGE,
+    APRS: {page: 'aprs', label: 'APRS', option: 'web_aprs', needs: ['aprs']},
+    Bands: {page: 'bands', label: 'Band conditions', option: 'web_bands', needs: ['bands']},
+    HamAlert: SPOTS_PAGE,
+    Satellites: {page: 'sats', label: 'Satellites', option: 'web_sats', needs: ['satellites']},
+    PSK: {page: 'psk', label: 'PSK', option: 'web_psk', needs: ['psk']}
+};
+// The console's own pages that an option brings (docs/features.toml [[option]], lower case).
+const OWN_PAGES = {
+    profiles: 'profiles'
+};
+// Whether this edition shows a console page: its web_* option and the feature it shows (options from /api/status;
+// none given: an older firmware, all pages).
 function pageShown(page, options) {
     if (!Array.isArray(options)) return true;
+    const has = options.map((o) => String(o).toLowerCase());
+    if (OWN_PAGES[page]) return has.includes(OWN_PAGES[page]);
     const p = Object.values(CYD_PAGES).find((x) => x.page === page);
-    return !p || options.map((o) => String(o).toLowerCase()).includes(p.option);
+    if (!p) return true;
+    return has.includes(p.option) && p.needs.some((n) => has.includes(n));
 }
 // The Dashboard's data row (services/freshness.h id) -> its console page, "" when the edition doesn't show it.
 const DATA_PAGES = { solar: "bands", weather: "weather", dx: "spots", pota: "spots", sota: "spots", hamalert: "spots",

@@ -30,8 +30,9 @@ def validate(d):
         errors += [f"edition '{e.get('id')}': '{k}' missing" for k in ("id", "name", "purpose") if k not in e]
         if not re.fullmatch(r"[a-z][a-z0-9]*", str(e.get("id", ""))):
             errors.append(f"edition '{e.get('id')}': id must be lower-case letters and digits")
-        errors += [f"edition '{e.get('id')}': '{k}' must be one line" for k in ("name", "purpose", "note")
-                   if "\n" in str(e.get(k, ""))]
+        # One line, no control characters: a carriage return would end the comment it is written into (ini()).
+        errors += [f"edition '{e.get('id')}': '{k}' must be one line of text" for k in ("name", "purpose", "note")
+                   if any(ord(c) < 32 or ord(c) == 127 for c in str(e.get(k, "")))]
     if len(set(ids)) != len(ids):
         errors.append("edition ids must be unique")
     if sum(1 for e in eds if e.get("default")) != 1:
@@ -47,6 +48,20 @@ def validate(d):
             errors.append(f"option '{o.get('id')}': editions must be a list")
             continue
         errors += [f"option '{o.get('id')}': unknown edition '{x}'" for x in o.get("editions", []) if x not in ids]
+    # needs: options this one can't work without (APRS_MSG needs APRS); built only in editions that have them.
+    by_id = {o.get("id"): o for o in opts}
+    for o in opts:
+        needs = o.get("needs", [])
+        if not isinstance(needs, list):
+            errors.append(f"option '{o.get('id')}': needs must be a list")
+            continue
+        for n in needs:
+            if n not in by_id:
+                errors.append(f"option '{o.get('id')}': needs unknown option '{n}'")
+                continue
+            for x in o.get("editions", []):
+                if x not in by_id[n].get("editions", []):
+                    errors.append(f"option '{o.get('id')}' in edition '{x}' needs '{n}', which it doesn't have")
     return errors
 
 
@@ -68,7 +83,11 @@ def source_problems(root, d):
                         for m in re.finditer(r"QRP_HAS\(\s*(\w+)\s*\)", line):
                             if m.group(1) not in ids:
                                 errors.append(f"{rel}:{n}: QRP_HAS({m.group(1)}): no such option in docs/features.toml")
-                        if re.search(r"QRP_FEAT_\w+", line):
+                        over = re.match(r"\s*#define\s+QRP_FEAT_(\w+)\s+[01]\s*$", line)
+                        if over and top == "test":  # an override, as -DQRP_FEAT_<id>=0|1 (test_editions)
+                            if over.group(1) not in ids:
+                                errors.append(f"{rel}:{n}: QRP_FEAT_{over.group(1)}: no such option")
+                        elif re.search(r"QRP_FEAT_\w+", line):
                             errors.append(f"{rel}:{n}: use QRP_HAS(<option>), not QRP_FEAT_* (always defined)")
     return errors
 
@@ -100,7 +119,8 @@ def header(d):
     out = ["#pragma once", f"// {NOTE}",
            "// The edition this firmware is built as: qrpickle-<id> sets QRP_EDITION_<ID>; none set is the default.",
            "// Test an option with `#if QRP_HAS(PSK)`: a file that forgets this header fails to compile there instead",
-           "// of leaving the feature out without a word. Host-safe.", ""]
+           "// of leaving the feature out without a word. A build flag -DQRP_FEAT_<ID>=0|1 overrides one option.",
+           "// Host-safe.", ""]
     if len(eds) > 1:
         out.append("#if " + " + ".join(f"defined({flag(e)})" for e in eds) + " > 1")
         out += ["#error \"more than one QRP_EDITION_* is set\"", "#endif", ""]
@@ -112,8 +132,9 @@ def header(d):
             out.append(f"{'#if' if i == 0 else '#elif'} defined({flag(e)})")
         out.append(f"#define QRP_EDITION_ID {c_str(e['id'])}")
         out.append(f"#define QRP_EDITION_NAME {c_str(e['name'])}")
-        for o in d.get("option", []):
-            out.append(f"#define QRP_FEAT_{o['id']} {1 if e['id'] in o['editions'] else 0}")
+        for o in d.get("option", []):  # a build flag -DQRP_FEAT_<id>=0|1 wins (feature cost, all-off check)
+            out += [f"#ifndef QRP_FEAT_{o['id']}",
+                    f"#define QRP_FEAT_{o['id']} {1 if e['id'] in o['editions'] else 0}", "#endif"]
     if others:
         out.append("#endif")
     out += ["", "#define QRP_HAS(option) (QRP_FEAT_##option)", "",

@@ -24,10 +24,15 @@ Before you update
   Screen › Start screen logos the splash logos; System the SD card screenshots. The USB install above brings
   the new web files; a CYD updated by firmware alone keeps the old console until its web files are updated.
 - The web console also shows the CYD's screens (☰ → On the CYD): Spots (DX Cluster, POTA, SOTA and HamAlert in one
-  table), Weather, Band conditions, PSK, Satellites and APRS. Full shows them all; Standard shows PSK, Satellites
-  and APRS; Lite none. While its Spots page is open, the CYD keeps the DX Cluster connected and downloads POTA
+  table), Weather, Band conditions, PSK, Satellites and APRS, in the Shack and Portable editions. While its Spots page is open, the CYD keeps the DX Cluster connected and downloads POTA
   every 2 minutes even when it shows another screen (SOTA spots come from the xOTA screen); while its PSK page is
   open, PSK downloads at most every 5 minutes. They stop about a minute after the page is closed.
+- Three editions, by use: **Shack** (the usual one, a plain CYD at home), **Portable** (with the v0.4 add-on
+  modules) and **Mini** (the smallest: no satellites and none of the CYD's screens in the web console). A screen
+  or setting an edition leaves out isn't shown; its settings stay stored, so switching editions keeps them.
+- SD card screenshots are now in the Portable edition only. In Shack (the usual edition) and Mini, holding the home
+  button goes home like a tap, and System shows the SD card as "not in this edition"; screenshots you took stay
+  on the card. Take screenshots from the web console instead (its Screenshot button).
 - The web console checks a file before installing it: another edition or an older version asks once, and a v0.3
   firmware or a v0.3 `littlefs.bin` (another flash layout) is refused before anything is written.
 - Building QRPickle yourself now needs Node.js and npm (the web console is made smaller at build time;

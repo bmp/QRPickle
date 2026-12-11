@@ -10,6 +10,8 @@
 #include <lvgl.h>
 #include <atomic>
 #include <string.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(SD)
 
 namespace ui {
     namespace screenshot {
@@ -120,3 +122,4 @@ namespace ui {
 
     }  // namespace screenshot
 }  // namespace ui
+#endif  // QRP_HAS(SD)

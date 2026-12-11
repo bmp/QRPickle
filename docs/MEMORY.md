@@ -132,7 +132,7 @@ Cloud OTA), a smaller TLS receive buffer (servers send 16 KB records), dynamic T
 
 ## Flash (v0.4, 2026-12-11)
 
-Full edition, one build per step (`firmware.bin`, app slot 1,966,080 B):
+The edition with everything (then called Full), one build per step (`firmware.bin`, app slot 1,966,080 B):
 
 | Step | Image | Saved |
 |---|---|---|
@@ -141,7 +141,11 @@ Full edition, one build per step (`firmware.bin`, app slot 1,966,080 B):
 | LVGL's string and `sprintf` functions from the C library (`lv_conf.h`) | 1,685,584 B | 3,920 B |
 | Link-time optimisation (`build_unflags = -fno-lto`, the platform's switch) | 1,589,136 B (80.8%) | 96,448 B |
 
-Lite 1,572,032 B (80.0%), Standard 1,584,688 B (80.6%). Checked on the CYD: IRAM code unchanged
+Then every feature became an option (`QRP_HAS`, docs/features.toml; 2026-12-11): Shack 1,558,720 B (79.3%),
+Portable 1,589,344 B (80.8%), Mini 1,482,704 B (75.4%); every option off 1,222,608 B (62.2%), what the shell,
+board support, WiFi, LVGL, the web console's own pages and the libraries take. What each option costs:
+`python3 -I tools/edition_sizes.py` (Portable minus one option each), shown in `tools/editions_editor.py`.
+Checked on the CYD (the TLS and LTO steps): IRAM code unchanged
 (68,015 B: nothing that must run from RAM moved), the panic hook still wraps `esp_panic_handler`,
 `new (std::nothrow)` still only calls `malloc`, every HTTPS download and the certificate-checked
 Cloud OTA check work, WiFi and the sensor as before. PSK stays on (plain PSK only): Arduino's

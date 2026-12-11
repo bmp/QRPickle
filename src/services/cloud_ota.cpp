@@ -23,6 +23,8 @@
 #include <mbedtls/sha256.h>
 #include <esp_heap_caps.h>
 #include <time.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(CLOUD_OTA)
 
 namespace services {
     namespace cloud_ota {
@@ -279,3 +281,4 @@ namespace services {
         }
     }
 }
+#endif  // QRP_HAS(CLOUD_OTA)

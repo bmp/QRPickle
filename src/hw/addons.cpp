@@ -1,4 +1,5 @@
 #include "addons.h"
+#include "../core/edition_gen.h"
 #include "board.h"
 #include <Arduino.h>
 #include <Wire.h>
@@ -17,7 +18,7 @@ namespace hw {
         constexpr uint16_t OUR_CONFIG = 0x1000 | 0x0580 | 0x0058 | 0x0007;
         constexpr float SHUNT_OHM = 0.1f;
 
-        static bool acks(uint8_t addr) {
+        [[maybe_unused]] static bool acks(uint8_t addr) {
             Wire.beginTransmission(addr);
             return Wire.endTransmission() == 0;
         }
@@ -32,7 +33,7 @@ namespace hw {
             return true;
         }
 
-        static bool write16(uint8_t addr, uint8_t reg, uint16_t v) {
+        [[maybe_unused]] static bool write16(uint8_t addr, uint8_t reg, uint16_t v) {
             Wire.beginTransmission(addr);
             Wire.write(reg);
             Wire.write((uint8_t)(v >> 8));
@@ -46,11 +47,16 @@ namespace hw {
             Wire.setTimeOut(20);  // ms: a stuck bus can't hold up the boot
 
             uint16_t cfg = 0;
+            // Each part is probed only in an edition that has it (docs/features.toml): elsewhere it reads "not fitted".
+#if QRP_HAS(BATTERY)
             // Configured only when it looks like an INA219: its reset value, or ours after a restart without power loss.
             if (acks(INA219) && read16(INA219, REG_CONFIG, cfg) && (cfg == POWER_ON_CONFIG || cfg == OUR_CONFIG) &&
                 write16(INA219, REG_CONFIG, OUR_CONFIG))
                 ina_addr = INA219;
+#endif
+#if QRP_HAS(RTC)
             if (acks(DS3231)) rtc_addr = DS3231;  // read only: the clock slice sets it (docs/TASKS.md)
+#endif
 
             Serial.printf("[Addons] INA219 %s, DS3231 %s\n", ina_addr ? "found at 0x40" : "not fitted",
                           rtc_addr ? "found at 0x68" : "not fitted");

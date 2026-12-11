@@ -12,6 +12,8 @@
 #include <cstdio>
 #include <cstring>
 #include <Arduino.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(HAMALERT)
 
 namespace ui {
 
@@ -191,4 +193,5 @@ namespace ui {
         refresh_timer = lv_timer_create(update_hamalert_ui_cb, 500, nullptr);
         update_hamalert_ui_cb(nullptr); // Force explicit synchronous first draw pass right now
     }
-} // namespace ui
+}  // namespace ui
+#endif  // QRP_HAS(HAMALERT)

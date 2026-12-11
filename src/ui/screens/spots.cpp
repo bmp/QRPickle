@@ -12,6 +12,8 @@
 #include <lvgl.h>
 #include <cstdio>
 #include <cstring>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(DX)
 
 namespace ui {
 
@@ -286,3 +288,4 @@ namespace ui {
     }
 
 } // namespace ui
+#endif  // QRP_HAS(DX)

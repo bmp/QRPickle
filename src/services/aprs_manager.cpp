@@ -23,6 +23,8 @@
 #include <WiFiClient.h>
 #include <math.h>
 #include <strings.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(APRS)
 
 namespace services {
 
@@ -525,4 +527,5 @@ namespace services {
             buf_idx = 0;
         }
     }
-} // namespace services
+}  // namespace services
+#endif  // QRP_HAS(APRS)

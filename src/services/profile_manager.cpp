@@ -4,6 +4,8 @@
 #include "profile_cap.h"
 #include "fs_priority.h"
 #include <LittleFS.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(PROFILES)
 
 namespace services {
     namespace profile_manager {
@@ -111,3 +113,4 @@ namespace services {
         }
     }
 }
+#endif  // QRP_HAS(PROFILES)

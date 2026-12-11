@@ -19,6 +19,9 @@ namespace ui {
         // A v0.4 part probed at boot and not there: amber, as every missing part (docs/TASKS.md).
         constexpr const char* NOT_FITTED = "not fitted";
 
+        // A part this edition leaves out (docs/features.toml): muted, nothing to fix.
+        constexpr const char* NOT_IN_EDITION = "not in this edition";
+
         // The battery box from the INA219 (hw/addons): "3.92 V  -210 mA"; amber when not fitted or unreadable.
         inline Tone battery(char* buf, size_t len, bool fitted, bool read_ok, float volts, float milliamps) {
             if (!fitted) {

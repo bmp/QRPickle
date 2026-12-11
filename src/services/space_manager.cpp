@@ -24,6 +24,8 @@
 #include <cstring>
 #include <time.h>
 #include <Sgp4.h>  // last: it defines a macro named pi
+#include "../core/edition_gen.h"
+#if QRP_HAS(SATELLITES)
 #undef pi
 
 namespace services {
@@ -599,3 +601,4 @@ namespace services {
     int8_t SpaceManager::geo_elevation(uint8_t i) { return i < MAX_SATS ? geo_el_[i] : -128; }
 
 }  // namespace services
+#endif  // QRP_HAS(SATELLITES)

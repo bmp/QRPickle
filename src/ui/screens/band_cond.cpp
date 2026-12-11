@@ -14,6 +14,8 @@
 #include <cstring>
 #include <strings.h>
 #include <time.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(BANDS)
 
 namespace ui {
 
@@ -502,3 +504,4 @@ namespace ui {
             LV_EVENT_DELETE, nullptr);
     }
 }  // namespace ui
+#endif  // QRP_HAS(BANDS)

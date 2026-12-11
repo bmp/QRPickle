@@ -18,7 +18,8 @@ namespace web_data {
         char text[1];  // len bytes (and a NUL)
     };
 
-    // Whether this edition has the page (docs/features.toml [[option]] WEB_*, PSK, SATELLITES); others answer 404.
+    // Whether this edition has the page: its WEB_* option and the feature it shows (docs/features.toml); others
+    // answer 404.
     bool built(Page p);
     // Web task: the browser wants this page; the main loop builds it within a pass (a page not built: ignored).
     void ask(Page p);

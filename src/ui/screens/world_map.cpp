@@ -9,6 +9,7 @@
 #include "../page_parts.h"
 #include "../band_badge.h"
 #include "../world_map_data.h"
+#if QRP_HAS(MAP)
 #if QRP_HAS(PSK)
 #include "psk_view.h"
 #endif
@@ -36,7 +37,7 @@ namespace ui {
                    TAB_COUNT };
         Tab active_tab = TAB_GREYLINE;  // kept between visits
         // The tabs this edition has (docs/features.toml); the others aren't drawn and can't be opened.
-        constexpr bool TAB_BUILT[TAB_COUNT] = {true, true, QRP_HAS(PSK) != 0};
+        constexpr bool TAB_BUILT[TAB_COUNT] = {true, QRP_HAS(SATELLITES) != 0, QRP_HAS(PSK) != 0};
         constexpr int tabs_built() {
             int n = 0;
             for (bool b : TAB_BUILT) n += b;
@@ -450,3 +451,4 @@ namespace ui {
             LV_EVENT_DELETE, nullptr);
     }
 }  // namespace ui
+#endif  // QRP_HAS(MAP)

@@ -215,6 +215,7 @@ static void logo_info(JsonObject o, const char* side) {
 static std::atomic<uint32_t> web_refused{0};  // requests closed for lack of memory (mem.web_refused)
 
 namespace {
+#if QRP_HAS(SD)
     // The web server's SD card use waits while a download holds the network: a mounted card takes ~14-18 KB
     // that the download's TLS session may need (review 2026-12-04).
     bool sd_web_open() { return !services::net_lock_busy(); }
@@ -277,6 +278,7 @@ namespace {
         bool _sourceValid() const override { return (bool)file; }
         size_t _fillBuffer(uint8_t* buf, size_t maxLen) override { return file.read(buf, maxLen); }
     };
+#endif  // QRP_HAS(SD)
 }  // namespace
 
 void web_server_init() {
@@ -572,6 +574,7 @@ void web_server_init() {
         request->send(response);
     });
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/get", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name") && config::is_valid_profile_name(request->getParam("name")->value().c_str())) {
@@ -588,6 +591,7 @@ void web_server_init() {
         }
         request->send(404, "application/json", "{\"status\":\"not_found\"}");
     });
+#endif  // QRP_HAS(PROFILES)
 
     server.on("/api/config/save", HTTP_POST, auth_gate, nullptr,
              [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
@@ -610,6 +614,7 @@ void web_server_init() {
                  }
              });
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         AsyncResponseStream *response = request->beginResponseStream("application/json");
@@ -620,7 +625,9 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#endif  // QRP_HAS(PROFILES)
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/save", HTTP_POST, auth_gate, nullptr,
              [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
                  if (!authorized(request)) return;
@@ -645,6 +652,7 @@ void web_server_init() {
                  }
                  request->send(400, "application/json", "{\"status\":\"failed\"}");
              });
+#endif  // QRP_HAS(PROFILES)
 
     // Backups with secrets (v0.3.7): sealed and opened on the CYD (backup_api.h). ?device=1: the CYD's own key,
     // used by the console's filesystem upload to keep the profiles' secrets. The restore route isn't under
@@ -664,9 +672,11 @@ void web_server_init() {
                   char pass[services::backup_api::PASS_MAX + 2] = "";
                   copy_secret(pass, doc["passphrase"]);
                   String out;
-                  const int code = services::backup_api::make(pass, device, out);
+                  // An edition without backups keeps only the device key (the filesystem upload's profile secrets).
+                  const int code = QRP_HAS(BACKUP) || device ? services::backup_api::make(pass, device, out) : 404;
                   services::backup::wipe(pass, sizeof(pass));
                   services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  if (out.isEmpty()) out = "{\"status\":\"not_found\"}";  // an edition without backups
                   request->send(code, "application/json", out);
               });
 
@@ -684,11 +694,15 @@ void web_server_init() {
                   const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
                   String out;
                   const bool check = request->hasParam("check") && request->getParam("check")->value() == "1";
-                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check);
+                  const int code = QRP_HAS(BACKUP) || device
+                                       ? services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check)
+                                       : 404;
                   services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  if (out.isEmpty()) out = "{\"status\":\"not_found\"}";  // an edition without backups
                   request->send(code, "application/json", out);
               });
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/load", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name")) {
@@ -704,7 +718,9 @@ void web_server_init() {
         }
         request->send(404, "application/json", "{\"status\":\"not_found\"}");
     });
+#endif  // QRP_HAS(PROFILES)
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/delete", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name") && services::profile_manager::delete_profile(request->getParam("name")->value().c_str())) {
@@ -713,7 +729,9 @@ void web_server_init() {
         }
         request->send(404, "application/json", "{\"status\":\"not_found\"}");
     });
+#endif  // QRP_HAS(PROFILES)
 
+#if QRP_HAS(APRS_MSG)
     server.on("/api/aprs/send", HTTP_POST, auth_gate, nullptr,
              [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
                  if (!authorized(request)) return;
@@ -732,7 +750,9 @@ void web_server_init() {
                  }
              }
     );
+#endif  // QRP_HAS(APRS_MSG)
 
+#if QRP_HAS(APRS_MSG)
     server.on("/api/aprs/messages", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         AsyncResponseStream *response = request->beginResponseStream("application/json");
@@ -752,6 +772,7 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#endif  // QRP_HAS(APRS_MSG)
 
     // The console's screen pages (v0.4): a snapshot the main loop built (web_data.h). None from the last 3 s yet:
     // 202, and the console asks again in a moment; its last try (&old=1) takes one up to a minute old (the main loop
@@ -1041,6 +1062,7 @@ void web_server_init() {
         }
     );
 
+#if QRP_HAS(SD)
     // The SD card's details (v0.3.6): read on the main loop (hw/sdcard.h); this only reports them.
     // Take a screenshot to the SD card (v0.3.6): on the main loop; /api/sd tells the result.
     server.on("/api/sd/screenshot", HTTP_POST, [](AsyncWebServerRequest* request) {
@@ -1048,7 +1070,9 @@ void web_server_init() {
         ui::screenshot::request();
         request->send(202, "application/json", "{\"status\":\"queued\"}");
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(SD)
     // The screenshots on the card (v0.3.6): the newest SD_LIST_MAX names, oldest first, and how many there are.
     server.on("/api/sd/list", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -1074,7 +1098,9 @@ void web_server_init() {
         serializeJson(doc, out);
         request->send(200, "application/json", out);
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(SD)
     // One screenshot (?name=qrpickle-....bmp), streamed from the card; the card stays mounted (and the touch off)
     // until the reply is sent or the connection drops (SdFileResponse).
     server.on("/api/sd/file", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -1098,7 +1124,9 @@ void web_server_init() {
         }
         request->send(r);
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(SD)
     // After the /api/sd/... routes: the library also matches "/api/sd/<anything>" to "/api/sd".
     server.on("/api/sd", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -1120,7 +1148,9 @@ void web_server_init() {
         serializeJson(doc, out);
         request->send(200, "application/json", out);
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(CLOUD_OTA)
     server.on("/api/cloud_ota/check", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("force") && request->getParam("force")->value() == "true") {
@@ -1142,7 +1172,9 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#endif  // QRP_HAS(CLOUD_OTA)
 
+#if QRP_HAS(CLOUD_OTA)
     server.on("/api/cloud_ota/flash", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         // Just send success back to the browser and flip the execution flag.
@@ -1150,6 +1182,7 @@ void web_server_init() {
         request->send(200, "application/json", "{\"status\":\"flashing\"}");
         flag_trigger_ota_flash = true; 
     });
+#endif  // QRP_HAS(CLOUD_OTA)
 
     server.on("/api/logos/get", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);

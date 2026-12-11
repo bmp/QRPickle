@@ -13,20 +13,38 @@ namespace ui::menu_gen {
     // The CYD menu, in this order (short names: docs/features.toml [[menu]]).
     inline constexpr Item ITEMS[] = {
         {"Dashboard", DEST_DASHBOARD},
+#if QRP_HAS(WEATHER)
         {"Weather", DEST_WEATHER},
+#endif
         {"Network", DEST_NETWORK},
         {"Settings", DEST_SETTINGS},
+#if QRP_HAS(DX)
         {"DX Cluster", DEST_SPOTS},
+#endif
+#if QRP_HAS(XOTA)
         {"xOTA", DEST_XOTA},
+#endif
+#if QRP_HAS(APRS)
         {"APRS", DEST_APRS},
+#endif
+#if QRP_HAS(BANDS)
         {"Bands", DEST_PROP},
+#endif
+#if QRP_HAS(HAMALERT)
         {"HamAlert", DEST_HAMALERT},
+#endif
+#if QRP_HAS(CLOUD_OTA)
         {"Cloud OTA", DEST_CLOUD_OTA},
+#endif
+#if QRP_HAS(SATELLITES)
         {"Satellites", DEST_SATELLITES},
+#endif
 #if QRP_HAS(PSK)
         {"PSK", DEST_PSK},
 #endif
+#if QRP_HAS(MAP)
         {"Map", DEST_MAP},
+#endif
         {"System", DEST_SYSTEM},
     };
     inline constexpr int COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);

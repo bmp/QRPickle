@@ -4,6 +4,8 @@ import copy
 import os
 import sys
 import tempfile
+import shutil
+import subprocess
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,6 +55,20 @@ class Validate(unittest.TestCase):
         self.assertTrue(self.bad(lambda d: d["option"][0].update(editions="full")))
         self.assertTrue(self.bad(lambda d: d["edition"][0].update(purpose="two\nlines")))
 
+    def test_control_characters(self):
+        # A carriage return would end the ini comment line it is written into (editions_gen.ini).
+        self.assertTrue(self.bad(lambda d: d["edition"][0].update(purpose="small\rupload_command = x")))
+        self.assertTrue(self.bad(lambda d: d["edition"][0].update(name="Li\tte")))
+
+    def test_needs(self):
+        # An option that needs another is built only where that one is (APRS messages need APRS).
+        def needs(d, lst):
+            d["option"][1]["needs"] = lst
+        self.assertFalse(self.bad(lambda d: needs(d, ["PSK"])))  # GPS (full) needs PSK (standard, full): fine
+        self.assertTrue(self.bad(lambda d: (needs(d, ["PSK"]), d["option"][1]["editions"].append("lite"))))
+        self.assertTrue(self.bad(lambda d: needs(d, ["NOPE"])))
+        self.assertTrue(self.bad(lambda d: needs(d, "PSK")))
+
     def test_missing_keys(self):
         self.assertTrue(self.bad(lambda d: d["option"][0].pop("editions")))
         self.assertTrue(self.bad(lambda d: d["edition"][2].pop("purpose")))
@@ -69,7 +85,7 @@ class Generate(unittest.TestCase):
         h = gen_editions.header(BASE)
         lite = h.split("#if defined(QRP_EDITION_LITE)\n")[1].split("#elif")[0]
         full = h.split("#elif defined(QRP_EDITION_FULL)")[1].split("#else")[0]
-        std = h.split("#else  // Standard (default)")[1].split("#endif")[0]
+        std = h.split("#else  // Standard (default)")[1].split("\n#endif\n\n#define QRP_HAS")[0]
         self.assertIn("QRP_FEAT_PSK 0", lite)
         self.assertIn("QRP_FEAT_GPS 0", lite)
         self.assertIn("QRP_FEAT_PSK 1", std)
@@ -83,21 +99,41 @@ class Generate(unittest.TestCase):
         for o in BASE["option"]:
             self.assertEqual(h.count(f"#define QRP_FEAT_{o['id']} "), len(BASE["edition"]))
 
+    def test_a_build_flag_overrides_an_option(self):
+        """-DQRP_FEAT_<ID>=0|1 wins over the edition (one build per feature measures its cost; an all-off build
+        checks that every feature can be left out)."""
+        cc = shutil.which("cpp") or shutil.which("gcc")
+        if not cc:
+            self.skipTest("no C preprocessor")
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, "edition_gen.h")
+            with open(path, "w") as f:
+                f.write(gen_editions.header(BASE) + "\nGPS=QRP_HAS(GPS) PSK=QRP_HAS(PSK)\n")
+            args = [cc, "-E", "-P", "-x", "c++"] if cc.endswith("gcc") else [cc, "-P", "-x", "c++"]
+
+            def run(*flags):
+                return subprocess.run(args + list(flags) + [path], capture_output=True, text=True, check=True).stdout
+
+            self.assertIn("GPS=(1) PSK=(1)", run("-DQRP_EDITION_FULL"))
+            self.assertIn("GPS=(0) PSK=(1)", run("-DQRP_EDITION_FULL", "-DQRP_FEAT_GPS=0"))
+            self.assertIn("GPS=(1) PSK=(0)", run("-DQRP_EDITION_LITE", "-DQRP_FEAT_GPS=1"))
+
     def test_default_only(self):
         d = {"edition": [BASE["edition"][1]], "option": [dict(BASE["option"][0], editions=["standard"])]}
         self.assertEqual(gen_editions.validate(d), [])
         h = gen_editions.header(d)
         self.assertNotIn("#if defined", h)
-        self.assertNotIn("#endif", h)
+        self.assertNotIn("#elif", h)
+        self.assertNotIn("#else", h)
         self.assertIn("QRP_FEAT_PSK 1", h)
         self.assertIn("[env:qrpickle-standard]", gen_editions.ini(d))
 
 
 class Source(unittest.TestCase):
-    def problems(self, code):
+    def problems(self, code, top="src"):
         with tempfile.TemporaryDirectory() as root:
-            os.makedirs(os.path.join(root, "src"))
-            with open(os.path.join(root, "src", "a.cpp"), "w") as f:
+            os.makedirs(os.path.join(root, top))
+            with open(os.path.join(root, top, "a.cpp"), "w") as f:
                 f.write(code)
             return gen_editions.source_problems(root, BASE)
 
@@ -109,6 +145,13 @@ class Source(unittest.TestCase):
 
     def test_feat_macro_used_directly(self):
         self.assertEqual(len(self.problems("#ifdef QRP_FEAT_PSK\n#endif\n")), 1)
+
+    def test_an_override_like_a_build_flag(self):
+        # A test leaves an option out the way -DQRP_FEAT_<ID>=0 does; the id must exist. Only in test/: in src/ a
+        # stray define would silently override the edition.
+        self.assertEqual(self.problems("#define QRP_FEAT_PSK 0\n", "test"), [])
+        self.assertEqual(len(self.problems("#define QRP_FEAT_PKS 0\n", "test")), 1)
+        self.assertEqual(len(self.problems("#define QRP_FEAT_PSK 0\n")), 1)
 
     def test_repository_code(self):
         self.assertEqual(gen_editions.source_problems(gen_editions.ROOT, gen_features.load()), [])

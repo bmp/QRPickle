@@ -20,6 +20,14 @@
 #include "space_manager.h"
 #include "weather_manager.h"
 
+// Each page: its WEB_* option and the feature it shows (docs/features.toml). The builders and built() use these.
+#define WEB_PAGE_SPOTS (QRP_HAS(WEB_SPOTS) && (QRP_HAS(DX) || QRP_HAS(XOTA) || QRP_HAS(HAMALERT)))
+#define WEB_PAGE_WEATHER (QRP_HAS(WEB_WEATHER) && QRP_HAS(WEATHER))
+#define WEB_PAGE_BANDS (QRP_HAS(WEB_BANDS) && QRP_HAS(BANDS))
+#define WEB_PAGE_PSK (QRP_HAS(WEB_PSK) && QRP_HAS(PSK))
+#define WEB_PAGE_SATS (QRP_HAS(WEB_SATS) && QRP_HAS(SATELLITES))
+#define WEB_PAGE_APRS (QRP_HAS(WEB_APRS) && QRP_HAS(APRS))
+
 namespace web_data {
 
     namespace {
@@ -42,7 +50,7 @@ namespace web_data {
             // The old snapshot (now in s) is released here, outside the lock (free() mustn't run in it).
         }
 
-#if QRP_HAS(WEB_SPOTS)
+#if WEB_PAGE_SPOTS
         // ---- Spots: DX Cluster, POTA, SOTA and HamAlert in one list --------------------------------------------
         // rows: [source, "HH:MM", call, kHz, mode, reference, note, spotter, km (-1 = unknown), band ("" = none;
         // core/ham_bands.h, the one band table: the console filters by it)]
@@ -104,7 +112,7 @@ namespace web_data {
         }
 #endif
 
-#if QRP_HAS(WEB_WEATHER)
+#if WEB_PAGE_WEATHER
         // ---- Weather: the sensor, the weather service, its forecast, APRS weather nearby ------------------------
         void build_weather(JsonBuf& j) {
             jb_raw(j, "{\"local\":");
@@ -184,7 +192,7 @@ namespace web_data {
         }
 #endif
 
-#if QRP_HAS(WEB_BANDS)
+#if WEB_PAGE_BANDS
         // ---- Band conditions: day/night per band and group, the solar numbers, VHF ------------------------------
         // Ratings: 0 unknown, 1 poor, 2 fair, 3 good, 4 Es possible, 5 closed (bands::Rating).
         void build_bands(JsonBuf& j) {
@@ -266,7 +274,7 @@ namespace web_data {
 #endif
 
         // ---- PSK: who heard the station ----------------------------------------------------------------------
-#if QRP_HAS(PSK)
+#if WEB_PAGE_PSK
         // rows: [call, band, mode, snr|null, km (-1 = no locator), UTC heard]
         void build_psk(JsonBuf& j) {
             using services::PskManager;
@@ -297,7 +305,7 @@ namespace web_data {
         }
 #endif
 
-#if QRP_HAS(SATELLITES)
+#if WEB_PAGE_SATS
         // ---- Satellites: the passes and events of the next 24 hours ------------------------------------------
         // False while a background task holds the records: try again next pass.
         bool build_sats(JsonBuf& j) {
@@ -346,7 +354,7 @@ namespace web_data {
         }
 #endif
 
-#if QRP_HAS(WEB_APRS)
+#if WEB_PAGE_APRS
         // ---- APRS: the stations heard (radar and list) -------------------------------------------------------
         // st: [call, type, km, bearing, course/speed, comment, age s, watched]
         void build_aprs(JsonBuf& j) {
@@ -386,22 +394,22 @@ namespace web_data {
             j.reserve = 24;  // the closing text below
             bool ok = true;
             switch (p) {
-#if QRP_HAS(WEB_SPOTS)
+#if WEB_PAGE_SPOTS
                 case Page::Spots: build_spots(j); break;
 #endif
-#if QRP_HAS(WEB_WEATHER)
+#if WEB_PAGE_WEATHER
                 case Page::Weather: build_weather(j); break;
 #endif
-#if QRP_HAS(WEB_BANDS)
+#if WEB_PAGE_BANDS
                 case Page::Bands: build_bands(j); break;
 #endif
-#if QRP_HAS(PSK)
+#if WEB_PAGE_PSK
                 case Page::Psk: build_psk(j); break;
 #endif
-#if QRP_HAS(SATELLITES)
+#if WEB_PAGE_SATS
                 case Page::Sats: ok = build_sats(j); break;
 #endif
-#if QRP_HAS(WEB_APRS)
+#if WEB_PAGE_APRS
                 case Page::Aprs: build_aprs(j); break;
 #endif
                 default: ok = false; break;
@@ -423,12 +431,12 @@ namespace web_data {
 
     bool built(Page p) {
         switch (p) {
-            case Page::Spots:   return QRP_HAS(WEB_SPOTS);
-            case Page::Weather: return QRP_HAS(WEB_WEATHER);
-            case Page::Bands:   return QRP_HAS(WEB_BANDS);
-            case Page::Psk:     return QRP_HAS(PSK);
-            case Page::Sats:    return QRP_HAS(SATELLITES);
-            case Page::Aprs:    return QRP_HAS(WEB_APRS);
+            case Page::Spots:   return WEB_PAGE_SPOTS;
+            case Page::Weather: return WEB_PAGE_WEATHER;
+            case Page::Bands:   return WEB_PAGE_BANDS;
+            case Page::Psk:     return WEB_PAGE_PSK;
+            case Page::Sats:    return WEB_PAGE_SATS;
+            case Page::Aprs:    return WEB_PAGE_APRS;
             default:            return false;
         }
     }

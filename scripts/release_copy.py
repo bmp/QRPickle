@@ -3,8 +3,13 @@ import os
 import shutil
 
 def after_build(source, target, env):
+    # A build with extra flags (tools/edition_sizes.py: an edition minus some options) isn't a release candidate:
+    # copying it would replace the edition's own files with a build that lacks features (review 2026-12-11).
+    if os.environ.get("PLATFORMIO_BUILD_FLAGS", "").strip() or os.environ.get("QRP_NO_RELEASE_COPY"):
+        print("[QRPickle Auto-Release] extra build flags: not copied to release/")
+        return
     # release/ for the default build (cyd); release/<env>/ for the others (editions, debug and test builds), so
-    # building qrpickle-lite or cyd-debug never replaces the default build's files.
+    # building qrpickle-mini or cyd-debug never replaces the default build's files.
     release_dir = os.path.join(env.get("PROJECT_DIR"), "release")
     if env["PIOENV"] != "cyd":
         release_dir = os.path.join(release_dir, env["PIOENV"])

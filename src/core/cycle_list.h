@@ -70,7 +70,21 @@ namespace cycle_list {
     // Whether this edition has the screen (docs/features.toml). An entry that isn't built stays in the table, so
     // its tick and place in the order are kept for an edition that has it; cycling skips it and the web console
     // hides it (GET /api/cycle_list "built").
-    constexpr bool built(Target t) { return t != Target::Psk || QRP_HAS(PSK); }
+    constexpr bool built(Target t) {
+        switch (t) {
+            case Target::Band:       return QRP_HAS(BANDS);
+            case Target::Weather:    return QRP_HAS(WEATHER);
+            case Target::Dx:         return QRP_HAS(DX);
+            case Target::Pota:
+            case Target::Sota:       return QRP_HAS(XOTA);
+            case Target::HamAlert:   return QRP_HAS(HAMALERT);
+            case Target::Aprs:
+            case Target::AprsRadar:  return QRP_HAS(APRS);
+            case Target::Satellites: return QRP_HAS(SATELLITES);
+            case Target::Psk:        return QRP_HAS(PSK);
+            default:                 return true;  // the Dashboard
+        }
+    }
 
     // The mask bits of the entries this edition has.
     constexpr uint16_t built_bits() {

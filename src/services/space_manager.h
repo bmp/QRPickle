@@ -1,6 +1,8 @@
 #pragma once
 #include <stdint.h>
 #include "space_parse.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(SATELLITES)
 
 // Satellites, SSTV and ARISS contacts (docs/TASKS.md v0.2.5). Downloads the space feed built by
 // .github/workflows/space-feed.yml (or config::space_url) every 6 hours into LittleFS (/space.json),
@@ -61,3 +63,42 @@ namespace services {
     };
 
 }  // namespace services
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    struct SpaceView {
+        uint32_t version;
+        bool has_feed;
+        uint32_t fetched_utc;
+        uint32_t failed_utc;
+        uint32_t generated_utc;
+        uint8_t sat_count, event_count, pass_count;
+        bool computing;
+        uint32_t passes_utc;
+    };
+    struct SpaceManager {
+        static void init() {}
+        static void update() {}
+        static bool refresh_now() { return false; }
+        static bool files_busy() { return false; }
+        static const SpaceView& view() {
+            static const SpaceView none{};
+            return none;
+        }
+        static bool lock(uint32_t = 0) { return false; }
+        static void unlock() {}
+        static const space::SatInfo* sats() { return nullptr; }
+        static const space::Event* events() { return nullptr; }
+        static const space::Pass* passes() { return nullptr; }
+        static constexpr int TRACK_N = 121, TRACK_STEP_S = 60;
+        struct TrackPoint {
+            int16_t lat10, lon10;
+        };
+        static const TrackPoint* iss_track() { return nullptr; }
+        static uint32_t iss_track_start() { return 0; }
+        static int8_t geo_elevation(uint8_t) { return -128; }
+        static bool load_sat(uint8_t, space::Sat&) { return false; }
+        static bool range_rates(const space::Sat&, const uint32_t*, size_t, float*) { return false; }
+        static bool range_rates(const char*, const char*, const char*, const uint32_t*, size_t, float*) { return false; }
+    };
+}  // namespace services
+#endif  // QRP_HAS(SATELLITES)

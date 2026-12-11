@@ -20,7 +20,7 @@ namespace image_marker {
 
     struct Marker {
         char magic[8];  // "QRPIMG1"
-        char edition[12];  // "lite", "standard", "full"
+        char edition[12];  // the edition id, e.g. "shack" (docs/features.toml)
         char version[16];  // "v0.4.0"
         uint32_t slot_size;  // the app slot this image was built for (partitions.csv): the flash layout
         uint32_t reserved;

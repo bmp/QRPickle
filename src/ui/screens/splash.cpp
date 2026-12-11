@@ -16,13 +16,14 @@
 #include "../../core/screen_tools.h"
 #endif
 #include <Arduino.h>
+#include "../../core/edition_gen.h"
 #include <stdio.h>
 #include <string.h>
 
 // The built-in left logo is the Bangalore Amateur Radio Club's, used with the club's permission to the owner only
 // (assets/img/SOURCES.md): forks and resellers build with -DQRP_NO_CLUB_LOGO, which leaves it out of the firmware
 // (an uploaded left logo still shows).
-#ifndef QRP_NO_CLUB_LOGO
+#if !defined(QRP_NO_CLUB_LOGO) && QRP_HAS(CLUB_LOGO)  // the edition option, or the forks' flag
 LV_IMAGE_DECLARE(logo_splash_left_50x50);
 #define CLUB_LOGO (&logo_splash_left_50x50)
 #else

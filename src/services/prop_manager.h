@@ -4,6 +4,8 @@
 #include "band_rating.h"
 #include "solar_parse.h"
 #include "sun_calc.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(BANDS)
 
 namespace services {
 
@@ -58,3 +60,43 @@ namespace services {
     };
 
 }  // namespace services
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    struct PropagationTelemetry {
+        bool has_data;
+        bool own_source;
+        solar::SolarData solar;
+        uint32_t fetched_utc;
+        uint32_t failed_utc;
+    };
+    struct BandView {
+        uint32_t version;
+        bands::Rating band_day[bands::BAND_COUNT];
+        bands::Rating band_night[bands::BAND_COUNT];
+        bands::Rating group_day[bands::GROUP_COUNT];
+        bands::Rating group_night[bands::GROUP_COUNT];
+        bool time_valid;
+        sun::Light light;
+        uint32_t next_sun_utc;
+        bool next_rising;
+        bool location_from_grid;
+        bool storm;
+    };
+    struct PropagationManager {
+        static void init() {}
+        static void update() {}
+        static bool refresh_now() { return false; }
+        static uint32_t refresh_unlock_utc() { return 0; }
+        static bool is_fetching() { return false; }
+        static uint32_t next_retry_utc() { return 0; }
+        static const PropagationTelemetry& get_telemetry() {
+            static const PropagationTelemetry none{};
+            return none;
+        }
+        static const BandView& get_view() {
+            static const BandView none{};
+            return none;
+        }
+    };
+}  // namespace services
+#endif  // QRP_HAS(BANDS)

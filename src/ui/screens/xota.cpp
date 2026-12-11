@@ -23,6 +23,8 @@
 #include <strings.h>
 #include <Arduino.h>
 #include <time.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(XOTA)
 
 namespace ui {
 
@@ -593,3 +595,4 @@ namespace ui {
         ui_navigate_local(PAGE_XOTA);
     }
 }
+#endif  // QRP_HAS(XOTA)

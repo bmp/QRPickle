@@ -3,6 +3,8 @@
 #include <ArduinoJson.h>
 #include <vector>
 #include "../config/config.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(PROFILES)
 
 // Profiles are JSON files under /profiles holding every setting except the admin password,
 // with the keys of /api/config (config_json.h). Writing the filesystem image erases them.
@@ -45,3 +47,22 @@ namespace services {
         bool apply_profile_to_live(const char* name, bool* wifi_changed = nullptr);
     }
 }
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    namespace profile_manager {
+        enum class Secrets : uint8_t { Own,
+                                       LiveFallback };
+        enum class SaveResult : uint8_t { Ok,
+                                          Invalid,
+                                          Full,
+                                          Failed };
+        inline std::vector<String> get_profile_list() { return {}; }
+        inline bool read_profile(const char*, config::Config&, Secrets) { return false; }
+        inline SaveResult save_profile_from_json(const char*, JsonObjectConst, bool) { return SaveResult::Failed; }
+        inline bool delete_profile(const char*) { return false; }
+        inline bool profile_secrets_to_json(const char*, JsonObject) { return false; }
+        inline bool set_profile_secrets(const char*, JsonObjectConst) { return false; }
+        inline bool apply_profile_to_live(const char*, bool* = nullptr) { return false; }
+    }  // namespace profile_manager
+}  // namespace services
+#endif  // QRP_HAS(PROFILES)

@@ -166,103 +166,194 @@ text = "WiFi transmit power is capped (15 dBm) to avoid brownouts on the CYD's r
 [[group.item]]
 text = "Guides for hardware, releasing, debugging and assets: [docs/](docs/README.md)."
 
-# Editions (v0.4): the same firmware built three ways, by use (`purpose`: the use only; what each edition has
-# comes from the options). Every feature not listed under [[option]] is in all three. scripts/gen_editions.py writes editions_gen.ini (one build per edition,
+# Editions (v0.4): the same firmware built several ways, by use (`purpose`: the use only; what each edition has
+# comes from the options). What isn't an [[option]] is in every edition. scripts/gen_editions.py writes editions_gen.ini (one build per edition,
 # qrpickle-<id>) and src/core/edition_gen.h (QRP_HAS(<option id>) for the code). Settings are the same in
 # every edition: those of a feature that isn't built in stay stored.
 
 [[edition]]
-id = "lite"
-name = "Lite"
-purpose = "The core dashboard for a plain CYD."
-note = "Open-Meteo's free service is for non-commercial use only."
-
-[[edition]]
-id = "standard"
-name = "Standard"
-purpose = "For the shack and the field."
+id = "shack"
+name = "Shack"
+purpose = "For the shack: a plain CYD at home."
 default = true
 
 [[edition]]
-id = "full"
-name = "Full"
-purpose = "For a CYD with the v0.4 add-on modules."
+id = "portable"
+name = "Portable"
+purpose = "For the field: a CYD with the v0.4 add-on modules."
 
-# Options: id (QRP_HAS(<id>) in the code), what it is, the editions it is built into.
+[[edition]]
+id = "mini"
+name = "Mini"
+purpose = "The smallest build, for a CYD that needs the room."
+
+# Options: every feature that can be left out (owner 2026-12-11: everything optional, nothing assumed fixed).
+# id (QRP_HAS(<id>) in the code), what it is, the editions it is built into, needs (options it can't work
+# without: built only where those are). tools/editions_editor.py edits the
+# editions and these lists with the sizes tools/edition_sizes.py measures (-DQRP_FEAT_<ID>=0|1 overrides one). What every build needs stays outside: board detection
+# (it picks the pins), display, touch, LED, WiFi, the settings store and the web console's shell.
+[[option]]
+id = "WEATHER"
+name = "Weather screen, forecast and thunderstorm alert (Open-Meteo)"
+editions = ["shack", "portable", "mini"]
+
 [[option]]
 id = "OPENWEATHER"
 name = "Weather from OpenWeather (your own key)"
-editions = ["standard", "full"]
+editions = ["shack", "portable", "mini"]
+needs = ["WEATHER"]
+
+[[option]]
+id = "BANDS"
+name = "Band conditions (solar data, day and night ratings)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "DX"
+name = "DX Cluster"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "XOTA"
+name = "xOTA (POTA and SOTA)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "HAMALERT"
+name = "HamAlert"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "APRS"
+name = "APRS (stations heard, radar, beacon, APRS weather nearby)"
+editions = ["shack", "portable", "mini"]
 
 [[option]]
 id = "APRS_MSG"
 name = "APRS messaging"
-editions = ["standard", "full"]
+editions = ["shack", "portable", "mini"]
+needs = ["APRS"]
 
 [[option]]
 id = "PSK"
 name = "PSK screen and the map's PSK tab (PSKReporter)"
-editions = ["standard", "full"]
+editions = ["shack", "portable", "mini"]
 
 [[option]]
 id = "SATELLITES"
-name = "Satellite passes"
-editions = ["standard", "full"]
+name = "Satellite passes, ISS events and the map's ISS tab"
+editions = ["shack", "portable"]
+
+[[option]]
+id = "MAP"
+name = "World map (greyline)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "SETUP_USB"
+name = "Set up over USB"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "CLOUD_OTA"
+name = "Cloud OTA (updates over WiFi from the website)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "PROFILES"
+name = "Profiles (home, mobile and field setups)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "BACKUP"
+name = "Backup and restore in the web console"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "MDNS"
+name = "The qrpickle.local address"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "CLUB_LOGO"
+name = "BARC logo on the start screen (your own logos stay)"
+editions = ["shack", "portable", "mini"]
 
 [[option]]
 id = "BME280"
 name = "Indoor sensor (BME280)"
-editions = ["standard", "full"]
-
-[[option]]
-id = "SD"
-name = "SD card (screenshots, log, backups)"
-editions = ["standard", "full"]
-
-[[option]]
-id = "GPS"
-name = "GPS (position, time, track log on the SD card)"
-editions = ["full"]
-
-[[option]]
-id = "RTC"
-name = "Clock module (DS3231)"
-editions = ["full"]
-
-[[option]]
-id = "BATTERY"
-name = "Battery monitor (INA219)"
-editions = ["full"]
-
-[[option]]
-id = "ACCEL"
-name = "Motion sensor"
-editions = ["full"]
-
-[[option]]
-id = "SD_CACHE"
-name = "Offline cache on the SD card"
-editions = ["full"]
+editions = ["shack", "portable", "mini"]
 
 [[option]]
 id = "WEB_SPOTS"
 name = "Web console: Spots page (DX Cluster, POTA, SOTA, HamAlert)"
-editions = ["full"]
+editions = ["shack", "portable"]
 
 [[option]]
 id = "WEB_WEATHER"
 name = "Web console: Weather page"
-editions = ["full"]
+editions = ["shack", "portable"]
+needs = ["WEATHER"]
 
 [[option]]
 id = "WEB_BANDS"
 name = "Web console: Band conditions page"
-editions = ["full"]
+editions = ["shack", "portable"]
+needs = ["BANDS"]
+
+[[option]]
+id = "WEB_PSK"
+name = "Web console: PSK page"
+editions = ["shack", "portable"]
+needs = ["PSK"]
+
+[[option]]
+id = "WEB_SATS"
+name = "Web console: Satellites page"
+editions = ["shack", "portable"]
+needs = ["SATELLITES"]
 
 [[option]]
 id = "WEB_APRS"
 name = "Web console: APRS page (radar and stations heard)"
-editions = ["standard", "full"]
+editions = ["shack", "portable"]
+needs = ["APRS"]
+
+[[option]]
+id = "WEB_SHOT"
+name = "Web console: screenshot of the CYD's screen"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "SD"
+name = "SD card (screenshots on the card; logs and backups planned)"
+editions = ["portable"]
+
+[[option]]
+id = "GPS"
+name = "GPS (position, time, track log on the SD card)"
+editions = ["portable"]
+
+[[option]]
+id = "RTC"
+name = "Clock module (DS3231)"
+editions = ["portable"]
+
+[[option]]
+id = "BATTERY"
+name = "Battery monitor (INA219)"
+editions = ["portable"]
+
+[[option]]
+id = "ACCEL"
+name = "Motion sensor"
+editions = ["portable"]
+
+[[option]]
+id = "SD_CACHE"
+name = "Offline cache on the SD card"
+editions = ["portable"]
+needs = ["SD"]
 
 # The CYD menu and the web console's menu (v0.4): each screen's short name, in the CYD menu's order.
 # scripts/gen_console.py writes src/ui/menu_gen.h from it (the CYD) and the console's menu; short names are at
@@ -276,6 +367,7 @@ screen = "Dashboard"
 short = "Weather"
 dest = "DEST_WEATHER"
 screen = "Weather"
+option = "WEATHER"
 
 [[menu]]
 short = "Network"
@@ -291,36 +383,43 @@ screen = "Network, Settings, Cloud OTA"
 short = "DX Cluster"
 dest = "DEST_SPOTS"
 screen = "DX Cluster"
+option = "DX"
 
 [[menu]]
 short = "xOTA"
 dest = "DEST_XOTA"
 screen = "xOTA"
+option = "XOTA"
 
 [[menu]]
 short = "APRS"
 dest = "DEST_APRS"
 screen = "APRS"
+option = "APRS"
 
 [[menu]]
 short = "Bands"
 dest = "DEST_PROP"
 screen = "Band Conditions"
+option = "BANDS"
 
 [[menu]]
 short = "HamAlert"
 dest = "DEST_HAMALERT"
 screen = "HamAlert"
+option = "HAMALERT"
 
 [[menu]]
 short = "Cloud OTA"
 dest = "DEST_CLOUD_OTA"
 screen = "Network, Settings, Cloud OTA"
+option = "CLOUD_OTA"
 
 [[menu]]
 short = "Satellites"
 dest = "DEST_SATELLITES"
 screen = "Satellites"
+option = "SATELLITES"
 
 [[menu]]
 short = "PSK"
@@ -332,6 +431,7 @@ option = "PSK"
 short = "Map"
 dest = "DEST_MAP"
 screen = "Map"
+option = "MAP"
 
 [[menu]]
 short = "System"

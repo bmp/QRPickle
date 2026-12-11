@@ -19,17 +19,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import console_bundle  # noqa: E402
 
-# The edition the mock plays (docs/features.toml [[option]]): QRP_MOCK_EDITION=lite|standard|full, default standard
-# (the docs screenshots); the console's Spots, Weather and Band conditions pages need full.
-EDITION_OPTIONS = {
-    "lite": [],
-    "standard": ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd", "web_aprs"],
-    "full": ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd", "gps", "rtc", "battery", "accel",
-             "sd_cache", "web_spots", "web_weather", "web_bands", "web_aprs"],
-}
-EDITION = os.environ.get("QRP_MOCK_EDITION", "standard")
+# The edition the mock plays (docs/features.toml): QRP_MOCK_EDITION=<edition id>, default the default edition.
+import gen_features  # noqa: E402
+
+_FEATURES = gen_features.load()
+EDITION_OPTIONS = {e["id"]: [o["id"].lower() for o in _FEATURES["option"] if e["id"] in o["editions"]]
+                   for e in _FEATURES["edition"]}
+EDITION = os.environ.get("QRP_MOCK_EDITION", next(e["id"] for e in _FEATURES["edition"] if e.get("default")))
 if EDITION not in EDITION_OPTIONS:
-    sys.exit("QRP_MOCK_EDITION: lite, standard or full")
+    sys.exit("QRP_MOCK_EDITION: one of " + ", ".join(EDITION_OPTIONS))
 import gen_console  # noqa: E402
 
 WWW = os.path.join(tempfile.mkdtemp(prefix="qrp-mock-"), "www")

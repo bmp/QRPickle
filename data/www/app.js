@@ -67,7 +67,7 @@ function accountsMissing() {
     return S.cfg ? accounts().filter((a) => !a.set).length : 0;
 }
 function drawMenu() {
-    const opts = S.status && Array.isArray(S.status.options) ? S.status.options : Object.values(CYD_PAGES).map((p) => p.option);
+    const opts = S.status && Array.isArray(S.status.options) ? S.status.options : null;  // null: all (menuFor)
     const dot = (p) => (p === "accounts" && accountsMissing()) ||
         (p === "updates" && ((S.status && S.status.attention) || []).some((a) => a === "update" || a === "web_files"))
         ? ' <span class="dot" title="needs you">●</span>' : "";
@@ -827,17 +827,20 @@ PAGE.profiles = async (box) => {
     const [names] = await Promise.all([getJSON("/api/profiles"), S.cfg ? null : loadCfg()]);
     const list = Array.isArray(names) ? names : [];
     box.innerHTML = `<h2>Profiles</h2><p class="m"><span class="n">${list.length}</span> of ${C.profiles_max} kept on the CYD. ` +
-        "A profile holds every setting except the admin password. Updating the web files here keeps them.</p>" +
-        (list.length ? "<table>" + list.map((n) => `<tr><td>${esc(n)}</td><td class="r"><button data-act="prof-apply" data-n="${esc(n)}">Apply</button> ` +
-            `<button data-act="prof-edit" data-n="${esc(n)}">Edit</button> <button data-act="prof-del" data-n="${esc(n)}">Delete</button></td></tr>`).join("") + "</table>"
-            : '<p class="m">No profiles yet.</p>') +
+        'A profile holds every setting except the admin password. Updating the web files here keeps them.</p>' +
+        (list.length ? '<table>' + list.map((n) => `<tr><td>${esc(n)}</td><td class="r"><button data-act="prof-apply" data-n="${esc(n)}">Apply</button> ` +
+                                                `<button data-act="prof-edit" data-n="${esc(n)}">Edit</button> <button data-act="prof-del" data-n="${esc(n)}">Delete</button></td></tr>`)
+                                       .join('') +
+                 '</table>' :
+                       '<p class="m">No profiles yet.</p>') +
         '<h3>Save the CYD\'s settings as a profile</h3><p class="row"><input type="text" id="prof-name" class="wide" maxlength="24" placeholder="Name: letters, digits, - and _" aria-label="Profile name"> ' +
-        `<button data-act="prof-save"${list.length >= C.profiles_max ? " disabled" : ""}>Save</button> <span id="prof-msg" class="hint" role="status"></span></p>` +
-        "<h3>Backup and restore</h3><p class=\"hint\">The backup holds the settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the CYD's own.</p>" +
-        '<p><label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label></p>' +
-        '<p><input type="password" id="backup-pass" maxlength="64" autocomplete="new-password" placeholder="Passphrase (8-64 characters; also asked when restoring)" aria-label="Passphrase" style="width:100%;max-width:24rem"></p>' +
-        '<p><input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password" placeholder="Repeat the passphrase" aria-label="Repeat the passphrase" style="width:100%;max-width:24rem"></p>' +
-        '<p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>' +
+        `<button data-act="prof-save"${list.length >= C.profiles_max ? ' disabled' : ''}>Save</button> <span id="prof-msg" class="hint" role="status"></span></p>` +
+        '<h3>Backup and restore</h3><p class="hint">The backup holds the settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the CYD\'s own.</p>' +
+        (has('backup') ? '<p><label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label></p>' +
+                 '<p><input type="password" id="backup-pass" maxlength="64" autocomplete="new-password" placeholder="Passphrase (8-64 characters; also asked when restoring)" aria-label="Passphrase" style="width:100%;max-width:24rem"></p>' +
+                 '<p><input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password" placeholder="Repeat the passphrase" aria-label="Repeat the passphrase" style="width:100%;max-width:24rem"></p>' +
+                 '<p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>' :
+                         '') +
         '<p><button data-act="backup">Download backup</button> <button data-act="restore">Restore from a backup…</button> ' +
         '<input type="file" id="restore-file" accept=".json,application/json" hidden></p>';
 };
@@ -877,6 +880,7 @@ function stripTails(obj) {
     return obj;
 }
 async function profileNames() {
+    if (!has('profiles')) return [];  // an edition without profiles: none to keep (the logos still are)
     const d = await getJSON("/api/profiles");
     return Array.isArray(d) ? d : [];
 }
@@ -936,7 +940,7 @@ function offerKeepDownload(keep) {
         `qrpickle-kept-${new Date().toISOString().slice(0, 10)}.json`);
 }
 async function downloadBackup() {
-    const withSecrets = $("#backup-secrets").checked, pass = $("#backup-pass").value;
+    const withSecrets = !!($('#backup-secrets') && $('#backup-secrets').checked), pass = withSecrets ? $('#backup-pass').value : '';
     if (withSecrets) {
         if (pass !== $("#backup-pass2").value) return alert("The two passphrases don't match.");
         const n = new TextEncoder().encode(pass).length; // the CYD counts bytes
@@ -974,7 +978,8 @@ async function restoreBackup(input) {
     const names = Object.keys(backup.profiles).filter((n) => PROFILE_NAME_RE.test(n));
     const sides = Object.keys(backup.logos || {}).filter((s) => s === "left" || s === "right");
     const what = [backup.settings ? "the device settings" : null, `${names.length} profile(s)`, sides.length ? `${sides.length} splash logo(s)` : null].filter(Boolean).join(", ");
-    const pass = $("#backup-pass").value;
+    const pass = $('#backup-pass') ? $('#backup-pass').value : '';
+    if (backup.secrets && !has('backup')) return alert('This backup holds passwords and keys, which this edition can\'t restore. Remove the "secrets" part, or use an edition with backups.');
     if (backup.secrets && !pass) return alert("This backup holds passwords and keys: type its passphrase in the Passphrase field, then restore again.");
     if (!confirm(`Restore ${what} from this backup? ${backup.secrets ? "Passwords and keys from the file replace the CYD's." : "Passwords and keys stored on the CYD are kept."}`)) return;
     if (backup.secrets) {
@@ -1023,16 +1028,16 @@ let upload = null; // {file, marker, target}
 PAGE.updates = async (box) => {
     S.status = await getJSON("/api/status");
     const s = S.status, wf = webFilesText(s);
-    box.innerHTML = "<h2>Updates</h2>" + kv([["Firmware", `<span class="n">${esc(s.fw_version)}</span> ${esc(editionName(s.edition))}`],
-        ["Web files", esc(s.web_files == null ? "--" : s.web_files || "before v0.3.5") + (wf ? ` <span class="warn">${esc(wf)}</span>` : " (match the firmware)")]]) +
-        '<h3>From the internet (Cloud OTA)</h3><div id="cloud" class="m">Asking…</div>' +
-        '<p><button data-act="cloud-check">Check now</button> <button class="main" data-act="cloud-flash" id="cloud-flash" hidden>Install</button></p>' +
-        "<h3>From a file</h3><p class=\"hint\">firmware.bin of this or another edition, or littlefs.bin (the web files). Before installing web files, " +
+    box.innerHTML = '<h2>Updates</h2>' + kv([['Firmware', `<span class="n">${esc(s.fw_version)}</span> ${esc(editionName(s.edition))}`], ['Web files', esc(s.web_files == null ? '--' : s.web_files || 'before v0.3.5') + (wf ? ` <span class="warn">${esc(wf)}</span>` : ' (match the firmware)')]]) +
+        (has('cloud_ota') ? '<h3>From the internet (Cloud OTA)</h3><div id="cloud" class="m">Asking…</div>' +
+                 '<p><button data-act="cloud-check">Check now</button> <button class="main" data-act="cloud-flash" id="cloud-flash" hidden>Install</button></p>' :
+                            '') +
+        '<h3>From a file</h3><p class="hint">firmware.bin of this or another edition, or littlefs.bin (the web files). Before installing web files, ' +
         'download a backup with passwords and keys (Profiles). <a href="https://quixotic.bharathpalavalli.com/QRPickle/manual/" target="_blank" rel="noopener">Manual</a></p>' +
         '<p><input type="file" id="up-file" accept=".bin" aria-label="File to install"></p><div id="up-what" class="m"></div>' +
         '<p><button class="main" data-act="upload" id="up-go" disabled>Install</button></p>' +
         '<div id="up-prog" hidden><div class="progress"><div id="up-bar"></div></div><p id="up-msg" class="m" role="status"></p></div>';
-    box.ready = () => cloudCheck(false);
+    box.ready = () => has('cloud_ota') && cloudCheck(false);
 };
 async function cloudCheck(force) {
     const el = $("#cloud");

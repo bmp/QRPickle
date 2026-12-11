@@ -23,6 +23,8 @@
 #include "profile_manager.h"
 #include <LittleFS.h>
 #include <esp_heap_caps.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(SETUP_USB)
 
 namespace services {
 
@@ -423,3 +425,4 @@ namespace services {
     }
 
 }  // namespace services
+#endif  // QRP_HAS(SETUP_USB)

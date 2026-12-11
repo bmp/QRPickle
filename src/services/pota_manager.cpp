@@ -20,6 +20,8 @@
 #include <cstring>
 #include <ctype.h>
 #include <strings.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(XOTA)
 
 namespace services {
 
@@ -222,3 +224,4 @@ namespace services {
         fetching = false;
     }
 }
+#endif  // QRP_HAS(XOTA)

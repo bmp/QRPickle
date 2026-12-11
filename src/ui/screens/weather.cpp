@@ -25,6 +25,8 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(WEATHER)
 
 namespace ui {
 
@@ -712,3 +714,4 @@ namespace ui {
     }
 
 } // namespace ui
+#endif  // QRP_HAS(WEATHER)

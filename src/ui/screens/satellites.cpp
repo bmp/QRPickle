@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <time.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(SATELLITES)
 
 namespace ui {
 
@@ -533,3 +535,4 @@ namespace ui {
             LV_EVENT_DELETE, nullptr);
     }
 }  // namespace ui
+#endif  // QRP_HAS(SATELLITES)

@@ -35,6 +35,15 @@ void test_hold_takes_a_screenshot_once_and_no_tap() {
     TEST_ASSERT_EQUAL(Act::None, run_until(h, 3000, 3600));  // no tap after a hold
 }
 
+// An edition without SD card screenshots (docs/features.toml SD): a long hold is just a tap, never swallowed.
+void test_without_screenshots_a_hold_is_a_tap() {
+    HoldTracker h(false);
+    h.press(0);
+    TEST_ASSERT_EQUAL(Act::None, run_until(h, 0, 2500));
+    h.release(2600, false);
+    TEST_ASSERT_EQUAL(Act::Tap, run_until(h, 2610, 3000));
+}
+
 void test_firm_hold_with_contact_drops_is_still_a_hold() {
     HoldTracker h;
     h.press(0);
@@ -89,6 +98,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_quick_tap_goes_home_after_the_grace);
     RUN_TEST(test_hold_takes_a_screenshot_once_and_no_tap);
+    RUN_TEST(test_without_screenshots_a_hold_is_a_tap);
     RUN_TEST(test_firm_hold_with_contact_drops_is_still_a_hold);
     RUN_TEST(test_drop_after_the_screenshot_is_no_tap);
     RUN_TEST(test_other_input_cancels_the_pending_tap);

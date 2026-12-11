@@ -8,6 +8,8 @@
 #include <SD.h>
 #include <SPI.h>
 #include "ff.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(SD)
 
 namespace hw {
     namespace sdcard {
@@ -142,3 +144,4 @@ namespace hw {
 
     }  // namespace sdcard
 }  // namespace hw
+#endif  // QRP_HAS(SD)

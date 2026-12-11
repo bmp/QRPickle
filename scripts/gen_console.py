@@ -210,7 +210,7 @@ def build(root=ROOT):
         data["credits"] = credits_data(f.read(), features)
     data["menu"] = menu_data(features)
     data["common"] = common(features)
-    # The Updates page's "Lite has no PSK, ..." line: each edition's options, and their names.
+    # The Updates page's "Mini has no Satellites, ..." line: each edition's options, and their names.
     opts = features.get("option", [])
     data["editions"] = [{"id": e["id"], "name": e["name"], "purpose": e.get("purpose", ""),
                          "options": [o["id"] for o in opts if e["id"] in o.get("editions", [])]}

@@ -3,6 +3,8 @@
 #include "../hw/led_rgb.h"
 #include <Arduino.h>
 #include <time.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(WEATHER)
 
 namespace services {
     namespace storm_alert {
@@ -49,3 +51,4 @@ namespace services {
         }
     }  // namespace storm_alert
 }  // namespace services
+#endif  // QRP_HAS(WEATHER)

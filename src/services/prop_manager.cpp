@@ -17,6 +17,8 @@
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
 #include <time.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(BANDS)
 
 namespace services {
 
@@ -307,3 +309,4 @@ namespace services {
     const BandView& PropagationManager::get_view() { return view; }
 
 }  // namespace services
+#endif  // QRP_HAS(BANDS)

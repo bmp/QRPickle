@@ -38,7 +38,7 @@ assert.deepEqual(groups[1].items.map((i) => i.page), ["aprs", "psk"]);
 assert.equal(groups[1].items[0].label, "APRS messages");
 groups = menuFor(menu, ["aprs_msg"], pages); // no PSK in this edition
 assert.deepEqual(groups[1].items.map((i) => i.page), ["aprs"]);
-groups = menuFor(menu, [], pages); // Lite: no messages either: the group goes
+groups = menuFor(menu, [], pages); // no messages either: the group goes
 assert.deepEqual(groups.map((g) => g.title), ["", "Set up", "About"]);
 assert.deepEqual(groups[0].items.map((i) => i.page), ["dashboard"]);
 
@@ -190,24 +190,39 @@ near(x, 0); near(y, 100);
 
 // Editions (owner 2026-12-11): Lite shows no CYD screen in the console; Standard PSK, Satellites and APRS; Full all.
 // Options as /api/status gives them (docs/features.toml [[option]] editions, lower case).
-const LITE = ["sd"].slice(0, 0), STANDARD = ["openweather", "aprs_msg", "psk", "satellites", "bme280", "sd", "web_aprs"],
-    FULL = STANDARD.concat(["gps", "rtc", "battery", "web_spots", "web_weather", "web_bands"]);
+// The editions as /api/status gives their options (docs/features.toml, owner 2026-12-11).
+const ALL_DATA = ["weather", "openweather", "bands", "dx", "xota", "hamalert", "aprs", "aprs_msg", "psk", "map"];
+const MINI = ALL_DATA.concat(["setup_usb", "cloud_ota", "profiles", "backup", "mdns", "club_logo", "bme280", "web_shot"]),
+    SHACK = MINI.concat(["satellites", "web_spots", "web_weather", "web_bands", "web_psk", "web_sats", "web_aprs"]),
+    PORTABLE = SHACK.concat(["sd", "gps", "rtc", "battery", "accel", "sd_cache"]);
 const cydMenu = ["Dashboard", "Weather", "Network", "Settings", "DX Cluster", "xOTA", "APRS", "Bands", "HamAlert",
     "Satellites", "PSK", "Map", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES" }[short] }));
 const cyd = (opts) => (menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "On the CYD") || { items: [] }).items.map((i) => i.page);
-assert.deepEqual(cyd(LITE), []);
-assert.deepEqual(cyd(STANDARD), ["aprs", "sats", "psk"]);
-assert.deepEqual(cyd(FULL), ["weather", "spots", "aprs", "bands", "sats", "psk"]);
+assert.deepEqual(cyd(MINI), []);
+assert.deepEqual(cyd(SHACK), ["weather", "spots", "aprs", "bands", "sats", "psk"]);
+assert.deepEqual(cyd(PORTABLE), cyd(SHACK));
 // A page this edition doesn't show (typed address, old bookmark); every page with an older firmware (no options).
-assert.equal(pageShown("spots", STANDARD), false);
-assert.equal(pageShown("aprs", STANDARD), true);
-assert.equal(pageShown("aprs", LITE), false);
-assert.equal(pageShown("settings", LITE), true);
+assert.equal(pageShown("spots", MINI), false);
+assert.equal(pageShown("aprs", SHACK), true);
+assert.equal(pageShown("settings", MINI), true);
 assert.equal(pageShown("spots", null), true);
+// A page needs the feature it shows too (an edition with the page option but not the data).
+assert.equal(pageShown("psk", ["web_psk"]), false);
+assert.equal(pageShown("psk", ["web_psk", "psk"]), true);
+assert.equal(pageShown("spots", ["web_spots", "hamalert"]), true);
+// Profiles is an option too: an edition without it has no Profiles page or menu entry.
+const setUp = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "Set up").items.map((i) => i.page);
+// No options known (an older firmware, or the status not here yet): every page, as before editions.
+assert.deepEqual(cyd(null), cyd(PORTABLE));
+assert.deepEqual(setUp(null), ["accounts", "settings", "profiles", "updates"]);
+assert.ok(setUp(MINI).includes("profiles"));
+assert.deepEqual(setUp(MINI.filter((o) => o !== "profiles")), ["accounts", "settings", "updates"]);
+assert.equal(pageShown("profiles", MINI.filter((o) => o !== "profiles")), false);
+assert.equal(pageShown("profiles", MINI), true);
 // The Dashboard's data rows open the source's console page where the edition shows it.
-assert.equal(dataLink("solar", FULL), "#/bands");
-assert.equal(dataLink("solar", STANDARD), "");
-assert.equal(dataLink("pota", FULL), "#/spots");
-assert.equal(dataLink("feed", STANDARD), "#/sats");
-assert.equal(dataLink("ota_check", FULL), "");
+assert.equal(dataLink("solar", SHACK), "#/bands");
+assert.equal(dataLink("solar", MINI), "");
+assert.equal(dataLink("pota", PORTABLE), "#/spots");
+assert.equal(dataLink("feed", SHACK), "#/sats");
+assert.equal(dataLink("ota_check", SHACK), "");
 console.log("console_test: OK");

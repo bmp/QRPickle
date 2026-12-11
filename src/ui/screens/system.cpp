@@ -1,4 +1,5 @@
 #include "system.h"
+#include "../../core/edition_gen.h"
 #include "../page_parts.h"
 #include "../theme.h"
 #include "../system_text.h"
@@ -52,7 +53,8 @@ namespace ui {
 
         float volts = 0, ma = 0;
         const bool battery_read = hw::addons::ina219_read(volts, ma);
-        show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
+        if (!QRP_HAS(BATTERY)) show(BATTERY, system_text::NOT_IN_EDITION, Tone::Muted);
+        else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
 
         if (sensor_is_online()) {
             char t[16], p[16];
@@ -63,7 +65,8 @@ namespace ui {
         }
 
         const hw::sdcard::Info sd = hw::sdcard::info();
-        show(SD, buf, system_text::sd_card(buf, sizeof(buf), sd.slot, sd.present, sd.total_mb, sd.free_mb));
+        if (!QRP_HAS(SD)) show(SD, system_text::NOT_IN_EDITION, Tone::Muted);
+        else show(SD, buf, system_text::sd_card(buf, sizeof(buf), sd.slot, sd.present, sd.total_mb, sd.free_mb));
 
         show(WEATHER, buf, system_text::weather(buf, sizeof(buf), services::weather_manager::source_name(), config::wx_key_missing(c)));
 
@@ -111,10 +114,12 @@ namespace ui {
 
         // Set once: what the boot probes found (the battery is read in refresh(); the GPS isn't probed yet:
         // docs/TASKS.md). The clock's time comes with its slice.
-        if (inv.ds3231_addr) show(CLOCK, "found", Tone::Main);
+        if (!QRP_HAS(RTC)) show(CLOCK, system_text::NOT_IN_EDITION, Tone::Muted);
+        else if (inv.ds3231_addr) show(CLOCK, "found", Tone::Main);
         else show(CLOCK, system_text::NOT_FITTED, Tone::Warn);
-        show(GPS, system_text::NOT_CHECKED, Tone::Muted);
-        if (!inv.bme280_addr) show(SENSOR, "not found", Tone::Warn);
+        show(GPS, QRP_HAS(GPS) ? system_text::NOT_CHECKED : system_text::NOT_IN_EDITION, Tone::Muted);
+        if (!QRP_HAS(BME280)) show(SENSOR, system_text::NOT_IN_EDITION, Tone::Muted);
+        else if (!inv.bme280_addr) show(SENSOR, "not found", Tone::Warn);
         char buf[40];
         const bool answered = inv.screen_id != 0 && inv.screen_id != 0xFFFFFF;
         if (answered) snprintf(buf, sizeof(buf), "%06lX", (unsigned long)inv.screen_id);
