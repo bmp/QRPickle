@@ -124,9 +124,10 @@ def check(root):
     if os.path.isdir(libdeps):
         for name in sorted(os.listdir(libdeps)):
             lib_dir = os.path.join(libdeps, name)
-            if not os.path.isdir(lib_dir) or norm(name) in TEST_ONLY:
+            base = name.split("@", 1)[0]  # a second copy is kept as "<name>@<version>": the same library
+            if not os.path.isdir(lib_dir) or norm(base) in TEST_ONLY:
                 continue
-            row = row_for(name.replace(" Library", ""))
+            row = row_for(base.replace(" Library", ""))
             if not row:
                 errors.append(f"fetched library '{name}' is not in {NOTICES}")
                 continue

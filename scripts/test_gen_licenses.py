@@ -57,6 +57,21 @@ class GenLicenses(unittest.TestCase):
             self.assertFalse(any("Adafruit Unified Sensor" in e for e in errors), errors)
             self.assertTrue(any("NewLib@2.0.0 has no licence text" in e for e in errors), errors)
 
+    def test_build_check_takes_a_versioned_copy_for_the_library(self):
+        # check_licenses.py (before every build) reads the same folder: "<name>@<version>" is that library.
+        import check_licenses
+        repo = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        with tempfile.TemporaryDirectory() as root:
+            for name in os.listdir(repo):
+                if name != ".pio":
+                    os.symlink(os.path.join(repo, name), os.path.join(root, name))
+            lib = os.path.join(root, ".pio", "libdeps", "cyd")
+            for name in ("Adafruit Unified Sensor@1.1.15", "NewLib@2.0.0"):
+                os.makedirs(os.path.join(lib, name))
+            errors = check_licenses.check(root)
+            self.assertFalse(any("Adafruit Unified Sensor" in e for e in errors), errors)
+            self.assertTrue(any("NewLib@2.0.0" in e for e in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()
