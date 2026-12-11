@@ -1303,7 +1303,8 @@ PAGE.spots = async (box) => {
                 : `<p class="m">${d.rows.length ? "No spot matches these filters." : "No spots yet."}</p>`) +
             `<p class="hint">Newest first${d.more ? " (the oldest are left out here)" : ""}. A call opens QRZ.com in a new tab.</p>` +
             `<p class="hint">DX Cluster ${DX_STATE[d.dx] || ""} · POTA ${pota} · SOTA cluster ${d.sota ? "connected" : "not connected"} · ` +
-            `HamAlert ${d.ha ? "connected" : "not connected"}. While this page is open the CYD keeps them running; it asks again every 30 s.</p>`;
+            `HamAlert ${d.ha ? "connected" : "not connected"}. While this page is open the CYD keeps the DX Cluster connected and ` +
+            "downloads POTA every 2 minutes; SOTA spots come from its xOTA screen. This page asks again every 30 s.</p>";
     };
     const again = await dataPage(box, "spots", 30000, draw);
     box.onchange = async (e) => {

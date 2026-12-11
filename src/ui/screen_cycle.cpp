@@ -19,6 +19,7 @@
 #include "../services/sota_manager.h"
 #include "../services/web_data.h"
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 #include <lvgl.h>
 
 namespace ui {
@@ -106,28 +107,48 @@ namespace ui {
         // Frees the spot lists no screen shows (services/list_release.h): xOTA shows POTA and SOTA; a list stays
         // while cycling includes its screen. The DX list is in RTC memory, not the heap (dx_manager.cpp).
         // The web console's Spots page (web_data.h; owner 2026-12-11): while a browser shows it and the CYD shows
-        // neither Spots nor xOTA, DX and SOTA stay connected and POTA downloads every 30 s, as on the CYD's own
-        // screens (which drive them themselves while shown). When the browser goes, they stop and free as usual.
+        // neither Spots nor xOTA, DX stays connected (as on the Spots screen) and POTA downloads every 2 minutes; the
+        // CYD's own screens drive them while shown. SOTA isn't connected for the console: its rows show what the xOTA
+        // screen collected. Measured 2026-12-11: DX and SOTA connected and POTA every 30 s cost ~20 KB, left the
+        // CYD's own downloads (solar, PSK) 1.4-2 KB of largest block, and the CYD restarted once. A download starts
+        // only with WEB_POTA_FREE / WEB_POTA_BLOCK to spare; a round that doesn't get them within a minute is skipped.
+        // When the browser goes, DX stops and the lists free as usual.
+        static constexpr uint32_t WEB_POTA_MS = 120000, WEB_POTA_WAIT_MS = 60000;
+        static constexpr uint32_t WEB_POTA_FREE = 56000, WEB_POTA_BLOCK = 36000;
+
         static void web_spots_tick(bool cyd_spots, bool cyd_xota) {
             static bool ran = false;
-            static uint32_t dx_try_ms = 0;
+            static uint32_t retry_ms = 0, due_since = 0, skip_until = 0;
             const bool web = web_data::wants(web_data::Page::Spots);
             if (web && !cyd_spots && !cyd_xota) {
                 ran = true;
-                // A lost link is tried again every 30 s, as the Spots screen does (no log line every 5 s).
-                if (!dx_try_ms || millis() - dx_try_ms > 30000) {
-                    dx_try_ms = millis() | 1;
-                    if (services::DxManager::get_status() == services::DX_STATUS_DISCONNECTED) services::DxManager::start();
-                    if (services::SotaManager::is_stopped()) services::SotaManager::start();
-                }
+                const uint32_t now = millis();
                 const uint32_t last = services::PotaManager::get_last_fetch_time();
-                if (!services::net_lock_busy() && (!last || millis() - last >= 30000))
-                    services::PotaManager::fetch_async();
+                const bool due = (!last || now - last >= WEB_POTA_MS) && (!skip_until || (int32_t)(now - skip_until) >= 0);
+                if (due && !services::PotaManager::is_fetching()) {
+                    if (!due_since) due_since = now | 1;
+                    if (now - due_since > WEB_POTA_WAIT_MS) {
+                        Serial.println("[Web] POTA for the console's Spots page skipped this round (memory)");
+                        due_since = 0;
+                        skip_until = (now + WEB_POTA_MS) | 1;
+                    } else if (!services::net_lock_busy() &&
+                               heap_caps_get_free_size(MALLOC_CAP_8BIT) >= WEB_POTA_FREE &&
+                               heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >= WEB_POTA_BLOCK) {
+                        due_since = 0;
+                        services::PotaManager::fetch_async();
+                    }
+                } else {
+                    due_since = 0;
+                }
+                // A lost link is tried again every 30 s, as the Spots screen does (no log line every 5 s).
+                if (!retry_ms || now - retry_ms > 30000) {
+                    retry_ms = now | 1;
+                    if (services::DxManager::get_status() == services::DX_STATUS_DISCONNECTED) services::DxManager::start();
+                }
             } else if (ran && !web) {
                 ran = false;
-                dx_try_ms = 0;
+                retry_ms = due_since = skip_until = 0;
                 if (!cyd_spots) services::DxManager::stop();
-                if (!cyd_xota) services::SotaManager::stop();
             }
         }
 

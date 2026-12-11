@@ -12,6 +12,7 @@
 #include "../config/config.h"
 #include "dx_manager.h"
 #include "hamalert_manager.h"
+#include "net_lock.h"
 #include "pota_manager.h"
 #include "prop_manager.h"
 #include "psk_manager.h"
@@ -388,7 +389,9 @@ namespace web_data {
         // Builds page p into a new block; false when it can't now (memory, a lock taken): the next pass tries again.
         bool build(Page p) {
             const size_t cap = CAP[(uint8_t)p];
-            if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < cap + MEM_MARGIN) return false;
+            // Not while a download holds the network (its TLS session needs the memory), nor without room to spare.
+            if (services::net_lock_busy() || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < cap + MEM_MARGIN)
+                return false;
             Snap* s = (Snap*)malloc(sizeof(Snap) + cap);
             if (!s) return false;
             JsonBuf j;

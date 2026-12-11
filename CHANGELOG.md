@@ -24,9 +24,10 @@ Before you update
   Screen › Start screen logos the splash logos; System the SD card screenshots. The USB install above brings
   the new web files; a CYD updated by firmware alone keeps the old console until its web files are updated.
 - The web console also shows the CYD's screens (☰ → On the CYD): Spots (DX Cluster, POTA, SOTA and HamAlert in one
-  table), Weather, Band conditions, PSK, Satellites and APRS. While its Spots or PSK page is open, the CYD keeps
-  those sources running even when it shows another screen (POTA every 30 s, PSK at most every 5 minutes, as on
-  their own screens); they stop about a minute after the page is closed.
+  table), Weather, Band conditions, PSK, Satellites and APRS. While its Spots page is open, the CYD keeps the DX
+  Cluster connected and downloads POTA every 2 minutes even when it shows another screen (SOTA spots come from the
+  xOTA screen); while its PSK page is open, PSK downloads at most every 5 minutes. They stop about a minute after
+  the page is closed.
 - The web console checks a file before installing it: another edition or an older version asks once, and a v0.3
   firmware or a v0.3 `littlefs.bin` (another flash layout) is refused before anything is written.
 - Building QRPickle yourself now needs Node.js and npm (the web console is made smaller at build time;
