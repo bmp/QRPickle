@@ -1,0 +1,24 @@
+/* The CYD's screens (phase 2): tabs like the CYD's, filters, a reading in large type, two columns, the APRS radar. */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 10px; }
+.tabs button { border-radius: 999px; padding: 2px 12px; }
+.tabs button.on { border-color: var(--accent); color: var(--accent); }
+.filters { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 4px 0 8px; font-size: 14px; }
+.src { font-size: 11px; border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; color: var(--muted); white-space: nowrap; }
+.big { font-size: 28px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+svg.radar { width: 100%; max-width: 320px; display: block; margin: 0 auto; }
+svg.radar circle, svg.radar line { fill: none; stroke: var(--rule); }
+svg.radar text { fill: var(--muted); font-size: 9px; }
+svg.radar .me { fill: var(--accent); stroke: none; }
+svg.radar .st { cursor: pointer; } svg.radar .st circle { fill: var(--ok); stroke: none; }
+svg.radar .st.on circle { fill: var(--warn); } svg.radar .st.on text { fill: var(--text); font-weight: bold; }
+/* Tables scroll sideways on a narrow screen instead of breaking calls and numbers; descriptions (.w) wrap. */
+.wide { overflow-x: auto; }
+.wide td, .wide th { white-space: nowrap; overflow-wrap: normal; }
+.wide td.w, .wide .hint { white-space: normal; min-width: 8em; }
+th.r { text-align: right; }
+tr[data-call] { cursor: pointer; } tr.sel { background: var(--panel); }
+
+@media (max-width: 600px) {
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+}

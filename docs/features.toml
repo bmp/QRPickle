@@ -6,6 +6,9 @@
 
 intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console and stay on the device."
 
+# The editions table (README, FEATURES.md, the website and its installer): this line above it, then one row per option.
+editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition."
+
 [[screen]]
 name = "Dashboard"
 shows = "Local and UTC time, indoor sensor and weather, band conditions for your chosen band groups"
@@ -48,6 +51,7 @@ home = "11 bands rated for day and night at your location, greyline and sunrise/
 
 [[screen]]
 name = "Satellites"
+option = "SATELLITES"  # editions that have it: [[option]] SATELLITES (home list, README)
 shows = "The next passes over your station of popular amateur satellites (FM, linear, SSTV, voice beacons, optionally APRS) with times, directions and frequencies, and the Doppler shift to tune for (at rise, overhead, set and during the pass); ISS SSTV events and ARISS school contacts"
 data = "A feed built every 6 hours from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), [CelesTrak](https://celestrak.org) orbits and [ARISS](https://www.ariss.org) ([about the feed](https://quixotic.bharathpalavalli.com/QRPickle/space/)); passes computed on the device, your location is never sent"
 home_name = "Satellites"
@@ -62,7 +66,7 @@ home = "who hears your signal right now, from PSKReporter: band, mode, signal re
 
 [[screen]]
 name = "Map"
-shows = "A world map with night and twilight shaded and the sun and your station marked (GREYLINE), the ISS's track for the next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter, coloured by band (PSK)"
+shows = "A world map with night and twilight shaded and the sun and your station marked (GREYLINE), the ISS's track for the next 90 minutes and its next pass (ISS), and the stations that heard you on PSKReporter, coloured by band (PSK, in the editions with the PSK screen)"
 data = "Land outlines from [Natural Earth](https://www.naturalearthdata.com) (public domain), built into the firmware; the sun worked out on the device; ISS and PSK from the Satellites and PSK screens' data"
 home_name = "World map"
 home = "the greyline, the ISS track and who heard you, on one world map."
@@ -77,7 +81,7 @@ home = "local and UTC time with the time zone set from your location, an optiona
 [[screen]]
 name = "Network, Settings, Cloud OTA"
 shows = "WiFi, station and display settings on the device; updates"
-data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/ota.json) for updates; time from `pool.ntp.org`"
+data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for updates (one channel per edition); time from `pool.ntp.org`"
 
 [[screen]]
 name = "System"
@@ -113,9 +117,9 @@ home = "detects the board from its screen or lets you choose it; untested boards
 
 [[group.item]]
 name = "Screenshots"
-text = "hold the home button for 2 seconds on any page, or use the web console's System Info tab, and the screen is saved on the SD card (FAT32) as /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
-home_name = "Screenshots to the SD card"
-home = "hold the home button and the screen is saved on the card; download it from the web console."
+text = "the web console's 📷 button (at the top of every page, and on System) shows what the CYD's screen shows and saves it as a PNG in your downloads. The Portable edition also saves them on the SD card (FAT32): hold the home button for 2 seconds on any page, or use System, for /qrpickle/screenshots/qrpickle-<date and time>-<version>.bmp; the web console lists and downloads them."
+home_name = "Screenshots"
+home = "one tap in the web console saves what the CYD shows as a PNG; the Portable edition also saves them on an SD card."
 
 [[group.item]]
 name = "Units and clock"
@@ -142,7 +146,7 @@ title = "Web console and updates"
 
 [[group.item]]
 name = "Web console"
-text = "every setting, profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging and system information. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
+text = "a dashboard of what the CYD has downloaded and how fresh it is; every setting, grouped and searchable, the common ones first; accounts and keys on one page; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
 home_name = "Easy to run"
 home = "set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi."
 
@@ -152,7 +156,7 @@ text = "right after installing, the website's [Set up over USB](https://quixotic
 
 [[group.item]]
 name = "Updates"
-text = "firmware upload in the web console, or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)."
+text = "firmware or web files upload in the web console, which checks the file first (another edition or an older version asks once; a file that would leave the CYD unable to start, such as v0.3's or another flash layout's, is refused before anything is written), or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)."
 
 [[group]]
 title = "How it fits on an ESP32 without PSRAM"
@@ -165,3 +169,288 @@ text = "WiFi transmit power is capped (15 dBm) to avoid brownouts on the CYD's r
 
 [[group.item]]
 text = "Guides for hardware, releasing, debugging and assets: [docs/](docs/README.md)."
+
+# Editions (v0.4): the same firmware built several ways, by use (`purpose`: the use only; what each edition has
+# comes from the options). What isn't an [[option]] is in every edition. scripts/gen_editions.py writes editions_gen.ini (one build per edition,
+# qrpickle-<id>) and src/core/edition_gen.h (QRP_HAS(<option id>) for the code). Settings are the same in
+# every edition: those of a feature that isn't built in stay stored.
+
+[[edition]]
+id = "shack"
+name = "Shack"
+purpose = "For the shack: a plain CYD at home."
+default = true
+
+[[edition]]
+id = "portable"
+name = "Portable"
+purpose = "For the field: a CYD with the v0.4 add-on modules."
+
+[[edition]]
+id = "mini"
+name = "Mini"
+purpose = "The smallest build, for a CYD that needs the room."
+
+# Options: every feature that can be left out (owner 2026-12-11: everything optional, nothing assumed fixed).
+# id (QRP_HAS(<id>) in the code), what it is, the editions it is built into, needs (options it can't work
+# without: built only where those are). tools/editions_editor.py edits the
+# editions and these lists with the sizes tools/edition_sizes.py measures (-DQRP_FEAT_<ID>=0|1 overrides one). What every build needs stays outside: board detection
+# (it picks the pins), display, touch, LED, WiFi, the settings store and the web console's shell.
+[[option]]
+id = "WEATHER"
+name = "Weather screen, forecast and thunderstorm alert (Open-Meteo)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "OPENWEATHER"
+name = "Weather from OpenWeather (your own key)"
+editions = ["shack", "portable", "mini"]
+needs = ["WEATHER"]
+
+[[option]]
+id = "BANDS"
+name = "Band conditions (solar data, day and night ratings)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "DX"
+name = "DX Cluster"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "XOTA"
+name = "xOTA (POTA and SOTA)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "HAMALERT"
+name = "HamAlert"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "APRS"
+name = "APRS (stations heard, radar, beacon, APRS weather nearby)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "APRS_MSG"
+name = "APRS messaging"
+editions = ["shack", "portable", "mini"]
+needs = ["APRS"]
+
+[[option]]
+id = "PSK"
+name = "PSK screen and the map's PSK tab (PSKReporter)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "SATELLITES"
+name = "Satellite passes, ISS events and the map's ISS tab"
+editions = ["shack", "portable"]
+
+[[option]]
+id = "MAP"
+name = "World map (greyline)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "SETUP_USB"
+name = "Set up over USB"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "CLOUD_OTA"
+name = "Cloud OTA (updates over WiFi from the website)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "PROFILES"
+name = "Profiles (home, mobile and field setups)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "BACKUP"
+name = "Backup and restore in the web console"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "MDNS"
+name = "The qrpickle.local address"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "CLUB_LOGO"
+name = "BARC logo on the start screen (your own logos stay)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "BME280"
+name = "Indoor sensor (BME280)"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "WEB_SPOTS"
+name = "Web console: Spots page (DX Cluster, POTA, SOTA, HamAlert)"
+editions = ["shack", "portable"]
+
+[[option]]
+id = "WEB_WEATHER"
+name = "Web console: Weather page"
+editions = ["shack", "portable"]
+needs = ["WEATHER"]
+
+[[option]]
+id = "WEB_BANDS"
+name = "Web console: Band conditions page"
+editions = ["shack", "portable"]
+needs = ["BANDS"]
+
+[[option]]
+id = "WEB_PSK"
+name = "Web console: PSK page"
+editions = ["shack", "portable"]
+needs = ["PSK"]
+
+[[option]]
+id = "WEB_SATS"
+name = "Web console: Satellites page"
+editions = ["shack", "portable"]
+needs = ["SATELLITES"]
+
+[[option]]
+id = "WEB_APRS"
+name = "Web console: APRS page (radar and stations heard)"
+editions = ["shack", "portable"]
+needs = ["APRS"]
+
+[[option]]
+id = "WEB_SHOT"
+name = "Web console: screenshot of the CYD's screen"
+editions = ["shack", "portable", "mini"]
+
+[[option]]
+id = "SD"
+name = "SD card (screenshots on the card; logs and backups planned)"
+editions = ["portable"]
+
+[[option]]
+id = "GPS"
+name = "GPS (position, time, track log on the SD card)"
+editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+
+[[option]]
+id = "RTC"
+name = "Clock module (DS3231)"
+editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+
+[[option]]
+id = "BATTERY"
+name = "Battery monitor (INA219)"
+editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+
+[[option]]
+id = "ACCEL"
+name = "Motion sensor"
+editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+
+[[option]]
+id = "SD_CACHE"
+name = "Offline cache on the SD card"
+editions = ["portable"]
+planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+needs = ["SD"]
+
+# The CYD menu and the web console's menu (v0.4): each screen's short name, in the CYD menu's order.
+# scripts/gen_console.py writes src/ui/menu_gen.h from it (the CYD) and the console's menu; short names are at
+# most 12 characters (the CYD menu's buttons). option: shown only in editions that build it.
+[[menu]]
+short = "Dashboard"
+dest = "DEST_DASHBOARD"
+screen = "Dashboard"
+
+[[menu]]
+short = "Weather"
+dest = "DEST_WEATHER"
+screen = "Weather"
+option = "WEATHER"
+
+[[menu]]
+short = "Network"
+dest = "DEST_NETWORK"
+screen = "Network, Settings, Cloud OTA"
+
+[[menu]]
+short = "Settings"
+dest = "DEST_SETTINGS"
+screen = "Network, Settings, Cloud OTA"
+
+[[menu]]
+short = "DX Cluster"
+dest = "DEST_SPOTS"
+screen = "DX Cluster"
+option = "DX"
+
+[[menu]]
+short = "xOTA"
+dest = "DEST_XOTA"
+screen = "xOTA"
+option = "XOTA"
+
+[[menu]]
+short = "APRS"
+dest = "DEST_APRS"
+screen = "APRS"
+option = "APRS"
+
+[[menu]]
+short = "Bands"
+dest = "DEST_PROP"
+screen = "Band Conditions"
+option = "BANDS"
+
+[[menu]]
+short = "HamAlert"
+dest = "DEST_HAMALERT"
+screen = "HamAlert"
+option = "HAMALERT"
+
+[[menu]]
+short = "Cloud OTA"
+dest = "DEST_CLOUD_OTA"
+screen = "Network, Settings, Cloud OTA"
+option = "CLOUD_OTA"
+
+[[menu]]
+short = "Satellites"
+dest = "DEST_SATELLITES"
+screen = "Satellites"
+option = "SATELLITES"
+
+[[menu]]
+short = "PSK"
+dest = "DEST_PSK"
+screen = "PSK"
+option = "PSK"
+
+[[menu]]
+short = "Map"
+dest = "DEST_MAP"
+screen = "Map"
+option = "MAP"
+
+[[menu]]
+short = "System"
+dest = "DEST_SYSTEM"
+screen = "System"
+
+# The web console's Common settings (v0.4, owner 2026-12-10): docs/settings.toml keys, in this order.
+[console]
+common = ["wifi_list", "callsign", "grid", "theme_id", "brightness", "timeout", "wx_src", "cycle_en"]
+
+# The web console's Credits page: the first line (the rest comes from THIRD_PARTY_NOTICES.md).
+[credits]
+intro = "QRPickle, an open-source ham radio dashboard for the ESP32 Cheap Yellow Display, by Bharath M. Palavalli (VU3GLJ), made with LLMs. MIT licence: (c) 2026 Bharath M. Palavalli (VU3GLJ)."

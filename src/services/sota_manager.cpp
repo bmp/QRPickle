@@ -15,6 +15,8 @@
 #include <time.h>
 #include <cstring>
 #include <strings.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(XOTA)
 
 namespace services {
 
@@ -183,3 +185,4 @@ namespace services {
     uint32_t SotaManager::connected_since() { return link_since; }
 
 } // namespace services
+#endif  // QRP_HAS(XOTA)

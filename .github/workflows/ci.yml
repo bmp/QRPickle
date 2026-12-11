@@ -47,6 +47,9 @@ jobs:
           "$PENV/bin/uv" pip install -p "$PENV/bin/python" "platformio==6.2.0"
           "$PENV/bin/pio" --version
 
+      - name: Web console minifier (terser, pinned in tools/minify/package-lock.json; build-only)
+        run: npm ci --no-audit --no-fund --prefix tools/minify
+
       - name: Python lint (ruff)
         run: ruff check
 
@@ -66,6 +69,8 @@ jobs:
           node test/js/board_report_test.mjs
           node test/js/busy_retry_test.mjs
           node test/js/busy_reload_test.mjs
+          node test/js/parity_test.mjs
+          node test/js/console_test.mjs
           python3 -m unittest scripts/test_make_pages_site.py
           python3 -m unittest scripts/test_about_credits.py
           python3 -m unittest scripts/test_source_tables.py
@@ -74,12 +79,26 @@ jobs:
           python3 -I scripts/test_check_board_report.py
           python3 -m unittest scripts/test_flash_docs.py
           python3 -m unittest scripts/test_features.py
+          python3 -m unittest scripts/test_gen_editions.py
+          python3 -m unittest scripts/test_editions_editor.py
+          python3 -m unittest scripts/test_gen_console.py scripts/test_image_marker.py scripts/test_check_fs_budget.py scripts/test_console_bundle.py
           python3 -m unittest scripts/test_world_map.py
           python3 -m unittest scripts/test_gen_licenses.py
           python3 -m unittest scripts/test_tls_errors.py
+          python3 -m unittest scripts/test_release_notes.py
 
       - name: Data-flow doc matches the code (docs/DATA_FLOW.md vs src/services/sources.h)
         run: python3 scripts/check_data_flow.py
+
+      - name: v0.4 hardware rules, generated files and simulations (hardware/)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ngspice
+          pip install "pyyaml==6.0.2" "schemdraw==0.23"
+          python3 -m unittest scripts/test_hardware.py scripts/test_bringup.py
+          python3 scripts/hw/check_hardware.py
+          python3 scripts/hw/gen_hardware.py --check
+          python3 scripts/hw/draw_bringup.py --check
+          python3 scripts/hw/sim_hardware.py
 
       - name: Board list and its generated files agree (boards/boards.toml)
         run: python3 scripts/check_boards.py
@@ -89,6 +108,12 @@ jobs:
 
       - name: README feature list matches docs/features.toml
         run: python3 scripts/check_features.py
+
+      - name: Edition files match docs/features.toml (v0.4)
+        run: python3 scripts/check_editions.py
+
+      - name: Web console sources agree (docs/settings.toml vs config_json, v0.4)
+        run: python3 scripts/check_console.py
 
       - name: World map data matches assets/map (v0.3.6)
         run: python3 -I scripts/gen_world_map.py --check
@@ -128,10 +153,19 @@ jobs:
       - name: Debug firmware still builds
         run: pio run -e cyd-debug
 
-      # Never released, but it must keep compiling (it broke unnoticed before v0.4).
-      - name: Bench firmware still builds
+      # Every edition, from docs/features.toml (v0.4): each must build without a warning and pass the size
+      # guards with its own options left out.
+      - name: Every edition builds (qrpickle-<edition>)
         run: |
-          pio run -e cyd-bench 2>&1 | tee extra.log
+          pio run $(grep -o '^\[env:qrpickle-[a-z0-9]*\]' editions_gen.ini | sed 's/^\[env:/-e /; s/\]$//') 2>&1 | tee editions.log
+          if grep -E "^(src|include|test)/[^:]+:[0-9]+:[0-9]+: warning:" editions.log; then
+            echo "::error::compiler warnings (listed above)"; exit 1
+          fi
+
+      # Never released, but they must keep compiling (cyd-bench broke unnoticed before v0.4).
+      - name: Bench and bring-up firmware still build
+        run: |
+          pio run -e cyd-bench -e hwtest 2>&1 | tee extra.log
           if grep -E "^(src|include|test|tools)/[^:]+:[0-9]+:[0-9]+: warning:" extra.log; then
             echo "::error::compiler warnings (listed above)"; exit 1
           fi

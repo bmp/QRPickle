@@ -126,6 +126,10 @@ def check(root):
             lib_dir = os.path.join(libdeps, name)
             if not os.path.isdir(lib_dir) or norm(name) in TEST_ONLY:
                 continue
+            if "@" in name:  # PlatformIO keeps a second version beside the first as "<name>@<version>"
+                errors.append(f"two versions of '{name.split('@')[0]}' fetched ({name}): an unpinned dependency took "
+                              "another release; list the pinned library before the one that needs it in lib_deps")
+                continue
             row = row_for(name.replace(" Library", ""))
             if not row:
                 errors.append(f"fetched library '{name}' is not in {NOTICES}")

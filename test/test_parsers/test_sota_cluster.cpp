@@ -187,6 +187,7 @@ int main(int, char**) {
     RUN_TEST(test_hamalert_json_dx_and_pota);
     RUN_TEST(test_hamalert_json_rejects_junk);
     RUN_TEST(test_version_parse_edge_cases);
+    RUN_TEST(test_ota_channel_edition);
     RUN_TEST(test_space_parse_sat);
     RUN_TEST(test_space_parse_event);
     RUN_TEST(test_space_insert_pass_keeps_earliest);
@@ -214,6 +215,7 @@ int main(int, char**) {
     RUN_TEST(test_wmo_codes);
     RUN_TEST(test_open_meteo_url);
     RUN_TEST(test_web_files_state_and_text);
+    RUN_TEST(test_web_files_needs_upload);
     RUN_TEST(test_web_busy_pages);
     RUN_TEST(test_psk_report_line);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
@@ -223,6 +225,7 @@ int main(int, char**) {
     RUN_TEST(test_dx_row_text_shows_distance_in_far_mode);
     RUN_TEST(test_dx_status_line_for_the_distance_sort);
     RUN_TEST(test_mem_frag_pct);
+    RUN_TEST(test_mem_lower_to);
     RUN_TEST(test_mem_web_can_serve);
     RUN_TEST(test_tls_error_text);
     RUN_TEST(test_xota_row_text_columns);

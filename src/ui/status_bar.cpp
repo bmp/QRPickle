@@ -54,6 +54,7 @@ namespace ui {
         lv_obj_set_size(btn_menu, 24, 24);
         lv_obj_align(btn_menu, LV_ALIGN_LEFT_MID, -10, 0);
         lv_obj_set_style_radius(btn_menu, 0, 0);
+        lv_obj_set_style_shadow_width(btn_menu, 0, 0);  // out of the bar, nothing clips the theme's shadow
         lv_obj_add_event_cb(btn_menu, [](lv_event_t*) { if(callbacks.on_menu) callbacks.on_menu(); }, LV_EVENT_CLICKED, NULL);
 
         lv_obj_t* lbl_menu = lv_label_create(btn_menu);
@@ -90,6 +91,14 @@ namespace ui {
         layout_title();
 
         status_bar_refresh_theme();
+        // Out of the bar, same place on the screen (the bar is 320 wide at the top, so its coordinates are the
+        // screen's): full-screen pages hide the bar but may keep the menu button (owner 2026-12-10).
+        lv_obj_update_layout(bg_panel);
+        lv_area_t a;
+        lv_obj_get_coords(btn_menu, &a);
+        lv_obj_set_parent(btn_menu, parent);
+        lv_obj_set_align(btn_menu, LV_ALIGN_TOP_LEFT);
+        lv_obj_set_pos(btn_menu, a.x1, a.y1);
         return bg_panel;
     }
 
@@ -146,6 +155,18 @@ namespace ui {
         refresh_status_button();
     }
 
+    void status_bar_set_web_files_stale(bool stale) {
+        if (facts.web_files_stale == stale && lbl_status) return;
+        facts.web_files_stale = stale;
+        refresh_status_button();
+    }
+
+    void status_bar_set_old_layout(bool old) {
+        if (facts.old_layout == old && lbl_status) return;
+        facts.old_layout = old;
+        refresh_status_button();
+    }
+
     void status_bar_set_storm(bool shown, bool silenced) {
         if (facts.storm == shown && facts.storm_silenced == silenced && lbl_status) return;
         facts.storm = shown;
@@ -174,6 +195,8 @@ namespace ui {
         lv_obj_t* lbl_menu = lv_obj_get_child(btn_menu, 0);
         if (lbl_menu) lv_obj_set_style_text_color(lbl_menu, text_col, 0);
     }
+
+    lv_obj_t* status_bar_menu_button() { return btn_menu; }
 
     void status_bar_set_cycle(int state) {
         if (facts.cycle == (uint8_t)state && lbl_status) return;

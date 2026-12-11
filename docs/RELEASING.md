@@ -68,7 +68,7 @@ Nothing here is automatic; tick each one that applies before the version bump.
 - [ ] Rebuild the website's screen tour: `python3 scripts/make_screens_gif.py` (add a new screen's file name to its `ORDER` list), and commit `docs/pics/qrpickle-tour.gif`.
 
 **Website**
-- [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/ota.json` has it).
+- [ ] After the release: both sites show the new version (`/QRPickle/install/` lists it, `ota/<edition>/ota.json` has it for every edition; `ota/ota.json` stays v0.3.9 for v0.3 CYDs).
 - [ ] Publishing to Quixotic Pursuits works: the release run's "Publish to Quixotic Pursuits" step is green, not skipped with a warning. Since v0.3.7 the step (`scripts/publish_quixotic.sh`) waits for bmp/quixotic's build, re-runs its failed jobs once (GitHub's artifact hand-over failed once, v0.3.6) and fails unless the live site serves the new version.
 
 ### 1c. Size review (every release, owner 2026-12-03)
@@ -87,7 +87,7 @@ Summarise what changed since the last release for users: `git log <last tag>..HE
 ```markdown
 ## v0.2.2 (2026-10-12)
 
-One-line summary of the release (devices show "v0.2.2: <this line> ..." up to 127 characters)
+One-line summary of the release (devices show "v0.2.2: <this line>", at most 127 characters with the version: the summary at most 119; `release_notes.py` checks it from v0.4.0)
 
 Before you update
 - ...
@@ -133,10 +133,11 @@ On GitHub → **Actions** → "Auto-Build and Release":
 3. Builds the firmware and filesystem.
 4. Builds the PDF manual.
 5. Publishes the release with these files:
-   - `firmware.bin`, `firmware.bin.sha256`, `littlefs.bin`
+   - `firmware.bin`, `firmware.bin.sha256`, `littlefs.bin` (`firmware.bin` is the default edition)
+   - `firmware-<id>.bin` and `firmware-<id>.bin.sha256` for each other edition (`make_pages_site.py --other-editions`)
    - `bootloader.bin`, `partitions.bin`, `boot_app0.bin` (for the installer's version list)
    - a ZIP containing everything, plus the licence texts
-6. Downloads the images of earlier releases (v0.2.0 and later) and publishes **GitHub Pages**: `ota/ota.json` + `ota/firmware.bin` (what devices update from), the `install/` page with a version list, and the microsite pages (built by `scripts/make_pages_site.py`).
+6. Downloads the images of earlier releases (v0.2.0 and later) and publishes **GitHub Pages**: `ota/<edition>/ota.json` + `firmware.bin` for every edition (what v0.4 devices update from; `ota/ota.json` stays the last layout A release, which v0.3 devices read), the `install/` page with a version list, and the microsite pages (built by `scripts/make_pages_site.py`).
 
 Merging the release PR also starts `pages.yml` (site-only rebuilds); it sees that `main` already says the new version and skips itself ("the release workflow publishes the site"), so it can't publish the old release over the new one.
 
@@ -154,12 +155,12 @@ The **"New image healthy"** line has to appear. If the new firmware can't run fo
 
 | Step | Behaviour |
 |---|---|
-| Check | Reads `https://bmp.github.io/QRPickle/ota/ota.json` (with HamAlert/APRS paused for memory); offers it only if newer and it has a valid SHA-256 |
+| Check | Reads `https://bmp.github.io/QRPickle/ota/<edition>/ota.json` (with HamAlert/APRS paused for memory); offers it only if newer and it has a valid SHA-256 |
 | Download | Streams `firmware.bin` into the inactive app slot |
 | Integrity | Compares against the SHA-256 in `ota.json`; refuses on mismatch, and never flashes a release without one |
 | Safety net | Trial-boot guard: no healthy boot within 3 tries → previous version restored |
 
-Cloud OTA updates **firmware only**. If `data/` changed (web console files), users must also upload `littlefs.bin` (web console → **System Info** → Wireless Maintenance → filesystem target), or flash it by USB. Writing the filesystem erases profiles and splash logos. The web console's filesystem upload (since v0.2.6) reads them first and writes them back after the restart, since v0.3.7 with the passwords and keys saved in profiles; installing over USB (website installer, esptool) erases them with nothing kept. Backups (Profiles → Download Backup, or the website's Back up over USB) hold settings, profiles and logos, and with a passphrase the passwords and keys. **Every release that changes `data/` says in its notes:** upload `littlefs.bin`, back up first with a link to the manual section [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files), and a USB install erases profiles and logos.
+Cloud OTA updates **firmware only**. If `data/` changed (web console files), users must also upload `littlefs.bin` (web console → **Updates** → From a file), or flash it by USB. Writing the filesystem erases profiles and splash logos. The web console's filesystem upload (since v0.2.6) reads them first and writes them back after the restart, since v0.3.7 with the passwords and keys saved in profiles; installing over USB (website installer, esptool) erases them with nothing kept. Backups (Profiles → Download Backup, or the website's Back up over USB) hold settings, profiles and logos, and with a passphrase the passwords and keys. **Every release that changes `data/` says in its notes:** upload `littlefs.bin`, back up first with a link to the manual section [Back up before updating the files](https://quixotic.bharathpalavalli.com/QRPickle/manual/#back-up-before-updating-the-files), and a USB install erases profiles and logos.
 
 ## When something goes wrong
 
@@ -192,5 +193,5 @@ Pre-built files are also attached to every GitHub release. The USB and web-flash
 | `partitions.bin` | `0x8000` |
 | `boot_app0.bin` | `0xE000` |
 | `firmware.bin` | `0x10000` |
-| `littlefs.bin` | `0x390000` |
+| `littlefs.bin` | `0x3D0000` |
 <!-- END generated: flash offsets -->

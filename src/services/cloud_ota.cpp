@@ -6,6 +6,7 @@
 #include "ota_ca_certs.h"
 #include "../core/crashlog.h"
 #include "cloud_ota.h"
+#include "../core/image_marker.h"
 #include "ota_manager.h"
 #include "version.h"
 #include "hamalert_manager.h"
@@ -19,14 +20,17 @@
 #include <ArduinoJson.h>
 #include <Update.h>
 #include <atomic>
+#include <new>
 #include <mbedtls/sha256.h>
 #include <esp_heap_caps.h>
 #include <time.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(CLOUD_OTA)
 
 namespace services {
     namespace cloud_ota {
 
-        static ReleaseInfo cached_info = {false, "", "", "", ""};
+        static ReleaseInfo cached_info = {false, "", "", "", "", false};
         static std::atomic<bool> check_running{false};
         static std::atomic<bool> is_flashing_active{false};
         static bool check_complete = false;
@@ -34,8 +38,9 @@ namespace services {
         static std::atomic<uint32_t> last_check_ms{0};  // when the last check finished (0 = none yet)
         static char last_error[96] = "";  // why the last check failed ("" = it didn't)
 
-        // Where CI publishes ota.json + firmware.bin: https://<owner>.github.io/<repo>/ota/
-        // (derived from meta::GITHUB_REPO). GitHub's release download host is not reachable with
+        // Where CI publishes ota.json + firmware.bin: https://<owner>.github.io/<repo>/ota/<edition>/ (derived from
+        // meta::GITHUB_REPO; since v0.4, one channel per edition). ota/ota.json stays the last v0.3 release: v0.3
+        // CYDs read it and have layout A, which a v0.4 image doesn't fit (make_pages_site.py). GitHub's release download host is not reachable with
         // this mbedTLS (review 2.9). Test builds may override with -DQRP_OTA_BASE_URL=\"http://...\".
         static String base_url() {
 #ifdef QRP_OTA_BASE_URL
@@ -43,7 +48,8 @@ namespace services {
 #else
             String repo(meta::GITHUB_REPO);
             int slash = repo.indexOf('/');
-            return "https://" + repo.substring(0, slash) + ".github.io/" + repo.substring(slash + 1) + "/ota/";
+            return "https://" + repo.substring(0, slash) + ".github.io/" + repo.substring(slash + 1) + "/ota/" +
+                   meta::FW_EDITION_ID + "/";
 #endif
         }
 
@@ -80,6 +86,11 @@ namespace services {
                 attempts++;
             }
             if (WiFi.status() != WL_CONNECTED) return;
+            if (image_marker::on_wrong_layout()) {  // no image on this channel would be taken: say why instead
+                snprintf(last_error, sizeof(last_error), "%s", "this CYD has the old flash layout: install over USB once");
+                last_check_ms = millis();
+                return;
+            }
             // Certificate verification needs the date: at boot WiFi comes up before NTP has set the
             // clock, and a handshake started then fails ("X509 - Certificate verification failed").
             for (int i = 0; i < 30 && time(nullptr) < 1700000000; i++) vTaskDelay(1000 / portTICK_PERIOD_MS);
@@ -115,15 +126,17 @@ namespace services {
                 if (err) {
                     Serial.printf("[OTA] ota.json parse error: %s\n", err.c_str());
                 } else {
-                    ReleaseInfo info = {false, "", "", "", ""};
+                    ReleaseInfo info = {false, "", "", "", "", false};
                     strncpy(info.latest_version, doc["version"] | "", sizeof(info.latest_version) - 1);
                     strncpy(info.release_notes, doc["notes"] | "No release notes provided.", sizeof(info.release_notes) - 1);
                     strncpy(info.sha256, doc["sha256"] | "", sizeof(info.sha256) - 1);
                     for (char* p = info.sha256; *p; p++) *p = tolower((unsigned char)*p);
                     String fw = base_url() + (doc["firmware"] | "firmware.bin");
                     strncpy(info.firmware_url, fw.c_str(), sizeof(info.firmware_url) - 1);
-                    // Only newer releases with a valid hash are offered (reviews 2.4, 2.7).
-                    info.update_available = info.latest_version[0] && valid_sha(info.sha256) &&
+                    // Only newer releases with a valid hash, of this edition, are offered (reviews 2.4, 2.7; final
+                    // review 2026-12-11: another edition's image is refused after the download, with a restart).
+                    info.other_edition = !ota_for_edition(doc["edition"] | "", meta::FW_EDITION_ID, QRP_DEFAULT_EDITION_ID);
+                    info.update_available = info.latest_version[0] && valid_sha(info.sha256) && !info.other_edition &&
                                             compare_versions(info.latest_version, meta::FW_VERSION) > 0;
                     cached_info = info;
                 }
@@ -202,6 +215,9 @@ namespace services {
             // The updater's 4 KB write buffer first: with the HTTPS session open the heap had no
             // 4 KB left and Update.begin() failed ("malloc failed", reported as "No Error").
             if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) fail_and_restart("no memory for the updater");
+            // The image's marker is checked from its first bytes before anything is written (image_marker.h).
+            ota_manager::FirmwareGate* gate = new (std::nothrow) ota_manager::FirmwareGate(false);  // nobody to ask: exact match only
+            if (!gate) fail_and_restart("no memory for the updater");
             Transport t;
             HTTPClient http;
             const String fw_url(cached_info.firmware_url);
@@ -234,7 +250,7 @@ namespace services {
                     int c = stream->readBytes(buffer, avail > sizeof(buffer) ? sizeof(buffer) : avail);
                     if (c <= 0) continue;
                     mbedtls_sha256_update(&sha, buffer, c);
-                    if (Update.write(buffer, c) != (size_t)c) fail_and_restart(Update.errorString());
+                    if (!gate->write(buffer, c)) fail_and_restart(gate->why());
                     remaining -= c;
                     last_data = millis();
                 } else if (millis() - last_data > 20000) {
@@ -248,6 +264,7 @@ namespace services {
             mbedtls_sha256_finish(&sha, digest);
             mbedtls_sha256_free(&sha);
             if (remaining != 0) fail_and_restart("download incomplete");
+            if (!gate->complete()) fail_and_restart(image_marker::reason(image_marker::Verdict::NoMarker));
 
             char got[65];
             for (int i = 0; i < 32; i++) sprintf(got + i * 2, "%02x", digest[i]);
@@ -261,6 +278,8 @@ namespace services {
             ESP.restart();
         }
 
+        bool is_flashing() { return is_flashing_active; }
+
         bool execute_firmware_flash() {
             if (strlen(cached_info.firmware_url) == 0 || is_flashing_active) return false;
             is_flashing_active = true;
@@ -272,3 +291,4 @@ namespace services {
         }
     }
 }
+#endif  // QRP_HAS(CLOUD_OTA)

@@ -18,6 +18,6 @@ namespace web_busy {
     // Small on purpose: sent as a plain reply (a ~200 B copy on the heap). A refresh needs no script.
     static constexpr char PAGE[] =
         "<!DOCTYPE html><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"3\"><title>QRPickle</title>"
-        "<p>The CYD is busy with a download. This page reloads in a moment.</p>";
+        "<p>The CYD is busy. This page reloads in a moment.</p>";
 
 }  // namespace web_busy

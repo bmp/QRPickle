@@ -8,7 +8,7 @@ everything in the first table on every push and pull request.
 | Test | Covers | Run |
 |---|---|---|
 | `test/test_parsers` (Unity, native) | SOTA cluster, APRS, HamAlert and solar parsers; version compare; solar fetch schedule and manual refresh limit; grid/sun; band ratings; satellite feed parsing, passes and alerts; feed retry backoff; custom logo header check; DX status line and row columns | `pio test -e native -f test_parsers` |
-| `test/test_config` | Config validation (`sanitize`), profile names, the JSON field table (round trips, secrets masked, `_tail`, `_clear`), cycling settings and order, satellite settings | `pio test -e native -f test_config` |
+| `test/test_config` | Config validation (`sanitize`), profile names, the JSON field table (round trips, secrets masked, `_tail`, `_clear`), cycling settings and order, satellite settings, the profile cap (`profile_cap.h`) | `pio test -e native -f test_config` |
 | `test/test_led` | Status LED colours and timings, the setup-hotspot amber | `pio test -e native -f test_led` |
 | `scripts/test_source_tables.py` | Every setting in both the NVS and the JSON table, NVS keys (unique, at most 15 characters); every theme defines every base colour | `python3 -m unittest scripts/test_source_tables.py` |
 | `test/js/logo_test.mjs`, `scripts/test_png_to_bin_lvgl9.py` | The web console's logo converter and the Python image converter (same bytes, same rounding, LittleFS blocks) | `node test/js/logo_test.mjs` |
@@ -38,7 +38,7 @@ A new parser of outside input gets a `test/fuzz/fuzz_<name>.cpp` (copy one; `fuz
 | Tool | Covers |
 |---|---|
 | `tools/web_security_check.sh` | Digest auth on every route (incl. logos), secrets never returned, tails at most 2 characters, bad JSON and path traversal |
-| `tools/webui_e2e/device_test.mjs` | The web console in Chromium: admin password, profiles, backup/restore (no secrets, no tails, logos section) |
+| `tools/webui_e2e/device_test.mjs` | The web console in Chromium: admin password, profiles (and their cap), backup/restore (no secrets, no tails, logos section) |
 | `tools/device_check.py` | Repeated resets: WiFi, NTP, watchdog resets, panics |
 | `tools/device_screens.py` | Screenshots of every page, tab and theme (screenshot build); the corner rule (docs/UI_GUIDE.md) |
 | `tools/serial_soak.py`, `/api/status` `mem` | Long runs, heap and LVGL pool, crash backtraces |

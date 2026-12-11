@@ -3,13 +3,14 @@
 #include "corner.h"
 #include "screenshot.h"
 #include "home_hold.h"
+#include "../core/edition_gen.h"
 
 namespace ui {
 
     // A tap goes home; holding it for 2 s takes a screenshot to the SD card instead (owner 2026-12-04: the
     // home button is in the same corner on every page, full-screen ones included). The logic, with the grace
     // for a resistive panel's contact drops during a firm hold, is home_hold.h (host-tested).
-    static HoldTracker hold;
+    static HoldTracker hold(QRP_HAS(SD) != 0);  // without SD card screenshots a hold is a tap
     static void (*tap_fn)() = nullptr;
     static lv_timer_t* hold_timer = nullptr;
     static lv_obj_t* home_obj = nullptr;

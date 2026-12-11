@@ -1,0 +1,353 @@
+# 1. Power: battery, charger, switch, diode and battery level
+
+The battery feeds the **charger** (CHG in the pictures): a small charge-and-boost board that charges the
+battery from its USB-C port and turns 3.7 V into 5.4 V. It is a separate board from the INA219. A latching
+push switch turns the station on. A diode (D1) drops the voltage to about 5 V and stops the CYD's USB
+power flowing back into the charger. The INA219 then reads the battery's voltage for the battery level.
+
+Each part is checked on its own before it feeds the CYD. **Never plug the CYD's USB in while the
+station switch is on**, and never switch on while USB is plugged in. Whether the two can safely be
+joined (battery power flowing back into the computer's USB port) isn't known yet; it gets its own
+test later, with a wall charger instead of a computer.
+
+You need: the battery (BAT), the charger (CHG), the JST-SM plug pairs (J1, J2), the switch (SW1), a
+1N5819 diode (D1), a 1 kΩ resistor (R2: brown, black, red), the INA219 board, header pins, F-F and
+M-F jumpers, berg pins, heat-shrink, the P5 cable from page 0, the multimeter, the USB meter, a USB
+phone charger and a cable from the USB meter's output to the charger's USB-C port (without one, skip the
+current reading in 1.3 step 11).
+
+**The charger isn't filtered yet.** The final design puts a coil and two capacitors after the
+charger to keep its switching noise off HF. They aren't fitted for these tests (`no_filter` in the
+wiring tables), which changes nothing electrically.
+
+## Photos needed
+
+Send these as you go (how: [README](README.md#photos)). They replace the drawings of these parts.
+
+| File | What | When |
+|---|---|---|
+| `BAT-front.jpg`, `BAT-back.jpg` | The battery (BAT), both sides, the protection board end visible | Sent (2026-11-22) |
+| `CHG-front.jpg`, `CHG-back.jpg` | The charger (CHG), both sides: pad labels, trimmer, USB-C, any button | Sent (2026-11-22) |
+| `SW1-lugs.jpg` | The switch (SW1) from the side, its lugs visible | Sent (2026-11-22) |
+| `D1-R2.jpg` | The diode (D1) and the 1 kΩ resistor (R2) side by side | Sent (2026-11-22) |
+| `switch-assembly.jpg` | The switch with D1, J2 and the jumper half soldered on | Sent (2026-11-23, before taping) |
+| `b1-2-switch.jpg` | The bench after 1.3 | Skipped (owner, 2026-11-23): the drawing stays |
+| `b1-3-cyd.jpg` | The bench with the CYD running on the battery | Sent (2026-11-24, interim: during 1.4, before 1.4c-e) |
+| `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides, pins soldered | Sent before soldering (2026-12-08: VIN+ and VIN− are holes on the header row; 0.1 Ω shunt R100; address 0x40); again after soldering |
+| `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | Sent (2026-12-08: 7SEMI board, 3V3 GND SDA SCL) |
+| `b1-4-ina.jpg` | The bench after 1.5 | After 1.5 |
+
+## 1.1 The battery
+
+1. Look: the pack is flat (not swollen), and there's a small circuit board under the tape where the
+   wires leave the pack. That's the protection board. **No protection board: stop.** The pack needs
+   one before use.
+2. DC volts across the plug's two contacts (red probe on the red wire): **3.6 to 4.2 V**.
+   **Below 3.0 V: stop.** A LiPo that low isn't safe to charge. 3.0 to 3.6 V is fine: the pack is just
+   low, and you charge it in 1.3 step 11 before the CYD runs on it.
+3. Take a JST-SM pair and plug its two halves together. Beep test red wire to red wire: **beep**.
+   If black beeps to red instead, the colours cross over: mark which wire continues the red one.
+   Unplug the halves.
+4. Fit the plug, **one wire at a time** (cutting both at once can short the pack):
+   1. On the battery goes the half with **sockets (holes)**, not pins, so nothing live can be touched.
+   2. Cut the red wire only, just behind the old plug. Strip 5 mm, slide on heat-shrink, solder it to
+      the plug half's red wire, shrink it.
+   3. Then the black wire the same way.
+5. DC volts at the new plug: the same reading as step 2, **red positive**.
+
+
+## 1.2 The charger and its plugs (no power yet)
+
+![Battery and charger, on their own](../generated/bringup/b1-1-charger.svg)
+
+Schematic, power:
+
+![Battery and charger, on their own: power schematic](../generated/bringup/b1-1-charger-power.svg)
+
+Wiring table, every wire: [b1-1-charger](../generated/bringup/b1-1-charger.md)
+
+Before you start, look at the charger and its photo ([`CHG-front.jpg`](photos/CHG-front.jpg); the
+owner's board has the chip J5019). Its pads, as printed:
+
+| Printed | Where (USB-C at the bottom) | Used for |
+|---|---|---|
+| **BAT+**, **BAT−** | the two big holes along the top edge: BAT+ the left one (label on its left), BAT− the right one | the battery (J1) |
+| **VOUT+**, **VOUT−** | the two big holes at the bottom-left: VOUT+ the hole in the very corner, VOUT− the next big hole to its right, beside the printed VOUT− | the boosted output (J2) |
+| **IN+**, **IN−** | either side of the USB-C socket | **nothing**: a second charging input. Never the battery |
+
+The row of three small holes just above the two VOUT holes stays empty. The **trimmer** is the small round part with a cross
+slot, beside the resistor printed 222. **A board without a trimmer, or with a 5 V / 9 V selector
+instead: stop and ask.** The steps below depend on setting 5.4 V.
+
+1. **Find J1's + wire before it touches the charger.** Plug the other half of J1 (the half with pins,
+   its wires still free) onto the battery's plug. Keep its two bare ends apart (tape one). DC volts
+   (20 V range) across the two ends: the end under the red probe when it reads **+3.0 to 4.2 V** (the
+   same as in 1.1) is **+**. Mark it, then unplug.
+2. Solder that half to the charger's battery pads: the marked + wire to **BAT+**, the other to **BAT−**.
+3. Battery unplugged, beep tests: BAT+ to BAT−: **silent**. BAT− to VOUT−: **beep** (the design relies on
+   it; silent: stop and ask). Then check the soldered J1 half the right way round: its **marked +**
+   pin (in the plug) to VOUT−: **silent**; its other pin to VOUT−: **beep**. Otherwise the wires are
+   swapped on the pads: re-solder before J1 is ever plugged (a battery the wrong way round damages
+   the charger).
+
+The charger gets its first power in 1.3, once the switch and diode give a safe place to measure.
+
+## 1.3 Switch and diode to the 5 V rail
+
+![Switch and diode to the 5 V rail](../generated/bringup/b1-2-switch.svg)
+
+Schematic, power:
+
+![Switch and diode to the 5 V rail: power schematic](../generated/bringup/b1-2-switch-power.svg)
+
+Wiring table, every wire: [b1-2-switch](../generated/bringup/b1-2-switch.md)
+
+![The switch assembly: SW1 with D1 soldered to its − lug](../generated/bringup/switch-assembly.svg)
+
+1. **Check the switch** (SW1, the red R16-503AD). It has two lugs, moulded **+** and **−** on its
+   back. The marks belong to the version with a light; this one has none, so they say nothing about
+   polarity: the guide uses them only as names. Beep test **+ lug to − lug**: **silent** with the
+   button out, **beep** with it latched in. Anything else: stop and ask.
+2. **J2**, battery unplugged: plug its two halves together and beep red to red, as for J1. Whatever
+   the colours, call the wire that continues the socket half's red **the charger wire**, and the
+   other **the ground wire**; tag them. Solder the half with **sockets** to the charger's VOUT pads (the
+   two big holes at the bottom-left corner, not IN+/IN−): red to **VOUT+**, black to **VOUT−**. Beep test VOUT+ to VOUT−: **silent**.
+   **J2's pin half:** the charger wire to the switch's **+** lug (leave the tip of the lug bare, so it
+   can be measured; cap it with a short piece of heat-shrink, not shrunk, whenever you're not measuring). The ground wire: solder a berg pin to its end (heat-shrink): it goes into the
+   top − rail.
+3. **D1:** the stripe end is the cathode (K). Solder the other leg (anode, A) to the switch's **−** lug.
+   Solder half of a jumper (cut it in the middle) to the cathode: a half with a **pin** end (from an
+   M-M or M-F jumper, as the owner did) goes straight into the board; a female half needs a berg pin.
+   Keep D1's legs short and cover them with heat-shrink from the lug to the jumper: bare, they carry
+   5.4 V next to the ground wire's pin.
+   Heat-shrink both joints.
+4. **Check D1 as fitted**, with the multimeter's diode setting (the ▶| symbol): red probe on the
+   switch's **−** lug, black on the pin at the end of D1's jumper (with a female end: push a spare
+   berg pin into it). About **100 to 350** (millivolts; some meters show 0.100 to 0.350). Swapped
+   round: "1" or OL. A reading the other way round means D1 is soldered backwards: fix it now.
+   Owner's D1, 2026-11-23: 0.143 and "1".
+5. Battery unplugged, switch off: D1's jumper into **TP26** (a pin end straight in; a female end
+   onto a berg pin pushed into TP26). Push the
+   ground wire's pin into **TN22**. Push a spare berg pin into TN11 and one into TP25, to measure on
+   (14 columns apart, so a slipped probe can't bridge them).
+6. Beep test: TP25's spare pin to TN11's: **silent**.
+7. **First power, and set 5.4 V.** Switch **off**. Take the cap off the + lug. Plug J1 and J2. DC volts (20 V range): black
+   probe on the spare pin in TN11, red probe on the bare tip of the switch's **+** lug (that's the
+   charger's VOUT+). Away from the charger's pads, a slipped probe can't short anything.
+   - A negative reading: **unplug J1 at once**. J2's wires are crossed.
+   - Turn the trimmer slowly until it reads **5.40 V**, a few degrees at a time. Anything from
+     **5.37 to 5.46** is fine (simulated at 5.46 V, 2026-11-23: every power-path case passes; the
+     owner's trimmer stopped at 5.46). Don't chase it exactly: these trimmers are coarse. The output
+     can creep up after setting (owner's: 5.46 V rose to 5.52 V in 2 minutes): set it near 5.40 and
+     judge it by the reading after 2 minutes (step 8). A small round trimmer like the owner's turns less than one turn: it may have stops (never
+     force past one) or turn freely, and then the reading can jump past the gap: if it jumps,
+     turn back (a multi-turn one may need many turns). Use a screwdriver whose shaft is covered (heat-shrink or tape up to the tip) and touch
+     nothing but the trimmer. **Above 5.5 V, don't connect anything.**
+   - About 3.6 to 4.2 V, or 0 V: the charger's output is off. It may need a press on its button (if
+     it has one). If that doesn't help, stop and ask.
+8. Wait 2 minutes and read it again. If it fell to the battery's voltage (about 4 V) or to 0 V, the
+   charger switches itself off when nothing draws current: note how long it took (step 1.4d tests it
+   with the CYD), and wake it again before step 9.
+9. Switch **on**. DC volts, red probe on the spare pin in TP25, black on TN11's: **+5.0 to 5.4 V**
+   (the diode drops little with nothing connected). Anything else: switch off and stop. (About 4 V or
+   0 V: the charger switched itself off, see step 8.)
+10. Switch off. Put the cap back on the + lug.
+11. **If the pack read under 3.6 V in 1.1, charge it now, before the CYD runs on it.** Switch off. Plug
+    a USB phone charger into the charger's USB-C port through the USB meter (you need a cable from
+    the meter's output to a USB-C plug; without one, plug the phone charger in directly and skip the
+    reading). The meter shows the current going in at 5 V: **above 1.1 A, unplug and stop** (that's
+    more than about 1.25 A into this 2500 mAh pack, too fast). Charge only while you're there to
+    watch, on a surface that doesn't burn, until the pack reads 3.9 V or more (unplug the phone charger, then
+    J1, and measure at the battery's plug as in 1.1).
+
+Re-measure at the switch's + lug at the start of **every** session that uses the battery: the trimmer moves when
+it's bumped. Switch **off**, USB unplugged, J1 plugged; measure as in step 7; above 5.46 V, turn it
+back to about 5.40 V before switching on.
+
+## 1.4 The battery feeds the CYD
+
+![The battery feeds the CYD through P5](../generated/bringup/b1-3-cyd.svg)
+
+Schematic, power:
+
+![The battery feeds the CYD through P5: power schematic](../generated/bringup/b1-3-cyd-power.svg)
+
+Wiring table, every wire: [b1-3-cyd](../generated/bringup/b1-3-cyd.md)
+
+The owner's bench at this step (2026-11-24, the CYD running on the battery, no USB cable):
+
+![The owner's bench during 1.4: the CYD runs on the battery through P5](photos/b1-3-cyd.jpg)
+
+### a. Connect
+
+1. The CYD runs the normal dashboard firmware (page 0, step 0.5.4), so you can see it working.
+2. **Unplug the CYD's USB cable** and **J1**. Switch off.
+3. **Polarity against the CYD** (unpowered): plug the cable flagged **P5** into the socket printed
+   **P5** (P3 takes the same plug: check the print every time). Beep test from its **GND**
+   pin to the BME280's GND pin (the BME280 is still on the CN1 cable from page 0): **beep**. From its **VIN** pin to the BME280's GND pin: **no steady
+   beep** (a short chirp is the CYD's capacitors charging). Unplug the cable from P5.
+4. Pins into the board, cable **not** in P5 yet: VIN pin into **TP29**, GND pin into **TN28**.
+5. Plug J1 back in. Switch on. DC volts, red probe on the spare pin in TP25, black on TN11's: **+5.0 to 5.4 V**. Switch off.
+6. Plug the P5 cable into the socket printed **P5**.
+
+### b. First power
+
+Switch on. The CYD should start as it does on USB. If the screen stays dark or flickers, switch
+off at once and note what you saw.
+
+### c. Under load
+
+Set the backlight to full and let WiFi connect. DC volts across the spare pins in TP25 and TN11 (the rail feeding the CYD):
+**4.6 to 5.3 V** (the design expects about 4.8 V; owner's first run: 4.86-4.90 V). Then, black probe
+still on TN11, red probe on the bare tip of the switch's **+** lug (the charger's output under load):
+**5.2 V or more** (the design assumes it sags at most 0.2 V from the 5.4 V setting; below 5.2 V,
+note it: the low-battery margin then needs re-checking). Take the probes off and leave it running for 10 minutes; nobody needs to watch it. Then read the
+rail again at TP25-TN11 (still 4.6 V or more, backlight still full) and check:
+
+- It didn't restart: in the web console, **System Info** uptime is over 10 minutes (the CYD's IP is
+  on its Network screen). This is the continuous check: a dip between your two readings matters only
+  if it is deep enough to restart the CYD, and then the uptime starts again from 0.
+- The switch, the diode, the charger board and the battery aren't warm.
+
+If it restarted: note the voltage. The fix is the 100 µF capacitor the design already plans (not
+bought yet).
+
+### d. Screen asleep (does the charger switch off?)
+
+Settings: the shortest screen sleep. Wait 5 minutes with the screen asleep, then touch it. It should
+wake straight away, with uptime still counting. If the CYD was off or restarted, the charger switches
+off at low load: note it and stop here.
+
+### e. Charging while running
+
+**First, the charging current alone** (always: it was skipped in 1.3 step 11 because the pack wasn't
+low). Switch **off**, J1 plugged in. Plug a USB **wall** phone charger (never the computer) into the
+charger module's USB-C port through the USB meter, with a USB-A to USB-C cable (a C-to-C cable may
+give nothing on this board). Read the current after 1 minute: **under 1.1 A** (about 1.25 A into
+this 2500 mAh pack is too fast). Above 1.1 A: unplug and stop. Note the reading.
+
+Then switch **on**, with the phone charger still plugged in, so the CYD runs while the battery charges.
+The CYD must not restart (check uptime). If it does, the rule becomes "charge with the station off".
+Keep this to a few minutes. Switch off, then unplug the phone charger. (With the CYD running, the USB
+meter shows the CYD's load and the charging together, which is why the current is read first, with
+the station off.)
+
+Charge only while you're there to watch, on a surface that doesn't burn.
+
+## 1.5 Battery level: the INA219
+
+![INA219 battery level on the I2C rows](../generated/bringup/b1-4-ina.svg)
+
+Schematic, power:
+
+![INA219 battery level on the I2C rows: power schematic](../generated/bringup/b1-4-ina-power.svg)
+
+Schematic, signals:
+
+![INA219 battery level on the I2C rows: signals schematic](../generated/bringup/b1-4-ina-signals.svg)
+
+Wiring table, every wire: [b1-4-ina](../generated/bringup/b1-4-ina.md)
+
+The INA219 measures only the battery's voltage here. It's wired through R2 (1 kΩ), so a slip can't
+short the battery.
+
+### a. Prepare
+
+**ON HOLD from step 4 on (owner 2026-12-08):** the INA219 will measure the battery's current too, so
+the R2 tap (step 4) and the wiring in 1.5b change. Do steps 1-3 (or the soldering session's joint 1)
+only; 1.5 is rewritten, simulated and reviewed before it is used.
+
+Done in the [soldering session](soldering.md) (its steps 1 and 5)? Then only check step 5 below
+again and go on with 1.5b.
+
+1. Solder header pins to the INA219, pins pointing up (jumpers plug onto them). Beep test each pin
+   to its pad: beep. Each pin to its neighbour: silent.
+2. Look at the A0 and A1 pads: no solder bridge (that keeps its address at 0x40).
+3. Check the INA219's pins: **VIN+ and VIN− on the header** (as drawn), or only on the blue screw
+   terminal. **Only on the terminal: stop and ask** (the wiring below changes). Beep test VIN+ to
+   VIN−: **beep** (the board's 0.1 Ω shunt resistor joins them, so the bench needs no jumper between
+   them). Silent: stop and ask.
+4. **Unplug J1** (the tap is live whenever the battery is plugged in, even with the switch off).
+   Solder one leg of R2 to the charger's BAT+ pad, next to the J1 wire, **leg cut short and sleeved
+   with heat-shrink right up to the pad**: bare, it could touch BAT− and short the battery. Solder half of a
+   jumper with a **female** end to R2's other leg (the INA219's VIN− pin takes it). Heat-shrink that
+   joint. Do this **after 1.4 is finished**: from now on the jumper's end carries battery voltage
+   (through 1 kΩ) whenever J1 is plugged in, so keep its female end taped until it goes on VIN−.
+5. Resistance from the charger's BAT+ pad to the jumper's end: **0.95 to 1.05 kΩ**. Beep test BAT+ to BAT−:
+   **silent**.
+
+### b. Wire it
+
+Switch off, USB unplugged, **J1 unplugged** (all of 1.5b and 1.5c are done unpowered).
+
+1. The CYD's own cable is on the BME280 today, and that works. **Before unplugging it, tag each of
+   its four ends** with the BME280 pin it sits on (VIN, GND, SCL, SDA). Then unplug it, push four
+   berg pins into **BP52, BN53, J46, J40** and put the ends on them by those tags:
+   VIN → BP52 (3.3 V), GND → BN53, SDA → J46, SCL → J40.
+   Also push spare berg pins, to measure on, into G40 and G46 (the SCL and SDA strips) and
+   into BP55 and BN47 (3.3 V and GND, 8 columns apart).
+2. BME280, four M-F jumpers (female end on the module): VIN → **BP57**, GND → **BN58**, SDA → **F46**,
+   SCL → **F40**.
+3. INA219, four M-F jumpers: VCC → **BP35**, GND → **BN37**, SDA → **H46**, SCL → **H40**.
+4. R2's jumper onto the INA219's **VIN−**. VIN+ stays free (the shunt joins it to VIN−).
+5. Ground link (bench only): an F-F jumper with a berg pin in each end, from **TN16** to **BN32**.
+
+### c. Check before power
+
+| Probe on | Probe on | Expected |
+|---|---|---|
+| BP55's spare pin | BN47's spare pin | silent (3.3 V not shorted) |
+| TP25's spare pin | TN11's spare pin | silent |
+| **TP25's spare pin** | **BP55's spare pin** | **silent (5 V and 3.3 V apart)** |
+| INA219's VCC pin (its solder joint) | BP55's spare pin | beep (on 3.3 V) |
+| INA219's VCC pin (its solder joint) | TP25's spare pin | **silent** (not on 5 V) |
+| BME280's VIN pin (its solder joint) | BP55's spare pin | beep |
+| BME280's VIN pin (its solder joint) | TP25's spare pin | **silent** |
+| G46's spare pin | G40's spare pin | silent (SDA and SCL apart) |
+| TN11's spare pin | BN47's spare pin | beep (the ground link) |
+
+"Silent" with the CYD connected can start with a short chirp: that's its capacitors charging. A steady
+beep is a short.
+
+### d. Test
+
+1. Switch **off**. Plug in J1. Plug the CYD into USB and flash the test firmware (the CYD runs the
+   dashboard since 1.4): `pio run -e hwtest -t upload`. Then `pio device monitor`. (The switch stays
+   off: USB powers the CYD, J1 only feeds the battery tap to the INA219.)
+2. Expected:
+
+   ```
+   HWTEST i2c_scan PASS found: 0x40 0x76
+   HWTEST bme280 PASS ...
+   HWTEST ina219 PASS 3.912 V (LiPo 3.0-4.25 V)
+   ```
+
+3. DC volts, black probe on the spare pin in TN11 (the charger's BAT− and VOUT− are joined), red probe
+   on the INA219's **VIN+** pin (free: its shunt joins it to VIN−, which R2 feeds): it must agree with
+   the `ina219` line to within **0.05 V**. Probe there, not on the charger's pads: BAT+ and BAT− sit side
+   by side, and a slip between them shorts the battery.
+4. The 3.3 V rail: DC volts from BN47's spare pin (black) to BP55's (red): **3.2 to 3.4 V**.
+
+**If it fails:**
+- `ina219 SKIP`: check the INA219's SDA, SCL, VCC and GND jumpers, and that its A0/A1 pads are open.
+- `ina219 FAIL 0.000 V`: the R2 jumper or the VIN+/VIN− link is loose, or J1 is unplugged.
+- `i2c_scan FAIL unexpected`: an address bridge on the INA219.
+
+When it passes, leave `hwtest` on: pages 2 and 3 use it. Unplug USB, then J1.
+
+
+## Readings to record
+
+| Reading | Value |
+|---|---|
+| Battery on arrival (V) | 3.89 (2026-11-22) |
+| Charger output at the switch's + lug, set to (V); after 2 min | 5.46 rose to 5.52; reset to 5.42, steady at 5.41-5.42 (2026-11-23) |
+| 5 V rail, switch on, nothing connected (V) | 5.26 before setting; 5.35 at 5.42 V (2026-11-23) |
+| CYD input on the battery at full backlight (V), restarts in 10 min | 4.86-4.90 V across brightness levels, first run 2026-11-23; no restart: 15 min at backlight 255 and 1 h 3 min in all, no crash (2026-12-08, uptime over WiFi; rail not read with the meter during it) |
+| Screen asleep 5 min: still running? | Yes: kept running asleep, woke at once on touch (2026-12-08) |
+| Charging current, station off (A) | |
+| Charging while running: restarted? (yes/no) | |
+| Charger output at the + lug under load, 1.4c (V) | |
+| R2 (kΩ) | |
+| `ina219` reading vs multimeter (V) | |
+| 3.3 V rail (V) | |

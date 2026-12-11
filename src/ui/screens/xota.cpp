@@ -1,3 +1,5 @@
+#include "../filter_cycle.h"
+#include "../../core/ham_bands.h"
 #include "../../services/net_lock.h"
 #include "xota.h"
 #include "../layout.h"
@@ -21,6 +23,8 @@
 #include <strings.h>
 #include <Arduino.h>
 #include <time.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(XOTA)
 
 namespace ui {
 
@@ -48,7 +52,8 @@ namespace ui {
     static char footer_age[32] = "";
     static parts::Footer footer;  // page_parts.h; lbl_comment is its left text
     static bool failed_shown = false;  // the comment bar shows the POTA download failure
-    static lv_obj_t* lbl_loading = nullptr; 
+    static lv_obj_t* lbl_loading = nullptr;
+    static lv_obj_t* lbl_nomatch = nullptr;  // "No 20m CW spots now": a filtered list that came out empty
     static lv_obj_t* status_dot = nullptr;
     static lv_timer_t* ui_timer = nullptr;
     static lv_timer_t* delayed_fetch_timer = nullptr;
@@ -61,11 +66,9 @@ namespace ui {
 
     static uint32_t last_auto_refresh_millis = 0;
 
-    static int active_band = 0; 
-    static const char* BANDS[] = {"FRQ", "160", "80", "40", "20", "15", "10", "6"};
-    static int active_mode = 0; 
-    static const char* MODES[] = {"MOD", "CW", "SSB", "FT8", "FT4"};
-    static int active_qrp = 0; 
+    // Band and mode filters: "" = all, else a band ("20m", core/ham_bands.h) or a mode heard in the list now
+    // (ui/filter_cycle.h: only values the spots have, owner 2026-12-10; before, 2 m and 60/30/17/12 m were missing).
+    static ui::filter::Spots flt;  // band, mode, QRP
     static const char* QRPS[] = {"Q", "•", "-"};
 
 #define MAX_UI_ROWS 15
@@ -82,17 +85,33 @@ namespace ui {
     
     static RowX* rows = nullptr;
 
-    static bool match_b(float f, int b) {
-        if(b==0) return true;
-        switch(b) {
-            case 1: return f>=1.8f && f<=2.0f;
-            case 2: return f>=3.5f && f<=4.0f;
-            case 3: return f>=7.0f && f<=7.3f;
-            case 4: return f>=14.0f && f<=14.35f;
-            case 5: return f>=21.0f && f<=21.45f;
-            case 6: return f>=28.0f && f<=29.7f;
-            case 7: return f>=50.0f && f<=54.0f;
-            default: return false;
+    static bool keep_spot(float mhz, const char* mode, bool qrp) { return flt.keeps(mhz, mode, qrp); }
+
+    static void show_filters() {
+        if (btn_freq) lv_label_set_text(lv_obj_get_child(btn_freq, 0), flt.band[0] ? flt.band : "FRQ");
+        if (btn_mode) lv_label_set_text(lv_obj_get_child(btn_mode, 0), flt.mode[0] ? flt.mode : "MOD");
+    }
+
+    // The next band or mode among the active tab's spots that the other filters keep (bands in the table's order,
+    // modes alphabetical).
+    template <typename Spot>
+    static void next_filter(int id, const Spot* spots, size_t c) {
+        const char* list[16];
+        size_t n = 0;
+        if (id == 1) {
+            for (const auto& b : ham_bands::BANDS)
+                for (size_t i = 0; spots && i < c; i++)
+                    if (flt.keeps(spots[i].freq, spots[i].mode, spots[i].is_qrp, ui::filter::Spots::BAND) &&
+                        strcmp(ham_bands::name_mhz(spots[i].freq), b.name) == 0) {
+                        n = ui::filter::add(list, n, 16, b.name);
+                        break;
+                    }
+            strlcpy(flt.band, ui::filter::next(flt.band, list, n), sizeof(flt.band));
+        } else {
+            for (size_t i = 0; spots && i < c; i++)
+                if (flt.keeps(spots[i].freq, spots[i].mode, spots[i].is_qrp, ui::filter::Spots::MODE))
+                    n = ui::filter::add_sorted(list, n, 16, spots[i].mode);
+            strlcpy(flt.mode, ui::filter::next(flt.mode, list, n), sizeof(flt.mode));
         }
     }
 
@@ -147,6 +166,10 @@ namespace ui {
     static void set_tab(XotaTab t) {
         if (delayed_fetch_timer) return;
 
+        if (t != active_tab) {  // the other list has other bands and modes
+            flt.band[0] = flt.mode[0] = 0;
+            show_filters();
+        }
         active_tab = t;
         last_auto_refresh_millis = millis();
         if (t == TAB_POTA) services::SotaManager::stop();  // free the socket before POTA's TLS fetch
@@ -177,10 +200,18 @@ namespace ui {
         if (delayed_fetch_timer) return; 
 
         int id = (intptr_t)lv_event_get_user_data(e);
-        if(id == 1) { active_band = (active_band + 1) % 8; lv_label_set_text(lv_obj_get_child(btn_freq, 0), BANDS[active_band]); }
-        if(id == 2) { active_mode = (active_mode + 1) % 5; lv_label_set_text(lv_obj_get_child(btn_mode, 0), MODES[active_mode]); }
-        if(id == 3) { active_qrp = (active_qrp + 1) % 3; lv_label_set_text(lv_obj_get_child(btn_qrp, 0), QRPS[active_qrp]); }
-        
+        if (id == 1 || id == 2) {
+            // Not while the POTA task refills the list (update_ui waits too): the choices would come from half a list.
+            if (active_tab == TAB_POTA && services::PotaManager::is_fetching()) return;
+            if (active_tab == TAB_POTA) next_filter(id, services::PotaManager::get_spots(), services::PotaManager::get_spot_count());
+            else next_filter(id, services::SotaManager::get_spots(), services::SotaManager::get_spot_count());
+            show_filters();
+        }
+        if (id == 3) {
+            flt.qrp = (flt.qrp + 1) % 3;
+            lv_label_set_text(lv_obj_get_child(btn_qrp, 0), QRPS[flt.qrp]);
+        }
+
         services::PotaManager::clear_dirty(); 
         services::SotaManager::clear_dirty(); 
         update_ui(nullptr);
@@ -292,9 +323,7 @@ namespace ui {
                 const services::PotaSpot* match[30];
                 size_t found = 0;
                 for (size_t i = 0; spots && i < c && found < 30; i++) {
-                    if (match_b(spots[i].freq, active_band) &&
-                        (active_mode == 0 || strcasecmp(spots[i].mode, MODES[active_mode]) == 0) &&
-                        (active_qrp == 0 || (active_qrp == 1 && spots[i].is_qrp) || (active_qrp == 2 && !spots[i].is_qrp))) {
+                    if (keep_spot(spots[i].freq, spots[i].mode, spots[i].is_qrp)) {
                         match[found++] = &spots[i];
                     }
                 }
@@ -321,9 +350,7 @@ namespace ui {
                 const auto* spots = services::SotaManager::get_spots();
                 size_t c = services::SotaManager::get_spot_count();
                 for(size_t i=0; i<c && vis < MAX_UI_ROWS; i++) {
-                    bool show = match_b(spots[i].freq, active_band) &&
-                    (active_mode == 0 || strcasecmp(spots[i].mode, MODES[active_mode])==0) &&
-                    (active_qrp == 0 || (active_qrp==1 && spots[i].is_qrp) || (active_qrp==2 && !spots[i].is_qrp));
+                    bool show = keep_spot(spots[i].freq, spots[i].mode, spots[i].is_qrp);
                     if(show) {
                         char line[48];
                         services::xota_row_text(spots[i].time, spots[i].summit, spots[i].freq, spots[i].mode,
@@ -340,6 +367,15 @@ namespace ui {
 
             for (int i = vis; i < MAX_UI_ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
             lv_obj_set_hidden(list_container, false);
+            char why[48] = "";
+            if (vis == 0 && flt.any()) {
+                const char* chosen[] = {flt.band, flt.mode, flt.qrp_word()};
+                ui::filter::no_match_text(why, sizeof(why), chosen, 3, "spots");
+            }
+            if (lbl_nomatch) {
+                lv_label_set_text(lbl_nomatch, why);
+                lv_obj_set_hidden(lbl_nomatch, !why[0]);
+            }
         }
     }
 
@@ -432,21 +468,21 @@ namespace ui {
         lbl_hdr_ref = lv_label_create(head); lv_label_set_text(lbl_hdr_ref, "PARK"); lv_obj_set_style_text_font(lbl_hdr_ref, &font_jetbrains_10, 0); lv_obj_set_style_text_color(lbl_hdr_ref, theme_color(COLOR_TEXT_MUTED), 0); lv_obj_align(lbl_hdr_ref, LV_ALIGN_LEFT_MID, 40, 0);
 
         btn_freq = lv_button_create(head);
-        lv_obj_set_size(btn_freq, 44, 20);
+        lv_obj_set_size(btn_freq, 36, 20);  // "160m" (24 px) + padding and border
         lv_obj_align(btn_freq, LV_ALIGN_LEFT_MID, 106, 0);  // over the frequency column
         lv_obj_set_style_bg_color(btn_freq, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_freq, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_freq, 1, 0); lv_obj_set_style_radius(btn_freq, 3, 0); lv_obj_set_style_pad_all(btn_freq, 0, 0);
         lv_obj_add_event_cb(btn_freq, cycle_cb, LV_EVENT_CLICKED, (void*)1);
         lv_obj_t* l3 = lv_label_create(btn_freq);
-        lv_label_set_text(l3, BANDS[active_band]);
+        lv_label_set_text(l3, flt.band[0] ? flt.band : "FRQ");
         parts::header_button_style(btn_freq);
 
         btn_mode = lv_button_create(head);
-        lv_obj_set_size(btn_mode, 28, 20);
-        lv_obj_align(btn_mode, LV_ALIGN_LEFT_MID, 154, 0);  // over the mode column
+        lv_obj_set_size(btn_mode, 36, 20);  // "OTHER", "PSK31" (30 px) + padding and border (owner 2026-12-10)
+        lv_obj_align(btn_mode, LV_ALIGN_LEFT_MID, 146, 0);  // over the mode column
         lv_obj_set_style_bg_color(btn_mode, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_mode, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_mode, 1, 0); lv_obj_set_style_radius(btn_mode, 3, 0); lv_obj_set_style_pad_all(btn_mode, 0, 0);
         lv_obj_add_event_cb(btn_mode, cycle_cb, LV_EVENT_CLICKED, (void*)2);
         lv_obj_t* l4 = lv_label_create(btn_mode);
-        lv_label_set_text(l4, MODES[active_mode]);
+        lv_label_set_text(l4, flt.mode[0] ? flt.mode : "MOD");
         parts::header_button_style(btn_mode);
 
         lv_obj_t* l5 = lv_label_create(head);
@@ -459,7 +495,7 @@ namespace ui {
         lv_obj_set_style_bg_color(btn_qrp, theme_color(COLOR_BG_APP), 0); lv_obj_set_style_border_color(btn_qrp, theme_color(COLOR_BORDER), 0); lv_obj_set_style_border_width(btn_qrp, 1, 0); lv_obj_set_style_radius(btn_qrp, 3, 0); lv_obj_set_style_pad_all(btn_qrp, 0, 0);
         lv_obj_add_event_cb(btn_qrp, cycle_cb, LV_EVENT_CLICKED, (void*)3);
         lv_obj_t* l6 = lv_label_create(btn_qrp);
-        lv_label_set_text(l6, QRPS[active_qrp]);
+        lv_label_set_text(l6, QRPS[flt.qrp]);
         parts::header_button_style(btn_qrp);
 
         footer = parts::footer_create(scr, true);
@@ -495,6 +531,13 @@ namespace ui {
         lv_obj_align(lbl_loading, LV_ALIGN_CENTER, 0, 10);
         lv_obj_set_hidden(lbl_loading, true);
 
+        lbl_nomatch = lv_label_create(scr);
+        lv_obj_set_style_text_font(lbl_nomatch, &font_jetbrains_10, 0);  // as APRS's "Inbox empty"
+        lv_obj_set_style_text_color(lbl_nomatch, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_align(lbl_nomatch, LV_ALIGN_TOP_MID, 0, LIST_TOP + 12);
+        lv_label_set_text(lbl_nomatch, "");
+        lv_obj_set_hidden(lbl_nomatch, true);
+
         for(int i=0; i<MAX_UI_ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
             lv_obj_set_size(r, SCREEN_W, 20);
@@ -527,7 +570,7 @@ namespace ui {
             if(delayed_fetch_timer) { lv_timer_delete(delayed_fetch_timer); delayed_fetch_timer = nullptr; }
             services::SotaManager::stop();
             if(status_dot) { lv_obj_delete(status_dot); status_dot = nullptr; }
-            scr = list_container = lbl_comment = lbl_loading = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = btn_sort = lbl_time = nullptr;
+            scr = list_container = lbl_comment = lbl_loading = lbl_nomatch = btn_freq = btn_mode = btn_qrp = lbl_tab_pota = lbl_tab_sota = lbl_hdr_ref = btn_tab_pota = btn_tab_sota = btn_sort = lbl_time = nullptr;
             footer = {};
 
             if (rows) {
@@ -552,3 +595,4 @@ namespace ui {
         ui_navigate_local(PAGE_XOTA);
     }
 }
+#endif  // QRP_HAS(XOTA)

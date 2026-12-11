@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "author": "QRPickle (generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py)",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-2432s028r",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "chip-neo-m8n",
+      "id": "GPS",
+      "top": -150,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "chip-ds3231",
+      "id": "RTC",
+      "top": -40,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "chip-at24c32",
+      "id": "RTC_EE",
+      "top": -40,
+      "left": 400,
+      "attrs": {}
+    },
+    {
+      "type": "chip-bme280",
+      "id": "BME",
+      "top": 70,
+      "left": 330,
+      "attrs": {}
+    },
+    {
+      "type": "chip-ina219",
+      "id": "INA",
+      "top": 180,
+      "left": 330,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "esp:VIN",
+      "GPS:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:IO35",
+      "GPS:TX",
+      "green",
+      []
+    ],
+    [
+      "esp:GND.3",
+      "GPS:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3.3V",
+      "RTC:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.3",
+      "RTC:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:IO27",
+      "RTC:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:IO22",
+      "RTC:SCL",
+      "gold",
+      []
+    ],
+    [
+      "esp:3.3V",
+      "RTC_EE:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.3",
+      "RTC_EE:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:IO27",
+      "RTC_EE:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:IO22",
+      "RTC_EE:SCL",
+      "gold",
+      []
+    ],
+    [
+      "esp:3.3V",
+      "BME:VIN",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.3",
+      "BME:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:IO22",
+      "BME:SCL",
+      "gold",
+      []
+    ],
+    [
+      "esp:IO27",
+      "BME:SDA",
+      "blue",
+      []
+    ],
+    [
+      "esp:3.3V",
+      "INA:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.3",
+      "INA:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:IO22",
+      "INA:SCL",
+      "gold",
+      []
+    ],
+    [
+      "esp:IO27",
+      "INA:SDA",
+      "blue",
+      []
+    ]
+  ],
+  "serialMonitor": {
+    "display": "terminal",
+    "newline": "lf",
+    "convertEol": true
+  },
+  "dependencies": {}
+}

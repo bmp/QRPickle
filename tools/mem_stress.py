@@ -140,7 +140,7 @@ def main():
                         page[k] = min(page[k], m[k])
                 if n % 3 == 0:
                     dev.get("/api/config")
-                    dev.get("/api/about")
+                    dev.get("/api/cycle_list")
                 if n % 15 == 0:
                     dev.get("/api/cloud_ota/check", timeout=30)
                 if n % 80 == 0:  # ~3 minutes
@@ -180,7 +180,9 @@ def main():
         "jobs": jobs,
         "polled_low": low,
         "by_page": by_page,  # ui::LocalPage numbers (src/ui/ui.h)
-        "heap_min_free": mem.get("heap_min_free"),
+        "heap_min_free": mem.get("heap_min_free"),  # the lowest measured (v0.4; before: heap_min_worst's figure)
+        "heap_min_worst": mem.get("heap_min_worst"),  # ESP-IDF's per-region sum: a worst case only
+        "alloc_failed": mem.get("alloc_failed"),
         "heap_min_where": mem.get("low"),  # when, on which page, during which job and NetLock holder
         "largest_block_min": mem.get("largest_block_min"),
         "lvgl_max_used": mem.get("lvgl_max_used"),

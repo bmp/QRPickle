@@ -1,3 +1,5 @@
+#include "../../core/edition_gen.h"
+#if QRP_HAS(PSK)  // the editions that have the PSK screen (docs/features.toml)
 #include "psk_view.h"
 #include "../layout.h"
 #include "../theme.h"
@@ -41,7 +43,7 @@ namespace ui {
         const config::Config& cfg = config::get();
         const uint32_t wait_min = (services::PskManager::next_fetch_s() + 59) / 60;
         const char* empty = nullptr;
-        if (!cfg.psk_enabled) empty = "PSKReporter is off (web console, Advanced)";
+        if (!cfg.psk_enabled) empty = "PSKReporter is off (web console, Settings > Services)";
         else if (!cfg.callsign[0]) empty = "Set your callsign first (web console)";
         else if (n == 0) {
             if (services::PskManager::is_fetching()) empty = "Asking PSKReporter...";
@@ -263,3 +265,4 @@ namespace ui {
     }
 
 }  // namespace ui
+#endif  // QRP_HAS(PSK)

@@ -18,6 +18,7 @@
 #include "touch_cal.h"
 #include "../../services/display_manager.h" 
 #include "../../services/profile_manager.h"
+#include "../../core/edition_gen.h"
 #include <Arduino.h>
 #include <string.h>
 #include <vector>
@@ -640,6 +641,9 @@ namespace ui {
         lv_obj_set_style_text_font(cb_pass, &font_atkinson_14, 0);
         lv_obj_align(cb_pass, LV_ALIGN_BOTTOM_LEFT, 0, -2);
         lv_obj_set_state(cb_pass, LV_STATE_CHECKED, c.pass_alert_enabled);
+        // What this edition leaves out (docs/features.toml) is hidden; the box keeps the setting, so Save keeps it.
+        lv_obj_set_hidden(cb_aprs, !QRP_HAS(APRS));
+        lv_obj_set_hidden(cb_pass, !QRP_HAS(SATELLITES));
 
         make_label(form, "UI Theme");
         btn_theme = lv_btn_create(form);
@@ -654,8 +658,10 @@ namespace ui {
         lv_obj_set_style_text_font(lbl_theme, &font_atkinson_14, 0);
         lv_obj_center(lbl_theme);
 
-        make_label(form, "Staged Deployment Profile");
+        lv_obj_t* lbl_profile_title = make_label(form, "Staged Deployment Profile");
+        lv_obj_set_hidden(lbl_profile_title, !QRP_HAS(PROFILES));
         btn_profile = lv_btn_create(form);
+        lv_obj_set_hidden(btn_profile, !QRP_HAS(PROFILES));
         lv_obj_set_width(btn_profile, 250); // Unified width
         lv_obj_set_height(btn_profile, 30);
         lv_obj_set_style_border_width(btn_profile, 1, 0);

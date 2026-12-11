@@ -1,9 +1,10 @@
-#ifndef SOTA_MANAGER_H
-#define SOTA_MANAGER_H
+#pragma once
 
 #include <cstdint>
 #include <cstddef>
 #include "sota_cluster_parse.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(XOTA)
 
 namespace services {
 
@@ -56,5 +57,32 @@ namespace services {
     };
 
 } // namespace services
-
-#endif // SOTA_MANAGER_H
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    struct SotaSpot {
+        char time[12];
+        char summit[16];
+        float freq;
+        char mode[12];
+        char activator[16];
+        char comment[64];
+        bool is_qrp;
+    };
+    struct SotaManager {
+        static void start() {}
+        static void stop() {}
+        static bool is_stopped() { return true; }
+        static bool release_spots(bool, bool) { return false; }
+        static void fetch_async() {}
+        static const SotaSpot* get_spots() { return nullptr; }
+        static size_t get_spot_count() { return 0; }
+        static bool is_fetching() { return false; }
+        static bool is_dirty() { return false; }
+        static void clear_dirty() {}
+        static uint32_t get_last_fetch_time() { return 0; }
+        static bool is_connected() { return false; }
+        static uint32_t connected_since() { return 0; }
+        static void expire_timer() {}
+    };
+}  // namespace services
+#endif  // QRP_HAS(XOTA)

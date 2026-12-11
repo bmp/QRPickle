@@ -7,9 +7,18 @@ namespace mem_stats {
 
     struct Stats {
         uint32_t heap_free;  // now (8-bit)
-        uint32_t heap_min_free;  // lowest since boot
-        // When it fell to that (v0.3.5 stress run: a dip outside every download): seconds since boot, the page
-        // shown and the job running then ("" = none). Checked on every main-loop pass.
+        // The lowest free heap measured since boot: on every main-loop pass and every 50 ms while a job runs.
+        // (Until v0.4 this was ESP-IDF's heap_caps_get_minimum_free_size(): now heap_min_worst.)
+        uint32_t heap_min_free;
+        // ESP-IDF's figure: the sum of each heap region's own lowest, reached at different times, so it can be far
+        // below anything that was ever free at once (176-256 B read while the measured lowest was ~18 KB,
+        // 2026-12-11). A worst case only.
+        uint32_t heap_min_worst;
+        // Allocations the heap couldn't meet (any task; some are handled, e.g. a download put off): how many, and
+        // the last one's size, capabilities (MALLOC_CAP_*) and seconds since boot. 0 = none.
+        uint32_t alloc_failed, alloc_failed_size, alloc_failed_caps, alloc_failed_at_s;
+        // When heap_min_free fell to its value (v0.3.5 stress run: a dip outside every download): seconds since
+        // boot, the page shown and the job running then ("" = none).
         uint32_t low_at_s;
         uint8_t low_page;
         char low_job[16];
@@ -22,7 +31,8 @@ namespace mem_stats {
         uint32_t lvgl_max_used;  // highest since boot
     };
 
-    void update();  // main loop; samples every 5 s
+    void begin();  // setup(), first: counts failed allocations from then on
+    void update();  // main loop; samples every 5 s (the lowest free heap on every pass)
     const Stats& get();
 
     // Stack headroom per task (bytes never used, lowest seen), to size the stacks from evidence.

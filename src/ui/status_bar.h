@@ -13,6 +13,9 @@ namespace ui {
 
     // Generates the top diagnostics panel inside the parent screen instance
     lv_obj_t* status_bar_create(lv_obj_t* parent, StatusBarCallbacks cb);
+    // The menu button: a child of the screen, not of the bar, at the bar's top-left, so full-screen pages (the
+    // APRS radar) can keep it while the bar is hidden. ui.cpp shows and hides it with the bar.
+    lv_obj_t* status_bar_menu_button();
 
     // Thread-safe text setters to change screen names dynamically
     void status_bar_set_title(const char* title);
@@ -27,5 +30,9 @@ namespace ui {
     void status_bar_set_cycle(int state);
     // Thunderstorm alert (owner 2026-12-03): the dot until the LED was silenced; a row in the panel.
     void status_bar_set_storm(bool shown, bool silenced);
+    // The web console's files don't match the firmware (v0.4): the dot and a row in the panel.
+    void status_bar_set_web_files_stale(bool stale);
+    // A v0.4 image on layout A's table (image_marker::on_wrong_layout): the dot and a row in the panel.
+    void status_bar_set_old_layout(bool old);
 
 }  // namespace ui

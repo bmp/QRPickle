@@ -65,6 +65,8 @@ jobs:
           mkdir -p latest previous
           gh release download "$LATEST" -D latest -p bootloader.bin -p partitions.bin \
             -p boot_app0.bin -p firmware.bin -p littlefs.bin
+          gh release download "$LATEST" -D latest -p 'firmware-*.bin' 2>/dev/null || true   # editions (v0.4 on)
+          rm -f latest/*.sha256
           { printf '%s: ' "$LATEST"; gh release view "$LATEST" --json body -q .body; } > latest/notes.txt
           gh release list --limit 30 --json tagName -q '.[].tagName' | while read -r tag; do
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
@@ -73,6 +75,8 @@ jobs:
             if gh release download "$tag" -D "previous/$tag" -p bootloader.bin -p partitions.bin \
                  -p boot_app0.bin -p firmware.bin -p littlefs.bin; then
               gh release view "$tag" --json body -q .body > "previous/$tag/notes.txt"
+              gh release download "$tag" -D "previous/$tag" -p 'firmware-*.bin' 2>/dev/null || true
+              rm -f "previous/$tag"/*.sha256
             else
               rm -rf "previous/$tag"   # releases before v0.2.0 lack some files
             fi

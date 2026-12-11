@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstring>
 #include <Arduino.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(APRS_MSG)
 
 namespace ui {
 
@@ -405,3 +407,4 @@ namespace ui {
         switch_messaging_view(0);
     }
 }
+#endif  // QRP_HAS(APRS_MSG)

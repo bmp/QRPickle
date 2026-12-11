@@ -1,3 +1,4 @@
+#include "../core/edition_gen.h"
 #include "../services/psk_manager.h"
 #include "../services/net_lock.h"
 #include "screen_cycle.h"
@@ -16,7 +17,9 @@
 #include "../services/dx_manager.h"
 #include "../services/pota_manager.h"
 #include "../services/sota_manager.h"
+#include "../services/web_data.h"
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 #include <lvgl.h>
 
 namespace ui {
@@ -88,7 +91,7 @@ namespace ui {
             if (services::net_lock_busy()) return;
             uint8_t order[cycle_list::COUNT];  // the web console's order (sanitised; the table's as a fallback)
             if (!config::parse_cycle_order(cfg.cycle_order, order)) config::parse_cycle_order("", order);
-            const int pos = config::cycle_next(order, cfg.cycle_screens, index);
+            const int pos = config::cycle_next(order, cfg.cycle_screens & cycle_list::built_bits(), index);
             const cycle_list::Entry* e = pos >= 0 ? cycle_list::find(order[pos]) : nullptr;
             if (e) {
                 index = pos;
@@ -103,17 +106,76 @@ namespace ui {
 
         // Frees the spot lists no screen shows (services/list_release.h): xOTA shows POTA and SOTA; a list stays
         // while cycling includes its screen. The DX list is in RTC memory, not the heap (dx_manager.cpp).
+        // The web console's Spots page (web_data.h; owner 2026-12-11): while a browser shows it and the CYD shows
+        // neither Spots nor xOTA, DX stays connected (as on the Spots screen) and POTA downloads every 2 minutes; the
+        // CYD's own screens drive them while shown. SOTA isn't connected for the console: its rows show what the xOTA
+        // screen collected. Measured 2026-12-11: DX and SOTA connected and POTA every 30 s cost ~20 KB, left the
+        // CYD's own downloads (solar, PSK) 1.4-2 KB of largest block, and the CYD restarted once. A download starts
+        // only with WEB_POTA_FREE / WEB_POTA_BLOCK to spare; a round that doesn't get them within a minute is skipped.
+        // When the browser goes, DX stops and the lists free as usual.
+#if QRP_HAS(WEB_SPOTS)
+        static constexpr uint32_t WEB_POTA_MS = 120000, WEB_POTA_WAIT_MS = 60000;
+        static constexpr uint32_t WEB_POTA_FREE = 56000, WEB_POTA_BLOCK = 36000;
+
+        static void web_spots_tick(bool cyd_spots, bool cyd_xota) {
+            static bool ran = false;
+            static uint32_t retry_ms = 0, due_since = 0, skip_until = 0;
+            const bool web = web_data::wants(web_data::Page::Spots);
+            if (web && !cyd_spots && !cyd_xota) {
+                ran = true;
+                const uint32_t now = millis();
+                const uint32_t last = services::PotaManager::get_last_fetch_time();
+                const bool due = (!last || now - last >= WEB_POTA_MS) && (!skip_until || (int32_t)(now - skip_until) >= 0);
+                if (due && !services::PotaManager::is_fetching()) {
+                    if (!due_since) due_since = now | 1;
+                    if (now - due_since > WEB_POTA_WAIT_MS) {
+                        Serial.println("[Web] POTA for the console's Spots page skipped this round (memory)");
+                        due_since = 0;
+                        skip_until = (now + WEB_POTA_MS) | 1;
+                    } else if (!services::net_lock_busy() &&
+                               heap_caps_get_free_size(MALLOC_CAP_8BIT) >= WEB_POTA_FREE &&
+                               heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >= WEB_POTA_BLOCK) {
+                        due_since = 0;
+                        services::PotaManager::fetch_async();
+                    }
+                } else {
+                    due_since = 0;
+                }
+                // A lost link is tried again every 30 s, as the Spots screen does (no log line every 5 s).
+                if (!retry_ms || now - retry_ms > 30000) {
+                    retry_ms = now | 1;
+                    if (services::DxManager::get_status() == services::DX_STATUS_DISCONNECTED) services::DxManager::start();
+                }
+            } else if (ran && !web) {
+                ran = false;
+                retry_ms = due_since = skip_until = 0;
+                if (!cyd_spots) services::DxManager::stop();
+            }
+        }
+#endif
+
         static void release_tick(lv_timer_t*) {
             const auto& cfg = config::get();
             const auto page = ui_active_page();
             const bool xota = page == PAGE_XOTA;
+#if QRP_HAS(WEB_SPOTS)
+            web_spots_tick(page == PAGE_SPOTS, xota);
+            const bool web_spots = web_data::wants(web_data::Page::Spots);
+#else
+            constexpr bool web_spots = false;
+#endif
             if (page != PAGE_SPOTS) services::DxManager::reap();
             const auto cycles = [&](cycle_list::Target t) { return cfg.cycle_enabled && (cfg.cycle_screens & cycle_list::bit_of(t)); };
-            if (services::PotaManager::release_spots(xota, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
-            if (services::SotaManager::release_spots(xota, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
-            if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP),
+            if (services::PotaManager::release_spots(xota || web_spots, cycles(cycle_list::Target::Pota))) Serial.println("[Mem] POTA list freed");
+            if (services::SotaManager::release_spots(xota || web_spots, cycles(cycle_list::Target::Sota))) Serial.println("[Mem] SOTA list freed");
+#if QRP_HAS(PSK)
+            // The console's PSK page asks for the list as the CYD's PSK screen does (at most every 5 minutes).
+            const bool web_psk = web_data::wants(web_data::Page::Psk);
+            if (web_psk) services::PskManager::fetch_if_due();
+            if (services::PskManager::release_rows(page == PAGE_PSK || world_map_shows_psk(page == PAGE_MAP) || web_psk,
                                                    cycles(cycle_list::Target::Psk)))
                 Serial.println("[Mem] PSK list freed");
+#endif
         }
 
         void init() {

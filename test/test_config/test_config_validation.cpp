@@ -6,6 +6,8 @@
 #include "../../src/config/config_validation.cpp"  // host-safe; compiled into this test only
 #include "../../src/config/config_json.h"
 #include "../../src/config/config_json.cpp"
+#include "../../src/services/profile_cap.h"
+#include "../../src/services/fs_priority.h"
 
 using namespace config;
 
@@ -1019,6 +1021,36 @@ void test_secrets_missing_key_keeps_value() {
     TEST_ASSERT_EQUAL_STRING("admin-pass", dst.admin_password);
 }
 
+
+// The profile cap (v0.4, owner 2026-12-10): layout B's 192 KB files partition holds the web console, two logos and
+// this many profiles (one 4 KB block each; measured budget in services/profile_cap.h).
+// v0.4: the satellite feed waits 30 s after a user write and stops when one comes (fs_priority.h).
+static void test_fs_priority() {
+    using namespace services::fs_priority;
+    TEST_ASSERT_FALSE(busy_at(0, 5000));  // nothing written yet
+    TEST_ASSERT_TRUE(busy_at(1000, 1000));
+    TEST_ASSERT_TRUE(busy_at(1000, 1000 + GRACE_MS - 1));
+    TEST_ASSERT_FALSE(busy_at(1000, 1000 + GRACE_MS));
+    TEST_ASSERT_TRUE(busy_at(0xFFFFF000u, 0x00000100u));  // across millis() wrapping
+    touch(0);  // millis() 0 still counts as a write
+    TEST_ASSERT_TRUE(busy(10));
+    touch(50000);
+    TEST_ASSERT_TRUE(busy(60000));
+    TEST_ASSERT_FALSE(busy(50000 + GRACE_MS));
+}
+
+static void test_profile_cap() {
+    using services::profile_cap::MAX_PROFILES;
+    using services::profile_cap::may_save;
+    TEST_ASSERT_EQUAL_size_t(6, MAX_PROFILES);
+    TEST_ASSERT_TRUE(may_save(0, false));
+    TEST_ASSERT_TRUE(may_save(MAX_PROFILES - 1, false));  // the last free place
+    TEST_ASSERT_FALSE(may_save(MAX_PROFILES, false));  // full: no new profile
+    TEST_ASSERT_TRUE(may_save(MAX_PROFILES, true));  // an existing one can always be updated
+    TEST_ASSERT_FALSE(may_save(MAX_PROFILES + 3, false));  // more than the cap (from before it): still no new one
+    TEST_ASSERT_TRUE(may_save(MAX_PROFILES + 3, true));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_valid_config_is_normalised_not_reverted);
@@ -1067,5 +1099,7 @@ int main(int, char**) {
     RUN_TEST(test_secrets_round_trip);
     RUN_TEST(test_secrets_without_admin);
     RUN_TEST(test_secrets_missing_key_keeps_value);
+    RUN_TEST(test_profile_cap);
+    RUN_TEST(test_fs_priority);
     return UNITY_END();
 }

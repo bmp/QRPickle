@@ -22,9 +22,16 @@
     <h3 id="notes-title">Release notes</h3>
     <pre id="notes"></pre>
   </section>
+  <p id="edition-row" class="hidden">
+    <label for="edition">Edition:</label>
+    <select id="edition"></select>
+    <span id="edition-desc" class="small"></span>
+  </p>
+  <p class="small" id="edition-note" hidden>Editions differ only in what is built in; settings are the same, so you can
+     switch later with another install. What each one has: <a href="../#editions">Editions</a>.</p>
   <p id="older" class="note hidden">This is an older version. Installing it replaces the firmware and the
      web console files; with "Erase device" it also clears all settings. Cloud OTA will offer newer
-     versions again afterwards.</p>
+     versions again afterwards, except from v0.3.x: v0.4 is installed from here (its flash layout differs).</p>
   <p>
     <label for="mode">What to install:</label>
     <span id="mode-box"></span>
@@ -81,14 +88,18 @@
       <tbody id="board-check-list"><tr><td colspan="2">Loading the board list…</td></tr></tbody>
     </table>
     <p class="small"><strong>Tested</strong>: run by the developer. <strong>Untested</strong>: wired up from the maker's
-       data; it should work, please report how it does (the web console's System Info, or Set up over USB).
+       data; it should work, please report how it does (the web console's Settings › Hardware › Board report, or Set up over USB).
        Not listed? It may still work: install, then report it.</p>
     <p class="board-check-buttons">
       <button type="button" id="board-check-cancel">Cancel</button>
       <button type="button" id="board-check-continue" class="install-btn">Continue</button>
     </p>
   </dialog>
-  <p class="small">Settings live in <code>nvs</code> at <code>0x9000</code>: Full install and Firmware only never write there, so they keep your settings unless you tick "Erase device".</p>
+  <p class="small">Settings live in <code>nvs</code> at <code>0x9000</code> in every version: Full install and Firmware only never write there, so they keep your settings unless you tick "Erase device".</p>
+  <p class="small"><strong>Moving from v0.3 to v0.4:</strong> v0.4 uses a new flash layout (larger firmware slots, a
+     smaller web console area), so a CYD on v0.3.x needs one <strong>Full install</strong>; Cloud OTA can't make the
+     move. Settings stay; saved profiles and splash logos are erased, so download a backup in the web console first.
+     After that, Cloud OTA updates v0.4 as before.</p>
   <p><strong>Installed?</strong> Close the installer's dialog and <a href="../setup/">set up the board over USB</a>
      (callsign, location, WiFi, keys) from this computer, without the hotspot below (v0.3.1 or newer).</p>
   <p><strong>Next:</strong> the <a href="../manual/#first-time-setup">First-time Setup</a> guide walks through everything below in detail.</p>
@@ -99,8 +110,8 @@
 <p>The CYD has no battery-backed clock: at every start it sets its time from the internet (NTP) as soon as it is
    on WiFi, and the clock shows <code>--:--</code> until then. UTC is always right; for local time set your UTC
    offset in Settings (half-hour steps, no automatic daylight saving).</p>
-  <p>Already running QRPickle v0.2.0 or later? Update over WiFi instead: <strong>Cloud OTA</strong> on the device or in the web console.
-     Older versions need this installer once. Installing erases profiles and splash logos (and with "Erase device" your settings),
+  <p>Already running QRPickle v0.4 or later? Update over WiFi instead: <strong>Cloud OTA</strong> on the device or in the web console.
+     v0.3.x and older need this installer once (Full install). Installing erases profiles and splash logos (and with "Erase device" your settings),
      so back up first: <a href="../manual/#back-up-before-updating-the-files">Back up before updating the files</a>.</p>
 <!-- scripts -->
   <script src="../install-plan.js"></script>
@@ -141,10 +152,24 @@
     })();
   </script>
   <script>
-    // versions.json (scripts/make_pages_site.py): versions newest first, and the five images with their
-    // addresses (from partitions.csv). Each mode is a manifest built here for ESP Web Tools.
-    let versions = [], parts = [], manifestUrl = null;
+    // versions.json (scripts/make_pages_site.py): versions newest first, each with its five images and their
+    // addresses (from its own partitions.bin: v0.3 and v0.4 differ) and, since v0.4, its editions. Each mode is a
+    // manifest built here for ESP Web Tools.
+    let versions = [], parts = [], legacyParts = [], manifestUrl = null, shownVersion = null;
     function mode() { return document.getElementById("mode").value; }
+    function current() { return versions[document.getElementById("ver").selectedIndex]; }
+
+    // The chosen version's editions (none before v0.4: no choice shown).
+    function buildEditionChooser(v) {
+      const eds = v.editions || [];
+      const sel = document.getElementById("edition");
+      const keep = sel.value;
+      sel.textContent = "";
+      eds.forEach(e => sel.add(new Option(e.name, e.id)));
+      if (eds.some(e => e.id === keep)) sel.value = keep;
+      document.getElementById("edition-row").classList.toggle("hidden", eds.length < 2);
+      document.getElementById("edition-note").hidden = eds.length < 2;
+    }
 
     function buildModeChooser() {
       document.getElementById("mode-box").innerHTML = '<select id="mode">' +
@@ -179,8 +204,17 @@
     }
 
     function update() {
-      const v = versions[document.getElementById("ver").selectedIndex];
-      if (!v) return;
+      const ver = current();
+      if (!ver) return;
+      if (shownVersion !== ver) {  // another version: its own addresses and editions
+        shownVersion = ver;
+        parts = ver.parts || legacyParts;
+        buildCustomRows();
+        buildEditionChooser(ver);
+      }
+      const ed = (ver.editions || []).find(e => e.id === document.getElementById("edition").value);
+      document.getElementById("edition-desc").textContent = ed && ed.purpose ? ed.purpose : "";
+      const v = ed ? forEdition(ver, ed.id) : ver;
       document.getElementById("notes").textContent = v.notes || "";
       document.getElementById("notes-title").textContent = "Release notes for " + v.version;
       document.getElementById("notes-box").classList.toggle("hidden", !v.notes);
@@ -197,8 +231,8 @@
       fillList("warning-list", pl.warnings);
       document.getElementById("errors").classList.toggle("hidden", !pl.errors.length);
       document.getElementById("warnings").classList.toggle("hidden", !pl.warnings.length);
-      const effect = pl.parts.map(q => `Write ${q.path} to ${range(q.offset, q.end)} (${areasOf(q.offset, q.end).map(r => r.name).join(", ")}).`);
-      const kept = AREAS.filter(r => r.keep && !pl.parts.some(q => q.offset < r.end && q.end > r.start)).map(r => r.keep);
+      const effect = pl.parts.map(q => `Write ${q.path === "firmware.bin" && v.firmwareFile ? v.firmwareFile : q.path} to ${range(q.offset, q.end)} (${areasOf(q.offset, q.end, v).map(r => r.name).join(", ")}).`);
+      const kept = areasFor(v).filter(r => r.keep && !pl.parts.some(q => q.offset < r.end && q.end > r.start)).map(r => r.keep);
       if (kept.length) effect.push("Keep " + kept.join("; ") + ", as long as \"Erase device\" stays unticked.");
       effect.push("Ticking \"Erase device\" clears the whole chip first, including everything above.");
       fillList("effect-list", pl.errors.length ? [] : effect);
@@ -218,13 +252,13 @@
       .then(r => r.json())
       .then(data => {
         versions = data.versions;
-        parts = data.parts || [];
+        legacyParts = data.parts || [];  // versions.json before v0.4: one list for every version
         const sel = document.getElementById("ver");
         sel.textContent = "";
         versions.forEach((v, i) => sel.add(new Option(v.version + (i === 0 ? " (latest)" : ""), v.version)));
         sel.addEventListener("change", update);
+        document.getElementById("edition").addEventListener("change", update);
         buildModeChooser();
-        buildCustomRows();
         update();
       })
       .catch(() => {  // older site without versions.json: the latest manifest only

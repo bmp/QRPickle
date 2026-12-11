@@ -15,6 +15,8 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <time.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(WEATHER)
 
 namespace services {
     namespace weather_manager {
@@ -83,6 +85,7 @@ namespace services {
             return got;
         }
 
+#if QRP_HAS(OPENWEATHER)
         // Each returns true when this run got new data (a skipped or failed run keeps the old).
         static bool fetch_current(const config::Config& cfg) {
             if (strlen(cfg.openweather_api_key) == 0) return false;
@@ -188,6 +191,8 @@ namespace services {
             return got;
         }
 
+#endif  // QRP_HAS(OPENWEATHER)
+
         void init() { current_wx.valid = false; forecast_wx.valid = false; }
 
         void update() {
@@ -240,8 +245,13 @@ namespace services {
                 }
                 mem_stats::job_begin("weather");
                 bool fore = false;
+#if QRP_HAS(OPENWEATHER)
                 const bool cur = om ? fetch_open_meteo(cfg, fore) : fetch_current(cfg);
                 if (!om) fore = fetch_forecast(cfg);
+#else
+                (void)om;  // always Open-Meteo (config::wx_source_in_use)
+                const bool cur = fetch_open_meteo(cfg, fore);
+#endif
                 mem_stats::job_end();
                 if (cur && fore) fresh::ok(fresh::WEATHER);
                 else fresh::fail(fresh::WEATHER);
@@ -277,3 +287,4 @@ namespace services {
         const char* source_name() { return config::wx_source_in_use(config::get()) == config::WX_OPEN_METEO ? open_meteo::NAME : "OpenWeather"; }
     }
 }
+#endif  // QRP_HAS(WEATHER)

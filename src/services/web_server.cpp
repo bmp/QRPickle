@@ -4,6 +4,9 @@
 #include "mdns_lite.h"
 #include "net_lock.h"
 #include "web_busy.h"
+#include "web_slots.h"
+#include "profile_cap.h"
+#include "fs_priority.h"
 #include "fresh_registry.h"
 #include "../ui/screens/splash.h"
 #include "../core/mem_stats.h"
@@ -28,6 +31,8 @@
 #include "../hw/touch.h"
 #include "../ui/screens/touch_cal.h"
 #include "storm_alert.h"
+#include "web_data.h"
+#include "../core/edition_gen.h"
 #include "../core/metadata.h"
 #include "../hw/sensor.h"
 #include "../ui/status_bar.h"
@@ -44,11 +49,13 @@
 #include "weather_manager.h"
 #include "../core/local_time.h"
 #include "../core/web_files.h"
+#include "../ui/status_facts.h"
 #include "../hw/sdcard.h"
 #include <FS.h>
 #include <algorithm>
 #include <new>
 #include "../ui/screenshot.h"
+#include "../ui/web_shot.h"
 #include "../ui/factory_reset.h"
 #include "../ui/board_check.h"
 #include "../ui/msg_box.h"
@@ -177,6 +184,7 @@ struct LogoUpload {
     File file;
     size_t bytes = 0;
     bool too_big = false;
+    bool write_failed = false;  // the file system was full (v0.4: 192 KB): never store a cut-off logo
     uint8_t hdr[core::logo::HEADER_BYTES] = {};
 };
 static LogoUpload logo_up;
@@ -207,8 +215,13 @@ static void logo_info(JsonObject o, const char* side) {
 }
 
 static std::atomic<uint32_t> web_refused{0};  // requests closed for lack of memory (mem.web_refused)
+static std::atomic<uint32_t> web_queued{0};  // requests sent a 503 because WEB_SLOTS were busy (mem.web_queued)
+// Requests served at once (web_slots.h; measured 2026-12-11 with six asked at once).
+static web_slots::Slots<3> web_slots_in_use;
+static web_slots::Slots<1> web_large_in_use;  // web_slots::large(): one at a time
 
 namespace {
+#if QRP_HAS(SD)
     // The web server's SD card use waits while a download holds the network: a mounted card takes ~14-18 KB
     // that the download's TLS session may need (review 2026-12-04).
     bool sd_web_open() { return !services::net_lock_busy(); }
@@ -271,6 +284,7 @@ namespace {
         bool _sourceValid() const override { return (bool)file; }
         size_t _fillBuffer(uint8_t* buf, size_t maxLen) override { return file.read(buf, maxLen); }
     };
+#endif  // QRP_HAS(SD)
 }  // namespace
 
 void web_server_init() {
@@ -301,6 +315,26 @@ void web_server_init() {
             next();
             return;
         }
+        // A slot for this request until its connection closes (web_slots.h); over the cap, a 503 the console retries.
+        // onDisconnect replaces the request's handler: a route or body callback that sets its own would drop this
+        // release (only the update upload does, and it is let through above; a lost release frees after STALE_MS).
+        const uint32_t now = millis();
+        const bool counted = web_slots::counted(request->url().c_str());
+        const int slot = counted ? web_slots_in_use.take(now) : -1;
+        const bool large = slot >= 0 && web_slots::large(request->url().c_str());
+        const int large_slot = large ? web_large_in_use.take(now) : -1;
+        if (large && large_slot < 0) web_slots_in_use.give(slot);
+        if (counted && (slot < 0 || (large && large_slot < 0))) {
+            web_queued++;
+            if (request->method() == HTTP_GET && web_busy::is_page(request->url().c_str()))
+                request->send(503, "text/html", web_busy::PAGE);
+            else request->send(503);
+            return;
+        }
+        if (counted) request->onDisconnect([slot, large_slot]() {
+            web_slots_in_use.give(slot);
+            web_large_in_use.give(large_slot);
+        });
         const uint32_t free_b = heap_caps_get_free_size(MALLOC_CAP_8BIT);
         const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
         if (!mem::web_can_serve(free_b, block, services::net_lock_busy(), services::net_lock_start_free())) {
@@ -375,6 +409,11 @@ void web_server_init() {
         JsonDocument doc;
         doc["uptime"] = millis() / 1000;
         doc["reset_reason"] = (int)esp_reset_reason();
+        if (config::get().auto_brightness && services::display_manager::light_raw() >= 0) {
+            JsonObject light = doc["light"].to<JsonObject>();  // auto-brightness: the sensor and what it set (every 15 s)
+            light["raw"] = services::display_manager::light_raw();
+            light["backlight"] = services::display_manager::light_pwm();
+        }
         {
             // The previous boot's panic (src/core/crashlog.cpp): addresses for addr2line with that build's ELF,
             // and the tasks' last breadcrumbs, as [CRASHLOG] printed them on serial.
@@ -415,8 +454,14 @@ void web_server_init() {
         const auto& m = mem_stats::get();  // main loop: every 5 s (heap_min_free and low: every pass)
         JsonObject mem = doc["mem"].to<JsonObject>();
         mem["heap_free"] = m.heap_free;  // 8-bit (byte-addressable); "heap" above also counts IRAM
-        mem["heap_min_free"] = m.heap_min_free;
-        JsonObject low = mem["low"].to<JsonObject>();  // when the lowest free heap happened (v0.3.5)
+        mem["heap_min_free"] = m.heap_min_free;  // the lowest measured (v0.4; mem_stats.h)
+        mem["heap_min_worst"] = m.heap_min_worst;  // ESP-IDF's per-region sum: a worst case, never a reading
+        JsonObject failed = mem["alloc_failed"].to<JsonObject>();  // allocations the heap couldn't meet
+        failed["count"] = m.alloc_failed;
+        failed["last_size"] = m.alloc_failed_size;
+        failed["last_caps"] = m.alloc_failed_caps;
+        failed["last_at_s"] = m.alloc_failed_at_s;
+        JsonObject low = mem["low"].to<JsonObject>();  // when heap_min_free happened (v0.3.5)
         low["at_s"] = m.low_at_s;
         low["page"] = m.low_page;
         low["job"] = (const char*)m.low_job;
@@ -429,6 +474,7 @@ void web_server_init() {
         mem["lvgl_max_used"] = m.lvgl_max_used;
         mem["frag_pct"] = mem::frag_pct(m.heap_free, m.largest_block);
         mem["web_refused"] = web_refused.load();
+        mem["web_queued"] = web_queued.load();
         mem["netlock_restart"] = services::net_lock_last_stuck();  // task that held the network > 180 s
         JsonObject pages = mem["lvgl_page_peak"].to<JsonObject>();  // ui::LocalPage number -> bytes
         for (int i = 0; i < mem_stats::PAGES; i++)
@@ -470,9 +516,21 @@ void web_server_init() {
         }
         doc["fw_name"] = meta::FW_NAME;
         doc["fw_version"] = meta::FW_VERSION;
+        doc["edition"] = meta::FW_EDITION_ID;  // v0.4: the build's edition and the options built in
+        {
+            JsonArray opts = doc["options"].to<JsonArray>();
+            for (const auto& o : core::edition::OPTIONS)
+                if (o.built) opts.add(o.id);
+        }
         doc["author_call"] = meta::AUTHOR_CALL;
         if (const char* wf = web_files::version()) doc["web_files"] = wf;  // "" = before v0.3.5 (core/web_files.h)
         else doc["web_files"] = nullptr;
+        {  // what needs the owner: the CYD's Status panel rule (ui/status_summary.h), for the console's status strip
+            const char* ids[ui::status::MAX_NEEDS];
+            JsonArray need = doc["attention"].to<JsonArray>();
+            const size_t n = ui::status::needs(ui::status::device_facts(), ids, ui::status::MAX_NEEDS);
+            for (size_t i = 0; i < n; i++) need.add(ids[i]);
+        }
         {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
             JsonObject tz = doc["tz"].to<JsonObject>();
             tz["known"] = local_time::auto_known();
@@ -549,6 +607,7 @@ void web_server_init() {
         request->send(response);
     });
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/get", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name") && config::is_valid_profile_name(request->getParam("name")->value().c_str())) {
@@ -565,6 +624,7 @@ void web_server_init() {
         }
         request->send(404, "application/json", "{\"status\":\"not_found\"}");
     });
+#endif  // QRP_HAS(PROFILES)
 
     server.on("/api/config/save", HTTP_POST, auth_gate, nullptr,
              [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
@@ -587,6 +647,7 @@ void web_server_init() {
                  }
              });
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         AsyncResponseStream *response = request->beginResponseStream("application/json");
@@ -597,7 +658,9 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#endif  // QRP_HAS(PROFILES)
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/save", HTTP_POST, auth_gate, nullptr,
              [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
                  if (!authorized(request)) return;
@@ -607,13 +670,22 @@ void web_server_init() {
                  DeserializationError err = deserializeJson(doc, body, total);
                  if (!err && doc["name"].is<const char*>() && config::is_valid_profile_name(doc["name"].as<const char*>()) && !doc["config"].isNull()) {
                      String p_name = doc["name"].as<String>();
-                     if (services::profile_manager::save_profile_from_json(p_name.c_str(), doc["config"].as<JsonObjectConst>(), doc["restore"] | false)) {
+                     using SR = services::profile_manager::SaveResult;
+                     const SR res = services::profile_manager::save_profile_from_json(p_name.c_str(), doc["config"].as<JsonObjectConst>(), doc["restore"] | false);
+                     if (res == SR::Ok) {
                          request->send(200, "application/json", "{\"status\":\"success\"}");
+                         return;
+                     }
+                     if (res == SR::Full) {  // v0.4: the console tells the user to delete one first
+                         char reply[40];
+                         snprintf(reply, sizeof(reply), "{\"status\":\"full\",\"max\":%u}", (unsigned)services::profile_cap::MAX_PROFILES);
+                         request->send(409, "application/json", reply);
                          return;
                      }
                  }
                  request->send(400, "application/json", "{\"status\":\"failed\"}");
              });
+#endif  // QRP_HAS(PROFILES)
 
     // Backups with secrets (v0.3.7): sealed and opened on the CYD (backup_api.h). ?device=1: the CYD's own key,
     // used by the console's filesystem upload to keep the profiles' secrets. The restore route isn't under
@@ -633,9 +705,11 @@ void web_server_init() {
                   char pass[services::backup_api::PASS_MAX + 2] = "";
                   copy_secret(pass, doc["passphrase"]);
                   String out;
-                  const int code = services::backup_api::make(pass, device, out);
+                  // An edition without backups keeps only the device key (the filesystem upload's profile secrets).
+                  const int code = QRP_HAS(BACKUP) || device ? services::backup_api::make(pass, device, out) : 404;
                   services::backup::wipe(pass, sizeof(pass));
                   services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  if (out.isEmpty()) out = "{\"status\":\"not_found\"}";  // an edition without backups
                   request->send(code, "application/json", out);
               });
 
@@ -653,11 +727,15 @@ void web_server_init() {
                   const bool device = request->hasParam("device") && request->getParam("device")->value() == "1";
                   String out;
                   const bool check = request->hasParam("check") && request->getParam("check")->value() == "1";
-                  const int code = services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check);
+                  const int code = QRP_HAS(BACKUP) || device
+                                       ? services::backup_api::restore(doc.as<JsonObjectConst>(), device, out, check)
+                                       : 404;
                   services::backup::wipe(const_cast<char*>(body), total);  // the passphrase in the request body
+                  if (out.isEmpty()) out = "{\"status\":\"not_found\"}";  // an edition without backups
                   request->send(code, "application/json", out);
               });
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/load", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name")) {
@@ -673,7 +751,9 @@ void web_server_init() {
         }
         request->send(404, "application/json", "{\"status\":\"not_found\"}");
     });
+#endif  // QRP_HAS(PROFILES)
 
+#if QRP_HAS(PROFILES)
     server.on("/api/profiles/delete", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("name") && services::profile_manager::delete_profile(request->getParam("name")->value().c_str())) {
@@ -682,7 +762,9 @@ void web_server_init() {
         }
         request->send(404, "application/json", "{\"status\":\"not_found\"}");
     });
+#endif  // QRP_HAS(PROFILES)
 
+#if QRP_HAS(APRS_MSG)
     server.on("/api/aprs/send", HTTP_POST, auth_gate, nullptr,
              [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
                  if (!authorized(request)) return;
@@ -701,7 +783,9 @@ void web_server_init() {
                  }
              }
     );
+#endif  // QRP_HAS(APRS_MSG)
 
+#if QRP_HAS(APRS_MSG)
     server.on("/api/aprs/messages", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         AsyncResponseStream *response = request->beginResponseStream("application/json");
@@ -710,7 +794,7 @@ void web_server_init() {
 
         // A copy on the heap: 800 B on this task's 6 KB stack would eat most of its headroom.
         auto* msgs = (services::AprsMessage*)malloc(10 * sizeof(services::AprsMessage));
-        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10) : 0;
+        const size_t count = msgs ? services::AprsManager::copy_messages(msgs, 10, false) : 0;  // the CYD's list still redraws
         for (size_t i = 0; i < count; i++) {
             JsonObject obj = arr.add<JsonObject>();
             obj["from"] = msgs[i].from;  // char arrays: the document keeps copies
@@ -721,6 +805,55 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#endif  // QRP_HAS(APRS_MSG)
+
+    // The console's screen pages (v0.4): a snapshot the main loop built (web_data.h). None from the last 3 s yet:
+    // 202, and the console asks again in a moment; its last try (&old=1) takes one up to a minute old (the main loop
+    // skips building while a download needs the memory). The filler holds the snapshot until the answer is sent.
+    server.on("/api/screen", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        web_data::Page page;
+        const AsyncWebParameter* id = request->getParam("id");
+        if (!id || !web_data::page_from(id->value().c_str(), page) || !web_data::built(page))
+            return request->send(404);
+        web_data::ask(page);
+        auto snap = web_data::get(page, request->hasParam("old") ? 60000 : 3000);
+        if (!snap) return request->send(202, "application/json", "{\"wait\":1}");
+        const size_t len = snap->len;
+        AsyncWebServerResponse* r = request->beginResponse(
+            "application/json", len, [snap](uint8_t* out, size_t max, size_t index) -> size_t {
+                if (index >= snap->len) return 0;
+                const size_t n = snap->len - index < max ? snap->len - index : max;
+                memcpy(out, snap->text + index, n);
+                return n;
+            });
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    });
+
+    // What the CYD shows, as a BMP (v0.4, every edition; ui/web_shot.h): the main loop redraws it band by band as the
+    // browser reads it, and the filler waits for each band. One at a time: 503 while one runs.
+#if QRP_HAS(WEB_SHOT)
+    server.on("/api/screenshot", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const uint32_t shot = ui::web_shot::begin();
+        if (!shot) return request->send(503, "application/json", "{\"status\":\"busy\"}");
+        AsyncWebServerResponse* r = request->beginResponse(
+            "image/bmp", ui::web_shot::TOTAL,
+            [shot, padded = false](uint8_t* out, size_t max, size_t index) mutable -> size_t {
+                const size_t n = ui::web_shot::fill(shot, out, max, index);
+                if (n || padded || !max) return n;
+                // Ended short: one more byte, so that its acknowledgement makes the library ask again, get the 0 and
+                // close the connection. A 0 answered to a poll left it open with nothing in flight, and the browser
+                // waited for the missing bytes until its own time limit (2026-12-11).
+                padded = true;
+                out[0] = 0;
+                return 1;
+            });
+        r->addHeader("Cache-Control", "no-store");
+        request->send(r);
+    });
+#endif  // QRP_HAS(WEB_SHOT)
 
 #ifdef QRP_SCREEN_TOOLS
     // Screenshot build only (cyd-screens): tools/device_screens.py drives these.
@@ -766,6 +899,12 @@ void web_server_init() {
         const String st = request->hasParam("state") ? request->getParam("state")->value() : "none";
         storm_force = st == "now" ? 1 : st == "soon" ? 2
                                                      : 0;
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // Reports the web files as needing an upload (1) or as they are (0): the Status panel's WEB FILES row.
+    server.on("/api/debug/web_files", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        ui::status::debug_force_web_files(request->hasParam("on") && request->getParam("on")->value() == "1");
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
     // Closes every open dialog (the Status panel between screenshots).
@@ -855,15 +994,10 @@ void web_server_init() {
             JsonObject o = arr.add<JsonObject>();
             o["id"] = e.id;
             o["name"] = e.name;  // string literals: stored by pointer
+            if (!cycle_list::built(e.target)) o["built"] = false;  // kept (setting) but hidden: not in this edition
         }
         serializeJson(doc, *response);
         request->send(response);
-    });
-
-    server.on("/api/about", HTTP_GET, [](AsyncWebServerRequest *request) {
-        REQUIRE_AUTH(request);
-        if (LittleFS.exists("/about.txt")) request->send(LittleFS, "/about.txt", "text/plain");
-        else request->send(200, "text/plain", "QRPickle Tactical Platform.\nNo custom about.txt document found on filesystem.");
     });
 
     server.on("/save-basic", HTTP_POST, [](AsyncWebServerRequest *request) {
@@ -907,10 +1041,25 @@ void web_server_init() {
         reboot_timer_mark = millis();
     });
 
+    // The request whose upload callback ran last (async_tcp only): the completion handler checks a file came.
+    static AsyncWebServerRequest* upload_request = nullptr;
     server.on("/api/system/update", HTTP_POST,  
         [](AsyncWebServerRequest *request) {
             REQUIRE_AUTH(request);
-            bool failed = Update.hasError() || !Update.isFinished();  // also catches "no file sent"
+            // No upload callback ran for this request (no file part): the updater still holds an earlier upload's
+            // state and error, so say what happened instead of repeating them.
+            const bool sent = upload_request == request;
+            upload_request = nullptr;
+            if (services::cloud_ota::is_flashing()) {
+                request->send(409, "application/json",
+                              "{\"status\":\"failed\",\"error\":\"a Cloud OTA update is installing\"}");
+                return;
+            }
+            if (!sent) {
+                request->send(400, "application/json", "{\"status\":\"failed\",\"error\":\"no file sent\"}");
+                return;
+            }
+            bool failed = Update.hasError() || !Update.isFinished();
             if (!failed) {
                 if (request->hasParam("target") && request->getParam("target")->value() == "firmware") {
                     services::ota_manager::arm_rollback_guard();
@@ -919,7 +1068,7 @@ void web_server_init() {
                 flag_trigger_reboot = true;
                 reboot_timer_mark = millis();
             } else {
-                char err_json[128];
+                char err_json[192];
                 snprintf(err_json, sizeof(err_json), "{\"status\":\"failed\",\"error\":\"%s\"}", services::ota_manager::get_error_string());
                 request->send(400, "application/json", err_json);
             }
@@ -932,6 +1081,10 @@ void web_server_init() {
             // stale session, only the owner writes, and a dropped connection aborts its session.
             static AsyncWebServerRequest* owner = nullptr;
             if (index == 0) {
+                upload_request = request;
+                owner = nullptr;
+                // The updater is Cloud OTA's until it restarts the CYD: never abort or join its session.
+                if (services::cloud_ota::is_flashing()) return;
                 if (Update.isRunning()) {
                     Serial.println("[OTA Engine] Aborting an unfinished upload session.");
                     services::ota_manager::abort();
@@ -966,6 +1119,7 @@ void web_server_init() {
         }
     );
 
+#if QRP_HAS(SD)
     // The SD card's details (v0.3.6): read on the main loop (hw/sdcard.h); this only reports them.
     // Take a screenshot to the SD card (v0.3.6): on the main loop; /api/sd tells the result.
     server.on("/api/sd/screenshot", HTTP_POST, [](AsyncWebServerRequest* request) {
@@ -973,7 +1127,9 @@ void web_server_init() {
         ui::screenshot::request();
         request->send(202, "application/json", "{\"status\":\"queued\"}");
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(SD)
     // The screenshots on the card (v0.3.6): the newest SD_LIST_MAX names, oldest first, and how many there are.
     server.on("/api/sd/list", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -999,7 +1155,9 @@ void web_server_init() {
         serializeJson(doc, out);
         request->send(200, "application/json", out);
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(SD)
     // One screenshot (?name=qrpickle-....bmp), streamed from the card; the card stays mounted (and the touch off)
     // until the reply is sent or the connection drops (SdFileResponse).
     server.on("/api/sd/file", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -1023,7 +1181,9 @@ void web_server_init() {
         }
         request->send(r);
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(SD)
     // After the /api/sd/... routes: the library also matches "/api/sd/<anything>" to "/api/sd".
     server.on("/api/sd", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -1045,7 +1205,9 @@ void web_server_init() {
         serializeJson(doc, out);
         request->send(200, "application/json", out);
     });
+#endif  // QRP_HAS(SD)
 
+#if QRP_HAS(CLOUD_OTA)
     server.on("/api/cloud_ota/check", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         if (request->hasParam("force") && request->getParam("force")->value() == "true") {
@@ -1057,6 +1219,7 @@ void web_server_init() {
 
         auto info = services::cloud_ota::get_release_info();
         doc["available"] = info.update_available;
+        doc["other_edition"] = info.other_edition;  // the channel publishes another edition
         doc["latest_ver"] = info.latest_version;
         doc["notes"] = info.release_notes;
         doc["local_ver"] = meta::FW_VERSION;
@@ -1067,7 +1230,9 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+#endif  // QRP_HAS(CLOUD_OTA)
 
+#if QRP_HAS(CLOUD_OTA)
     server.on("/api/cloud_ota/flash", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         // Just send success back to the browser and flip the execution flag.
@@ -1075,6 +1240,7 @@ void web_server_init() {
         request->send(200, "application/json", "{\"status\":\"flashing\"}");
         flag_trigger_ota_flash = true; 
     });
+#endif  // QRP_HAS(CLOUD_OTA)
 
     server.on("/api/logos/get", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -1124,6 +1290,7 @@ void web_server_init() {
                 snprintf(path, sizeof(path), "/logos/%s.bin", side);
                 const size_t hdr_len = logo_up.bytes < core::logo::HEADER_BYTES ? logo_up.bytes : core::logo::HEADER_BYTES;
                 if (logo_up.too_big) err = "larger than 10,812 bytes (60 x 60)";
+                else if (logo_up.write_failed) err = "no room on the CYD: try again in a minute";
                 else if (!core::logo::header_valid(logo_up.hdr, hdr_len, logo_up.bytes, &w, &h))
                     err = "not an LVGL RGB565A8 image of at most 60 x 60";
                 else if (!LittleFS.rename(tmp, path) && !(LittleFS.remove(path) && LittleFS.rename(tmp, path)))
@@ -1142,6 +1309,7 @@ void web_server_init() {
             if (!authorized(request)) return;  // never write for an unauthenticated upload
             const char* side = logo_side(request);
             if (!side) return;
+            services::fs_priority::touch(millis());  // each chunk: the satellite feed gives way (fs_priority.h)
             if (index == 0) {
                 logo_up = LogoUpload{};
                 char tmp[20];
@@ -1155,7 +1323,7 @@ void web_server_init() {
                 return;
             }
             for (size_t i = 0; i < len && index + i < core::logo::HEADER_BYTES; i++) logo_up.hdr[index + i] = data[i];
-            logo_up.file.write(data, len);
+            if (logo_up.file.write(data, len) != len) logo_up.write_failed = true;
             logo_up.bytes = index + len; });
 
     // After /api/logos/*: a route also matches "<uri>/..." (as for /api/profiles/get and /api/profiles).

@@ -1,0 +1,247 @@
+// Unit test of data/www/core.js (the v0.4 web console's pure functions). Run: node test/js/console_test.mjs
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName } =
+    require("../../data/www/core.js");
+
+// Search: literal (no patterns), case- and accent-insensitive.
+const index = [
+    { kind: "setting", id: "a", label: "(É) test", words: [] },
+    { kind: "setting", id: "grid", label: "Grid square", words: ["locator", "maidenhead"] },
+    { kind: "page", id: "profiles", label: "Profiles", words: [] },
+];
+assert.deepEqual(search(index, "(é").map((r) => r.id), ["a"]);
+assert.deepEqual(search(index, "*"), []); // not a pattern; doesn't throw
+assert.deepEqual(search(index, "LOCATOR").map((r) => r.id), ["grid"]);
+assert.deepEqual(search(index, "  "), []);
+assert.deepEqual(search(index, "pro")[0], { kind: "page", id: "profiles", label: "Profiles" });
+assert.equal(normalize("Ünïcödé"), "unicode");
+// A label match comes before a match in the search words only.
+const both = [
+    { kind: "setting", id: "w", label: "Weather", words: ["grid"] },
+    { kind: "setting", id: "g", label: "Grid square", words: [] },
+];
+assert.deepEqual(search(both, "grid").map((r) => r.id), ["g", "w"]);
+
+// Menu: only this edition's entries, and only those with a console page.
+const menu = [
+    { short: "APRS", screen: "APRS" },
+    { short: "PSK", screen: "PSK", option: "PSK" },
+    { short: "Map", screen: "Map" },
+];
+const pages = { APRS: { page: "aprs", label: "APRS messages", option: "aprs_msg" }, PSK: { page: "psk" } };
+let groups = menuFor(menu, ["aprs_msg", "psk"], pages);
+assert.deepEqual(groups.map((g) => g.title), ["", "On the CYD", "Set up", "About"]);
+assert.deepEqual(groups[1].items.map((i) => i.page), ["aprs", "psk"]);
+assert.equal(groups[1].items[0].label, "APRS messages");
+groups = menuFor(menu, ["aprs_msg"], pages); // no PSK in this edition
+assert.deepEqual(groups[1].items.map((i) => i.page), ["aprs"]);
+groups = menuFor(menu, [], pages); // no messages either: the group goes
+assert.deepEqual(groups.map((g) => g.title), ["", "Set up", "About"]);
+assert.deepEqual(groups[0].items.map((i) => i.page), ["dashboard"]);
+
+// Routes.
+assert.deepEqual(route(""), { page: "dashboard", arg: "" });
+assert.deepEqual(route("#/settings/station"), { page: "settings", arg: "station" });
+assert.deepEqual(route("#/accounts"), { page: "accounts", arg: "" });
+assert.deepEqual(route("#/settings/services/APRS%20x"), { page: "settings", arg: "services/APRS x" });
+assert.deepEqual(route("#/nope"), { page: "dashboard", arg: "" });
+assert.deepEqual(route("#/settings/%E0%A4"), { page: "settings", arg: "" }); // malformed: no throw
+
+// LEDs from the data sources' states.
+assert.equal(ledFor("FRESH"), "ok");
+assert.equal(ledFor("STALE"), "warn");
+assert.equal(ledFor("FAILING"), "warn");
+assert.equal(ledFor("NONE"), "off");
+assert.equal(ledFor(undefined), "off");
+
+// Storage: a browser that refuses it (private mode, blocked) falls back to defaults and never throws.
+const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
+let st = makeStorage(broken);
+assert.equal(st.get("qrp.theme", "auto"), "auto");
+st.set("qrp.theme", "dark"); // no throw
+assert.equal(makeStorage(undefined).get("x", 3), 3);
+const mem = new Map();
+st = makeStorage({ getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) });
+st.set("qrp.counts", { a: 2 });
+assert.deepEqual(st.get("qrp.counts", {}), { a: 2 });
+mem.set("bad", "{not json");
+assert.equal(st.get("bad", 7), 7);
+
+// The overall line and ages.
+assert.equal(needsText([]), "All well.");
+assert.equal(needsText(["wifi"]), "One thing needs you.");
+assert.equal(needsText(["wifi", "update"]), "2 things need you.");
+assert.equal(ago(5), "just now");
+assert.equal(ago(125), "2 min ago");
+assert.equal(ago(7300), "2 h ago");
+assert.equal(ago(200000), "2 d ago");
+// The firmware image marker (src/core/image_marker.h), read in the browser before an upload.
+function image(edition, version, slot = 0x1e0000, first = 0xe9) {
+    const b = new Uint8Array(0x200);
+    b[0] = first;
+    const put = (at, text) => [...text].forEach((c, i) => (b[at + i] = c.charCodeAt(0)));
+    put(0x120, "QRPIMG1");
+    put(0x128, edition);
+    put(0x134, version);
+    new DataView(b.buffer).setUint32(0x144, slot, true);
+    return b;
+}
+assert.deepEqual(readMarker(image("lite", "v0.4.0")), { edition: "lite", version: "v0.4.0", slot: 0x1e0000 });
+assert.equal(readMarker(image("lite", "v0.4.0", 0x1e0000, 0x00)), null); // littlefs.bin and other files
+assert.equal(readMarker(image("lite", "v0.4.0").slice(0, 300)), null); // too short
+const noMagic = image("lite", "v0.4.0");
+noMagic[0x120] = 0x58;
+assert.equal(readMarker(noMagic), null); // a v0.3 image
+
+assert.equal(newerThan("v0.4.1", "v0.4.0"), true);
+assert.equal(newerThan("v0.4.0", "v0.4.0"), false);
+assert.equal(newerThan("v0.3.10", "v0.4.0"), false);
+assert.equal(newerThan("v0.10.0", "v0.9.9"), true);
+
+const editions = [
+    { id: "lite", name: "Lite", options: [] },
+    { id: "standard", name: "Standard", options: ["PSK", "SATELLITES"] },
+];
+const names = { PSK: "PSK screen", SATELLITES: "Satellite passes" };
+const running = { edition: "standard", version: "v0.4.0", slot: 0x1e0000 };
+assert.equal(uploadQuestion(running, { ...running }, editions, names), null); // the same: no question
+assert.equal(uploadQuestion(running, { ...running, version: "v0.4.1" }, editions, names), null); // newer: none
+assert.equal(uploadQuestion(running, { ...running, version: "v0.3.9" }, editions, names),
+    "This file is v0.3.9, older than the running v0.4.0. Install it anyway?");
+assert.equal(uploadQuestion(running, { ...running, edition: "lite" }, editions, names),
+    "This file is the Lite edition; the CYD runs Standard. Lite has no PSK screen or Satellite passes; " +
+    "their settings stay saved. Install it?");
+assert.match(uploadQuestion({ ...running, edition: "lite" }, running, editions, names), /Standard edition; the CYD runs Lite\. Install it\?$/);
+// A littlefs.bin: LittleFS, and the size of this CYD's file system (a v0.3 one would overwrite it and fail).
+function fsImage(blocks, blockSize = 4096) {
+    const b = new Uint8Array(64);
+    b.set([...("littlefs")].map((c) => c.charCodeAt(0)), 8);
+    const v = new DataView(b.buffer);
+    v.setUint32(24, blockSize, true);
+    v.setUint32(28, blocks, true);
+    return b;
+}
+assert.equal(fsImageProblem(fsImage(0x30), 0x30000, 0x30000), null);
+assert.match(fsImageProblem(fsImage(0x70), 0x70000, 0x30000), /another flash layout/i); // v0.3's 448 KiB image
+assert.match(fsImageProblem(fsImage(0x30), 0x31000, 0x30000), /another flash layout/i); // not the size it says
+assert.match(fsImageProblem(new Uint8Array(64), 0x30000, 0x30000), /not a QRPickle/i); // partitions.bin or other
+assert.match(fsImageProblem(fsImage(0x30).slice(0, 20), 0x30000, 0x30000), /not a QRPickle/i);
+
+// Menu: several CYD screens on one console page (DX Cluster, xOTA, HamAlert: Spots) give one entry.
+const spotMenu = [{ short: "DX Cluster" }, { short: "xOTA" }, { short: "APRS" }, { short: "HamAlert" }];
+const spotPages = { "DX Cluster": { page: "spots", label: "Spots" }, xOTA: { page: "spots", label: "Spots" },
+    HamAlert: { page: "spots", label: "Spots" }, APRS: { page: "aprs", label: "APRS" } };
+assert.deepEqual(menuFor(spotMenu, [], spotPages)[1].items.map((i) => i.page), ["spots", "aprs"]);
+
+// Spots (web_data.cpp rows: source, time, call, kHz, mode, ref, note, spotter, km, band): the filters.
+const rows = [["dx", "01:42", "JA1XYZ", 14074, "FT8", "", "", "VU2AAA", 6400, "20m"],
+    ["pota", "01:41", "W1ABC", 7144, "SSB", "US-1234", "", "", -1, "40m"],
+    ["ha", "01:30", "EA8ZZ", 50313, "FT8", "DXCC", "", "", -1, "6m"],
+    ["sota", "01:20", "VK2QQ", 144300, "SSB", "VK2/SM-012", "", "", -1, "2m"],
+    ["dx", "01:10", "4X6AB", 1, "CW", "", "", "", -1, ""]];
+const all = { off: {}, band: "", mode: "" };
+assert.equal(rows.filter((r) => keepSpot(r, all)).length, 5);
+assert.deepEqual(rows.filter((r) => keepSpot(r, { off: { dx: true }, band: "", mode: "" })).map((r) => r[2]), ["W1ABC", "EA8ZZ", "VK2QQ"]);
+assert.deepEqual(rows.filter((r) => keepSpot(r, { off: {}, band: "20m", mode: "" })).map((r) => r[2]), ["JA1XYZ"]);
+assert.deepEqual(rows.filter((r) => keepSpot(r, { off: {}, band: "", mode: "SSB" })).map((r) => r[2]), ["W1ABC", "VK2QQ"]);
+// Choices: bands longest first (2m after 6m, no empty), modes in alphabetical order.
+assert.deepEqual(spotChoices(rows, 9), ["40m", "20m", "6m", "2m"]);
+assert.deepEqual(spotChoices([["", "", "", 0, "", "", "", "", 0, "70cm"], ["", "", "", 0, "", "", "", "", 0, "160m"]], 9), ["160m", "70cm"]);
+assert.deepEqual(spotChoices(rows, 4), ["CW", "FT8", "SSB"]);
+
+// Band ratings (bands::Rating): words beside the LED.
+assert.deepEqual(rating(3), { text: "Good", led: "ok" });
+assert.deepEqual(rating(1), { text: "Poor", led: "warn" });
+assert.deepEqual(rating(0), { text: "--", led: "off" });
+assert.deepEqual(rating(99), { text: "--", led: "off" });
+
+// Units (config::TEMP_*, PRES_*, WIND_*, DIST_*): readings are metric, the setting picks what is shown.
+assert.equal(fmtUnit("temp", 28.5, 0), "28.5 °C");
+assert.equal(fmtUnit("temp", 0, 1), "32.0 °F");
+assert.equal(fmtUnit("pres", 1013.25, 0), "1013 hPa");
+assert.equal(fmtUnit("pres", 1013.25, 1), "29.92 inHg");
+assert.equal(fmtUnit("wind", 10, 0), "10.0 m/s");
+assert.equal(fmtUnit("wind", 10, 1), "36 km/h");
+assert.equal(fmtUnit("wind", 10, 2), "22 mph");
+assert.equal(fmtUnit("wind", 10, 3), "19 kn");
+assert.equal(fmtUnit("dist", 100, 0), "100 km");
+assert.equal(fmtUnit("dist", 100, 1), "62 mi");
+assert.equal(fmtUnit("dist", -1, 0), "--");
+assert.equal(fmtUnit("temp", null, 0), "--");
+
+// PSK rows (call, band, mode, snr, km, heard): newest, closest, farthest; unknown distances last.
+const psk = [["A", "20m", "FT8", -10, 500, 100], ["B", "20m", "FT8", -5, -1, 300], ["C", "40m", "FT8", 0, 9000, 200]];
+assert.deepEqual(pskSorted(psk, "new").map((r) => r[0]), ["B", "C", "A"]);
+assert.deepEqual(pskSorted(psk, "near").map((r) => r[0]), ["A", "C", "B"]);
+assert.deepEqual(pskSorted(psk, "far").map((r) => r[0]), ["C", "A", "B"]);
+assert.equal(psk[0][0], "A"); // a sorted copy
+
+// Radar: north up, east right; beyond the range: on the edge.
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+let [x, y] = radarXY(10, 0, 20, 100);
+near(x, 0); near(y, -50);
+[x, y] = radarXY(20, 90, 20, 100);
+near(x, 100); near(y, 0);
+[x, y] = radarXY(80, 180, 20, 100);
+near(x, 0); near(y, 100);
+
+// Editions (owner 2026-12-11): Lite shows no CYD screen in the console; Standard PSK, Satellites and APRS; Full all.
+// Options as /api/status gives them (docs/features.toml [[option]] editions, lower case).
+// The editions as /api/status gives their options (docs/features.toml, owner 2026-12-11).
+const ALL_DATA = ["weather", "openweather", "bands", "dx", "xota", "hamalert", "aprs", "aprs_msg", "psk", "map"];
+const MINI = ALL_DATA.concat(["setup_usb", "cloud_ota", "profiles", "backup", "mdns", "club_logo", "bme280", "web_shot"]),
+    SHACK = MINI.concat(["satellites", "web_spots", "web_weather", "web_bands", "web_psk", "web_sats", "web_aprs"]),
+    PORTABLE = SHACK.concat(["sd", "gps", "rtc", "battery", "accel", "sd_cache"]);
+const cydMenu = ["Dashboard", "Weather", "Network", "Settings", "DX Cluster", "xOTA", "APRS", "Bands", "HamAlert",
+    "Satellites", "PSK", "Map", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES" }[short] }));
+const cyd = (opts) => (menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "On the CYD") || { items: [] }).items.map((i) => i.page);
+assert.deepEqual(cyd(MINI), []);
+assert.deepEqual(cyd(SHACK), ["weather", "spots", "aprs", "bands", "sats", "psk"]);
+assert.deepEqual(cyd(PORTABLE), cyd(SHACK));
+// A page this edition doesn't show (typed address, old bookmark); every page with an older firmware (no options).
+assert.equal(pageShown("spots", MINI), false);
+assert.equal(pageShown("aprs", SHACK), true);
+assert.equal(pageShown("settings", MINI), true);
+assert.equal(pageShown("spots", null), true);
+// A page needs the feature it shows too (an edition with the page option but not the data).
+assert.equal(pageShown("psk", ["web_psk"]), false);
+assert.equal(pageShown("psk", ["web_psk", "psk"]), true);
+assert.equal(pageShown("spots", ["web_spots", "hamalert"]), true);
+// Profiles is an option too: an edition without it has no Profiles page or menu entry.
+const setUp = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "Set up").items.map((i) => i.page);
+// No options known (an older firmware, or the status not here yet): every page, as before editions.
+assert.deepEqual(cyd(null), cyd(PORTABLE));
+assert.deepEqual(setUp(null), ["accounts", "settings", "profiles", "updates"]);
+assert.ok(setUp(MINI).includes("profiles"));
+assert.deepEqual(setUp(MINI.filter((o) => o !== "profiles")), ["accounts", "settings", "updates"]);
+assert.equal(pageShown("profiles", MINI.filter((o) => o !== "profiles")), false);
+assert.equal(pageShown("profiles", MINI), true);
+// The Dashboard's data rows open the source's console page where the edition shows it.
+assert.equal(dataLink("solar", SHACK), "#/bands");
+assert.equal(dataLink("solar", MINI), "");
+assert.equal(dataLink("pota", PORTABLE), "#/spots");
+assert.equal(dataLink("feed", SHACK), "#/sats");
+assert.equal(dataLink("ota_check", SHACK), "");
+// Cloud OTA: an update for another edition is never offered; the page says to update from a file.
+assert.deepEqual(cloudState({ available: true, latest_ver: "v0.4.1" }, "Shack"), { install: true, text: "" });
+assert.deepEqual(cloudState({ available: false, latest_ver: "v0.4.0" }, "Shack"), { install: false, text: "You run the latest version." });
+const other = cloudState({ available: false, other_edition: true, latest_ver: "v0.4.1" }, "Mini");
+assert.equal(other.install, false);
+assert.match(other.text, /Mini.*from a file/);
+// Web files newer than the firmware (unknown_and_missing_keys): a setting /api/config doesn't return shows
+// "not in this firmware" instead of an empty value; secrets count by their _set flag; widgets draw themselves.
+const cfgOld = { callsign: "VU3GLJ", apikey_set: true, wifi_list: [] };
+assert.equal(inFirmware({ key: "callsign", type: "text" }, cfgOld), true);
+assert.equal(inFirmware({ key: "psk_win", type: "choice" }, cfgOld), false);
+assert.equal(inFirmware({ key: "apikey", type: "secret" }, cfgOld), true);
+assert.equal(inFirmware({ key: "hamalert_pass", type: "secret" }, cfgOld), false);
+assert.equal(inFirmware({ key: "altitude", type: "widget" }, cfgOld), true);
+assert.equal(inFirmware({ key: "psk_win", type: "choice" }, null), true); // not loaded yet: as before
+// The web console's screenshot: named like the SD card's (qrpickle-<local time>-<version>), as a PNG.
+assert.equal(shotName(new Date(2026, 11, 4, 20, 9, 3), "v0.4.0"), "qrpickle-20261204T200903-v0.4.0.png");
+assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), ""), "qrpickle-20260101T000000.png"); // version unknown
+assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), "v1/../x"), "qrpickle-20260101T000000-v1x.png"); // a safe name
+console.log("console_test: OK");

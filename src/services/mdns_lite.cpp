@@ -11,6 +11,8 @@
 #include <lwip/pbuf.h>
 #include <lwip/tcpip.h>
 #include <lwip/udp.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(MDNS)
 
 namespace services {
     namespace mdns_lite {
@@ -213,3 +215,4 @@ namespace services {
 
     }  // namespace mdns_lite
 }  // namespace services
+#endif  // QRP_HAS(MDNS)

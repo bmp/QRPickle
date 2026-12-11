@@ -1,0 +1,8 @@
+{
+  "name": "INA219 (QRPickle model)",
+  "author": "QRPickle",
+  "pins": ["VCC", "GND", "SCL", "SDA", "VIN+", "VIN-"],
+  "controls": [
+    {"id": "battery", "label": "Battery voltage (V)", "type": "range", "min": 3.0, "max": 4.3, "step": 0.01}
+  ]
+}

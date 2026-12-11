@@ -1,0 +1,267 @@
+// The v0.4 web console's pure functions: no DOM, no requests. Test: test/js/console_test.mjs.
+// scripts/gzip_data.py bundles this with the other scripts into the staged app.js.
+
+// Lower case without accents, for search ("É" finds "e").
+function normalize(s) {
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+// Literal search over [{kind, id, label, words}]: label matches first, then matches in the search words.
+function search(index, query) {
+    const q = normalize(query).trim();
+    if (!q) return [];
+    const first = [], then = [];
+    for (const e of index) {
+        if (normalize(e.label).includes(q)) first.push(e);
+        else if ((e.words || []).some((w) => normalize(w).includes(q))) then.push(e);
+    }
+    return first.concat(then).map((e) => ({ kind: e.kind, id: e.id, label: e.label }));
+}
+
+const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "credits", "aprs", "spots", "weather",
+    "bands", "psk", "sats"];
+
+// "#/settings/station" -> {page: "settings", arg: "station"}; anything unknown is the Dashboard.
+function route(hash) {
+    const parts = String(hash || "").replace(/^#\/?/, "").split("/");
+    const page = parts.shift();
+    if (!PAGES.includes(page)) return { page: "dashboard", arg: "" };
+    let arg = parts.join("/");
+    try { arg = decodeURIComponent(arg); } catch (e) { arg = ""; } // a stray "%" in a typed address
+    return { page, arg };
+}
+
+// The ☰ menu. On the CYD: the features.toml [[menu]] entries this edition has (options from /api/status, lower
+// case) that have a console page (cydPages: short name -> {page, label, option}); phase 1 has APRS messages only.
+function menuFor(menu, options, cydPages) {
+    // options not known (an older firmware, the status not here yet): everything.
+    const known = Array.isArray(options);
+    const has = (o) => !o || !known || options.map((x) => x.toLowerCase()).includes(o.toLowerCase());
+    const cyd = [];
+    for (const m of menu) {
+        const p = cydPages[m.short];
+        // Several screens may share one page (DX Cluster, xOTA and HamAlert: Spots): listed once, at the first.
+        if (p && has(m.option) && has(p.option) && (!p.needs || p.needs.some(has)) && !cyd.some((c) => c.page === p.page)) cyd.push({label: p.label || m.short, page: p.page});
+    }
+    const groups = [{ title: "", items: [{ label: "Dashboard", page: "dashboard" }] }];
+    if (cyd.length) groups.push({ title: "On the CYD", items: cyd });
+    groups.push({
+        title: 'Set up',
+        items: [
+            {label: 'Accounts and keys', page: 'accounts'},
+            {label: 'Settings', page: 'settings'},
+            {label: 'Profiles', page: 'profiles'},
+            {label: 'Updates', page: 'updates'},
+        ].filter((i) => pageShown(i.page, options)),
+    });
+    groups.push({ title: "About", items: [{ label: "System", page: "system" }, { label: "Credits", page: "credits" }] });
+    return groups;
+}
+
+// A data source's state (services/freshness.h) as an LED: green fresh, amber needs you, grey nothing yet.
+function ledFor(state) {
+    if (state === "FRESH") return "ok";
+    if (state === "STALE" || state === "FAILING") return "warn";
+    return "off";
+}
+
+// localStorage that never throws (private mode, storage blocked): values as JSON, defaults when unreadable.
+function makeStorage(backend) {
+    return {
+        get(key, def) {
+            try {
+                const v = backend.getItem(key);
+                return v === null || v === undefined ? def : JSON.parse(v);
+            } catch (e) {
+                return def;
+            }
+        },
+        set(key, value) {
+            try {
+                backend.setItem(key, JSON.stringify(value));
+            } catch (e) {
+                /* not kept: the page works without it */
+            }
+        },
+    };
+}
+
+// The Dashboard's overall line from /api/status "attention" (the CYD's Status panel rules).
+function needsText(attention) {
+    const n = (attention || []).length;
+    if (!n) return "All well.";
+    return n === 1 ? "One thing needs you." : n + " things need you.";
+}
+
+// "just now", "5 min ago", "2 h ago", "3 d ago" (as the CYD's screens say it).
+function ago(s) {
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return Math.floor(s / 86400) + " d ago";
+}
+
+// The firmware image marker (src/core/image_marker.h) from a file's first bytes: {edition, version, slot}, or null
+// (littlefs.bin, a v0.3 image, another file). The CYD checks it too; this only asks the one question first.
+const MARKER_AT = 0x120;
+function readMarker(bytes) {
+    if (!bytes || bytes.length < MARKER_AT + 44 || bytes[0] !== 0xe9) return null;
+    const text = (from, n) => {
+        const part = bytes.subarray(from, from + n), end = part.indexOf(0);
+        return end < 0 ? null : String.fromCharCode(...part.subarray(0, end));
+    };
+    if (text(MARKER_AT, 8) !== "QRPIMG1") return null;
+    const edition = text(MARKER_AT + 8, 12), version = text(MARKER_AT + 20, 16);
+    if (edition === null || version === null) return null;
+    const at = MARKER_AT + 36;
+    const slot = (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0;
+    return { edition, version, slot };
+}
+
+// A web files image (littlefs.bin) from its first bytes and its size: null when it is LittleFS and exactly this
+// CYD's file system (fsSize, partitions.csv), else the reason. The CYD checks it too (image_marker::fs_refusal).
+function fsImageProblem(bytes, fileSize, fsSize) {
+    const magic = bytes && bytes.length >= 32 ? String.fromCharCode(...bytes.subarray(8, 16)) : "";
+    if (magic !== "littlefs") return "Not a QRPickle web files image (littlefs.bin) or firmware.";
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const size = v.getUint32(24, true) * v.getUint32(28, true);
+    if (v.getUint32(24, true) !== 4096 || size !== fsSize || fileSize !== fsSize)
+        return "Web files for another flash layout (a v0.3 littlefs.bin?): use the littlefs.bin of this firmware's version.";
+    return null;
+}
+
+// "v0.4.1" newer than "v0.4.0" (numbers, not text: v0.10 after v0.9).
+function newerThan(a, b) {
+    const n = (v) => String(v).replace(/^v/, "").split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+    const x = n(a), y = n(b);
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+}
+
+// The one confirmation before an upload (owner 2026-12-10): another edition or an older version; null = none.
+function uploadQuestion(running, file, editions, names) {
+    const ed = (id) => editions.find((e) => e.id === id) || { name: id, options: [] };
+    const older = newerThan(running.version, file.version);
+    if (file.edition !== running.edition) {
+        const from = ed(running.edition), to = ed(file.edition);
+        const lost = from.options.filter((o) => !to.options.includes(o)).map((o) => names[o] || o);
+        const list = lost.length > 1 ? lost.slice(0, -1).join(", ") + " or " + lost[lost.length - 1] : lost[0];
+        return `This file is the ${to.name} edition; the CYD runs ${from.name}.` +
+            (lost.length ? ` ${to.name} has no ${list}; their settings stay saved.` : "") +
+            (older ? ` It is also older (${file.version}).` : "") + " Install it?";
+    }
+    if (older) return `This file is ${file.version}, older than the running ${running.version}. Install it anyway?`;
+    return null;
+}
+
+
+// ---- The CYD's screen pages (phase 2; /api/screen, services/web_data.cpp) ----
+
+// features.toml [[menu]] short name -> the console page that shows that screen, and the option (docs/features.toml
+// [[option]], lower case as /api/status gives it) of the editions that have it (the web_* options: Shack and
+// Portable, not Mini). DX Cluster, xOTA and HamAlert share Spots.
+// needs: the features the page shows (any one is enough), as services/web_data.cpp built() has them.
+const SPOTS_PAGE = {
+    page: 'spots',
+    label: 'Spots',
+    option: 'web_spots',
+    needs: ['dx', 'xota', 'hamalert']
+};
+const CYD_PAGES = {
+    Weather: {page: 'weather', label: 'Weather', option: 'web_weather', needs: ['weather']},
+    'DX Cluster': SPOTS_PAGE,
+    xOTA: SPOTS_PAGE,
+    APRS: {page: 'aprs', label: 'APRS', option: 'web_aprs', needs: ['aprs']},
+    Bands: {page: 'bands', label: 'Band conditions', option: 'web_bands', needs: ['bands']},
+    HamAlert: SPOTS_PAGE,
+    Satellites: {page: 'sats', label: 'Satellites', option: 'web_sats', needs: ['satellites']},
+    PSK: {page: 'psk', label: 'PSK', option: 'web_psk', needs: ['psk']}
+};
+// The console's own pages that an option brings (docs/features.toml [[option]], lower case).
+const OWN_PAGES = {
+    profiles: 'profiles'
+};
+// Whether this edition shows a console page: its web_* option and the feature it shows (options from /api/status;
+// none given: an older firmware, all pages).
+function pageShown(page, options) {
+    if (!Array.isArray(options)) return true;
+    const has = options.map((o) => String(o).toLowerCase());
+    if (OWN_PAGES[page]) return has.includes(OWN_PAGES[page]);
+    const p = Object.values(CYD_PAGES).find((x) => x.page === page);
+    if (!p) return true;
+    return has.includes(p.option) && p.needs.some((n) => has.includes(n));
+}
+// Whether the running firmware has a setting (its /api/config): web files newer than the firmware list keys it
+// lacks, which then show "not in this firmware" rather than an empty value (final review 2026-12-11). Secrets
+// count by their _set flag; widgets draw themselves; no config yet: as before.
+function inFirmware(s, cfg) {
+    if (!cfg || typeof cfg !== 'object' || s.type === 'widget' || s.api_only) return true;
+    return s.key in cfg || (s.type === 'secret' && s.key + '_set' in cfg);
+}
+// Cloud OTA's answer (/api/cloud_ota/check) -> whether Install shows, and the text under it. Its channel publishes
+// one edition: another edition is told to update from a file (an image of another edition is refused anyway).
+function cloudState(d, editionName) {
+    if (d.available) return {install: true, text: ''};
+    if (d.other_edition) return {install: false, text: `Cloud OTA publishes another edition. ${editionName || 'This edition'} updates from a file: download its firmware.bin from the release and install it below.`};
+    return {install: false, text: 'You run the latest version.'};
+}
+// The Dashboard's data row (services/freshness.h id) -> its console page, "" when the edition doesn't show it.
+const DATA_PAGES = { solar: "bands", weather: "weather", dx: "spots", pota: "spots", sota: "spots", hamalert: "spots",
+    aprs: "aprs", psk: "psk", feed: "sats" };
+function dataLink(id, options) {
+    const p = DATA_PAGES[id];
+    return p && pageShown(p, options) ? "#/" + p : "";
+}
+
+// A Spots row [source, time, call, kHz, mode, ref, note, spotter, km, band] kept by the filters
+// (f.off: sources switched off; f.band, f.mode: "" = all).
+function keepSpot(row, f) {
+    return !f.off[row[0]] && (!f.band || row[9] === f.band) && (!f.mode || row[4] === f.mode);
+}
+// The values of column i for a filter's choices: bands longest first, anything else alphabetically; no empties.
+function spotChoices(rows, i) {
+    const vals = [...new Set(rows.map((r) => r[i]).filter(Boolean))];
+    const metres = (b) => parseFloat(b) / (/cm$/.test(b) ? 100 : 1);
+    return i === 9 ? vals.sort((a, b) => metres(b) - metres(a)) : vals.sort();
+}
+// A band rating (bands::Rating: 0 unknown, 1 poor, 2 fair, 3 good, 4 Es possible, 5 closed): words and LED.
+function rating(n) {
+    return [null, { text: "Poor", led: "warn" }, { text: "Fair", led: "warn" }, { text: "Good", led: "ok" },
+        { text: "Es possible", led: "ok" }, { text: "Closed", led: "off" }][n] || { text: "--", led: "off" };
+}
+// A metric reading in the unit the CYD shows (settings unit_temp, unit_pres, unit_wind, unit_dist: 0 = metric).
+function fmtUnit(kind, v, u) {
+    if (v == null || !Number.isFinite(Number(v)) || (kind === "dist" && v < 0)) return "--";
+    v = Number(v);
+    u = Number(u) || 0;
+    if (kind === "temp") return u === 1 ? `${(v * 9 / 5 + 32).toFixed(1)} °F` : `${v.toFixed(1)} °C`;
+    if (kind === "pres") return u === 1 ? `${(v * 0.0295300).toFixed(2)} inHg` : `${Math.round(v)} hPa`;
+    if (kind === "wind") return [`${v.toFixed(1)} m/s`, `${Math.round(v * 3.6)} km/h`, `${Math.round(v * 2.236936)} mph`,
+        `${Math.round(v * 1.943844)} kn`][u] || `${v.toFixed(1)} m/s`;
+    if (kind === "dist") return u === 1 ? `${Math.round(v * 0.621371)} mi` : `${Math.round(v)} km`;
+    return String(v);
+}
+// PSK rows [call, band, mode, snr, km, heard]: a sorted copy; "new", "near" or "far" (unknown distances last).
+function pskSorted(rows, by) {
+    const km = (r, none) => (r[4] < 0 ? none : r[4]);
+    const cmp = { new: (a, b) => b[5] - a[5], near: (a, b) => km(a, Infinity) - km(b, Infinity),
+        far: (a, b) => km(b, -1) - km(a, -1) }[by] || (() => 0);
+    return rows.slice().sort(cmp);
+}
+// A station on the APRS radar: north up, east right, r pixels for `range` km; beyond it, on the edge.
+function radarXY(km, bearing, range, r) {
+    const d = Math.min(1, km / range) * r, a = (bearing * Math.PI) / 180;
+    return [d * Math.sin(a), -d * Math.cos(a)];
+}
+
+// The web console's screenshot file: named like the SD card's (qrpickle-<local time>-<version>), as a PNG.
+function shotName(d, version) {
+    const p = (n) => String(n).padStart(2, '0');
+    const v = String(version || '').replace(/[^A-Za-z0-9.-]/g, '').replace(/\.\.+/g, '');
+    return `qrpickle-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` +
+        (v ? '-' + v : '') + '.png';
+}
+
+if (typeof module !== "undefined") {
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName};
+}

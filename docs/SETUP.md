@@ -61,10 +61,10 @@ fingertip (capacitive touch).
   7. A check that fails lists the boards of the same size: **Try this board** (safe: QRPickle never drives
      a pin against a chip of the detected board). Or pick yours under **Board in use** and **Use this board**.
   8. **Report this board**: the answers, the saved orientation and colours are filled in.
-- You can change it later in the web console: **System Info → Board**.
+- You can change it later in the web console: **Settings › Hardware › Board**.
 
 **Calibrate the touch screen (R boards, v0.3.3 or newer).** If taps land in the wrong place, open
-**Settings → Touch → Calibrate** on the CYD, or **System Info → Board → Calibrate on the CYD** in the web
+**Settings → Touch → Calibrate** on the CYD, or **Settings › Hardware › Touch** in the web
 console when touch is too far off to reach Settings. Tap the centre of each of the four crosses with a
 stylus or fingernail, then the circle: the CYD shows how far off the tap was. **Save** keeps the new
 values (when the tap was far off, Save is greyed: **Redo**); nothing changes unless you tap **Save**. An
@@ -72,7 +72,7 @@ untested R board offers this once at its first start, before anything else. **Re
 the web console undoes it.
 
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
-board** in the web console (System Info → Board), the Board card on the Set up over USB page, or the QR code
+board** in the web console (Settings › Hardware › Board report), the Board card on the Set up over USB page, or the QR code
 on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
 tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (from the web console and Set up over USB also the touch calibration); add a photo of the back and submit.
 From the QR code, type the answers on GitHub.
@@ -89,29 +89,30 @@ From the QR code, type the answers on GitHub.
 
 ## 4. Basic Settings
 
-In the web console's **Basic Settings** tab:
+In the web console's **Settings** page (☰ menu → Settings; open a group with a click, or type a setting's name in
+the search box at the top):
 
-| Setting | What to enter |
-| :--- | :--- |
-| Operator Callsign | your callsign (replaces `N0CALL`) |
-| Grid Square | your 4- or 6-character locator |
-| Station Latitude / Longitude | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; tick "Use latitude/longitude for band conditions" |
-| Station Altitude (m) | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
-| UTC Offset (Hours) | tick **Automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your offset, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
-| Local Clock | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
-| Metric units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
-| WiFi Networks | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club) with **+ Add network**, in the order the CYD tries them (↑ ↓): it joins the first one in range |
+| Setting | Where | What to enter |
+| :--- | :--- | :--- |
+| Callsign | Station › Station | your callsign (replaces `N0CALL`) |
+| Grid square | Station › Station | your 4- or 6-character locator |
+| Latitude / Longitude | Station › Location | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; tick "Use latitude and longitude for band conditions" |
+| Altitude (m) | Station › Location | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
+| Time zone | Station › Time | tick **Time zone automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your **UTC offset**, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
+| Local clock | Station › Time | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
+| Metric | Station › Units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
+| WiFi networks | Network › WiFi | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club), in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
-Click **Save Configuration**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
+Callsign, grid square and WiFi are also under **Common settings** at the top of the page. Click **Save**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
 open **http://qrpickle.local** in your browser and log in again as `admin`. If that page doesn't open (some
 Android phones), use the address on the CYD's **Network** screen instead.
 
 ### Opening the web console by name
 
 `http://qrpickle.local` works without any setup on Windows 10 and 11, macOS, iPhone and iPad, and most Linux
-desktops. The name is the **Device Name** setting (Basic Settings). If two CYDs on one network have the same
+desktops. The name is the **Device name** setting (Settings › Network › Device). If two CYDs on one network have the same
 name, each later one adds the end of its own hardware address, for example `qrpickle-3f2a`, and keeps it on every
-start; the web console's System Info tab shows the address in use. Your router may
+start; the web console's **System** page shows the address in use. Your router may
 also list the CYD by that name, so `http://qrpickle/` can work on some networks.
 
 Where the name can't work, use the address on the CYD's **Network** screen:
@@ -126,20 +127,22 @@ Where the name can't work, use the address on the CYD's **Network** screen:
 - **Virtual machines** on a NAT network don't see them (bridged networking does).
 - On the **setup hotspot** use `http://192.168.4.1`.
 
-**Change the admin password** now (Basic Settings → Admin Password, 8-16 characters, no spaces). The
+**Change the admin password** now (Settings › Network › Login, 8-16 characters, no spaces). The
 Network screen always shows the current one, so you can't lock yourself out.
 
 ## 5. Services (all optional)
 
-| Service | In the web console | Notes |
+Passwords, keys and passcodes are also together on the **Accounts and keys** page (☰ menu).
+
+| Service | In the web console (Settings › Services) | Notes |
 | :--- | :--- | :--- |
-| Weather | Advanced → Weather Source: Open-Meteo (no key, the default; non-commercial use only) or OpenWeather with your API token (without a token the device uses Open-Meteo: the weather tile and screen name the source in use, and the web console's System Info tab says the key is missing); pick the forecast slots | the dashboard and Weather screen fill in within a few minutes; an amber dot on the status button (top right; and an amber LED blink) can mean a thunderstorm now or soon: tap the button, then Weather in its THUNDERSTORM row, to silence the LED |
-| PSKReporter | Advanced → PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |
-| HamAlert | Advanced → HamAlert Telnet Password | logs in with your callsign; only triggers with the *Telnet* action arrive |
-| APRS | Advanced → APRS Network Connection on, passcode, SSID suffix, symbol and comment; quick macros for messages; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
-| DX cluster | Advanced → DX Cluster Endpoints | works with the default servers (README, Features: DX Cluster); the list fills as spots arrive |
-| Band conditions | Advanced → Solar Data; Dashboard Band Tile Shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
-| Satellites | Advanced → Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |
+| Weather | Weather › Weather service: Open-Meteo (no key, the default; non-commercial use only) or OpenWeather with your API token (without a token the device uses Open-Meteo: the weather tile and screen name the source in use, and the web console's System page says the key is missing); pick the forecast times | the dashboard and Weather screen fill in within a few minutes; an amber dot on the status button (top right; and an amber LED blink) can mean a thunderstorm now or soon: tap the button, then Weather in its THUNDERSTORM row, to silence the LED |
+| PSKReporter | PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |
+| HamAlert | HamAlert › HamAlert password | logs in with your callsign; only triggers with the *Telnet* action arrive |
+| APRS | APRS: the APRS-IS connection on, passcode, SSID, map symbol and beacon comment; message macros; a watch list of callsigns you follow | on the device, APRS can also be switched on and off in Settings; watched stations are listed first with `*` and the LED blinks green when one is heard; the Weather screen's NEARBY tab compares nearby APRS weather stations with yours |
+| DX cluster | DX Cluster: the servers and ports | works with the default servers (README, Features: DX Cluster); the list fills as spots arrive |
+| Band conditions | Band Conditions; Settings › Screen › Dashboard › Dashboard band tile shows | solar data from HAMQSL.com by default; pick the band groups for the dashboard tile |
+| Satellites | Satellites | which kinds of satellites, the minimum elevation, the LED alert before SSTV and school-contact passes |
 
 Secrets you save (WiFi passwords, keys, passcodes) are never shown again in the console. A saved key or
 passcode shows "saved, ends in ••xy" (its last 2 characters, for 6 or more), so you can tell which one is
@@ -152,18 +155,19 @@ add it again.
 - **Menu** (top-left): every screen. The **home** button (bottom-right) returns to the dashboard.
 - **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), touch calibration (R
   boards), theme, screen sleep, and APRS, screen cycling and satellite pass alerts on or off.
-- **Screen cycling** (web console, Basic Settings): chosen screens and tabs in turn, in the order of the
-  list (move them with the arrows); a touch pauses it.
+- **Screen cycling** (web console, Settings › Screen › Screen cycling): the ticked screens and tabs in turn, in the
+  numbered order (move them with the arrows); a touch pauses it.
 - The clock shows `--:--` until the CYD has set its time from the internet; UTC is always right.
 
 ## 7. Save your setup
 
-- **Profiles** tab → **Save Current Form as New Profile** (e.g. "Home", "Field"); switch between them
-  later on the device or in the console.
-- **Profiles → Backup and Restore → Download Backup** keeps all settings, profiles and splash logos in a file; tick
+- **Profiles** page → **Save the CYD's settings as a profile** (e.g. "Home", "Field"); switch between them
+  later on the device or in the console. The CYD keeps a few profiles (the console says when it is full); delete one
+  to make room.
+- **Profiles → Backup and restore → Download backup** keeps all settings, profiles and splash logos in a file; tick
   **Include passwords and keys** to keep those too, encrypted with a passphrase. Make one before updating the web console
   files or installing over USB: [Back up before updating the files](#back-up-before-updating-the-files).
-- Optional: **System Info → Splash Logos** puts your own logo (a club logo, your callsign badge) left and/or right of the title
+- Optional: **Settings › Screen › Start screen logos** puts your own logo (a club logo, your callsign badge) left and/or right of the title
   on the start screen. Any image works; a PNG with a transparent background looks best. It shows from the next restart;
   **Preview on the device** shows the start screen with your logos for 10 seconds now (tap it to close).
 
@@ -172,13 +176,13 @@ add it again.
 Writing the web console files (`littlefs.bin`) or installing over USB can lose your profiles, splash logos and the
 passwords and keys saved in them. Make a backup first, in one of two ways:
 
-- **Web console:** **Profiles → Backup and Restore**: tick **Include passwords and keys**, type a passphrase (8-64
-  characters) twice and click **Download Backup**. The CYD encrypts the passwords and keys with your passphrase.
+- **Web console:** **Profiles → Backup and restore**: tick **Include passwords and keys**, type a passphrase (8-64
+  characters) twice and click **Download backup**. The CYD encrypts the passwords and keys with your passphrase.
 - **Over USB** (Chrome or Edge on a computer): the website's
   [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/#backup) page → **Back up over USB**: type a
   passphrase twice and click **Back up**. Your browser encrypts the passwords and keys; the passphrase never reaches the CYD.
 
-To restore, type the file's passphrase in the same place and click **Restore from Backup...** (web console), or
+To restore, type the file's passphrase in the same place and click **Restore from a backup…** (web console), or
 choose the file under **Backup file** and click **Restore** (over USB). A file made one way restores the other way too.
 
 - Keep the passphrase safe: without it nobody can read the passwords and keys in the file, not even you, and it can't be
@@ -190,10 +194,16 @@ choose the file under **Backup file** and click **Restore** (over USB). A file m
 
 ## 8. Updates
 
-- **Cloud OTA** (device: menu → Cloud OTA, or the web console tab) checks for new releases and installs
+- **Cloud OTA** (device: menu → Cloud OTA, or the web console's **Updates** page) checks for new releases and installs
   them over WiFi; your settings stay.
-- The release notes say when a release also needs the web console files (`littlefs.bin`, System Info tab).
+- The release notes say when a release also needs the web console files (`littlefs.bin`, **Updates** page → From a
+  file). The console checks a file before sending it: another edition or an older version asks once, and a file the
+  CYD couldn't start from (a v0.3 firmware, another flash layout's `littlefs.bin`) is refused before anything is written.
   [Back up](#back-up-before-updating-the-files) before uploading them.
+- **From v0.3 to v0.4:** v0.4 divides the flash differently, so the move takes one **Full install** from the
+  website's [installer](https://quixotic.bharathpalavalli.com/QRPickle/install/) (pick the edition; leave "Erase
+  device" unticked). Settings stay; [back up](#back-up-before-updating-the-files) profiles and logos first and restore
+  them afterwards. Cloud OTA on v0.3 doesn't offer v0.4; after the move it updates v0.4 as before.
 
 ## Troubleshooting
 
@@ -203,12 +213,12 @@ choose the file under **Backup file** and click **Restore** (over USB). A file m
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
 | http://qrpickle.local doesn't open | use the address on the CYD's Network screen; why, and the fix for Flatpak browsers: "Opening the web console by name" above |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
-| Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console System Info → Board); see "Calibrate the touch screen" above |
+| Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console Settings › Hardware › Touch); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
-| No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo; Open-Meteo shown although you chose OpenWeather: no key is saved (System Info says so), so Open-Meteo is used until you add one |
+| No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo; Open-Meteo shown although you chose OpenWeather: no key is saved (the System page says so), so Open-Meteo is used until you add one |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |
 | Start again from scratch (forgotten settings, giving the CYD away) | **factory reset:** hold the **BOOT** button for 6 seconds. After 1 second the screen counts down from 5 ("Release BOOT to cancel"); then the settings, saved profiles (with their WiFi passwords and keys) and uploaded logos are erased and the CYD restarts as new. Firmware and web console stay. Download a backup first if you may want it back (Profiles) |
-| Lost everything after a full install | restore your backup (Profiles), then enter the passwords and keys again (Profiles → Restore from Backup) |
+| Lost everything after a full install | restore your backup (Profiles), then enter the passwords and keys again (Profiles → Backup and restore → **Restore from a backup…**) |
 
 More: [LED colours](LEDColours.md), [Hardware and Wiring](HARDWARE.md), and the full
 [manual](https://quixotic.bharathpalavalli.com/QRPickle/manual/).

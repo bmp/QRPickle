@@ -95,6 +95,18 @@ void test_wx_glyph() {
     TEST_ASSERT_EQUAL_STRING("\xEF\x80\x8D", b);
 }
 
+void test_battery() {
+    char b[32];
+    TEST_ASSERT_TRUE(battery(b, sizeof(b), false, false, 0, 0) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("not fitted", b);
+    TEST_ASSERT_TRUE(battery(b, sizeof(b), true, false, 0, 0) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("no reading", b);
+    TEST_ASSERT_TRUE(battery(b, sizeof(b), true, true, 3.918f, -210.4f) == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("3.92 V  -210 mA", b);
+    TEST_ASSERT_TRUE(battery(b, sizeof(b), true, true, 4.2f, 455.6f) == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("4.20 V  456 mA", b);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_uptime);
@@ -103,5 +115,6 @@ int main(int, char**) {
     RUN_TEST(test_weather);
     RUN_TEST(test_files);
     RUN_TEST(test_wx_glyph);
+    RUN_TEST(test_battery);
     return UNITY_END();
 }

@@ -1,3 +1,4 @@
+#include "../filter_cycle.h"
 #include "../../services/aprs_row_text.h"
 #include "../sort_order.h"
 #include "aprs_hub.h"
@@ -18,6 +19,8 @@
 #include <cstdio>
 #include <cstring>
 #include <Arduino.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(APRS)
 
 namespace ui {
 
@@ -25,9 +28,11 @@ namespace ui {
     static lv_obj_t* tabview = nullptr;
     static lv_obj_t* list_container = nullptr;
     static lv_obj_t* msg_container = nullptr;
-    
-    static int active_type_idx = 0; 
-    static const char* FILTER_TYPES[] = {"TYPE: ALL", "PORTABLE", "RUNNER", "RADIOS", "FIXED"};
+
+    // The type filter: "" = all, else a type a station in the list has now (ui/filter_cycle.h; owner 2026-12-10:
+    // the fixed list offered types no station had and missed the commonest, "Station").
+    static char type_sel[16] = "";
+    static const char* type_label() { return type_sel[0] ? type_sel : "TYPE: ALL"; }
     static SortOrder sort_order = SortOrder::Closest;  // the list as before: closest first
     static bool force_ui_refresh = false;
     static bool force_msg_refresh = false;
@@ -43,6 +48,7 @@ namespace ui {
     static lv_obj_t* btn_hdr_type = nullptr;
     static lv_obj_t* btn_hdr_dist = nullptr;
     static lv_obj_t* lbl_comment = nullptr;
+    static lv_obj_t* lbl_nomatch = nullptr;  // "No Runner stations now": the type filter left the list empty
     static lv_timer_t* ui_timer = nullptr;
 
     // One label per row (services::aprs_row_text lines the columns up in the monospace font; the
@@ -69,17 +75,7 @@ namespace ui {
         }
     }
 
-    // The type filter of the header (TYPE: ALL, PORTABLE, RUNNER, RADIOS, FIXED). RADIOS matches the stored
-    // "Radios/APRS" (it compared with "Radios" before v0.3.3 and so never matched).
-    static bool keep_type(const services::AprsStation& s) {
-        switch (active_type_idx) {
-            case 1:  return strcmp(s.type, "Portable") == 0;
-            case 2:  return strcmp(s.type, "Runner") == 0;
-            case 3:  return strncmp(s.type, "Radios", 6) == 0;
-            case 4:  return strcmp(s.type, "Fixed Base") == 0;
-            default: return true;
-        }
-    }
+    static bool keep_type(const services::AprsStation& s) { return !type_sel[0] || strcmp(s.type, type_sel) == 0; }
 
     // The TRAFFIC footer when nothing is tapped: the newest watched station heard in the last hour, else the
     // connection state (watch list, owner 2026-12-03). Distances are hidden in screenshot builds.
@@ -114,8 +110,16 @@ namespace ui {
     }
 
     static void toggle_type_filter_cb(lv_event_t* e) {
-        active_type_idx = (active_type_idx + 1) % 5;
-        lv_label_set_text(lv_obj_get_child(btn_hdr_type, 0), FILTER_TYPES[active_type_idx]);
+        {
+            services::AprsManager::Lock lock;  // the APRS task writes the list; copy the choice inside the lock
+            const auto* st = services::AprsManager::get_stations();
+            const size_t c = st ? services::AprsManager::get_station_count() : 0;
+            const char* list[16];
+            size_t n = 0;
+            for (size_t i = 0; i < c; i++) n = ui::filter::add_sorted(list, n, 16, st[i].type);
+            strlcpy(type_sel, ui::filter::next(type_sel, list, n), sizeof(type_sel));
+        }
+        lv_label_set_text(lv_obj_get_child(btn_hdr_type, 0), type_label());
         force_ui_refresh = true; 
     }
 
@@ -177,6 +181,15 @@ namespace ui {
                 }
                 for (int i = vis; i < ROWS; i++) lv_obj_set_hidden(rows[i].base, true);
                 lv_obj_set_hidden(list_container, false);
+                char why[48] = "";
+                if (vis == 0 && type_sel[0]) {
+                    const char* chosen[] = {type_sel};
+                    ui::filter::no_match_text(why, sizeof(why), chosen, 1, "stations");
+                }
+                if (lbl_nomatch) {
+                    lv_label_set_text(lbl_nomatch, why);
+                    lv_obj_set_hidden(lbl_nomatch, !why[0]);
+                }
 
                 if (lv_tabview_get_tab_active(tabview) == 0) traffic_footer(vis);
             } else {
@@ -345,7 +358,7 @@ namespace ui {
         lv_obj_align(btn_hdr_type, LV_ALIGN_LEFT_MID, 64, 0);  // over the type column (x 66, after the 9-character call)
         lv_obj_add_event_cb(btn_hdr_type, toggle_type_filter_cb, LV_EVENT_CLICKED, nullptr);
         lv_obj_t* lbl_ht = lv_label_create(btn_hdr_type);
-        lv_label_set_text(lbl_ht, FILTER_TYPES[active_type_idx]);
+        lv_label_set_text(lbl_ht, type_label());
         parts::header_button_style(btn_hdr_type);
 
         btn_hdr_dist = lv_button_create(head);
@@ -372,6 +385,13 @@ namespace ui {
         lv_obj_set_style_pad_row(list_container, 0, 0);  // rows touch (page_parts.h)
         lv_obj_set_scrollable(list_container, true);
         lv_obj_set_hidden(list_container, true);
+
+        lbl_nomatch = lv_label_create(t1);
+        lv_obj_set_style_text_font(lbl_nomatch, &font_jetbrains_10, 0);
+        lv_obj_set_style_text_color(lbl_nomatch, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_obj_align(lbl_nomatch, LV_ALIGN_TOP_MID, 0, 22 + 12);
+        lv_label_set_text(lbl_nomatch, "");
+        lv_obj_set_hidden(lbl_nomatch, true);
 
         for (int i = 0; i < ROWS; i++) {
             lv_obj_t* r = lv_obj_create(list_container);
@@ -457,7 +477,7 @@ namespace ui {
 
         lv_obj_add_event_cb(scr, [](lv_event_t*){
             if(ui_timer) { lv_timer_delete(ui_timer); ui_timer = nullptr; }
-            scr = list_container = msg_container = lbl_comment = tabview = btn_hdr_type = btn_hdr_dist = nullptr;
+            scr = list_container = msg_container = lbl_comment = lbl_nomatch = tabview = btn_hdr_type = btn_hdr_dist = nullptr;
             lbl_b_status = lbl_b_txcount = lbl_b_last = lbl_b_next = lbl_b_loc = lbl_b_sym = lbl_b_payload = nullptr;
             if (rows) { free(rows); rows = nullptr; }
         }, LV_EVENT_DELETE, NULL);
@@ -468,3 +488,4 @@ namespace ui {
         ui_timer = lv_timer_create(update_hub_ui, 300, NULL);
     }
 }
+#endif  // QRP_HAS(APRS)

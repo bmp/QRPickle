@@ -32,12 +32,36 @@ check "GET /api/cycle_list requires auth"        "$(code "$B/api/cycle_list")" 4
 check "POST /api/board requires auth"            "$(code -X POST -H 'Content-Type: application/json' -d '{"board":"auto"}' "$B/api/board")" 401
 check "POST /api/touch/calibrate requires auth"  "$(code -X POST "$B/api/touch/calibrate")" 401
 check "POST /api/touch/reset requires auth"      "$(code -X POST "$B/api/touch/reset")" 401
-check "GET /api/sd requires auth"                "$(code "$B/api/sd")" 401
-check "GET /api/sd/list requires auth"           "$(code "$B/api/sd/list")" 401
-check "GET /api/sd/file requires auth"           "$(code "$B/api/sd/file?name=SCR0001.BMP")" 401
-check "POST /api/sd/screenshot requires auth"    "$(code -X POST "$B/api/sd/screenshot")" 401
-check "GET /api/sd/file refuses other names"     "$(code "${auth[@]}" "$B/api/sd/file?name=..%2Fconfig.json")" 400
+# The edition's options (/api/status "options", features.toml [[option]] ids in lower case): routes of an
+# option the edition leaves out aren't registered at all (404), so their checks only run where it's built in.
+OPTS=$(curl -s -m 10 "${auth[@]}" "$B/api/status" | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin).get("options", [])))' 2>/dev/null)
+has() { [[ " $OPTS " == *" $1 "* ]]; }
+check "GET /api/status lists the edition's options" "$([ -n "$OPTS" ] && echo yes || echo no)" yes
+if has sd; then
+    check "GET /api/sd requires auth"                "$(code "$B/api/sd")" 401
+    check "GET /api/sd/list requires auth"           "$(code "$B/api/sd/list")" 401
+    check "GET /api/sd/file requires auth"           "$(code "$B/api/sd/file?name=SCR0001.BMP")" 401
+    check "POST /api/sd/screenshot requires auth"    "$(code -X POST "$B/api/sd/screenshot")" 401
+    check "GET /api/sd/file refuses other names"     "$(code "${auth[@]}" "$B/api/sd/file?name=..%2Fconfig.json")" 400
+else
+    echo "SKIP  SD card checks (not in this edition)"
+fi
 check "GET /api/config with auth"                "$(code "${auth[@]}" "$B/api/config")" 200
+check "GET /api/screen requires auth"            "$(code "$B/api/screen?id=spots")" 401
+check "GET /api/screen refuses unknown pages"    "$(code "${auth[@]}" "$B/api/screen?id=..%2Fconfig")" 404
+# A screen page: 202 until the main loop has built its snapshot, then valid JSON.
+for p in spots weather bands sats aprs; do
+    has "web_$p" || { echo "SKIP  /api/screen?id=$p (not in this edition)"; continue; }
+    s=202
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        s=$(curl -s -m 10 "${auth[@]}" -o /tmp/qrp_screen.json -w '%{http_code}' "$B/api/screen?id=$p")
+        [ "$s" = 202 ] || [ "$s" = 503 ] || break  # 202: being built; 503: busy for now (the console retries too)
+        sleep 0.5
+    done
+    if [ "$s" = 200 ] && python3 -I -m json.tool /tmp/qrp_screen.json >/dev/null 2>&1; then s=json; fi
+    check "GET /api/screen?id=$p answers JSON"     "$s" json
+done
+rm -f /tmp/qrp_screen.json
 
 cfg=$(curl -s -m 10 "${auth[@]}" "$B/api/config")
 check "secrets not returned (password empty)"    "$(echo "$cfg" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(all(d.get(k,"")=="" for k in ("password","apikey","aprs_pass","hamalert_pass")))')" True

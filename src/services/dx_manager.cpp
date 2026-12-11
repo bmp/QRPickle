@@ -19,6 +19,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <atomic>
+#include "../core/edition_gen.h"
+#if QRP_HAS(DX)
 
 namespace services {
 
@@ -377,4 +379,5 @@ namespace services {
         strncpy(out_mode, "OTHER", max_len);
     }
 
-} // namespace services
+}  // namespace services
+#endif  // QRP_HAS(DX)

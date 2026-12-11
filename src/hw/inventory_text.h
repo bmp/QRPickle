@@ -21,6 +21,7 @@ namespace hw {
             Touch touch;
             bool touch_calibrated;
             uint8_t bme280_addr;  // 0 = not found
+            uint8_t ina219_addr, ds3231_addr;  // v0.4 add-ons (hw/addons), 0 = not fitted; not on the splash (no room)
             int8_t ldr_gpio;  // -1 = none on this board
             uint32_t fs_used_kb, fs_total_kb;  // total 0 = not mounted
             uint32_t heap_free_kb;

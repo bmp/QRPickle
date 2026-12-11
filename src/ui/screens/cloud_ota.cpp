@@ -9,6 +9,8 @@
 #include "../../services/cloud_ota.h"
 #include "../../core/metadata.h"
 #include <Arduino.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(CLOUD_OTA)
 
 namespace ui {
 
@@ -139,3 +141,4 @@ namespace ui {
     }
 
 } // namespace ui
+#endif  // QRP_HAS(CLOUD_OTA)

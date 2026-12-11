@@ -53,7 +53,7 @@
 
 <h2 id="backup">Back up over USB</h2>
 <p>Save everything on the board to a file (settings, profiles, splash logos, passwords and keys), or write such a
-   file back, for example after a full install. The same file works in the web console (Profiles tab).</p>
+   file back, for example after a full install. The same file works in the web console (Profiles page).</p>
 <form id="backup-form" class="setup" onsubmit="return false;">
   <label>Passphrase (8-64 characters) <input id="bk-pass" type="password" autocomplete="new-password"></label>
   <label>Repeat passphrase (for a backup) <input id="bk-pass2" type="password" autocomplete="new-password"></label>
@@ -157,6 +157,7 @@
         show(`<strong>Restored</strong>: ${r.profiles} profile(s), ${r.logos} splash logo(s)` +
              (file.settings ? ", the settings" : "") + (file.secrets ? ", passwords and keys" : "") + "." +
              (r.missing.length ? `<br>Not restored: the passwords and keys of ${escapeHtml(r.missing.join(", "))}.` : "") +
+             (r.skipped.length ? `<br>Not restored, the board's profile list is full (delete some in the web console and restore again): ${escapeHtml(r.skipped.join(", "))}.` : "") +
              (r.admin_changed ? "<br>The web console's admin password is now the one in the backup." : "") +
              (r.restart ? "<br>The board restarts now to join the restored network." : ""));
       });

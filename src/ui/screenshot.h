@@ -6,6 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "screenshot_bmp.h"  // the BMP header and the numbering (host-tested)
+#include "../core/edition_gen.h"
+#if QRP_HAS(SD)
 
 namespace ui {
     namespace screenshot {
@@ -19,3 +21,16 @@ namespace ui {
 
     }  // namespace screenshot
 }  // namespace ui
+#else  // an edition without it: callers compile, nothing runs
+namespace ui {
+    namespace screenshot {
+        inline void request() {}
+        inline void update() {}
+        inline void on_flush(int32_t, int32_t, int32_t, int32_t, const uint8_t*) {}
+        inline void last(char* name, size_t n, bool* ok) {
+            if (n) name[0] = '\0';
+            if (ok) *ok = false;
+        }
+    }  // namespace screenshot
+}  // namespace ui
+#endif  // QRP_HAS(SD)

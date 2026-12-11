@@ -1,0 +1,29 @@
+# Wokwi (VS Code extension): F1 -> "Wokwi: Select Config File" -> this file, then "Wokwi: Start Simulator".
+# The firmware is the hwtest bring-up test (tools/hw_bringup), merged into one image because QRPickle
+# uses its own partition table; build it with scripts/dev.sh wokwi-build; diagram.json is generated from station.yaml. Chips: chips/*.chip.c.
+[wokwi]
+version = 1
+firmware = 'build/hwtest.merged.bin'
+elf = 'build/hwtest.elf'
+# The simulated serial port on localhost:4000 (RFC 2217), so tools can read it while it runs.
+rfc2217ServerPort = 4000
+
+[[chip]]
+name = 'ina219'
+binary = 'chips/ina219.chip.wasm'
+
+[[chip]]
+name = 'ds3231'
+binary = 'chips/ds3231.chip.wasm'
+
+[[chip]]
+name = 'at24c32'
+binary = 'chips/at24c32.chip.wasm'
+
+[[chip]]
+name = 'bme280'
+binary = 'chips/bme280.chip.wasm'
+
+[[chip]]
+name = 'neo-m8n'
+binary = 'chips/neo-m8n.chip.wasm'

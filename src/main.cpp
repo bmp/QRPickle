@@ -1,6 +1,7 @@
 #include "hw/board.h"
 #include "services/ota_manager.h"
 #include "services/setup_serial.h"
+#include "services/web_data.h"
 #include "core/crashlog.h"
 #include "core/mem_stats.h"
 #include <Arduino.h>
@@ -9,6 +10,7 @@
 #include "hw/display.h"
 #include "hw/touch.h"
 #include "hw/sensor.h"
+#include "hw/addons.h"
 #include "hw/led_rgb.h"
 #include "ui/factory_reset.h"
 #include "config/config.h"
@@ -17,6 +19,7 @@
 #include "core/web_files.h"
 #include "hw/sdcard.h"
 #include "ui/screenshot.h"
+#include "ui/web_shot.h"
 #include "services/wifi_manager.h"
 #include "services/mdns_lite.h"
 #include "services/web_server.h"
@@ -41,6 +44,7 @@ static void heap_step(const char* what) {
 }
 
 void setup() {
+    mem_stats::begin();  // count failed allocations from the start
     hw::led_rgb::init();
     hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_HW);
     Serial.begin(115200);
@@ -72,6 +76,7 @@ void setup() {
     Serial.println("[Boot Check] Initializing Sensors...");
     Serial.flush();
     sensor_init();
+    hw::addons::probe();  // INA219, DS3231 on the same bus (v0.4)
     heap_step("sensor");
     Serial.println("[Boot Check] Sensors OK.");
     Serial.flush();
@@ -131,9 +136,11 @@ void loop() {
     crashlog::mark(crashlog::SLOT_LOOP, 3); ui::display_update();
     hw::sdcard::update();  // a refresh the web console asked for (v0.3.6)
     ui::screenshot::update();  // a requested SD card screenshot, outside LVGL's own refresh (v0.3.6)
+    ui::web_shot::update();  // the web console's screenshot: the bands its download asks for (v0.4)
     crashlog::mark(crashlog::SLOT_LOOP, 4);
     services::setup_serial_update();  // Setup over USB; queues settings that
     web_server_update();  // web_server_update() applies in this same pass
+    web_data::update();  // the web console's screen pages: snapshots of what the browser asked for
     crashlog::mark(crashlog::SLOT_LOOP, 5); services::display_manager::update();
     crashlog::mark(crashlog::SLOT_LOOP, 6); services::weather_manager::update();
     services::storm_alert::update();  // thunderstorm: status-bar icon, LED (owner 2026-12-03)

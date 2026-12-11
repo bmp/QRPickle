@@ -2,6 +2,50 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## v0.4.0 (2026-12-11)
+
+Three editions, a new web console that also shows the CYD's screens, more room for firmware (one USB install from v0.3)
+
+Before you update
+- v0.4 changes how the CYD's flash is divided (more room for the firmware, less for files), so updating from
+  v0.3 takes one install over USB from the website; don't use Cloud OTA or the web console's firmware upload
+  for it. Your settings, WiFi and passwords stay (don't tick "Erase device"); saved profiles and uploaded logos are
+  erased: download a backup first (Profiles → Backup and Restore, with "Include passwords and keys") and
+  restore it afterwards. A v0.3 CYD's Cloud OTA keeps saying v0.3.9 is the newest: v0.4 is only on the website's
+  installer, which now asks for the edition (Shack is the usual one). If a v0.4 firmware does reach a v0.3 CYD
+  (the old web console's upload), it runs and its Status panel says "FLASH LAYOUT: old": install over USB once.
+- Auto brightness now works the right way round: brighter in a bright room, dim in the dark (until v0.3.8 the
+  screen got brighter in the dark). If you set it to suit the old behaviour, check it once after updating.
+- The CYD keeps at most 6 profiles (the space for files is smaller in this version). Restoring a backup with
+  more restores the first 6 and names the rest, which stay in the backup file; delete profiles you no longer
+  need before making that backup, or choose which to restore later by deleting others first.
+- The APRS radar has a new layout: the radar with the nearest stations listed beside it; tap a row, or the radar
+  near a station, for its details. "< APRS" (bottom right, beside home) goes back to the APRS screens, and the
+  menu button stays at the top left.
+- The web console is new: a Dashboard, then pages for Accounts and keys, Settings (grouped and searchable, the
+  common ones first), Profiles, Updates, System and Credits, opened from the ☰ menu; light or dark. Settings
+  have moved from the old tabs: Settings › Network holds WiFi, the device name and the admin password; Settings ›
+  Screen › Start screen logos the splash logos; System the SD card screenshots. The USB install above brings
+  the new web files; a CYD updated by firmware alone keeps the old console until its web files are updated.
+- The web console also shows the CYD's screens (☰ → On the CYD): Spots (DX Cluster, POTA, SOTA and HamAlert in one
+  table), Weather, Band conditions, PSK, Satellites and APRS, in the Shack and Portable editions. While its Spots page is open, the CYD keeps the DX Cluster connected and downloads POTA
+  every 2 minutes even when it shows another screen (SOTA spots come from the xOTA screen); while its PSK page is
+  open, PSK downloads at most every 5 minutes. They stop about a minute after the page is closed.
+- Three editions, by use: **Shack** (the usual one, a plain CYD at home), **Portable** (with the v0.4 add-on
+  modules) and **Mini** (the smallest: no satellites and none of the CYD's screens in the web console). A screen
+  or setting an edition leaves out isn't shown; its settings stay stored, so switching editions keeps them.
+- SD card screenshots are now in the Portable edition only. In Shack (the usual edition) and Mini, holding the home
+  button goes home like a tap, and System shows the SD card as "not in this edition"; screenshots you took stay
+  on the card. Take screenshots from the web console instead: its 📷 button (at the top of every page, and on
+  System) saves what the CYD shows as a PNG in your downloads, in every edition.
+- The web console checks a file before installing it: another edition or an older version asks once, and a v0.3
+  firmware or a v0.3 `littlefs.bin` (another flash layout) is refused before anything is written.
+- Building QRPickle yourself now needs Node.js and npm (the web console is made smaller at build time;
+  docs/DEVELOPMENT.md).
+- For your own tools reading `/api/status`: `mem.heap_min_free` is now the lowest free memory actually measured.
+  The figure it showed before (ESP-IDF's worst case, which could read a few hundred bytes while the real lowest
+  was ~18 KB) is `mem.heap_min_worst`, and `mem.alloc_failed` counts memory requests that really failed.
+
 ## v0.3.9 (2026-12-10)
 
 Newer ESP32 framework (Arduino core 3.3.13), quicker PSK Reporter downloads, DX memory freed, web console reloads when busy

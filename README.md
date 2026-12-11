@@ -18,23 +18,23 @@ This project is inspired by [cburns42/HamClockCYD](https://github.com/cburns42/H
 - **HamAlert:** spots matching your own triggers.
 - **APRS:** stations heard (list and radar), messages and your position beacon, over APRS-IS.
 - **Band conditions:** 11 bands rated for day and night at your location, greyline and sunrise/sunset, from HAMQSL.com solar data.
-- **Satellites:** the next passes of popular amateur satellites over your station, ISS SSTV events and school contacts, with an LED reminder.
+- **Satellites** (not in Mini): the next passes of popular amateur satellites over your station, ISS SSTV events and school contacts, with an LED reminder.
 - **PSK:** who hears your signal right now, from PSKReporter: band, mode, signal report and distance.
 - **World map:** the greyline, the ISS track and who heard you, on one world map.
 - **Weather and clock:** local and UTC time with the time zone set from your location, an optional sensor, current weather and forecast (no key needed), nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock.
 - **Made for the field:** screen cycling in your order, 7 themes including red and E-Ink styles, automatic brightness, a status LED.
 - **CYD boards:** detects the board from its screen or lets you choose it; untested boards ask for a short report, filled in for you ([board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md)).
-- **Screenshots to the SD card:** hold the home button and the screen is saved on the card; download it from the web console.
+- **Screenshots:** one tap in the web console saves what the CYD shows as a PNG; the Portable edition also saves them on an SD card.
 - **Private and open:** passes and band ratings are worked out on the device, your location stays there; MIT-licensed, [source on GitHub](https://github.com/bmp/QRPickle).
 - **Your own logos:** a club logo or callsign badge on the start screen, uploaded in the web console and previewed on the device.
 - **Easy to run:** set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi.
 <!-- END generated: feature summary -->
 
-Every screen, its data sources and screenshots: **[Features and screens](docs/FEATURES.md)**.
+Every screen, its data sources and screenshots: **[Features and screens](docs/FEATURES.md)**; what each edition (Shack, Portable, Mini) builds in: **[Editions](docs/FEATURES.md#editions)**.
 
 ## Install in two minutes
 
-1. Open the **[web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)** in Chrome or Edge, connect the CYD with a USB data cable and click **Install**.
+1. Open the **[web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/)** in Chrome or Edge, connect the CYD with a USB data cable, pick the edition (Shack is the usual one) and click **Install**.
 2. Enter your WiFi, callsign and location on the **[Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/)** page, or join the `QRPickle-Setup` hotspot the CYD opens.
 3. Open the address shown on the CYD's Network screen in your browser: that's the web console.
 

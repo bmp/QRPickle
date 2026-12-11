@@ -6,20 +6,18 @@ import { writeFileSync } from "node:fs";
 const DEVTOOLS = `http://127.0.0.1:${process.argv[2] || 9223}`;
 const APP = process.argv[3] || "http://127.0.0.1:8765/";
 const OUT = new URL("../../docs/screenshots/", import.meta.url);
-const WIDTH = 1128;   // CSS px; captured at 2x like the previous screenshots
+const WIDTH = 760;    // CSS px, captured at 2x: the v0.4 console is one 44rem column
 
-// name -> JavaScript run in the page before the capture
+// name -> the console's page (its #/ route); every capture starts from a fresh load of that page
 const SHOTS = {
-    "WebUI.png":            `document.querySelector('.tab-btn[data-tab="basic"]').click()`,
-    "AdvancedSettings.png": `document.querySelector('.tab-btn[data-tab="advanced"]').click()`,
-    "Profiles.png":         `document.querySelector('.tab-btn[data-tab="profiles"]').click();
-                             const s = document.getElementById("profile-select"); s.value = "Field_Day";
-                             handleProfileSelectionChange()`,
-    "ProfileEdit.png":      `const s = document.getElementById("profile-select"); s.value = "Field_Day";
-                             editSelectedProfile()`,
-    "SysInfo.png":          `document.querySelector('.tab-btn[data-tab="system"]').click()`,
-    "OTA.png":              `document.querySelector('.tab-btn[data-tab="cloudota"]').click()`,
-    "APRS_Msg.png":         `document.querySelector('.tab-btn[data-tab="aprsmsg"]').click(); fetchAprsMessages()`,
+    "Dashboard.png": "#/",
+    "Settings.png":  "#/settings",
+    "Accounts.png":  "#/accounts",
+    "Profiles.png":  "#/profiles",
+    "Updates.png":   "#/updates",
+    "System.png":    "#/system",
+    "Spots.png":     "#/spots",
+    "APRS_Msg.png":  "#/aprs",
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -44,13 +42,18 @@ const send = (method, params = {}) => new Promise((resolve, reject) => {
 
 await send("Page.enable");
 await send("Runtime.enable");
-for (const [name, script] of Object.entries(SHOTS)) {
-    await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: 800, deviceScaleFactor: 2, mobile: false });
-    await send("Page.navigate", { url: APP });
-    await sleep(1500);
-    const r = await send("Runtime.evaluate", { expression: script, awaitPromise: false });
-    if (r.exceptionDetails) throw new Error(`${name}: ${r.exceptionDetails.text}`);
-    await sleep(1500);
+const errors = [];
+ws.addEventListener("message", ev => {
+    const msg = JSON.parse(ev.data);
+    if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description
+                                                             || msg.params.exceptionDetails.text);
+});
+await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+for (const [name, hash] of Object.entries(SHOTS)) {
+    await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: 300, deviceScaleFactor: 2, mobile: false });
+    await send("Page.navigate", { url: `${APP}?shot=${name}${hash}` });  // the query: a new document each time
+    await sleep(3000);
+    if (errors.length) throw new Error(`${name}: ${errors.join("; ")}`);
     const { cssContentSize } = await send("Page.getLayoutMetrics");
     const height = Math.ceil(cssContentSize.height);
     await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height, deviceScaleFactor: 2, mobile: false });

@@ -1,0 +1,177 @@
+# QRPickle v0.4 bring-up: what is on the owner's bench at each step of the guide
+# (hardware/v0.4/bringup/). A test layout, not the design: station.yaml stays the design, and
+# scripts/hw/draw_bringup.py checks every wire here against station.yaml's nets before it draws
+# hardware/v0.4/generated/bringup/<step>.svg (breadboard view), <step>-power.svg and
+# <step>-signals.svg (schematics) and <step>.md (wiring table).
+#
+# Steps build on each other in the order written: each step lists only what it adds, and every
+# picture shows everything on the bench at that step (added parts highlighted). A step marked
+# `alone: true` is undone at its end, so later steps don't carry it. A wire's `colour` is the real
+# insulation colour of the owner's cable (drawn as is); `covered` lists taped-off wires of a cable
+# (drawn as short stubs); `probes` are spare berg pins pushed in only to measure on. Each module has one
+# place in all pictures (`place`, drawing units).
+#
+# Holes, named as printed on the owner's board (photos/breadboard.jpg): A1..J60 (rows A-E, next to
+# the top rails, and F-J join in 5-hole strips per column), TP/TN = top rail + / -, BP/BN = bottom
+# rail + / -, followed by a column (TP3). Rail holes come in fives: none at multiples of 6, none
+# past 59. The rails are split at column 30 (1-29 and 31-59).
+# Pins are MODULE.PIN as in station.yaml. Modules sit beside the board and join it by jumpers
+# matched to the labels printed on the module. Every wire names the station.yaml cable it stands
+# for (`cable`) or says why it exists only on the bench (`bench`).
+version: 2
+
+board:
+  columns: 60
+  rail_split_at: 30
+  rail_gap_every: 6
+  rails:
+    TP: "5 V"
+    TN: "GND"
+    BP: "3.3 V"
+    BN: "GND"
+
+place:
+  BAT: [20, 40]
+  CHG: [260, 75]
+  SW1: [470, 30]
+  D1: [545, 102]   # its anode leg soldered straight onto SW1's − lug (owner's bench, 2026-12-08)
+  CYD: [780, 24]
+  R2: [465, 190]
+  INA: [190, 680]
+  RTC: [420, 680]
+  BME: [690, 680]
+  GPS: [830, 680]
+
+# Bench variants: differences from station.yaml allowed while testing.
+variants:
+  no_filter:
+    why: "L1, C1 and C2 are planned, not ordered: J2 goes from CHG VOUT+ straight to the switch"
+    same_net: [CHG.VOUT+, L1.2]
+
+steps:
+  b0-board:
+    page: 00-cyd-and-bench.md
+    title: "How the breadboard is connected"
+    show_strips: true
+
+  b0-4-p5:
+    page: 00-cyd-and-bench.md
+    title: "Which P5 cable wire is VIN: measured on the breadboard"
+    alone: true   # 0.4 step 7 takes both pins out again
+    adds:
+      modules: [CYD]
+      wires:
+        - {from: CYD.P5.VIN, to: A5, cable: P5C, colour: yellow}
+        - {from: CYD.P5.GND, to: A10, cable: P5C, colour: black}
+      covered:
+        - {pin: CYD.P5.TX, colour: blue, label: "blue TX, red RX: taped"}
+        - {pin: CYD.P5.RX, colour: red, label: "blue TX, red RX: taped"}
+      probes: [E5, E10]
+
+  b1-1-charger:
+    page: 01-power.md
+    title: "Battery and charger, on their own"
+    adds:
+      modules: [BAT, CHG]
+      wires:
+        - {from: BAT.+, to: CHG.BAT+, cable: J1, colour: red}
+        - {from: BAT.-, to: CHG.BAT-, cable: J1, colour: black}
+
+  b1-2-switch:
+    page: 01-power.md
+    title: "Switch and diode to the 5 V rail"
+    variants: [no_filter]
+    adds:
+      modules: [SW1, D1]
+      wires:
+        - {from: CHG.VOUT+, to: SW1.+, cable: J2, colour: red}
+        - {from: CHG.VOUT-, to: TN22, cable: J2, colour: black}
+        - {from: SW1.-, to: D1.A, cable: WSW, kind: "no wire: D1's anode leg soldered straight onto the lug"}
+        - {from: D1.K, to: TP26, cable: WD1, colour: white}
+      probes: [TP25, TN11]
+
+  b1-3-cyd:
+    page: 01-power.md
+    title: "The battery feeds the CYD through P5"
+    adds:
+      modules: [CYD]
+      wires:
+        - {from: CYD.P5.VIN, to: TP29, cable: P5C, colour: yellow}
+        - {from: CYD.P5.GND, to: TN28, cable: P5C, colour: black}
+      covered:
+        - {pin: CYD.P5.TX, colour: blue, label: "blue TX, red RX: taped"}
+        - {pin: CYD.P5.RX, colour: red, label: "blue TX, red RX: taped"}
+
+  b1-4-ina:
+    page: 01-power.md
+    title: "INA219 battery level on the I2C rows"
+    adds:
+      modules: [R2, INA, BME]
+      wires:
+        - {from: CYD.CN1.3V3, to: BP52, cable: CN1C, colour: red}
+        - {from: CYD.CN1.GND, to: BN53, cable: CN1C, colour: black}
+        - {from: CYD.CN1.IO27, to: J46, cable: CN1C, colour: yellow}
+        - {from: CYD.CN1.IO22, to: J40, cable: CN1C, colour: blue}
+        - {from: BME.VIN, to: BP57, cable: BMEW}
+        - {from: BME.GND, to: BN58, cable: BMEW}
+        - {from: BME.SDA, to: F46, cable: BMEW}
+        - {from: BME.SCL, to: F40, cable: BMEW}
+        - {from: INA.VCC, to: BP35, cable: INAW}
+        - {from: INA.GND, to: BN37, cable: INAW}
+        - {from: INA.SDA, to: H46, cable: INAW}
+        - {from: INA.SCL, to: H40, cable: INAW}
+        - {from: CHG.BAT+, to: R2.1, cable: TAP1}
+        - {from: R2.2, to: INA.VIN-, cable: TAP2}
+        - {from: TN16, to: BN32, bench: "joins the two GND rails, so the bus has one ground even with P5 unplugged"}
+      probes: [G40, G46, BP55, BN47]
+
+  b2-1-gps-power:
+    page: 02-gps.md
+    title: "GPS on the 5 V rail, its TX still free"
+    adds:
+      modules: [GPS]
+      wires:
+        - {from: GPS.VCC, to: TP20, cable: GPSP}
+        - {from: GPS.GND, to: TN19, cable: GPSP}
+        - {from: GPS.TX, to: C45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
+      probes: [E45]
+
+  b2-2-gps-tx:
+    page: 02-gps.md
+    title: "GPS TX to the CYD's IO35"
+    adds:
+      wires:
+        - {from: CYD.P3.IO35, to: A45, cable: P3C}
+
+  b3-rtc:
+    page: 03-rtc.md
+    title: "DS3231 real-time clock on the I2C rows"
+    adds:
+      modules: [RTC]
+      wires:
+        - {from: RTC.VCC, to: BP44, cable: RTCW}
+        - {from: RTC.GND, to: BN45, cable: RTCW}
+        - {from: RTC.SDA, to: I46, cable: RTCW}
+        - {from: RTC.SCL, to: I40, cable: RTCW}
+
+# Close-ups without the breadboard (one picture each in the guide).
+figures:
+  cyd-sockets:
+    page: 00-cyd-and-bench.md
+    title: "The CYD's sockets, seen from the back"
+    modules: [CYD]
+    place: {CYD: [300, 60]}
+    callouts:
+      - {pin: CYD.P5.VIN, length: 60, text: "P5: VIN, TX, RX, GND from the top (battery power in)"}
+      - {pin: CYD.CN1.IO22, length: 50, text: "CN1: 3.3V, IO27, IO22, GND (I2C: BME280, INA219, DS3231)"}
+      - {pin: CYD.P3.IO35, length: 110, text: "P3: IO21, IO22, IO35, GND (GPS TX to IO35, next to GND)"}
+  switch-assembly:
+    page: 01-power.md
+    title: "The switch assembly: SW1 with D1 soldered to its − lug"
+    modules: [SW1, D1]
+    place: {SW1: [60, 70], D1: [240, 250]}   # D1's anode leg bent onto the − lug
+    wires:
+      - {from: SW1.-, to: D1.A, cable: WSW}
+    callouts:
+      - {pin: SW1.+, length: 110, text: "J2's charger wire (the one that continues the charger's VOUT+), soldered to the + lug; tip left bare to measure, capped otherwise"}
+      - {pin: D1.K, text: "half a jumper, soldered on and heat-shrunk; its pin end goes into TP26 (5 V rail); a female end goes on a berg pin there"}

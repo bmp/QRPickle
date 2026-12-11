@@ -5,7 +5,7 @@
 # bmp/quixotic's Pages workflow builds the site only when asked (the branch has no workflow), and its deploy
 # step once failed on GitHub's side ("No artifacts named github-pages", v0.3.6, 2026-12-05) while this step
 # reported success. So: ask for the build, wait for that run, re-run its failed jobs once, and with
-# EXPECT_VERSION set, wait until the live site's ota.json shows that version (fails the step otherwise).
+# EXPECT_VERSION set, wait until the live site's installer (install/versions.json "latest") shows that version (fails the step otherwise).
 #
 # Env: QUIXOTIC_TOKEN (fine-grained, bmp/quixotic: Contents and Actions read/write), FW_VERSION (commit message),
 # EXPECT_VERSION (optional, e.g. v0.3.7).
@@ -13,7 +13,8 @@ set -euo pipefail
 
 REPO=bmp/quixotic
 API="https://api.github.com/repos/${REPO}"
-SITE_OTA="https://quixotic.bharathpalavalli.com/QRPickle/ota/ota.json"
+# Not ota/ota.json: since v0.4 it stays the last layout A release (v0.3 CYDs read it; make_pages_site.py).
+SITE_VERSIONS="https://quixotic.bharathpalavalli.com/QRPickle/install/versions.json"
 auth=(-H "Authorization: Bearer ${QUIXOTIC_TOKEN}" -H "Accept: application/vnd.github+json")
 
 latest_run() {  # id, status, conclusion of the newest dispatched Pages run
@@ -82,7 +83,7 @@ fi
 # 4. Release: the live site serves this version.
 if [ -n "${EXPECT_VERSION:-}" ]; then
   for _ in $(seq 40); do
-    got=$(curl -fsS "${SITE_OTA}?t=$(date +%s)" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version",""))' || true)
+    got=$(curl -fsS "${SITE_VERSIONS}?t=$(date +%s)" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("latest",""))' || true)
     if [ "$got" = "$EXPECT_VERSION" ]; then echo "Quixotic Pursuits serves ${got}."; exit 0; fi
     sleep 15
   done

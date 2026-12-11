@@ -1,0 +1,701 @@
+# QRPickle v0.4 portable station: the single description of the hardware.
+#
+# Everything in hardware/v0.4/generated/ (wiring diagram, parts list, connection list, arrival
+# checks, firmware pin header) is generated from this file by scripts/hw/gen_hardware.py, and
+# scripts/hw/check_hardware.py checks it. Edit this file, never the generated ones.
+#
+# Every rating has a `source`: a datasheet or listing, "measured ...", or "assumed: ..." (an
+# assumption must be confirmed on the real part: see `arrival` on the module or cable).
+# Pins are written MODULE.PIN; a CYD pin is CYD.<connector>.<pin> as printed on the board.
+version: 1
+title: QRPickle v0.4 portable station
+
+# ---------------------------------------------------------------------------------------------
+# Parts: exactly what the owner ordered (Robu, MakerBazar, Amazon: revised carts 2026-11-15; Quartz
+# Components: order of 2026-11-15), plus what the owner already has, plus `planned` parts: designed in
+# and simulated, not ordered yet (owner 2026-11-12: the RF suppression parts are ordered only once
+# the full simulation passes). The check fails if the design uses more of a part than ordered +
+# owned + planned, and lists the planned ones.
+parts:
+  CYD: {name: "ESP32-2432S028R Cheap Yellow Display", owned: 1}
+  BME: {name: "BME280 module (in service on CN1)", owned: 1}
+  CYD_CABLE: {name: "1.25 mm 4-pin cable supplied with the CYD", owned: 1}
+  PERF: {name: "Perfboard", owned: 1}
+  HS: {name: "Heat-shrink", owned: 1, consumable: true}
+  GPS:
+    name: "NEO-M8N GPS Module with Ceramic Active Antenna"
+    store: Robu
+    url: "https://robu.in/product/apm2-5-ublox-neo-m8n-gps-module-gygpsv1-8m-3-5v-gygpsv5-neo-pixhawk-apm-ceramic-active-antenna/"
+    price_inr: 919
+    ordered: 1
+  CHG:
+    name: "3.7V to 9V 5V 2A Multimeter Modified 18650 Charge Boost module (Type C)"
+    store: Robu
+    url: "https://robu.in/product/3-7v-to-9v-5v-2a-multimeter-modified-charger-boost/"
+    sku: "R261477"   # confirmed by the owner 2026-11-22; the board's chip is J5019
+    price_inr: 89
+    ordered: 1
+  BAT:
+    name: "3.7V 2500mAh LiPo 103450 (10 x 34 x 50 mm), protection board under the tape, JST-PH plug"
+    store: Quartz Components
+    url: "https://quartzcomponents.com/products/3-7v-2500mah-li-po-rechargeable-battery-103450"
+    price_inr: 273
+    ordered: 1
+    note: "Stand-in for desk testing (2026-11-15: every single-cell pack at Robu out of stock); NOVA is the field pack"
+  NOVA:
+    name: "NOVA 125785 10000mAh 3.7V LiPo with PCB, 100 mm 22 AWG"
+    store: Robu
+    url: "https://robu.in/product/nova-125785-10000mah-3-7v-lipo-battery-pack/"
+    price_inr: 1189
+    planned: 1
+    note: "Field pack, out of stock 2026-11-15 (notify me): replaces BAT on the same J1 plug, no wiring change"
+  RTC:
+    name: "DS3231 RTC Module Without Coin Cell (AT24C32)"
+    store: Quartz Components
+    url: "https://quartzcomponents.com/collections/non-rechargeable-cell/products/ds3231-rtc-module"
+    price_inr: 289
+    ordered: 1
+  COMPASS:
+    name: "HMC5883L Triple-axis Magnetometer Board"
+    store: Quartz Components
+    url: "https://quartzcomponents.com/products/hmc5883l-triple-axis-magnetometer-board"
+    price_inr: 278
+    ordered: 1
+    note: "Not wired yet: for an antenna-pointing feature (to be designed). I2C 0x0D (QMC5883L) or 0x1E (HMC5883L); keep it away from BAT, L1, the CYD's speaker and steel"
+  CELL:
+    name: "Duracell CR2032 3V Lithium Coin Battery (Pack Of 5)"
+    store: Robu
+    price_inr: 109
+    ordered: 5
+  PICO:
+    name: "DL12501-MH1.25-4Y 1.25 mm 4-pin female housing, 300 mm 28 AWG"
+    store: Robu
+    url: "https://robu.in/product/dl12501-mh1-25-4y-dll-1-25mm-4pin-female-housing-with-300mm-wire28-awg-rohs/"
+    price_inr: 48
+    ordered: 2
+  JSTSM:
+    name: "JST-SM 2-pin male+female with wire"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/jst-sm-male-and-female-connector-pair-with-wire"
+    price_inr: 9
+    ordered: 5
+  KAPTON:
+    name: "Kapton tape 10 mm"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/koptan-high-temperature-resistant-tape"
+    price_inr: 99
+    planned: 1
+    consumable: true
+    note: "For the final build (plugs held in place once tested): removed from the 2026-11-15 cart"
+  DIODE:
+    name: "1N5819 Schottky diode (pack of 10)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/1n5819-schottky-diode-1a-40v-do-41"
+    note: "Arrived 2026-11-22: bag label 'Schottky DIP Diodes Through-Hole - 1N5819 / Pack of 10', 83141854-10P"
+    price_inr: 19
+    ordered: 10
+  RES1K:
+    name: "1 kOhm 1/4 W carbon film resistor (pack of 20)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/carbon-film-resistor-dip-1-4-watt-resistance-through-hole-1k-to-99kohm"
+    note: "Arrived 2026-11-22: bag label '1K-Ohm / Pack of 20', 85149-20P; bands brown black red gold"
+    price_inr: 15
+    ordered: 20
+  JMF:
+    name: "Dupont jumpers M-F 20 cm (40)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/jumper-cable-male-female"
+    price_inr: 55
+    ordered: 40
+    note: "Desk testing on the breadboard only"
+  JFF:
+    name: "Dupont jumpers F-F 20 cm (40)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/jumper-cable-male-female"
+    price_inr: 55
+    ordered: 40
+  BERG:
+    name: "2.54 mm male berg strip 1x40 straight (pack of 5)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/berg-strip-40-pins"
+    price_inr: 25
+    ordered: 5
+  BB:
+    name: "Breadboard (owner's)"
+    owned: 1
+    note: "Desk testing: stands in for the bus boards (BUSP, BUSI)"
+  INA:
+    name: "CJMCU-219 INA219 I2C current/voltage module"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/cjmcu-219-ina219-i2c-interface-no-drift-bi-directional-current-power-supply-monitoring-module"
+    price_inr: 125
+    ordered: 2
+  SWITCH:
+    name: "R16-503AD 16 mm self-lock push button, without LED, red"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/r16-503ad-16mm-push-button-switch-self-lock"
+    price_inr: 23
+    ordered: 5
+  L1PART:
+    name: "22 uH 2.7 A radial power inductor, 9x12 mm"
+    store: RoboComp
+    url: "https://robocomp.in/product/22uh-9x12mm-radial-leaded-power-inductor/"
+    price_inr: 11
+    planned: 2
+    note: "None of Robu, Probots, MakerBazar has a 2 A+ radial 22 uH (Robu: 1 A or SMD); sim rf_filter chose it over Robu's 6x8 mm 1 A (0.2 Ohm left 11 mV of margin)"
+  CAP100U:
+    name: "100 uF 16 V electrolytic, through-hole (pack of 5)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/electrolytic-capacitor-through-hole"
+    price_inr: 15
+    planned: 5
+  CAP104:
+    name: "0.1 uF ceramic disc (104), through-hole (pack of 25)"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/ceramic-capacitor"
+    price_inr: 19
+    planned: 25
+  TOROID:
+    name: "FT37-43 ferrite toroid (mix 43, HF)"
+    store: Radiobrewery
+    url: "http://www.radiobrewery.com/FT37-43-Ferrite-Toroid"
+    price_inr: 63
+    planned: 3
+    note: "None of Robu, Probots, MakerBazar sells toroids or clip-on ferrites"
+  CUTAPE:
+    name: "Conductive copper foil tape, 20 mm x 5 m"
+    store: MakerBazar
+    url: "https://makerbazar.in/products/conductive-copper-foil-tape-roll"
+    price_inr: 349
+    planned: 1
+    consumable: true
+  SD:
+    name: "Strontium 16 GB microSD (SRN16GTFU1QR)"
+    store: Amazon
+    url: "https://www.amazon.in/Strontium-Memory-Smartphones-Tablets-SRN16GTFU1QR/dp/B07CT5DFCX"
+    ordered: 1
+
+# ---------------------------------------------------------------------------------------------
+# Wire gauge ratings used for every cable: chassis-wiring ampacity halved.
+awg_rating_a:
+  source: "PowerStream AWG table, chassis wiring (22: 7 A, 24: 3.5 A, 26: 2.2 A, 28: 1.4 A), derated 50 %"
+  "22": 3.5
+  "24": 1.75
+  "26": 1.1
+  "28": 0.7
+awg_ohm_per_m:
+  source: "Copper at 20 C, standard AWG table"
+  "22": 0.0530
+  "24": 0.0842
+  "26": 0.1339
+  "28": 0.2129
+
+# ---------------------------------------------------------------------------------------------
+# Modules: everything with pins. Pin types: power_in, power_out, ground, power_src (battery),
+# uart_tx, uart_rx, input_only, i2c_sda, i2c_scl, passive, reserved (must not be wired).
+modules:
+  CYD:
+    title: "CYD display"
+    role: "the ESP32 board with the screen; runs QRPickle"
+    part: CYD
+    uses: {SD: 1}
+    pins:
+      P5.VIN: {type: power_in}
+      P5.TX: {type: reserved, why: "IO1, USB serial (flashing and logs)"}
+      P5.RX: {type: reserved, why: "IO3, USB serial (flashing and logs)"}
+      P5.GND: {type: ground}
+      P3.IO21: {type: reserved, why: "display backlight"}
+      P3.IO22: {type: reserved, why: "same signal as CN1.IO22 (I2C SCL)"}
+      P3.IO35: {type: input_only, gpio: 35, max_v: 3.6, level_v: 3.3, source: "ESP32 datasheet: input-only GPIO, VIH max VDD+0.3"}
+      P3.GND: {type: ground}
+      CN1.3V3: {type: power_out, v: 3.3, max_ma: 50, source: "assumed: budget for add-ons on the board's AMS1117 (1 A, shared with the ESP32)"}
+      CN1.IO27: {type: i2c_sda, gpio: 27, level_v: 3.3, source: "docs/HARDWARE.md (in service)"}
+      CN1.IO22: {type: i2c_scl, gpio: 22, level_v: 3.3, source: "docs/HARDWARE.md (in service)"}
+      CN1.GND: {type: ground}
+    joined:
+      - [P5.GND, P3.GND, CN1.GND]
+    supply: {pin: P5.VIN, min_v: 4.5, max_v: 5.3, source: "assumed: AMS1117-3.3 needs ~1.1 V headroom at 0.4 A (datasheet dropout); the CH340 USB chip on the same 5 V rail tops out near 5.3 V"}
+    load_ma: {typ: 250, max: 400, source: "assumed: ESP32 WiFi + backlight; to be measured with the USB meter (Phase 0)"}
+    i2c_bus: {sda: CN1.IO27, scl: CN1.IO22, level_v: 3.3}
+    sd_slot: {cs: 5, sck: 18, miso: 19, mosi: 23, source: "CYD schematic (witnessmenow ESP32-Cheap-Yellow-Display PINS.md): microSD on VSPI"}
+    note: "First reading 2026-11-21 (USB meter): 5.07 V, 0.178 A, 0.9 W running the v0.3.1 dashboard"
+    arrival:
+      - "USB meter: current at full backlight with WiFi active <= 400 mA (replaces the assumed load)"
+      - "USB only: P5 VIN to P5 GND reads ~5 V (multimeter on the P5 cable's free ends); decides whether the GPS gets 5 V while the CYD is on USB"
+      - "On the battery at full backlight with WiFi: VIN at P5 >= 4.6 V and no restart in 10 minutes (no bulk capacitor fitted; if it restarts, fit C1)"
+
+  BAT:
+    title: "LiPo battery"
+    role: "3.7 V 2500 mAh pack with protection board"
+    part: BAT
+    pins:
+      "+": {type: power_src}
+      "-": {type: ground}
+    battery: {v_min: 3.0, v_nom: 3.7, v_max: 4.2, mah: 2500,
+              source: "assumed: Quartz listing 3.7 V 2500 mAh 103450 (protection board seen in the listing photos, not stated); LiPo 3.0-4.2 V. Field pack NOVA: 10000 mAh (Robu listing, with PCB)"}
+    arrival:
+      - "3.6-4.2 V across the leads on arrival, pack not swollen"
+      - "Protection board visible under the tape at the wire end (else fit a 1S protection board before use)"
+      - "Swap the JST-PH plug for a JST-SM half (J1): cut and insulate one wire at a time, never both together"
+      - "CYD at full backlight with WiFi for 10 minutes on the battery: no cut-out, pack not warm (protection board's current limit unknown)"
+      - "Capacity estimate: the mAh the USB meter counts while charging a flat pack through CHG's USB-C (includes charger losses); confirmed by the runtime measured with the v0.4 battery level"
+      - "Its JST-SM half is the one whose contacts are shrouded (no exposed live metal on the pack)"
+
+  CHG:
+    title: "Charger / boost module"
+    role: "charges the battery from USB-C and boosts it to 5.4 V (not the INA219)"
+    part: CHG
+    pins:
+      BAT+: {type: power_in}
+      BAT-: {type: ground}
+      VOUT+: {type: power_out, v: 5.4, max_ma: 925, source: "Robu listing (notes 2026-11-06): adjustable output, 5 W max; set to 5.4 V -> 0.93 A"}
+      VOUT-: {type: ground}
+    joined:
+      - [BAT-, VOUT-]
+    supply: {pin: BAT+, min_v: 3.0, max_v: 4.2, source: "Robu listing: 3.7 V 18650 input"}
+    boost: {v_out: 5.4, v_out_min: 5.2, max_w: 5.0, derate: 0.8, efficiency: 0.85,
+            source: "Robu listing (notes 2026-11-06): 5 W max; set to 5.4 V with the trimmer (D1 drops ~0.5 V: sim power_path); sag of 0.2 V and efficiency 0.85 assumed"}
+    arrival:
+      - "Before connecting anything: set VOUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1"
+      - "Under load (CYD running, full backlight): VOUT+ stays >= 5.2 V (replaces the assumed sag)"
+      - "Continuity BAT- to VOUT- (the INA219 tap and the joined grounds assume it)"
+      - "Efficiency: battery-side and output-side current with the multimeter in series on the 10 A range, volts at each side (replaces the assumed 0.85); red lead back to V afterwards"
+      - "VOUT+ re-measured at the start of every session (the trimmer moves when bumped)"
+      - "Low load: CYD with the screen asleep for 5 minutes, the output doesn't switch off"
+      - "Charging while running: plug a charger into CHG's USB-C with the CYD on the battery; the CYD doesn't restart (else: charge with the station off)"
+
+  SW1:
+    title: "Power switch"
+    role: "16 mm latching push button, lugs moulded + and − (on only when latched in): station on/off"
+    part: SWITCH
+    pins:
+      "+": {type: passive, note: "lug moulded + on the owner's R16-503AD: from the charger"}
+      "-": {type: passive, note: "lug moulded - : to D1 (the marks are the LED version's; this switch has no LED)"}
+    joined:
+      - ["+", "-"]   # closed (station on): the analysis case
+    rating: {a: 1.0, ohm: 0.05, source: "printed on the owner's switch: 3A 250VAC (photo bringup/photos/SW1-lugs.jpg, 2026-11-22); no DC rating printed, so 1 A (the load is up to 0.93 A) stays the design limit; contact resistance assumed"}
+    arrival:
+      - "With the station on for 10 minutes the switch is not warm"
+
+  D1:
+    title: "Diode 1N5819"
+    role: "drops 5.4 V to about 5 V; stops USB power flowing back into the charger"
+    part: DIODE
+    pins:
+      A: {type: passive}
+      K: {type: passive}
+    rating: {a: 1.0, vf_1a: 0.6, source: "onsemi 1N5817-1N5819 datasheet: 1 A, VF max 0.6 V at 1 A"}
+
+  L1:
+    title: "Filter coil 22 uH"
+    role: "keeps the charger's switching noise off HF (planned, not fitted yet)"
+    part: L1PART
+    note: "RF filter inductor, inside the shielded compartment"
+    pins:
+      "1": {type: passive}
+      "2": {type: passive}
+    rating: {a: 2.7, ohm: 0.065, uh: 22, srf_mhz: 10,
+             source: "RoboComp listing: 22 uH, 2.7 A, DCR '0.05 mOhm' (unit evidently Ohm): assumed 0.065 Ohm; self-resonance assumed 10 MHz"}
+    arrival:
+      - "Voltage across L1 with the CYD at full backlight <= 0.04 V (confirms its resistance, ~0.065 Ohm)"
+
+  C1:
+    title: "Filter capacitor 100 uF"
+    role: "with L1, smooths the 5 V (planned, not fitted yet)"
+    part: CAP100U
+    note: "RF filter: bulk capacitor after L1 (electrolytic: + to L1, - to VOUT-)"
+    pins:
+      "+": {type: passive}
+      "-": {type: ground}
+    rating: {v: 16, uf: 100, esr_ohm: 0.5, esl_nh: 10,
+             source: "MakerBazar listing: 100 uF 16 V; ESR and ESL assumed for a general-purpose electrolytic"}
+    arrival:
+      - "Polarity: the stripe (-) to VOUT-"
+
+  C2:
+    title: "Filter capacitor 0.1 uF"
+    role: "with L1, filters HF noise (planned, not fitted yet)"
+    part: CAP104
+    note: "RF filter: ceramic capacitor beside C1, short leads"
+    pins:
+      "1": {type: passive}
+      "2": {type: ground}
+    rating: {v: 50, uf: 0.1, esr_ohm: 0.05, esl_nh: 5,
+             source: "MakerBazar listing: 104 ceramic disc; assumed 50 V class, ESL ~5 nH with short leads"}
+    arrival:
+      - "Leads cut as short as possible (long leads undo it at HF)"
+
+  R2:
+    title: "Resistor 1 kOhm"
+    role: "battery tap to the INA219: limits current if anything slips"
+    part: RES1K
+    pins:
+      "1": {type: passive}
+      "2": {type: passive}
+    rating: {ohm: 1000, w: 0.25, source: "MakerBazar listing: 1 kOhm 1/4 W"}
+
+  BUSP:
+    title: "Power bus"
+    role: "5 V and GND rows (on the bench: the breadboard's top rails)"
+    part: PERF
+    uses: {BERG: 1}
+    note: "Power bus board: 5V row and GND row, 4 pins each, soldered together underneath"
+    pins:
+      5V.1: {type: passive}
+      5V.2: {type: passive}
+      5V.3: {type: passive}
+      5V.4: {type: passive}
+      GND.1: {type: ground}
+      GND.2: {type: ground}
+      GND.3: {type: ground}
+      GND.4: {type: ground}
+    joined:
+      - [5V.1, 5V.2, 5V.3, 5V.4]
+      - [GND.1, GND.2, GND.3, GND.4]
+
+  BUSI:
+    title: "I2C bus"
+    role: "3.3 V, SDA, SCL, GND rows (on the bench: bottom rails and columns 40, 46)"
+    part: PERF
+    shared_part: true   # the same perfboard as BUSP
+    note: "I2C bus board (same perfboard as BUSP): 3V3, SDA, SCL, GND rows, 4 pins each"
+    pins:
+      3V3.1: {type: passive}
+      3V3.2: {type: passive}
+      3V3.3: {type: passive}
+      3V3.4: {type: passive}
+      SDA.1: {type: passive}
+      SDA.2: {type: passive}
+      SDA.3: {type: passive}
+      SDA.4: {type: passive}
+      SCL.1: {type: passive}
+      SCL.2: {type: passive}
+      SCL.3: {type: passive}
+      SCL.4: {type: passive}
+      GND.1: {type: ground}
+      GND.2: {type: ground}
+      GND.3: {type: ground}
+      GND.4: {type: ground}
+    joined:
+      - [3V3.1, 3V3.2, 3V3.3, 3V3.4]
+      - [SDA.1, SDA.2, SDA.3, SDA.4]
+      - [SCL.1, SCL.2, SCL.3, SCL.4]
+      - [GND.1, GND.2, GND.3, GND.4]
+
+  GPS:
+    title: "GPS module NEO-M8N"
+    role: "position and time; sends NMEA text to the CYD's IO35"
+    part: GPS
+    pins:
+      VCC: {type: power_in}
+      RX: {type: uart_rx, level_v: 3.3, source: "u-blox NEO-M8 datasheet: 3.3 V I/O"}
+      TX: {type: uart_tx, level_v: 3.3, baud: 9600, source: "u-blox NEO-M8 datasheet: 3.3 V I/O, 9600 baud default"}
+      GND: {type: ground}
+    supply: {pin: VCC, min_v: 3.0, max_v: 5.5,
+             source: "assumed: listing title '3-5V'; on-board LDO in the 2026-11-12 photo (typical parts take 5.5-6 V)"}
+    load_ma: {typ: 35, max: 60, source: "u-blox NEO-M8 datasheet: 23 mA tracking at 3 V; + LDO and LED, assumed"}
+    arrival:
+      - "A voltage regulator sits by VCC (else move VCC to BUSI 3V3 and re-run the checks)"
+      - "Read the regulator's marking: input rating >= 5.5 V"
+      - "hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)"
+
+  RTC:
+    title: "Real-time clock DS3231"
+    role: "keeps the time with the power off (CR2032 coin cell)"
+    part: RTC
+    uses: {CELL: 1}
+    pins:
+      VCC: {type: power_in}
+      GND: {type: ground}
+      SDA: {type: i2c_sda, level_v: 3.3}
+      SCL: {type: i2c_scl, level_v: 3.3}
+      32K: {type: reserved, why: "not used"}
+      SQW: {type: reserved, why: "not used"}
+    supply: {pin: VCC, min_v: 2.3, max_v: 3.6,
+             source: "DS3231 datasheet VCC 2.3-5.5 V; limited to 3.6 V: the ZS-042's I2C pull-ups go to VCC (the ESP32's pins take at most 3.6 V)"}
+    charge_path: {state: removed, r_ohm: 200, diode: small_signal,
+                  source: "ZS-042 boards: 200 Ohm (marked 201) + diode from VCC to the cell, meant for a rechargeable LIR2032"}
+    load_ma: {typ: 2, max: 3, source: "DS3231 datasheet ~0.2 mA + AT24C32 + power LED, assumed ~2 mA"}
+    i2c: [0x68, 0x57]
+    arrival:
+      - "Chip marked DS3231SN (a DS3231M is less accurate; anything else: return it)"
+      - "Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)"
+
+  BME:
+    title: "BME280 sensor"
+    role: "indoor temperature, humidity and pressure"
+    part: BME
+    pins:
+      VIN: {type: power_in}
+      GND: {type: ground}
+      SCL: {type: i2c_scl, level_v: 3.3}
+      SDA: {type: i2c_sda, level_v: 3.3}
+    supply: {pin: VIN, min_v: 3.0, max_v: 3.6, source: "measured: in service on CN1 3.3 V since v0.2 (module's regulator unknown, so 3.3 V only)"}
+    load_ma: {typ: 1, max: 1, source: "BME280 datasheet: < 1 mA"}
+    i2c: [0x76, 0x77]
+
+  INA:
+    title: "INA219 board"
+    role: "measures the battery voltage for the battery level"
+    part: INA
+    pins:
+      VCC: {type: power_in}
+      GND: {type: ground}
+      SCL: {type: i2c_scl, level_v: 3.3}
+      SDA: {type: i2c_sda, level_v: 3.3}
+      VIN+: {type: passive}
+      VIN-: {type: passive, max_v: 26, source: "TI INA219 datasheet: common-mode 0-26 V"}
+    supply: {pin: VCC, min_v: 3.0, max_v: 5.5, source: "TI INA219 datasheet: VS 3-5.5 V"}
+    load_ma: {typ: 1, max: 1, source: "TI INA219 datasheet: 0.6-1 mA"}
+    i2c: [0x40]
+    arrival:
+      - "A0/A1 pads open (address 0x40): hwtest i2c_scan"
+
+# ---------------------------------------------------------------------------------------------
+# Nets that matter for voltages: each named by one pin on it, with the voltage range the design
+# promises there. sim_hardware.py checks the promise; check_hardware.py checks every module's
+# supply range against it.
+nets:
+  VBAT:   {pin: BAT.+, min_v: 3.0, max_v: 4.2}
+  VBOOST: {pin: CHG.VOUT+, min_v: 5.2, max_v: 5.4}
+  VFILT:  {pin: L1.2, min_v: 5.1, max_v: 5.4, note: "after L1 (its resistance drops < 0.04 V)"}
+  BUS5V:  {pin: BUSP.5V.1, min_v: 4.5, max_v: 5.25, note: "max: USB 5.25 V when plugged in (D1 blocks back-feed)"}
+  V3V3:   {pin: CYD.CN1.3V3, min_v: 3.2, max_v: 3.4}
+  GND:    {pin: CYD.P5.GND, min_v: 0, max_v: 0}
+  TAP:    {pin: INA.VIN-, min_v: 3.0, max_v: 4.2}
+
+# ---------------------------------------------------------------------------------------------
+# Cables: every connection between modules. `part` and `count` say what is consumed; `feeds`
+# lists the modules whose supply current flows through the cable (for the current check);
+# `side: battery` means the current is the boost's input current.
+cables:
+  J1:
+    part: JSTSM
+    count: 1
+    kind: "JST-SM 2-pin plug pair"
+    awg: 22
+    length_mm: 150
+    rating_a: 2.0
+    rating_source: "assumed: JST SM series 3 A per contact; listing gives no rating"
+    side: battery
+    feeds: [CYD, GPS]
+    choke: {part: TOROID, turns: 3, note: "the twisted battery pair wound 3 turns (2 if 22 AWG doesn't fit) through an FT37-43 at the compartment wall"}
+    wires:
+      - [BAT.+, CHG.BAT+]
+      - [BAT.-, CHG.BAT-]
+    arrival:
+      - "Polarity: red to BAT+ (check twice before plugging in)"
+      - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
+  J2:
+    part: JSTSM
+    count: 1
+    kind: "JST-SM 2-pin plug pair"
+    awg: 22
+    length_mm: 150
+    rating_a: 2.0
+    rating_source: "assumed: JST SM series 3 A per contact"
+    feeds: [CYD, GPS]
+    choke: {part: TOROID, turns: 3, note: "the twisted pair wound 3 turns through an FT37-43 where J2 leaves the compartment"}
+    wires:
+      - [L1.2, SW1.+]
+      - [CHG.VOUT-, BUSP.GND.1]
+    arrival:
+      - "Plugged only after CHG VOUT+ reads 5.4 V"
+      - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
+  WL1:
+    kind: "L1 soldered to CHG's VOUT+ pad, inside the shielded compartment"
+    awg: 22
+    length_mm: 15
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    feeds: [CYD, GPS]
+    wires:
+      - [CHG.VOUT+, L1.1]
+  WC1:
+    kind: "C1 soldered between L1's output and CHG's VOUT- pad"
+    awg: 22
+    length_mm: 15
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    wires:
+      - [L1.2, C1.+]
+      - [C1.-, CHG.VOUT-]
+  WC2:
+    kind: "C2 soldered beside C1, leads as short as possible"
+    awg: 22
+    length_mm: 10
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    wires:
+      - [L1.2, C2.1]
+      - [C2.2, CHG.VOUT-]
+  WSW:
+    kind: "soldered lead inside the switch assembly"
+    awg: 22
+    length_mm: 30
+    rating_a: 3.5
+    rating_source: "solder joint; wire per awg_rating_a"
+    feeds: [CYD, GPS]
+    wires:
+      - [SW1.-, D1.A]
+  WD1:
+    part: JFF
+    count: 1
+    kind: "half of a jumper soldered to D1's cathode (owner's: a pin end, straight into the board)"
+    awg: 28
+    length_mm: 100
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    feeds: [CYD, GPS]
+    wires:
+      - [D1.K, BUSP.5V.1]
+  P5C:
+    part: PICO
+    count: 1
+    kind: "1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered)"
+    awg: 28
+    length_mm: 300
+    rating_a: 1.0
+    rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
+    feeds: [CYD]
+    wires:
+      - [BUSP.5V.2, CYD.P5.VIN]
+      - [BUSP.GND.2, CYD.P5.GND]
+    arrival: ["Twist the VIN and GND wires together"]
+  GPSP:
+    part: JFF
+    count: 2
+    kind: "2 F-F jumpers, bus to GPS power"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival:
+      - "Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"
+      - "Twist the 5V and GND jumpers together"
+    feeds: [GPS]
+    wires:
+      - [BUSP.5V.3, GPS.VCC]
+      - [BUSP.GND.3, GPS.GND]
+  P3C:
+    part: PICO
+    count: 1
+    kind: "1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered)"
+    awg: 28
+    length_mm: 300
+    rating_a: 1.0
+    rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
+    wires:
+      - [GPS.TX, CYD.P3.IO35]
+  CN1C:
+    part: CYD_CABLE
+    count: 1
+    kind: "the CYD's own 1.25 mm cable, CN1 to the I2C bus board"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: same 1.25 mm housing class, 1 A"
+    arrival: ["Wires matched to the labels printed by CN1, not by colour"]
+    feeds: [RTC, BME, INA]
+    wires:
+      - [CYD.CN1.3V3, BUSI.3V3.1]
+      - [CYD.CN1.IO27, BUSI.SDA.1]
+      - [CYD.CN1.IO22, BUSI.SCL.1]
+      - [CYD.CN1.GND, BUSI.GND.1]
+  RTCW:
+    part: JFF
+    count: 4
+    kind: "4 F-F jumpers, I2C bus to the RTC's 6-pin side"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    feeds: [RTC]
+    wires:
+      - [BUSI.3V3.2, RTC.VCC]
+      - [BUSI.SDA.2, RTC.SDA]
+      - [BUSI.SCL.2, RTC.SCL]
+      - [BUSI.GND.2, RTC.GND]
+  BMEW:
+    part: JFF
+    count: 4
+    kind: "4 F-F jumpers, I2C bus to the BME280"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    feeds: [BME]
+    wires:
+      - [BUSI.3V3.3, BME.VIN]
+      - [BUSI.SDA.3, BME.SDA]
+      - [BUSI.SCL.3, BME.SCL]
+      - [BUSI.GND.3, BME.GND]
+  INAW:
+    part: JFF
+    count: 4
+    kind: "4 F-F jumpers, I2C bus to the INA219"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    feeds: [INA]
+    wires:
+      - [BUSI.3V3.4, INA.VCC]
+      - [BUSI.SDA.4, INA.SDA]
+      - [BUSI.SCL.4, INA.SCL]
+      - [BUSI.GND.4, INA.GND]
+  TAP1:
+    kind: "R2 soldered to CHG's BAT+ pad, heat-shrunk"
+    awg: 28
+    length_mm: 20
+    rating_a: 0.7
+    rating_source: "wire per awg_rating_a"
+    wires:
+      - [CHG.BAT+, R2.1]
+  TAP2:
+    part: JFF
+    count: 1
+    kind: "half of a F-F jumper from R2 to the INA219's VIN-"
+    awg: 28
+    length_mm: 100
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    wires:
+      - [R2.2, INA.VIN-]
+    arrival:
+      - "Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"
+      - "Fit with the battery unplugged at J1 (the tap is live even with the switch off)"
+  INAJ:
+    part: JFF
+    count: 1
+    kind: "1 F-F jumper joining the INA219's VIN+ and VIN- (voltage only)"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    wires:
+      - [INA.VIN+, INA.VIN-]
+
+# Wiring diagrams: every cable in exactly one (check_hardware rule 8).
+diagrams:
+  power:
+    title: "v0.4 power: battery, charge module, switch, D1, power bus, CYD and GPS"
+    cables: [J1, WL1, WC1, WC2, J2, WSW, WD1, P5C, GPSP]
+  signals:
+    title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data, battery-level tap"
+    cables: [CN1C, RTCW, BMEW, INAW, P3C, TAP1, TAP2, INAJ]
+
+# Parts used outside the wiring (counted by the parts check).
+other_use:
+  BERG: {count: 1, why: "4 pins for the breadboard adapter (desk testing)"}
+  BB: {count: 1, why: "desk testing (owner's breadboard)"}
+  JMF: {count: 12, why: "desk testing: breadboard to RTC, BME280, INA219"}
+  KAPTON: {count: 1, why: "holds plugs in place"}
+  CUTAPE: {count: 1, why: "lines the charge module's compartment, grounded at CHG VOUT- (one point)"}
+  HS: {count: 1, why: "solder joints"}
+

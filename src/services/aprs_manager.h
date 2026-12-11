@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "aprs_parse.h"
+#include "../core/edition_gen.h"
+#if QRP_HAS(APRS)
 
 namespace services {
 
@@ -58,7 +60,8 @@ namespace services {
         // The messages (newest last, at most 10), copied under the lock: the APRS task, the device's compose
         // page and the web console add them (review 2026-12-03: unlocked, the count could pass 10). Clears
         // the dirty flag before copying, so a message added meanwhile marks the list again.
-        static size_t copy_messages(AprsMessage* out, size_t max);
+        // clear = false: a reader that isn't the screen (the web console) leaves the flag.
+        static size_t copy_messages(AprsMessage* out, size_t max, bool clear = true);
         static bool is_msg_dirty();
 
         // Thread-safe injection into the TX socket queue
@@ -101,3 +104,56 @@ namespace services {
     };
 
 } // namespace services
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    struct AprsStation {
+        char callsign[16];
+        char type[16];
+        float distance_km;
+        int bearing_deg;
+        char course_speed[24];
+        char comment[64];
+        uint32_t last_seen_millis;
+        float lat;
+        float lon;
+        uint32_t watch_blink_millis;
+    };
+    struct AprsWeatherReport {
+        char callsign[16];
+        float distance_km;
+        uint32_t heard_millis;
+        aprs::Weather wx;
+    };
+    struct AprsMessage {
+        char from[16];
+        char text[64];
+    };
+    struct AprsManager {
+        static void start() {}
+        static void stop() {}
+        static void relogin() {}
+        static bool is_stopped() { return true; }
+        struct Lock {
+            Lock() {}
+            Lock(const Lock&) = delete;
+            Lock& operator=(const Lock&) = delete;
+        };
+        static const AprsStation* get_stations() { return nullptr; }
+        static size_t get_station_count() { return 0; }
+        static bool is_connected() { return false; }
+        static bool is_dirty() { return false; }
+        static void clear_dirty() {}
+        static size_t copy_messages(AprsMessage*, size_t, bool = true) { return 0; }
+        static bool is_msg_dirty() { return false; }
+        static void send_message(const char*, const char*, bool = false) {}
+        static uint32_t get_tx_count() { return 0; }
+        static uint32_t get_last_tx_time() { return 0; }
+        static void get_current_payload(char* buf, size_t max_len) {
+            if (max_len) buf[0] = '\0';
+        }
+        static void trigger_manual_beacon() {}
+        static size_t weather_reports(AprsWeatherReport*, size_t) { return 0; }
+        static bool last_watched(char*, size_t, uint32_t&, float&, int&) { return false; }
+    };
+}  // namespace services
+#endif  // QRP_HAS(APRS)

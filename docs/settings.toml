@@ -1,0 +1,607 @@
+# Every setting of the web console (v0.4): where it is shown, what it is called, the words search finds it by, its
+# kind of control and its help. The one source for the console's Settings and Accounts pages and its search;
+# scripts/gen_console.py checks it against src/config/config_json.cpp (every key there needs an entry here, and
+# every entry a key there) and builds the console's data from it. Stored values are untouched by this file.
+#
+# Fields: key (config_json key), group (station | screen | services | hardware | network), section (a heading
+# inside the group), label, words (extra search words), type (text | secret | number | bool | choice | bits |
+# widget), choices ({value, label[, option]}), min, max, help, option (a features.toml [[option]] id: shown only
+# in editions that have it), account (order on Accounts and keys), device_only (not part of profiles), widget (a
+# control the console draws itself), part_of (a key shown inside another key's widget), api_only (sent to
+# /api/config/save but not stored in config_json, e.g. the admin password), need_one (bits: the CYD refuses none
+# ticked, so the console keeps the saved value then).
+#
+# [[panel]]: things on the Settings page that aren't settings (board choice, touch calibration, logos): id,
+# group, section, label, words, help.
+
+# --- Station ---
+
+[[setting]]
+key = "callsign"
+group = "station"
+section = "Station"
+label = "Callsign"
+words = ["call", "operator"]
+type = "text"
+account = 2
+help = "Your callsign: APRS, HamAlert and PSKReporter use it."
+
+[[setting]]
+key = "grid"
+group = "station"
+section = "Station"
+label = "Grid square"
+words = ["locator", "maidenhead", "qth"]
+type = "text"
+account = 2
+
+[[setting]]
+key = "lat"
+group = "station"
+section = "Location"
+label = "Latitude"
+words = ["position", "location"]
+type = "number"
+min = -90
+max = 90
+
+[[setting]]
+key = "lon"
+group = "station"
+section = "Location"
+label = "Longitude"
+words = ["position", "location"]
+type = "number"
+min = -180
+max = 180
+
+[[setting]]
+key = "latlon_set"
+group = "station"
+section = "Location"
+label = "Use latitude and longitude for band conditions (day/night)"
+type = "bool"
+help = "Unticked: the centre of the grid square is used. Typing a latitude or longitude ticks this."
+
+[[setting]]
+key = "alt_m"
+group = "station"
+section = "Location"
+label = "Altitude (m)"
+words = ["height", "elevation"]
+type = "widget"
+widget = "altitude"
+help = "For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitude. Empty: the ground height from Open-Meteo, else estimated from the pressure."
+
+[[setting]]
+key = "alt_set"
+group = "station"
+section = "Location"
+label = "Altitude entered"
+type = "bool"
+part_of = "alt_m"
+
+[[setting]]
+key = "tz_auto"
+group = "station"
+section = "Time"
+label = "Time zone automatic from my location"
+words = ["timezone", "summer time", "dst"]
+type = "bool"
+help = "Automatic: the time zone of the station's position from the weather service, summer time included. The offset below is used until it arrives."
+
+[[setting]]
+key = "offset"
+group = "station"
+section = "Time"
+label = "UTC offset (hours)"
+words = ["timezone", "local time"]
+type = "number"
+min = -12
+max = 14
+
+[[setting]]
+key = "clock_12h"
+group = "station"
+section = "Time"
+label = "Local clock"
+words = ["12-hour", "24-hour", "am pm"]
+type = "choice"
+choices = [{ value = 0, label = "24-hour (14:05)" }, { value = 1, label = "12-hour (2:05 PM)" }]
+help = "UTC times stay 24-hour."
+
+[[setting]]
+key = "unit_temp"
+group = "station"
+section = "Units"
+label = "Temperature"
+words = ["units", "celsius", "fahrenheit", "metric", "imperial"]
+type = "widget"
+widget = "units"
+choices = [{ value = 0, label = "°C" }, { value = 1, label = "°F" }]
+help = "Metric units (°C, hPa, m/s, km) by default; untick Metric to choose each unit."
+
+[[setting]]
+key = "unit_pres"
+group = "station"
+section = "Units"
+label = "Pressure"
+words = ["units", "hpa", "inhg"]
+type = "choice"
+choices = [{ value = 0, label = "hPa" }, { value = 1, label = "inHg" }]
+part_of = "unit_temp"
+
+[[setting]]
+key = "unit_wind"
+group = "station"
+section = "Units"
+label = "Wind"
+words = ["units", "speed", "mph", "knots"]
+type = "choice"
+choices = [{ value = 0, label = "m/s" }, { value = 1, label = "km/h" }, { value = 2, label = "mph" }, { value = 3, label = "knots" }]
+part_of = "unit_temp"
+
+[[setting]]
+key = "unit_dist"
+group = "station"
+section = "Units"
+label = "Distance"
+words = ["units", "km", "miles"]
+type = "choice"
+choices = [{ value = 0, label = "km" }, { value = 1, label = "miles" }]
+part_of = "unit_temp"
+
+# --- Screen ---
+
+[[setting]]
+key = "brightness"
+group = "screen"
+section = "Display"
+label = "Brightness"
+words = ["backlight", "dim"]
+type = "number"
+min = 10
+max = 255
+
+[[setting]]
+key = "auto_bright"
+group = "screen"
+section = "Display"
+label = "Automatic brightness (light sensor; the brightness above is ignored)"
+words = ["ldr", "backlight", "auto"]
+type = "bool"
+
+[[setting]]
+key = "timeout"
+group = "screen"
+section = "Display"
+label = "Screen sleep after (minutes)"
+words = ["sleep", "timeout", "screen off"]
+type = "number"
+min = 0
+max = 120
+help = "0: never."
+
+[[setting]]
+key = "theme_id"
+group = "screen"
+section = "Display"
+label = "Colour theme"
+words = ["theme", "colours", "dark", "e-ink"]
+type = "choice"
+choices = [
+    { value = 0, label = "Classic Tactical" },
+    { value = 1, label = "Tactical Field Red" },
+    { value = 2, label = "GitHub Slate Dark" },
+    { value = 3, label = "Clean High-Contrast" },
+    { value = 4, label = "Terminal Green" },
+    { value = 5, label = "E-Ink Light" },
+    { value = 6, label = "E-Ink Dark" },
+]
+
+[[setting]]
+key = "band_groups"
+group = "screen"
+section = "Dashboard"
+option = "BANDS"
+need_one = true
+label = "Dashboard band tile shows"
+words = ["bands", "band conditions", "tile"]
+type = "bits"
+choices = [
+    { value = 0, label = "160-60 m" },
+    { value = 1, label = "40-30 m" },
+    { value = 2, label = "20-17 m" },
+    { value = 3, label = "15-10 m" },
+    { value = 4, label = "6 m" },
+]
+
+[[setting]]
+key = "cycle_en"
+group = "screen"
+section = "Screen cycling"
+label = "Cycle through screens automatically"
+words = ["cycling", "rotate", "slideshow"]
+type = "bool"
+
+[[setting]]
+key = "cycle_screens"
+group = "screen"
+section = "Screen cycling"
+label = "Screens and their order"
+words = ["cycling", "order"]
+type = "widget"
+widget = "cycle"
+help = "Ticked screens and tabs are shown in this order; move them with the arrows."
+
+[[setting]]
+key = "cycle_order"
+group = "screen"
+section = "Screen cycling"
+label = "Cycle order"
+type = "text"
+part_of = "cycle_screens"
+
+[[setting]]
+key = "cycle_s"
+group = "screen"
+section = "Screen cycling"
+label = "Seconds per screen"
+words = ["cycling", "interval"]
+type = "number"
+min = 10
+max = 600
+help = "A touch pauses cycling on that screen; it resumes after 2 minutes without a touch. The device's status button (top right) opens a panel that shows it and pauses or resumes it. While cycling, POTA and SOTA show the spots already loaded and refresh every 5 or 10 minutes, and the DX cluster stays connected."
+
+# --- Services ---
+
+[[setting]]
+key = "wx_src"
+group = "services"
+section = "Weather"
+option = "WEATHER"
+label = "Weather service"
+words = ["weather", "open-meteo", "openweather", "forecast"]
+type = "choice"
+choices = [
+    { value = 0, label = "Open-Meteo, no key needed" },
+    { value = 1, label = "OpenWeather (your API key)", option = "OPENWEATHER" },
+]
+help = "Weather data by Open-Meteo.com (CC BY 4.0). Its free service is for non-commercial use only: on a device sold or used commercially, choose OpenWeather with your own key (OpenWeather's terms apply)."
+
+[[setting]]
+key = "apikey"
+group = "services"
+section = "Weather"
+label = "OpenWeather API key"
+words = ["openweather", "key", "token", "weather"]
+type = "secret"
+option = "OPENWEATHER"
+account = 5
+help = "Only used when the weather service is OpenWeather."
+
+[[setting]]
+key = "fc_slots"
+group = "services"
+section = "Weather"
+option = "WEATHER"
+label = "Forecast times shown"
+words = ["forecast", "hours", "slots"]
+type = "bits"
+choices = [
+    { value = 0, label = "+3 h" },
+    { value = 1, label = "+6 h" },
+    { value = 2, label = "+9 h" },
+    { value = 3, label = "+12 h" },
+    { value = 4, label = "+15 h" },
+    { value = 5, label = "+18 h" },
+    { value = 6, label = "+21 h" },
+    { value = 7, label = "+24 h" },
+]
+
+[[setting]]
+key = "hamalert_pass"
+group = "services"
+section = "HamAlert"
+option = "HAMALERT"
+label = "HamAlert password"
+words = ["hamalert", "telnet", "spots", "alerts"]
+type = "secret"
+account = 4
+help = "Your hamalert.org password; the login is your callsign. Spots for your own triggers."
+
+[[setting]]
+key = "psk_en"
+group = "services"
+section = "PSKReporter"
+label = "PSK screen"
+words = ["psk", "pskreporter", "who hears me", "ft8"]
+type = "choice"
+option = "PSK"
+choices = [{ value = 1, label = "On (asks PSKReporter while the screen shows)" }, { value = 0, label = "Off" }]
+help = "Only your callsign is sent, at most once every 5 minutes (PSKReporter's request). Data: pskreporter.info (Philip Gladstone, N1DQ)."
+
+[[setting]]
+key = "psk_win"
+group = "services"
+section = "PSKReporter"
+label = "Reports of the last"
+words = ["psk", "window"]
+type = "choice"
+option = "PSK"
+choices = [{ value = 15, label = "15 minutes" }, { value = 30, label = "30 minutes" }, { value = 60, label = "60 minutes" }]
+
+[[setting]]
+key = "aprs_en"
+group = "services"
+section = "APRS"
+option = "APRS"
+label = "APRS-IS connection"
+words = ["aprs", "aprs-is", "network"]
+type = "choice"
+choices = [{ value = 0, label = "Off" }, { value = 1, label = "On" }]
+
+[[setting]]
+key = "aprs_pass"
+group = "services"
+section = "APRS"
+option = "APRS"
+label = "APRS passcode"
+words = ["aprs", "passcode", "aprs-is"]
+type = "secret"
+account = 3
+help = "The 5-digit APRS-IS passcode for your callsign."
+
+[[setting]]
+key = "aprs_ssid"
+group = "services"
+section = "APRS"
+option = "APRS"
+label = "SSID"
+words = ["aprs", "ssid", "suffix"]
+type = "choice"
+choices = [
+    { value = 0, label = "-0 Home station / fixed base" },
+    { value = 1, label = "-1 Digipeater / WX station" },
+    { value = 5, label = "-5 Smartphone / network tracker" },
+    { value = 7, label = "-7 Handheld" },
+    { value = 9, label = "-9 Mobile" },
+]
+
+[[setting]]
+key = "aprs_icn"
+group = "services"
+section = "APRS"
+option = "APRS"
+label = "Map symbol"
+words = ["aprs", "symbol", "icon"]
+type = "choice"
+choices = [
+    { value = "/[", label = "/[ Person / runner" },
+    { value = "/-", label = "/- House / QTH" },
+    { value = "I&", label = "I& IGate" },
+    { value = "\\Y", label = "\\Y Radios and APRS devices" },
+    { value = "/;", label = "/; Portable (tent)" },
+    { value = "\\F", label = "\\F Field Day" },
+    { value = "\\;", label = "\\; Park or picnic" },
+]
+
+[[setting]]
+key = "aprs_cmt"
+group = "services"
+section = "APRS"
+option = "APRS"
+label = "Beacon comment"
+words = ["aprs", "comment", "beacon"]
+type = "text"
+
+[[setting]]
+key = "aprs_watch"
+group = "services"
+section = "APRS"
+option = "APRS"
+label = "Watch list"
+words = ["aprs", "watch", "follow", "friends"]
+type = "text"
+help = "Up to 10 callsigns you follow. They are listed first on the APRS screen and the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID."
+
+[[setting]]
+key = "aprs_macros"
+group = "services"
+section = "APRS"
+label = "Message macros"
+words = ["aprs", "messages", "quick", "macros"]
+type = "widget"
+widget = "macros"
+option = "APRS_MSG"
+help = "Up to 5 ready-made messages for the CYD's APRS message screen."
+
+[[setting]]
+key = "dx_url_p"
+group = "services"
+section = "DX Cluster"
+option = "DX"
+label = "Primary server"
+words = ["dx", "cluster", "telnet", "host"]
+type = "text"
+
+[[setting]]
+key = "dx_port_p"
+group = "services"
+section = "DX Cluster"
+option = "DX"
+label = "Primary port"
+words = ["dx", "cluster", "port"]
+type = "number"
+min = 1
+max = 65535
+
+[[setting]]
+key = "dx_url_s"
+group = "services"
+section = "DX Cluster"
+option = "DX"
+label = "Second server"
+words = ["dx", "cluster", "fallback", "host"]
+type = "text"
+
+[[setting]]
+key = "dx_port_s"
+group = "services"
+section = "DX Cluster"
+option = "DX"
+label = "Second port"
+words = ["dx", "cluster", "port"]
+type = "number"
+min = 1
+max = 65535
+
+[[setting]]
+key = "solar_url"
+group = "services"
+section = "Band Conditions"
+option = "BANDS"
+label = "Own solar data address"
+words = ["solar", "hamqsl", "band conditions", "propagation", "url"]
+type = "text"
+help = "Leave empty for hamqsl.com. Your own source must serve the same XML format as https://www.hamqsl.com/solarxml.php. Fetched at most once an hour."
+
+[[setting]]
+key = "sat_categories"
+group = "services"
+section = "Satellites"
+need_one = true
+label = "Show passes of"
+words = ["satellites", "iss", "passes", "fm", "linear", "sstv"]
+type = "bits"
+option = "SATELLITES"
+choices = [
+    { value = 0, label = "FM" },
+    { value = 1, label = "Linear (SSB/CW)" },
+    { value = 2, label = "SSTV" },
+    { value = 3, label = "Voice beacons" },
+    { value = 4, label = "APRS digipeaters" },
+]
+
+[[setting]]
+key = "sat_min_el"
+group = "services"
+section = "Satellites"
+label = "Minimum elevation (degrees)"
+words = ["satellites", "elevation", "horizon"]
+type = "number"
+option = "SATELLITES"
+min = 0
+max = 60
+
+[[setting]]
+key = "pass_alert_en"
+group = "services"
+section = "Satellites"
+label = "LED alerts for ISS SSTV and school-contact passes"
+words = ["satellites", "iss", "ariss", "led", "alert"]
+type = "bool"
+option = "SATELLITES"
+
+[[setting]]
+key = "pass_alert_min"
+group = "services"
+section = "Satellites"
+label = "LED alert before a pass (minutes)"
+words = ["satellites", "alert", "led"]
+type = "number"
+option = "SATELLITES"
+min = 1
+max = 120
+
+[[setting]]
+key = "space_url"
+group = "services"
+section = "Satellites"
+label = "Own satellite feed address"
+words = ["satellites", "feed", "url", "satnogs", "celestrak"]
+type = "text"
+option = "SATELLITES"
+help = "Leave empty for the feed built on GitHub every 6 hours (SatNOGS DB, CelesTrak, ARISS). Your own source must serve the same JSON (tools/space_feed). Passes are computed on the device: your location is never sent."
+
+# --- Network ---
+
+[[setting]]
+key = "wifi_list"
+group = "network"
+section = "WiFi"
+label = "WiFi networks (2.4 GHz)"
+words = ["wifi", "wlan", "ssid", "hotspot", "network", "password"]
+type = "widget"
+widget = "wifi_list"
+account = 1
+help = "Up to 5 (home, phone hotspot, club...). The CYD joins the first one in this order that is in range. A changed list restarts the CYD."
+
+[[setting]]
+key = "ssid"
+group = "network"
+section = "WiFi"
+label = "WiFi network 1"
+type = "text"
+part_of = "wifi_list"
+
+[[setting]]
+key = "password"
+group = "network"
+section = "WiFi"
+label = "WiFi network 1 password"
+type = "secret"
+part_of = "wifi_list"
+
+[[setting]]
+key = "host_name"
+group = "network"
+section = "Device"
+label = "Device name"
+words = ["hostname", "mdns", "qrpickle.local", "name"]
+type = "text"
+device_only = true
+help = "Open the web console at http://<name>.local; your router lists the CYD by it too. Letters, digits and \"-\". Give each CYD on one network its own name (one that finds its name taken adds the end of its hardware address, e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name."
+
+[[setting]]
+key = "admin_pw"
+group = "network"
+section = "Login"
+label = "Admin password"
+words = ["password", "login", "admin", "setup hotspot"]
+type = "widget"
+widget = "admin_pw"
+api_only = true
+device_only = true
+help = "The web login \"admin\" and the QRPickle-Setup WiFi key. 8-16 characters, no spaces. Profiles never hold it."
+
+# --- Things on the Settings page that aren't settings ---
+
+[[panel]]
+id = "logos"
+group = "screen"
+section = "Start screen logos"
+label = "Start screen logos"
+words = ["logo", "splash", "club", "badge"]
+help = "Your own logos left and right of the title on the start screen, scaled into 60 x 60. Preview on the device shows the start screen for 10 seconds without a restart."
+
+[[panel]]
+id = "board"
+group = "hardware"
+section = "Board"
+label = "Board"
+words = ["board", "cyd", "model", "detect"]
+
+[[panel]]
+id = "touch"
+group = "hardware"
+section = "Touch"
+label = "Touch calibration"
+words = ["touch", "calibrate", "resistive"]
+
+[[panel]]
+id = "board_report"
+group = "hardware"
+section = "Board report"
+label = "Report this board"
+words = ["report", "github", "untested board"]

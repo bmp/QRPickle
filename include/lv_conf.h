@@ -62,6 +62,10 @@
 
 /* Route LVGL memory allocation directly to standard C malloc/free */
 #define LV_USE_BUILTIN_MALLOC 1
+/* v0.4 flash: LVGL's text formatting and string functions from the C library, which the firmware links anyway
+   (-3 to -4 KB). The memory pool stays LVGL's own (LV_USE_STDLIB_MALLOC default). */
+#define LV_USE_STDLIB_STRING  LV_STDLIB_CLIB
+#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
 /* Disable ARM-specific Assembly for ESP32 (Xtensa) */
 #define LV_USE_DRAW_SW_ASM 0

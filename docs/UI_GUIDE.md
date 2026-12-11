@@ -45,7 +45,9 @@ All sizes come from `src/ui/layout.h`; don't write 320, 240 or 216 in a page.
   more from the right edge).
 - **Sidebar** (`sidebar.cpp`): the menu slides over the content; pages don't need to know about it.
 - **Full-screen pages** (APRS radar, APRS messages, touch calibration) hide the status bar and get 320 x 240;
-  the home button stays in its corner (touch calibration hides it); they must offer their own way back.
+  the home button stays in its corner (touch calibration hides it); they must offer their own way back. The
+  menu button is the shell's (`status_bar_menu_button()`, a child of the screen at the bar's top-left): the
+  APRS radar keeps it, APRS messages and touch calibration hide it (`ui.cpp` `show_menu_button`).
 
 ## The shell and navigation
 
@@ -84,14 +86,19 @@ ui_navigate_local(PAGE_X)
 - No text, icon or control of a page in that box; panel backgrounds and borders may pass under.
   Footer texts and bottom tiles end at `CONTENT_RIGHT` (x 250).
 - Full-screen pages keep home in the corner (APRS Radar, APRS Messages: their own panels end above it);
-  only Touch calibration hides it.
+  only Touch calibration hides it. The APRS Radar (v0.4) leads back with "< APRS" left of home's box
+  and keeps the menu button; its list rows and buttons are 34 px tall, and a tap on the radar picks the
+  station nearest the finger (`src/ui/radar_model.h`).
 - **Status button** (owner 2026-12-08, v0.3.8; it replaced the row of settings, WiFi, thunderstorm, sleep,
   cycling and update icons): one button left of the clock, the WiFi glyph (connected: `BAND_GOOD`, else
   muted) in the default font like the menu icon, and a 6 px amber dot when something needs a look
   (`status::attention()` in `status_summary.h`, host-tested in `test_status`: no WiFi, a thunderstorm whose
-  LED isn't silenced, a firmware update). A tap opens the **Status panel** (`status_panel.cpp`, the
+  LED isn't silenced, a firmware update, web files that need a littlefs.bin upload (v0.4)). The facts are read
+  in one place (`status_facts.cpp`), which `/api/status` "attention" also uses, so the web console's status
+  strip shows the same. A tap opens the **Status panel** (`status_panel.cpp`, the
   message-box style) over any page: one row per item with its own button (WiFi -> Network, thunderstorm
-  -> Weather, which silences the LED, update -> Cloud OTA, screen cycling -> Pause/Resume), then Sleep,
+  -> Weather, which silences the LED, update -> Cloud OTA, web files: no button, the fix is an upload;
+  screen cycling -> Pause/Resume), then Sleep,
   Settings and Close. **A new status item is a panel row (and, if the owner should look, part of
   `attention()`), never another bar icon.** Measured 2026-12-08: the icons and the text are centred within
   1 px of the bar's middle in every theme.
@@ -137,7 +144,7 @@ delete. A stale pointer to a deleted label is the classic crash.
 
 **Text and fonts.** Use the fonts in `fonts.h`; their glyphs are ASCII (0x20-0x7E) plus, in the
 text fonts, the Latin-1 letters U+00C0-00FF (É, ñ, ü) for names from downloads; JetBrains Mono 24
-(numbers only) is ASCII. The
+(numbers only) is ASCII plus the degree sign (U+00B0), so "25.7°C" is one size. The
 fallback is an icons-only font (`font_symbols_10/14`, from Font Awesome 5) holding exactly the
 `LV_SYMBOL_*` icons in use plus the degree sign and the bullet. A new `LV_SYMBOL_` (in our code or a
 newly enabled LVGL widget) needs its code point added to `scripts/build_fonts.sh` and the fonts
@@ -316,7 +323,8 @@ refresh).
 ## Map screen
 
 `src/ui/screens/world_map.cpp` (menu: Map, `PAGE_MAP`; not in cycling), laid out like Band Conditions: tabs
-GREYLINE / ISS / PSK, a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
+GREYLINE / ISS / PSK (an edition without an option leaves its tab out and the others share the width:
+`TAB_BUILT`), a 320 x 160 map (1.125 degrees a pixel, equirectangular) and a footer line ending before
 the corner; the PSK tab adds a band legend above it.
 
 - The land is 803 horizontal runs built into the firmware (`src/ui/world_map_data.cpp` from
@@ -335,7 +343,8 @@ the corner; the PSK tab adds a band legend above it.
 
 ## PSK screen
 
-`src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15), laid out like the DX list: a summary
+`src/ui/screens/psk_view.cpp` (menu: PSK, `PAGE_PSK`, cycling id 15; only in the editions with the PSK option,
+`docs/features.toml`), laid out like the DX list: a summary
 line ("HEARD YOU (60 min): 23 reports, 14 countries"; "N+" when the reply was longer than the firmware
 reads), a 24 px column header with the SORT button over the distance column (NEW / CLOSE), up to 20 rows
 of one `font_jetbrains_10` label each (CALL, BAND, MODE, SNR, distance, AGE) and a footer with the source
@@ -432,6 +441,41 @@ the next restart) and skips the automatic update check, which ran it out of memo
 still works). It has a little less heap than a release build once capturing: judge network
 behaviour on the `cyd` build. The splash shot restarts the device and always shows the saved theme,
 so take it once, not per theme.
+
+## Web console
+
+The console in the browser (v0.4; `data/www`, bundled at build time by `scripts/console_bundle.py`). The
+owner's layout decisions (2026-12-10 and 2026-12-11):
+
+- **One width.** The header, the bar under it, the menu and every page share one column (`44rem`); nothing
+  runs to the window's edges except the header's background. Below 600 px the column is the screen.
+- **Header:** ☰ (left), **QRPickle** (centred, large), search and the light/dark switch (right). Under it a
+  bar: where you are (Dashboard › page) on the left, the CYD's status on the right, always shown ("All well"
+  or a chip per thing that needs you, from `/api/status` `attention`).
+- **Menu:** drops down under the header at the column's left edge, as tall as its entries. Its entries come
+  from `docs/features.toml` (`[[menu]]` short names, the same as the CYD's menu) plus the fixed pages.
+- **Settings:** generated from `docs/settings.toml`; a new setting goes there (and in `config_json`), never
+  hand-written in `app.js`. Common settings first, then Station, Network, Screen, Services, Hardware; every
+  group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
+- **Footer:** QRPickle (repository) | version (its release) | the author's callsign (author's page).
+- **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
+- **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one
+  table, filtered by source, band and mode), Weather, Band conditions, PSK (a table only: the map stays on the
+  CYD), Satellites, APRS (radar and list, a click marks a station in both; messages where the edition has them).
+  Read-only, from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
+  row layouts are in its comments). Readings come metric and the console shows them in the CYD's units; times
+  are the browser's. Their styles are `screens.css`, carried inside `app.js`, so the shell page stays small.
+  Which edition shows which page: its option in `docs/features.toml` ([[option]] `WEB_*`, `PSK`, `SATELLITES`;
+  `CYD_PAGES` in `core.js`). A page the edition doesn't have isn't in the menu or search, its Dashboard row links to
+  settings instead, its address shows "Not in this edition", and `/api/screen` answers 404.
+- **Screenshot** (📷 in the header, and a section on System; owner 2026-12-11, mockup B; option `WEB_SHOT`):
+  `GET /api/screenshot` sends what the CYD shows as a 320 x 240 BMP, redrawn band by band as the browser reads it
+  (`src/ui/web_shot.h`, 1.3-2.6 s); the browser saves it as a PNG named like the SD card's. Nothing is stored
+  on the CYD. One at a time (503 while one runs). The SD card's own screenshots stay in the Portable edition.
+- **Size:** LittleFS gives each file whole 4 KB blocks. The console is two files: `index.html` under 4 KB
+  compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 14 blocks
+  (`scripts/check_fs_budget.py` fails the build). Measure before adding a page.
+- A new console page needs a mockup and the owner's OK first, like a new CYD screen.
 
 ## Checklists
 

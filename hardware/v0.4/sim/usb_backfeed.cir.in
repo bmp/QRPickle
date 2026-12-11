@@ -1,0 +1,18 @@
+* USB plugged into the CYD with the battery on: does current flow back into the boost through D1?
+.include models.inc
+Vusb    usb 0        DC {v_usb}
+Vb      boost 0      DC {v_boost}
+Rl1     boost f      {r_l1}
+Rj2p    f n1         {r_j2}
+Rsw     n1 n2        {r_sw}
+Rwsw    n2 n3        {r_wsw}
+D1      n3 n4        D1N5819
+Rwd1    n4 bus       {r_wd1}
+Rp5     bus usb      {r_p5c}
+Icyd    usb 0        DC {i_cyd}
+.control
+op
+let i_back = i(Vb)
+print i_back
+.endc
+.end

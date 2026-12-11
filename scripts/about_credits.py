@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""The web console's About tab lists the software QRPickle is built from. This writes that list from
-THIRD_PARTY_NOTICES.md (the "In the firmware" table) so the two can't drift; scripts/gzip_data.py
-appends it to the staged data/about.txt at every filesystem build. Fonts, icons, images and data
-sources are left out here: data/about.txt credits them in its own words."""
+"""Reads THIRD_PARTY_NOTICES.md's "In the firmware" table for the web console's Credits page
+(scripts/gen_console.py), so the two can't drift."""
 import re
-
-SKIP = ("font", "icon", "image", "data", "symbol", "logo")
-
 
 def _plain(cell):
     cell = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cell)  # [text](url) -> text
@@ -24,12 +19,3 @@ def firmware_rows(notices):
         if len(cells) >= 3:
             rows.append((_plain(cells[0]), _plain(cells[1]), _plain(cells[2])))
     return rows
-
-
-def credits_section(notices):
-    lines = ["", "Software (from THIRD_PARTY_NOTICES.md):"]
-    for component, licence, holder in firmware_rows(notices):
-        if any(k in component.lower() for k in SKIP):
-            continue
-        lines.append(f"- {component}: {licence}, {holder}")
-    return "\n".join(lines) + "\n"

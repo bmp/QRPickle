@@ -1,8 +1,10 @@
 #include "system.h"
+#include "../../core/edition_gen.h"
 #include "../page_parts.h"
 #include "../theme.h"
 #include "../system_text.h"
 #include "../../hw/inventory.h"
+#include "../../hw/addons.h"
 #include "../../hw/sensor.h"
 #include "../../hw/sdcard.h"
 #include "../../config/config.h"
@@ -49,6 +51,11 @@ namespace ui {
         char buf[40];
         const config::Config& c = config::get();
 
+        float volts = 0, ma = 0;
+        const bool battery_read = hw::addons::ina219_read(volts, ma);
+        if (!QRP_HAS(BATTERY)) show(BATTERY, system_text::NOT_IN_EDITION, Tone::Muted);
+        else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
+
         if (sensor_is_online()) {
             char t[16], p[16];
             units::fmt_temp(t, sizeof(t), c.unit_temp, sensor_get_temp(), 1);
@@ -58,7 +65,8 @@ namespace ui {
         }
 
         const hw::sdcard::Info sd = hw::sdcard::info();
-        show(SD, buf, system_text::sd_card(buf, sizeof(buf), sd.slot, sd.present, sd.total_mb, sd.free_mb));
+        if (!QRP_HAS(SD)) show(SD, system_text::NOT_IN_EDITION, Tone::Muted);
+        else show(SD, buf, system_text::sd_card(buf, sizeof(buf), sd.slot, sd.present, sd.total_mb, sd.free_mb));
 
         show(WEATHER, buf, system_text::weather(buf, sizeof(buf), services::weather_manager::source_name(), config::wx_key_missing(c)));
 
@@ -101,14 +109,25 @@ namespace ui {
         const char* titles[BOXES] = {"BATTERY  INA219 40", "CLOCK  DS3231 68", "GPS  NEO-M8N", sensor_t, "SD CARD",
                                      screen_t, touch_t, "WEATHER", "UPTIME", "LAST RESET", "MEMORY", "FILES"};
         constexpr int X = 8, GAP = 6, W2 = (SCREEN_W - 2 * X - GAP) / 2, H = 36;
-        for (int i = 0; i < BOXES; i++)
-            values[i] = parts::value_box(list, X + (i % 2) * (W2 + GAP), 6 + (i / 2) * (H + 4), W2, H, titles[i]);
+        // A part with no code yet gets no box (owner 2026-12-11, v0.4.0: nothing says "not checked yet"): the GPS
+        // until its slice (docs/TASKS.md). Its values[] stays null, so show() skips it.
+        int pos = 0;
+        for (int i = 0; i < BOXES; i++, pos++) {
+            if (i == GPS) {
+                values[i] = nullptr;
+                pos--;
+                continue;
+            }
+            values[i] = parts::value_box(list, X + (pos % 2) * (W2 + GAP), 6 + (pos / 2) * (H + 4), W2, H, titles[i]);
+        }
 
-        // Set once: what the boot probes found (v0.4's parts aren't probed yet: docs/TASKS.md).
-        show(BATTERY, system_text::NOT_CHECKED, Tone::Muted);
-        show(CLOCK, system_text::NOT_CHECKED, Tone::Muted);
-        show(GPS, system_text::NOT_CHECKED, Tone::Muted);
-        if (!inv.bme280_addr) show(SENSOR, "not found", Tone::Warn);
+        // Set once: what the boot probes found (the battery is read in refresh()). The clock's time comes with its
+        // slice.
+        if (!QRP_HAS(RTC)) show(CLOCK, system_text::NOT_IN_EDITION, Tone::Muted);
+        else if (inv.ds3231_addr) show(CLOCK, "found", Tone::Main);
+        else show(CLOCK, system_text::NOT_FITTED, Tone::Warn);
+        if (!QRP_HAS(BME280)) show(SENSOR, system_text::NOT_IN_EDITION, Tone::Muted);
+        else if (!inv.bme280_addr) show(SENSOR, "not found", Tone::Warn);
         char buf[40];
         const bool answered = inv.screen_id != 0 && inv.screen_id != 0xFFFFFF;
         if (answered) snprintf(buf, sizeof(buf), "%06lX", (unsigned long)inv.screen_id);

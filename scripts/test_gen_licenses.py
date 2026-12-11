@@ -47,6 +47,19 @@ class GenLicenses(unittest.TestCase):
             with open(os.path.join(root, g.OUT, "LVGL-MIT.txt")) as f:
                 self.assertEqual(f.read(), "MIT licence\n")
 
+    def test_two_versions_of_a_library_are_named_as_such(self):
+        # PlatformIO keeps a second version as "<name>@<version>" (CI on PR #43: an unpinned dependency fetched
+        # the newest release beside the pinned one). The build's check says so, not "not in the notices".
+        import check_licenses
+        repo = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        with tempfile.TemporaryDirectory() as root:
+            for name in os.listdir(repo):
+                if name != ".pio":
+                    os.symlink(os.path.join(repo, name), os.path.join(root, name))
+            os.makedirs(os.path.join(root, ".pio", "libdeps", "cyd", "Adafruit Unified Sensor@1.1.15"))
+            errors = check_licenses.check(root)
+            self.assertTrue(any("two versions of 'Adafruit Unified Sensor'" in e for e in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()

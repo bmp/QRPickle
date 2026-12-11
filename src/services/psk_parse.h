@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../core/ham_bands.h"
 
 namespace services {
     namespace psk {
@@ -79,32 +80,8 @@ namespace services {
             return false;
         }
 
-        // The amateur band of a frequency ("20m"), or "" outside them.
-        inline const char* band(uint32_t hz) {
-            struct B {
-                uint32_t lo, hi;
-                const char* name;
-            };
-            static const B BANDS[] = {
-                {1800000, 2000000, "160m"},
-                {3500000, 4000000, "80m"},
-                {5250000, 5450000, "60m"},
-                {7000000, 7300000, "40m"},
-                {10100000, 10150000, "30m"},
-                {14000000, 14350000, "20m"},
-                {18068000, 18168000, "17m"},
-                {21000000, 21450000, "15m"},
-                {24890000, 24990000, "12m"},
-                {28000000, 29700000, "10m"},
-                {50000000, 54000000, "6m"},
-                {70000000, 71000000, "4m"},
-                {144000000, 148000000, "2m"},
-                {430000000, 440000000, "70cm"},
-            };
-            for (const B& b : BANDS)
-                if (hz >= b.lo && hz <= b.hi) return b.name;
-            return "";
-        }
+        // The amateur band of a frequency ("20m"), or "" outside them (the one table: core/ham_bands.h).
+        inline const char* band(uint32_t hz) { return ham_bands::name(hz); }
 
         // Distinct country prefixes seen so far (the header's "N countries"); adds `code`, returns the count.
         inline size_t count_country(char (*seen)[6], size_t n, size_t max, const char* code) {

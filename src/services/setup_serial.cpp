@@ -1,6 +1,7 @@
 #include "../hw/board.h"
 #include "setup_serial.h"
 #include "setup_serial_proto.h"
+#include "fs_priority.h"
 #include "net_lock.h"
 #include "web_server.h"
 #include "../config/config.h"
@@ -22,6 +23,8 @@
 #include "profile_manager.h"
 #include <LittleFS.h>
 #include <esp_heap_caps.h>
+#include "../core/edition_gen.h"
+#if QRP_HAS(SETUP_USB)
 
 namespace services {
 
@@ -352,8 +355,9 @@ namespace services {
                     return;
                 }
                 // As the console's restore: an existing profile keeps its own secrets; a new one starts without.
-                const bool ok = profile_manager::save_profile_from_json(r.name, in.as<JsonObjectConst>(), true);
-                Serial.println(ok ? "QRPSETUP OK PUT" : "QRPSETUP ERR write");
+                const auto res = profile_manager::save_profile_from_json(r.name, in.as<JsonObjectConst>(), true);
+                using SR = profile_manager::SaveResult;
+                Serial.println(res == SR::Ok ? "QRPSETUP OK PUT" : (res == SR::Full ? "QRPSETUP ERR full" : "QRPSETUP ERR write"));
                 return;
             }
             // Settings with the secrets: one staged change (one restart if the network changed).
@@ -404,6 +408,10 @@ namespace services {
                 if (!overlong) {
                     line[line_len] = '\0';
                     const bool put_busy = strncmp(line, "QRPSETUP PUT ", 13) == 0 && busy();
+                    // A restore writes profiles and logos: the satellite feed gives way (fs_priority.h).
+                    if (strncmp(line, "QRPSETUP PUT ", 13) == 0 || strncmp(line, "QRPSETUP DATA ", 14) == 0 ||
+                        strcmp(line, "QRPSETUP COMMIT") == 0)
+                        fs_priority::touch(millis());
                     handle(proto.line(line, millis(), put_busy));
                 }
                 line_len = 0;
@@ -417,3 +425,4 @@ namespace services {
     }
 
 }  // namespace services
+#endif  // QRP_HAS(SETUP_USB)

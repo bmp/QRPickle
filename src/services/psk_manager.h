@@ -5,6 +5,7 @@
 // Only the callsign is sent. Runs in its own task (sources.h PSK); the screen polls is_dirty().
 #include <stddef.h>
 #include <stdint.h>
+#include "../core/edition_gen.h"
 
 namespace services {
 
@@ -19,6 +20,7 @@ namespace services {
         uint32_t t;  // when heard (UTC seconds)
     };
 
+#if QRP_HAS(PSK)
     class PskManager {
     public:
         static constexpr size_t MAX_ROWS = 20;  // the newest (the screen shows 20)
@@ -53,5 +55,6 @@ namespace services {
         static void fetch_task(void*);
         static void run_fetch();
     };
+#endif  // QRP_HAS(PSK): an edition without it has no PskManager; guard every call
 
 }  // namespace services

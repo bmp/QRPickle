@@ -14,6 +14,9 @@ namespace ui {
                                       Screenshot };
         static constexpr uint32_t HOLD_MS = 2000, GRACE_MS = 250;
 
+        // shots false: an edition without screenshots (docs/features.toml SD); a hold of any length is a tap.
+        explicit HoldTracker(bool shots = true) : shots(shots) {}
+
         void press(uint32_t now) {
             const bool continues = active && !pressed && now - released_at <= GRACE_MS;
             if (!continues) {
@@ -40,7 +43,7 @@ namespace ui {
 
         // Call often (every LVGL event and a timer); returns what to do now.
         Action poll(uint32_t now) {
-            if (pressed && !fired && now - hold_start >= HOLD_MS) {
+            if (shots && pressed && !fired && now - hold_start >= HOLD_MS) {
                 fired = true;
                 return Action::Screenshot;
             }
@@ -56,6 +59,7 @@ namespace ui {
 
     private:
         uint32_t hold_start = 0, released_at = 0;
+        bool shots;
         bool active = false, pressed = false, fired = false, pending_tap = false;
     };
 

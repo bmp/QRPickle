@@ -19,7 +19,7 @@ import argparse
 from PIL import Image
 
 HEADER_BYTES = 12
-LFS_BLOCK = 4096  # LittleFS block size on the CYD (448 KB partition = 112 blocks)
+LFS_BLOCK = 4096  # LittleFS block size on the CYD
 
 
 def bin_size(w, h):

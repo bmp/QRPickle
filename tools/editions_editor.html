@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QRPickle editions</title>
+<style>
+  :root { --bg:#f6f5f1; --fg:#1d1d1b; --mute:#6b6a65; --line:#d8d6cf; --ok:#2f7d32; --warn:#b26a00; --bad:#b3261e; }
+  body { font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); margin: 0; padding: 16px 20px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.note { color: var(--mute); margin: 0 0 12px; max-width: 70em; }
+  table { border-collapse: collapse; background: #fff; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: middle; }
+  thead th { position: sticky; top: 0; background: #fff; z-index: 1; vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.tick { text-align: center; }
+  td.id { font-family: ui-monospace, monospace; color: var(--mute); font-size: 12px; }
+  tfoot td { font-weight: 600; border-top: 2px solid var(--fg); }
+  input[type=text] { font: inherit; width: 9em; padding: 2px 4px; }
+  input.purpose { width: 13em; font-size: 12px; }
+  .mute { color: var(--mute); font-weight: 400; font-size: 12px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .bar { display: flex; gap: 8px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+  button { font: inherit; padding: 4px 12px; }
+  pre#log { white-space: pre-wrap; color: var(--mute); font-size: 12px; max-width: 70em; }
+  .changed { background: #fff6d6; }
+</style>
+</head>
+<body>
+<h1>QRPickle editions</h1>
+<p class="note">Tick the options each edition has. <b>Saves</b>: what the firmware shrinks by when that one option is
+left out of the biggest edition (built and measured by <code>tools/edition_sizes.py</code>). An edition's
+<b>estimate</b> is the measured biggest edition minus the savings of the options it leaves out; options share code,
+so leaving several out can save a little more or less. <b>Measured</b> is the real build, for the ticks as they were
+saved when it ran. <span id="meta"></span></p>
+<div class="bar">
+  <button id="add">Add edition</button>
+  <button id="save">Save to features.toml</button>
+  <button id="reload">Discard changes</button>
+  <span id="status"></span>
+</div>
+<table id="t"></table>
+<pre id="log"></pre>
+<script>
+"use strict";
+let D, eds, opts, saved;  // opts: {ID: [edition ids]}
+const KB = (b) => (b / 1024).toFixed(1);
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "on") for (const [ev, f] of Object.entries(v)) e.addEventListener(ev, f);
+    else if (k in e) e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+};
+
+async function load() {
+  D = await (await fetch("/api/data")).json();
+  eds = D.editions.map((e) => ({ id: e.id, name: e.name, purpose: e.purpose, default: !!e.default }));
+  opts = Object.fromEntries(D.options.map((o) => [o.id, [...o.editions]]));
+  saved = JSON.stringify({ eds, opts });
+  const s = D.sizes;
+  $("#meta").textContent = s.sizes ? `Sizes measured ${s.measured} at ${s.commit}; app slot ${s.slot.toLocaleString()} B.`
+                                   : "No sizes yet: run python3 -I tools/edition_sizes.py.";
+  draw();
+}
+
+function sizes() { return (D.sizes && D.sizes.sizes) || {}; }
+function saving(id) {
+  const s = sizes(), base = s["edition:" + D.sizes.base], w = s["without:" + id];
+  return base && w ? base - w : null;
+}
+
+function draw() {
+  const t = $("#t");
+  t.replaceChildren();
+  const s = sizes(), slot = D.sizes.slot || 0;
+  const head = el("tr", {}, el("th", {}, "Option"), el("th", {}, "id"), el("th", { className: "num" }, "Saves (KB)"));
+  eds.forEach((e, i) => {
+    head.append(el("th", {},
+      el("input", { type: "text", value: e.name, title: "name", on: { input: (ev) => { e.name = ev.target.value; mark(); } } }),
+      el("br"),
+      el("input", { type: "text", className: "purpose", value: e.purpose, title: "purpose",
+                    on: { input: (ev) => { e.purpose = ev.target.value; mark(); } } }),
+      el("br"),
+      el("span", { className: "mute" }, `qrpickle-${e.id}${e.default ? " (default)" : ""} `),
+      e.default ? "" : el("button", { title: "remove this edition", on: { click: () => remove(i) } }, "×")));
+  });
+  t.append(el("thead", {}, head));
+  const body = el("tbody");
+  for (const o of D.options) {
+    const sv = saving(o.id);
+    const tr = el("tr", {}, el("td", {}, o.name), el("td", { className: "id" }, o.id),
+      el("td", { className: "num" }, sv === null ? "–" : KB(sv)));
+    for (const e of eds) {
+      const on = opts[o.id].includes(e.id);
+      tr.append(el("td", { className: "tick" }, el("input", { type: "checkbox", checked: on, on: { change: (ev) => {
+        const l = opts[o.id].filter((x) => x !== e.id);
+        if (ev.target.checked) l.push(e.id);
+        opts[o.id] = l;
+        mark(); foot();
+      } } })));
+    }
+    body.append(tr);
+  }
+  t.append(body, el("tfoot"));
+  foot();
+}
+
+function foot() {
+  const s = sizes(), slot = D.sizes.slot || 0, base = s["edition:" + D.sizes.base];
+  const savedOpts = JSON.parse(saved).opts;
+  const est = el("tr", {}, el("td", { colSpan: 3 }, "Estimate (KB, % of the slot)"));
+  const mea = el("tr", {}, el("td", { colSpan: 3 }, "Measured build (KB)"));
+  for (const e of eds) {
+    let v = base, unknown = 0;
+    if (v) for (const o of D.options) {
+      if (opts[o.id].includes(e.id)) continue;
+      const sv = saving(o.id);
+      if (sv === null) unknown++; else v -= sv;
+    }
+    const pct = v && slot ? (100 * v / slot) : 0;
+    const cls = pct > 85 ? "bad" : pct > 80 ? "warn" : "ok";
+    est.append(el("td", { className: "num " + cls }, v ? `${KB(v)} (${pct.toFixed(1)}%)${unknown ? " +?" : ""}` : "–"));
+    const same = D.options.every((o) => opts[o.id].includes(e.id) === savedOpts[o.id].includes(e.id));
+    const m = s["edition:" + e.id];
+    mea.append(el("td", { className: "num" }, m ? KB(m) + (same ? "" : " (old ticks)") : "–"));
+  }
+  const none = s.none ? el("tr", {}, el("td", { colSpan: 3 }, "Every option off (measured)"),
+    el("td", { className: "num", colSpan: eds.length }, `${KB(s.none)} KB: what no option removes`)) : "";
+  $("#t tfoot").replaceChildren(est, mea, none);
+}
+
+function mark() {
+  const dirty = JSON.stringify({ eds, opts }) !== saved;
+  $("#status").textContent = dirty ? "Unsaved changes" : "";
+  $("#status").className = dirty ? "warn" : "";
+}
+
+function remove(i) {
+  const id = eds[i].id;
+  if (!confirm(`Remove the edition ${eds[i].name}?`)) return;
+  eds.splice(i, 1);
+  for (const k in opts) opts[k] = opts[k].filter((x) => x !== id);
+  mark(); draw();
+}
+
+$("#add").onclick = () => {
+  const id = (prompt("New edition id (lower-case letters and digits, e.g. contest):") || "").trim();
+  if (!id) return;
+  if (!/^[a-z][a-z0-9]{1,15}$/.test(id) || eds.some((e) => e.id === id)) return alert("Not a usable id.");
+  eds.push({ id, name: id[0].toUpperCase() + id.slice(1), purpose: "What it is for.", default: false });
+  mark(); draw();
+};
+$("#reload").onclick = () => load();
+$("#save").onclick = async () => {
+  $("#status").textContent = "Saving...";
+  const r = await fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ editions: eds, options: opts }) });
+  const j = await r.json();
+  $("#log").textContent = j.log || j.error || "";
+  if (r.ok) { await load(); $("#status").textContent = "Saved; generated files updated. Measure again for new sizes."; }
+  else { $("#status").textContent = "Not saved"; $("#status").className = "bad"; }
+};
+load();
+</script>
+</body>
+</html>

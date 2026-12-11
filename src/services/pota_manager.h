@@ -1,8 +1,9 @@
-#ifndef POTA_MANAGER_H
-#define POTA_MANAGER_H
+#pragma once
 
 #include <cstdint>
 #include <cstddef>
+#include "../core/edition_gen.h"
+#if QRP_HAS(XOTA)
 
 namespace services {
 
@@ -47,5 +48,30 @@ namespace services {
     };
 
 } // namespace services
-
-#endif // POTA_MANAGER_H
+#else  // an edition without it: callers compile, nothing runs
+namespace services {
+    struct PotaSpot {
+        char time[12];
+        char reference[16];
+        float freq;
+        char mode[12];
+        char activator[16];
+        char comment[64];
+        bool is_qrp;
+        int16_t dist_km;
+        uint32_t id;
+    };
+    struct PotaManager {
+        static bool fetch_async() { return true; }
+        static const PotaSpot* get_spots() { return nullptr; }
+        static size_t get_spot_count() { return 0; }
+        static bool is_fetching() { return false; }
+        static bool is_dirty() { return false; }
+        static void clear_dirty() {}
+        static uint32_t get_last_fetch_time() { return 0; }
+        static bool last_fetch_failed() { return false; }
+        static void expire_timer() {}
+        static bool release_spots(bool, bool) { return false; }
+    };
+}  // namespace services
+#endif  // QRP_HAS(XOTA)

@@ -32,6 +32,7 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 | User | Size | Where | Notes |
 |------|------|-------|-------|
 | LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~0.3 KB (it opens the dashboard under it on a heavy page) |
+| Web console screenshot (v0.4) | 2 x 1,280 B while one is taken | inside the pool | two bands of 2 rows (`ui/web_shot.h`), taken at the start and freed at the end (or 8 s after the browser stops reading); none from the 8-bit heap. No room in the pool: the screenshot is refused |
 | LVGL image cache (`LV_CACHE_DEF_SIZE`) | up to 16 KB | inside the pool | decoded icons from LittleFS; 32 KB ran the pool out (crash) |
 | LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms, and `clip_corner`, which the default theme gives message boxes: `msg_box::open()` turns it off, a dialog drew ~9 KB over its page before, enough to run the pool out over Band Conditions, 2026-12-08) |
 | Display draw buffer | 6.4 KB | static | one `320 x 10` RGB565 strip (the flush is blocking, so a second buffer would never be used) |
@@ -130,9 +131,39 @@ AsyncTCP queue (a few hundred bytes), 5 static WiFi RX buffers (1.6 KB, slower d
 Cloud OTA), a smaller TLS receive buffer (servers send 16 KB records), dynamic TLS buffers
 (fragmented the heap in the platform spike).
 
+## Flash (v0.4, 2026-12-11)
+
+The edition with everything (then called Full), one build per step (`firmware.bin`, app slot 1,966,080 B):
+
+| Step | Image | Saved |
+|---|---|---|
+| Before | 1,723,536 B (87.7%) | |
+| mbedTLS client only, unused key exchanges, ciphers and curves off (`custom_sdkconfig`) | 1,689,504 B | 34,032 B |
+| LVGL's string and `sprintf` functions from the C library (`lv_conf.h`) | 1,685,584 B | 3,920 B |
+| Link-time optimisation (`build_unflags = -fno-lto`, the platform's switch) | 1,589,136 B (80.8%) | 96,448 B |
+
+Then every feature became an option (`QRP_HAS`, docs/features.toml; 2026-12-11): Shack 1,558,720 B (79.3%),
+Portable 1,589,344 B (80.8%), Mini 1,482,704 B (75.4%); every option off 1,222,608 B (62.2%), what the shell,
+board support, WiFi, LVGL, the web console's own pages and the libraries take. What each option costs:
+`python3 -I tools/edition_sizes.py` (Portable minus one option each), shown in `tools/editions_editor.py`.
+Checked on the CYD (the TLS and LTO steps): IRAM code unchanged
+(68,015 B: nothing that must run from RAM moved), the panic hook still wraps `esp_panic_handler`,
+`new (std::nothrow)` still only calls `malloc`, every HTTPS download and the certificate-checked
+Cloud OTA check work, WiFi and the sensor as before. PSK stays on (plain PSK only): Arduino's
+`ssl_client.cpp` refuses to build without it. LVGL itself (169 KB) is nearly all in use; its checks
+and logs were already off. Where the flash goes: a link map (`-Wl,-Map`) split by library and
+source file; string literals are merged into one block filed under the first object that has one.
+
 ## Measuring
 
-- `/api/status` → `mem`: `heap_min_free`, `largest_block` (8-bit, now and lowest since boot),
+- `/api/status` → `mem`: `heap_min_free` (since v0.4 the lowest free heap measured: every main-loop pass and
+  every 50 ms during a job; `low` says when, on which page, in which job; a short dip between samples on another
+  task, e.g. a web request or an APRS reconnect, can be missed: `alloc_failed` is the backstop), `heap_min_worst` (ESP-IDF's
+  `heap_caps_get_minimum_free_size()`: each region's own lowest added up, reached at different times, so it can
+  read a few hundred bytes while the measured lowest is ~18 KB; a worst case, never a reading; it was
+  `heap_min_free` until v0.4, so older figures here are this one), `alloc_failed` (allocations the heap couldn't
+  meet: count, last size, capabilities and time; some are handled, e.g. a download put off), `largest_block`
+  (8-bit, now and lowest since boot),
   `frag_pct` (how much of the free heap is outside the largest block), `lvgl_used`,
   `lvgl_max_used`, `lvgl_page_peak` (per page), `web_refused`, `stack_free`, and `jobs`: the last
   downloads with their duration and free/largest before, lowest during (sampled every 50 ms) and
@@ -232,7 +263,7 @@ So v0.3.6 and v0.4 fit within the 94 % line without mDNS, with little room left;
 | Don't keep the peer certificate (`CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE`) | ~3.5 KB per session | Cloud OTA reads the certificate after the handshake to verify and pin it (`two_step_tls.cpp`) | kept on purpose |
 | Drop LVGL (draw with a plain graphics library) | LVGL is 166 KB flash (map file 2026-12-04; our UI 117 KB, fonts 42 KB) and a 44 KB pool + ~6 KB draw strip on the heap: perhaps 120-150 KB flash and 40-50 KB heap net | every screen, the keyboard, scrolling lists, dialogs, themes and touch rewritten (months, new bugs) | not worth it (owner asked 2026-12-04); shrink the pool instead |
 | Hold reserve blocks from boot, free them just before a TLS session | keeps a contiguous block for the handshake as the heap fragments | the reserve is unusable heap the rest of the time; cyd-dashboard holds 12 + 6 KB and restarts when TLS is starved 12 times running | to consider if fragmentation still blocks downloads after the rebuild |
-| Flash layout: files partition 448 -> 320 or 192 KB (the image uses 76 KB since v0.3.8's icon font, about 110 KB on a device with the satellite feed and folders, 2026-12-08). App slots start on 64 KB boundaries (ESP-IDF `gen_esp32part.py`), so both slots grow in 64 KB steps: 256 KB gives no more than 320 KB | 320 KB: +64 KB per firmware slot (91.3 % -> 88.2 %); 192 KB: +128 KB per slot (-> 85.2 %, files about 80 KB free; needs a limit on saved profiles) | every device reinstalls over USB once; profiles and logos backed up and restored | decide at the start of v0.4 (only at v0.4.0, if the projection passes 92 %) |
+| Flash layout: files partition 448 -> 320 or 192 KB (the image uses 76 KB since v0.3.8's icon font, about 110 KB on a device with the satellite feed and folders, 2026-12-08). App slots start on 64 KB boundaries (ESP-IDF `gen_esp32part.py`), so both slots grow in 64 KB steps: 256 KB gives no more than 320 KB | 320 KB: +64 KB per firmware slot (91.3 % -> 88.2 %); 192 KB: +128 KB per slot (-> 85.2 %, files about 80 KB free; needs a limit on saved profiles: `src/services/profile_cap.h`) | every device reinstalls over USB once; profiles and logos backed up and restored | decided 2026-12-10: 192 KB (layout B), profile cap 6 (`partitions.csv`, `src/services/profile_cap.h`) |
 | Leave out always-running extras (mDNS) | the mDNS rows above | none since v0.3.7: our own responder answers `qrpickle.local` only (A record), from lwIP's thread | the ESP-IDF component stays out |
 
 ## Next

@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <time.h>
+#include "../../core/edition_gen.h"
+#if QRP_HAS(SATELLITES)
 
 namespace ui {
 
@@ -375,7 +377,7 @@ namespace ui {
         // ---- GUIDE tab -------------------------------------------------------------------------
 
         const char* const GUIDE_TEXT =
-            "PASSES lists the next passes above your minimum elevation (web console, Satellites). "
+            "PASSES lists the next passes above your minimum elevation (web console, Settings > Services). "
             "Tap one for its times, directions and frequencies. NOW means it is up.\n\n"
             "FM satellites (SO-50, AO-91, the ISS) work with a dual-band handheld and a small Yagi: "
             "listen on the downlink, allow for Doppler (about 3 kHz on 70 cm), keep calls short.\n\n"
@@ -533,3 +535,4 @@ namespace ui {
             LV_EVENT_DELETE, nullptr);
     }
 }  // namespace ui
+#endif  // QRP_HAS(SATELLITES)

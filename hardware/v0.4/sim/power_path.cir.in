@@ -1,0 +1,26 @@
+* Battery power path at full load: boost -> L1 (its resistance) -> J2 -> switch -> D1 -> bus -> P5C -> CYD (+ GPSP -> GPS)
+* Values from station.yaml (filled in by scripts/hw/sim_hardware.py).
+.include models.inc
+Vb      boost 0      DC {v_boost}
+Rl1     boost f      {r_l1}
+Rj2p    f n1         {r_j2}
+Rsw     n1 n2        {r_sw}
+Rwsw    n2 n3        {r_wsw}
+D1      n3 n4        D1N5819
+Rwd1    n4 bus       {r_wd1}
+Rp5     bus cyd      {r_p5c}
+Rgp     bus gps      {r_gpsp}
+Icyd    cyd gcyd     DC {i_cyd}
+Igps    gps ggps     DC {i_gps}
+Rp5g    gcyd busg    {r_p5c}
+Rgpg    ggps busg    {r_gpsp}
+Rj2g    busg 0       {r_j2}
+.control
+op
+let v_cyd = v(cyd) - v(gcyd)
+let v_gps = v(gps) - v(ggps)
+let v_bus = v(bus) - v(busg)
+let v_d1 = v(n3) - v(n4)
+print v_cyd v_gps v_bus v_d1
+.endc
+.end

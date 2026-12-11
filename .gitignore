@@ -7,6 +7,10 @@ scripts/fonts-src/
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+.vscode/.browse.c_cpp.db*
+# PlatformIO's suggested versions of files the project already has
+.gitignore.optional
+.vscode/*.optional
 # clangd compile database (regenerate: pio run -t compiledb)
 compile_commands.json
 .cache/
@@ -36,3 +40,4 @@ docs/reviews/
 
 # Claude Code: personal settings and permissions (may hold local paths or secrets); never committed
 .claude/settings.local.json
+tools/minify/node_modules/

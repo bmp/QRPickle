@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="512" viewBox="0 0 1100 512" font-family="sans-serif">
+<!-- Generated from hardware/v0.4/bringup.yaml by scripts/hw/draw_bringup.py: do not edit. -->
+<rect width="1100" height="512" fill="white"/>
+<text x="20" y="26" font-size="15" font-weight="bold">The switch assembly: SW1 with D1 soldered to its − lug</text>
+<g transform="translate(60,70) scale(2)"><rect x="20" y="0" width="70" height="70" rx="35" fill="#555" stroke="#333" stroke-width="1"/><circle cx="55" cy="35" r="26" fill="#d32f2f" stroke="#7f0000"/><text x="55" y="39" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">SW1</text><rect x="31" y="74" width="8" height="18" rx="1" fill="#c0c0c0" stroke="#333" stroke-width="1"/><text x="23" y="88" font-size="13" text-anchor="middle" fill="#111" font-weight="bold">+</text><rect x="71" y="74" width="8" height="18" rx="1" fill="#c0c0c0" stroke="#333" stroke-width="1"/><text x="87" y="88" font-size="13" text-anchor="middle" fill="#111" font-weight="bold">−</text></g>
+<text x="60" y="328" font-size="10" font-weight="bold">SW1</text>
+<g transform="translate(240,250) scale(2)"><line x1="0" y1="20" x2="34" y2="20" stroke="#888" stroke-width="2"/><line x1="86" y1="20" x2="120" y2="20" stroke="#888" stroke-width="2"/><rect x="34" y="10" width="52" height="20" rx="4" fill="#222" stroke="#333" stroke-width="1"/><rect x="76" y="10" width="6" height="20" rx="0" fill="#ccc" stroke="#333" stroke-width="1"/><text x="10" y="12" font-size="9" text-anchor="middle" fill="#111" font-weight="bold">A</text><text x="110" y="12" font-size="9" text-anchor="middle" fill="#111" font-weight="bold">K</text><text x="60" y="44" font-size="7" text-anchor="middle" fill="#111" font-weight="normal">stripe = K</text></g>
+<text x="240" y="360" font-size="10" font-weight="bold">D1</text>
+<path d="M210,254 C210,279 215,290 240,290" fill="none" stroke="#ff7f0e" stroke-width="3"/>
+<rect x="177.825" y="303.375" width="75.60000000000001" height="13" rx="3" fill="#fff" stroke="#ff7f0e" opacity="0.95"/>
+<text x="215.625" y="313.375" font-size="8.5" text-anchor="middle">WSW: soldered</text>
+<line x1="130" y1="254" x2="130" y2="364" stroke="#ff7f0e" stroke-width="4"/>
+<text x="136" y="382" font-size="11" text-anchor="middle">J2&#x27;s charger wire (the one that</text>
+<text x="136" y="395" font-size="11" text-anchor="middle">continues the charger&#x27;s VOUT+),</text>
+<text x="136" y="408" font-size="11" text-anchor="middle">soldered to the + lug; tip left</text>
+<text x="136" y="421" font-size="11" text-anchor="middle">bare to measure, capped otherwise</text>
+<line x1="480" y1="290" x2="550" y2="290" stroke="#d62728" stroke-width="4"/>
+<text x="556" y="294" font-size="11" text-anchor="start">half a jumper, soldered on and</text>
+<text x="556" y="307" font-size="11" text-anchor="start">heat-shrunk; its pin end goes into</text>
+<text x="556" y="320" font-size="11" text-anchor="start">TP26 (5 V rail); a female end goes</text>
+<text x="556" y="333" font-size="11" text-anchor="start">on a berg pin there</text>
+<text x="690" y="50" font-size="13" fill="#111" font-weight="bold">Legend</text>
+<text x="690" y="70" font-size="10.5" fill="#111" font-weight="bold">Parts</text>
+<text x="690" y="84" font-size="10" fill="#111" font-weight="bold">SW1: Power switch</text>
+<text x="700" y="96" font-size="9" fill="#444">16 mm latching push button, lugs moulded + and − (on</text>
+<text x="700" y="107" font-size="9" fill="#444">only when latched in): station on/off</text>
+<text x="690" y="121" font-size="10" fill="#111" font-weight="bold">D1: Diode 1N5819</text>
+<text x="700" y="133" font-size="9" fill="#444">drops 5.4 V to about 5 V; stops USB power flowing back</text>
+<text x="700" y="144" font-size="9" fill="#444">into the charger</text>
+<text x="690" y="162" font-size="10.5" fill="#111" font-weight="bold">Wire colours</text>
+<line x1="690" y1="172" x2="712" y2="172" stroke="#ff7f0e" stroke-width="3"/>
+<text x="718" y="176" font-size="10" fill="#111">charger output 5.4 V</text>
+<text x="690" y="193" font-size="10.5" fill="#111" font-weight="bold">Lines and marks</text>
+<text x="690" y="207" font-size="9.5" fill="#111">tag on a wire = its cable ID and what it is</text>
+<text x="690" y="219" font-size="9.5" fill="#111">coloured stub = a wire that continues elsewhere</text>
+<text x="690" y="231" font-size="9.5" fill="#111">Parts without a photo yet are drawings: match each pin by</text>
+<text x="690" y="243" font-size="9.5" fill="#111">the label printed on your part, not by its position.</text>
+</svg>

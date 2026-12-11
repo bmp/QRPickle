@@ -1,6 +1,7 @@
 #pragma once
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 
 // Compare "vMAJOR.MINOR.PATCH" (leading 'v' optional). Returns <0, 0, >0 like strcmp.
 // Unparseable parts compare as 0. (Review 2.7: strcmp() offered downgrades.)
@@ -25,5 +26,12 @@ namespace services {
         for (int i = 0; i < 3; i++)
             if (x[i] != y[i]) return x[i] < y[i] ? -1 : 1;
         return 0;
+    }
+
+    // Cloud OTA has one channel per edition: its ota.json names the edition its image is ("" or missing in one
+    // from before editions: the default edition's). Another edition's image is never offered (the image check
+    // would refuse it after the download and restart the CYD).
+    inline bool ota_for_edition(const char* channel, const char* mine, const char* default_id) {
+        return strcmp(channel && *channel ? channel : default_id, mine) == 0;
     }
 }  // namespace services
