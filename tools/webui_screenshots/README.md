@@ -15,4 +15,4 @@ With the Flatpak Ungoogled Chromium, start the browser with
 `flatpak run --filesystem="$DIR" io.github.ungoogled_software.ungoogled_chromium --headless=new --remote-debugging-port=9223 --user-data-dir="$DIR" about:blank`, where `DIR` is a temporary directory under your home.
 
 - The demo data is in `mock_server.py`; the version comes from `src/core/metadata.h`, so bump `FW_VERSION` before capturing for a release.
-- The list of screenshots, and the clicks before each one, is `SHOTS` in `capture.mjs`. Images are full-page captures, 1128 CSS px wide at 2x.
+- The list of screenshots is `SHOTS` in `capture.mjs`: a file name and the console page (`#/...`) it shows, each from a fresh load, in the light theme. Images are full-page captures, 760 CSS px wide at 2x (the console is one 44rem column); `docs/FEATURES.md` shows them in its Web Management Console gallery.

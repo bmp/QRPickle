@@ -2,7 +2,9 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
-## v0.4.0 (not released)
+## v0.4.0 (2026-12-11)
+
+Three editions, a new web console that also shows the CYD's screens, more room for firmware (one USB install from v0.3)
 
 Before you update
 - v0.4 changes how the CYD's flash is divided (more room for the firmware, less for files), so updating from

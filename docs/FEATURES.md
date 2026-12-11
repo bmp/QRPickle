@@ -125,15 +125,17 @@ Screenshots are taken on the device (`tools/device_screens.py`, Classic theme); 
 
 When on the same network, open `http://qrpickle.local` or the device's IP address (Network screen) to access the integrated Web UI. The UI interacts with the C++ backend via asynchronous REST API endpoints.
 
-| Basic Network & Station Config | Advanced Settings |
+| **Dashboard** | **Settings** |
 | :---: | :---: |
-| <img src="screenshots/WebUI.png" alt="Web UI Basic" width="400"> | <img src="screenshots/AdvancedSettings.png" alt="Advanced Settings" width="400"> |
-| **Profiles, Backup & Restore** | **Editing a Profile in the Settings Form** |
-| <img src="screenshots/Profiles.png" alt="Profiles" width="400"> | <img src="screenshots/ProfileEdit.png" alt="Editing a profile" width="400"> |
-| **Live Hardware Telemetry & Manual Update** | **Cloud OTA** |
-| <img src="screenshots/SysInfo.png" alt="System Info" width="400"> | <img src="screenshots/OTA.png" alt="Cloud OTA" width="400"> |
-| **APRS Messaging** | |
-| <img src="screenshots/APRS_Msg.png" alt="APRS Messaging" width="400"> | |
+| <img src="screenshots/Dashboard.png" alt="Dashboard: what needs you, each data source and how fresh it is, the hardware" width="400"> | <img src="screenshots/Settings.png" alt="Settings, grouped and searchable" width="400"> |
+| **Accounts and keys** | **Profiles, backup and restore** |
+| <img src="screenshots/Accounts.png" alt="Accounts and keys on one page" width="400"> | <img src="screenshots/Profiles.png" alt="Profiles, backup and restore" width="400"> |
+| **Updates** | **System** |
+| <img src="screenshots/Updates.png" alt="Updates: Cloud OTA and file uploads" width="400"> | <img src="screenshots/System.png" alt="System information, screenshot and restart" width="400"> |
+| **Spots (Shack and Portable)** | **APRS messages** |
+| <img src="screenshots/Spots.png" alt="Spots: DX Cluster, POTA, SOTA and HamAlert in one table" width="400"> | <img src="screenshots/APRS_Msg.png" alt="APRS messages" width="400"> |
+
+The pictures are taken from the web console's files with demo data (`tools/webui_screenshots`).
 
 ## Web Console Login
 
