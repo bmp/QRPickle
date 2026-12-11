@@ -13,8 +13,6 @@ namespace ui {
                                     Muted,
                                     Warn };
 
-        // A v0.4 part without its probe yet (the GPS: docs/TASKS.md, "System screen: each v0.4 part probed and shown").
-        constexpr const char* NOT_CHECKED = "not checked yet";
 
         // A v0.4 part probed at boot and not there: amber, as every missing part (docs/TASKS.md).
         constexpr const char* NOT_FITTED = "not fitted";
