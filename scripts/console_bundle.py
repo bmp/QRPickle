@@ -69,7 +69,9 @@ def stage(www, console_data, minify=True):
     html = html.replace('href="favicon.svg"', f'href="data:image/svg+xml,{icon}"')
     html = re.sub(r'(\s*<script src="[a-z_]+\.js"></script>)+', '\n    <script src="app.js"></script>', html)
     # The inline scripts (busy reload, theme) lose their comments too: the page stays in one 4 KB block.
-    html = re.sub(r"(<script[^>]*>)(.*?)(</script>)", lambda m: m[1] + light_js(m[2]) + m[3], html, flags=re.S)
+    # Tags in any case, "</script >" too (HTML is case-insensitive; CodeQL py/bad-tag-filter).
+    html = re.sub(r"(<script\b[^>]*>)(.*?)(</script\s*>)", lambda m: m[1] + light_js(m[2]) + m[3], html,
+                  flags=re.S | re.I)
     has_boards = os.path.exists(os.path.join(www, "boards.json"))
     boards = json.loads(_read(www, "boards.json")) if has_boards else {"boards": []}
     parts = [light_js(_read(www, n)) for n in SCRIPTS]

@@ -61,6 +61,20 @@ class Bundle(unittest.TestCase):
         self.assertLess(len(gzip.compress(self.read("index.html").encode(), 9)), 4096)
         self.assertNotIn("// ", self.read("index.html"))  # inline scripts' comments go too
 
+    def test_inline_scripts_in_any_case_lose_comments(self):
+        # HTML tags are case-insensitive: <SCRIPT> is an inline script too (CodeQL py/bad-tag-filter, PR #43).
+        www = staged()
+        path = os.path.join(www, "index.html")
+        with open(path, encoding="utf-8") as f:
+            html = f.read()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(html.replace("</body>", "<SCRIPT>\n// gone\nf();\n</Script >\n</body>"))
+        console_bundle.stage(www, {"settings": []}, minify=False)
+        with open(path, encoding="utf-8") as f:
+            out = f.read()
+        self.assertNotIn("// gone", out)
+        self.assertIn("f();", out)
+
     def test_screen_styles_travel_in_app_js(self):
         # The CYD screen pages' styles (screens.css) aren't in the shell page: it stays in one block.
         js, html = self.read("app.js"), self.read("index.html")
