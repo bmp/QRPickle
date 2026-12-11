@@ -94,6 +94,9 @@ class Generate(unittest.TestCase):
         self.assertIn('{"gps", QRP_HAS(GPS) != 0},', h)
         self.assertIn("more than one QRP_EDITION_* is set", h)
 
+    def test_default_edition_id_for_every_build(self):
+        self.assertIn('#define QRP_DEFAULT_EDITION_ID "standard"', gen_editions.header(BASE))
+
     def test_every_option_in_every_branch(self):
         h = gen_editions.header(BASE)
         for o in BASE["option"]:

@@ -237,6 +237,9 @@ function ctl(s, twin) {
     const help = s.help ? `<div class="hint">${esc(s.help)}</div>` : "";
     const attr = `id="${id}" data-key="${s.key}"`;
     let inner = "";
+    if (!inFirmware(s, S.base)) {  // web files newer than the firmware: nothing to show or save
+        return `<div class="set" data-set="${s.key}"><div class="lbl">${esc(s.label)}</div><div class="hint">not in this firmware</div></div>`;
+    }
     if (s.type === "bool") {
         return `<div class="set" data-set="${s.key}"><label><input type="checkbox" ${attr}${v ? " checked" : ""}> ${esc(s.label)}</label>${help}</div>`;
     }
@@ -1043,9 +1046,10 @@ async function cloudCheck(force) {
     const el = $("#cloud");
     try {
         const d = await getJSON(force ? "/api/cloud_ota/check?force=true" : "/api/cloud_ota/check");
-        el.innerHTML = kv([["Running", esc(d.local_ver)], ["Latest", esc(d.latest_ver || "--")]]) +
-            (d.available ? `<pre class="notes">${esc(d.notes)}</pre>` : "<p>You run the latest version.</p>");
-        $("#cloud-flash").hidden = !d.available;
+        const c = cloudState(d, editionName(S.status && S.status.edition));
+        el.innerHTML = kv([['Running', esc(d.local_ver)], ['Latest', esc(d.latest_ver || '--')]]) +
+            (c.install ? `<pre class="notes">${esc(d.notes)}</pre>` : `<p>${esc(c.text)}</p>`);
+        $('#cloud-flash').hidden = !c.install;
     } catch (e) {
         say(el, "The update check didn't answer: try Check now.");
     }

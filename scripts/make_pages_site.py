@@ -217,6 +217,16 @@ def copy_licences(out):
                 "licences.</p>\n<ul>\n" + items + "\n</ul>\n")
 
 
+def ota_doc(version, notes, sha):
+    """ota.json: the release CI builds is the default edition (`cyd`); the CYD offers it only to that edition
+    (services/version.h ota_for_edition). Per-edition channels: docs/TASKS.md, Editions."""
+    import tomllib
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "docs", "features.toml"), "rb") as f:
+        edition = next(e["id"] for e in tomllib.load(f)["edition"] if e.get("default"))
+    return {"version": version, "notes": notes, "firmware": "firmware.bin", "sha256": sha, "edition": edition}
+
+
 def main():
     if sys.argv[1:] == ["--check-layout"]:  # release.yml runs this before it creates the GitHub Release
         refusal = layout_refusal(partition_table())
@@ -249,7 +259,7 @@ def main():
 
     shutil.copy(fw, os.path.join(ota, "firmware.bin"))
     with open(os.path.join(ota, "ota.json"), "w") as f:
-        json.dump({"version": a.version, "notes": notes, "firmware": "firmware.bin", "sha256": sha}, f)
+        json.dump(ota_doc(a.version, notes, sha), f)
 
     current = {name: os.path.join(a.build_dir, name) for name, _ in PARTS}
     current["boot_app0.bin"] = find_boot_app0(a.boot_app0)

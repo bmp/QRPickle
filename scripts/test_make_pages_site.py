@@ -72,5 +72,13 @@ class Site(unittest.TestCase):
             os.unlink(f.name)
 
 
+
+class OtaJson(unittest.TestCase):
+    def test_names_the_default_edition(self):
+        # Cloud OTA has one channel: the CYD offers it only to the edition it names (services/version.h).
+        d = site.ota_doc("v0.4.0", "notes", "ab" * 32)
+        self.assertEqual(d["edition"], "shack")
+        self.assertEqual((d["version"], d["firmware"], d["sha256"]), ("v0.4.0", "firmware.bin", "ab" * 32))
+
 if __name__ == "__main__":
     unittest.main()

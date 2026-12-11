@@ -1162,6 +1162,7 @@ void web_server_init() {
 
         auto info = services::cloud_ota::get_release_info();
         doc["available"] = info.update_available;
+        doc["other_edition"] = info.other_edition;  // the channel publishes another edition
         doc["latest_ver"] = info.latest_version;
         doc["notes"] = info.release_notes;
         doc["local_ver"] = meta::FW_VERSION;

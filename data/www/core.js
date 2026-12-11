@@ -191,6 +191,20 @@ function pageShown(page, options) {
     if (!p) return true;
     return has.includes(p.option) && p.needs.some((n) => has.includes(n));
 }
+// Whether the running firmware has a setting (its /api/config): web files newer than the firmware list keys it
+// lacks, which then show "not in this firmware" rather than an empty value (final review 2026-12-11). Secrets
+// count by their _set flag; widgets draw themselves; no config yet: as before.
+function inFirmware(s, cfg) {
+    if (!cfg || typeof cfg !== 'object' || s.type === 'widget' || s.api_only) return true;
+    return s.key in cfg || (s.type === 'secret' && s.key + '_set' in cfg);
+}
+// Cloud OTA's answer (/api/cloud_ota/check) -> whether Install shows, and the text under it. Its channel publishes
+// one edition: another edition is told to update from a file (an image of another edition is refused anyway).
+function cloudState(d, editionName) {
+    if (d.available) return {install: true, text: ''};
+    if (d.other_edition) return {install: false, text: `Cloud OTA publishes another edition. ${editionName || 'This edition'} updates from a file: download its firmware.bin from the release and install it below.`};
+    return {install: false, text: 'You run the latest version.'};
+}
 // The Dashboard's data row (services/freshness.h id) -> its console page, "" when the edition doesn't show it.
 const DATA_PAGES = { solar: "bands", weather: "weather", dx: "spots", pota: "spots", sota: "spots", hamalert: "spots",
     aprs: "aprs", psk: "psk", feed: "sats" };
@@ -241,7 +255,5 @@ function radarXY(km, bearing, range, r) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan,
-        uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES,
-        pageShown, dataLink };
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink};
 }

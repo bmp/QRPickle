@@ -25,6 +25,17 @@ inline void test_hamalert_split_spot() {
     TEST_ASSERT_EQUAL_INT(2, split_spot("DX de K1ABC:   14074.0   ", f));  // no call
 }
 
+// Cloud OTA: one channel per edition. An ota.json without "edition" (before editions) carries the default one.
+inline void test_ota_channel_edition() {
+    using services::ota_for_edition;
+    TEST_ASSERT_TRUE(ota_for_edition("shack", "shack", "shack"));
+    TEST_ASSERT_FALSE(ota_for_edition("shack", "mini", "shack"));
+    TEST_ASSERT_TRUE(ota_for_edition("", "shack", "shack"));
+    TEST_ASSERT_FALSE(ota_for_edition("", "portable", "shack"));
+    TEST_ASSERT_FALSE(ota_for_edition(nullptr, "portable", "shack"));
+    TEST_ASSERT_TRUE(ota_for_edition("portable", "portable", "shack"));
+}
+
 inline void test_version_parse_edge_cases() {
     using services::compare_versions;
     TEST_ASSERT_EQUAL_INT(0, compare_versions("v0.2.4", "V0.2.4"));

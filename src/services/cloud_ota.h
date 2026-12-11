@@ -13,6 +13,7 @@ namespace services {
             char release_notes[128];
             char firmware_url[112];
             char sha256[65];        // hex; a release without it is never flashed
+            bool other_edition;  // the channel publishes another edition: update from a file instead
         };
 
         // Starts a background task that reads ota.json.
@@ -48,6 +49,7 @@ namespace services {
             char release_notes[128];
             char firmware_url[112];
             char sha256[65];
+            bool other_edition;
         };
         inline bool start_background_check() { return true; }
         inline void force_update_check() {}

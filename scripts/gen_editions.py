@@ -120,7 +120,9 @@ def header(d):
            "// The edition this firmware is built as: qrpickle-<id> sets QRP_EDITION_<ID>; none set is the default.",
            "// Test an option with `#if QRP_HAS(PSK)`: a file that forgets this header fails to compile there instead",
            "// of leaving the feature out without a word. A build flag -DQRP_FEAT_<ID>=0|1 overrides one option.",
-           "// Host-safe.", ""]
+           "// Host-safe.", "",
+           "// The default edition, whichever this build is (Cloud OTA: an ota.json without an edition is its).",
+           f"#define QRP_DEFAULT_EDITION_ID {c_str(default_edition(d)['id'])}", ""]
     if len(eds) > 1:
         out.append("#if " + " + ".join(f"defined({flag(e)})" for e in eds) + " > 1")
         out += ["#error \"more than one QRP_EDITION_* is set\"", "#endif", ""]

@@ -29,7 +29,7 @@
 namespace services {
     namespace cloud_ota {
 
-        static ReleaseInfo cached_info = {false, "", "", "", ""};
+        static ReleaseInfo cached_info = {false, "", "", "", "", false};
         static std::atomic<bool> check_running{false};
         static std::atomic<bool> is_flashing_active{false};
         static bool check_complete = false;
@@ -118,15 +118,17 @@ namespace services {
                 if (err) {
                     Serial.printf("[OTA] ota.json parse error: %s\n", err.c_str());
                 } else {
-                    ReleaseInfo info = {false, "", "", "", ""};
+                    ReleaseInfo info = {false, "", "", "", "", false};
                     strncpy(info.latest_version, doc["version"] | "", sizeof(info.latest_version) - 1);
                     strncpy(info.release_notes, doc["notes"] | "No release notes provided.", sizeof(info.release_notes) - 1);
                     strncpy(info.sha256, doc["sha256"] | "", sizeof(info.sha256) - 1);
                     for (char* p = info.sha256; *p; p++) *p = tolower((unsigned char)*p);
                     String fw = base_url() + (doc["firmware"] | "firmware.bin");
                     strncpy(info.firmware_url, fw.c_str(), sizeof(info.firmware_url) - 1);
-                    // Only newer releases with a valid hash are offered (reviews 2.4, 2.7).
-                    info.update_available = info.latest_version[0] && valid_sha(info.sha256) &&
+                    // Only newer releases with a valid hash, of this edition, are offered (reviews 2.4, 2.7; final
+                    // review 2026-12-11: another edition's image is refused after the download, with a restart).
+                    info.other_edition = !ota_for_edition(doc["edition"] | "", meta::FW_EDITION_ID, QRP_DEFAULT_EDITION_ID);
+                    info.update_available = info.latest_version[0] && valid_sha(info.sha256) && !info.other_edition &&
                                             compare_versions(info.latest_version, meta::FW_VERSION) > 0;
                     cached_info = info;
                 }

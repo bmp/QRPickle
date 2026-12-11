@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink } =
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -225,4 +225,19 @@ assert.equal(dataLink("solar", MINI), "");
 assert.equal(dataLink("pota", PORTABLE), "#/spots");
 assert.equal(dataLink("feed", SHACK), "#/sats");
 assert.equal(dataLink("ota_check", SHACK), "");
+// Cloud OTA: an update for another edition is never offered; the page says to update from a file.
+assert.deepEqual(cloudState({ available: true, latest_ver: "v0.4.1" }, "Shack"), { install: true, text: "" });
+assert.deepEqual(cloudState({ available: false, latest_ver: "v0.4.0" }, "Shack"), { install: false, text: "You run the latest version." });
+const other = cloudState({ available: false, other_edition: true, latest_ver: "v0.4.1" }, "Mini");
+assert.equal(other.install, false);
+assert.match(other.text, /Mini.*from a file/);
+// Web files newer than the firmware (unknown_and_missing_keys): a setting /api/config doesn't return shows
+// "not in this firmware" instead of an empty value; secrets count by their _set flag; widgets draw themselves.
+const cfgOld = { callsign: "VU3GLJ", apikey_set: true, wifi_list: [] };
+assert.equal(inFirmware({ key: "callsign", type: "text" }, cfgOld), true);
+assert.equal(inFirmware({ key: "psk_win", type: "choice" }, cfgOld), false);
+assert.equal(inFirmware({ key: "apikey", type: "secret" }, cfgOld), true);
+assert.equal(inFirmware({ key: "hamalert_pass", type: "secret" }, cfgOld), false);
+assert.equal(inFirmware({ key: "altitude", type: "widget" }, cfgOld), true);
+assert.equal(inFirmware({ key: "psk_win", type: "choice" }, null), true); // not loaded yet: as before
 console.log("console_test: OK");

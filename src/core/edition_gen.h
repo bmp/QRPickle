@@ -5,6 +5,9 @@
 // of leaving the feature out without a word. A build flag -DQRP_FEAT_<ID>=0|1 overrides one option.
 // Host-safe.
 
+// The default edition, whichever this build is (Cloud OTA: an ota.json without an edition is its).
+#define QRP_DEFAULT_EDITION_ID "shack"
+
 #if defined(QRP_EDITION_SHACK) + defined(QRP_EDITION_PORTABLE) + defined(QRP_EDITION_MINI) > 1
 #error "more than one QRP_EDITION_* is set"
 #endif
