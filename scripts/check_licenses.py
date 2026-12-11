@@ -124,10 +124,13 @@ def check(root):
     if os.path.isdir(libdeps):
         for name in sorted(os.listdir(libdeps)):
             lib_dir = os.path.join(libdeps, name)
-            base = name.split("@", 1)[0]  # a second copy is kept as "<name>@<version>": the same library
-            if not os.path.isdir(lib_dir) or norm(base) in TEST_ONLY:
+            if not os.path.isdir(lib_dir) or norm(name) in TEST_ONLY:
                 continue
-            row = row_for(base.replace(" Library", ""))
+            if "@" in name:  # PlatformIO keeps a second version beside the first as "<name>@<version>"
+                errors.append(f"two versions of '{name.split('@')[0]}' fetched ({name}): an unpinned dependency took "
+                              "another release; list the pinned library before the one that needs it in lib_deps")
+                continue
+            row = row_for(name.replace(" Library", ""))
             if not row:
                 errors.append(f"fetched library '{name}' is not in {NOTICES}")
                 continue

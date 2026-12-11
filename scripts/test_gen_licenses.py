@@ -47,30 +47,18 @@ class GenLicenses(unittest.TestCase):
             with open(os.path.join(root, g.OUT, "LVGL-MIT.txt")) as f:
                 self.assertEqual(f.read(), "MIT licence\n")
 
-    def test_second_copy_with_version_is_the_same_library(self):
-        # PlatformIO keeps a second copy of a library as "<name>@<version>" (seen in CI on PR #43): it is listed.
-        with tempfile.TemporaryDirectory() as root:
-            lib = os.path.join(root, g.LIBDEPS)
-            os.makedirs(os.path.join(lib, "Adafruit Unified Sensor@1.1.15"))
-            os.makedirs(os.path.join(lib, "NewLib@2.0.0"))
-            errors = g.run(root, check=True)
-            self.assertFalse(any("Adafruit Unified Sensor" in e for e in errors), errors)
-            self.assertTrue(any("NewLib@2.0.0 has no licence text" in e for e in errors), errors)
-
-    def test_build_check_takes_a_versioned_copy_for_the_library(self):
-        # check_licenses.py (before every build) reads the same folder: "<name>@<version>" is that library.
+    def test_two_versions_of_a_library_are_named_as_such(self):
+        # PlatformIO keeps a second version as "<name>@<version>" (CI on PR #43: an unpinned dependency fetched
+        # the newest release beside the pinned one). The build's check says so, not "not in the notices".
         import check_licenses
         repo = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
         with tempfile.TemporaryDirectory() as root:
             for name in os.listdir(repo):
                 if name != ".pio":
                     os.symlink(os.path.join(repo, name), os.path.join(root, name))
-            lib = os.path.join(root, ".pio", "libdeps", "cyd")
-            for name in ("Adafruit Unified Sensor@1.1.15", "NewLib@2.0.0"):
-                os.makedirs(os.path.join(lib, name))
+            os.makedirs(os.path.join(root, ".pio", "libdeps", "cyd", "Adafruit Unified Sensor@1.1.15"))
             errors = check_licenses.check(root)
-            self.assertFalse(any("Adafruit Unified Sensor" in e for e in errors), errors)
-            self.assertTrue(any("NewLib@2.0.0" in e for e in errors), errors)
+            self.assertTrue(any("two versions of 'Adafruit Unified Sensor'" in e for e in errors), errors)
 
 
 if __name__ == "__main__":
