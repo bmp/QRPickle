@@ -7,7 +7,7 @@ Cases (pass conditions from the design spec):
   power_path    battery, full load: CYD input and GPS supply within their ranges after D1 and wires
   usb_backfeed  USB plugged in with the battery on (or off): current back into the boost <= 100 uA
   rtc_charge    ZS-042 charge path into the CR2032: <= 1 uA as built (fitted: reported, must be removed)
-  ina_tap       battery tap through R2: reading error <= 1 %, short-circuit current <= 5 mA
+  ina_shunt     INA219 in the battery + lead: current in range, shunt heat, cell left at cut-off, charge end
   rf_filter     the LC filter on the boost output: CYD input still >= its minimum; noise attenuation
   runtime       battery hours at typical and maximum load (reported)
 """
@@ -20,6 +20,7 @@ import tempfile
 from dataclasses import dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_hardware  # noqa: E402
 import hwlib  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,7 +28,8 @@ HW = os.path.normpath(os.path.join(HERE, "..", "..", "hardware", "v0.4"))
 SIM = os.path.join(HW, "sim")
 
 # Assumed where no datasheet gives a value (each one is reported in the output).
-INA_VIN_MINUS_OHM = 320e3   # assumed: INA219 bus-voltage input (VIN- to GND) resistance
+EMPTY_V = 3.27              # the battery level's 0 % point (src/hw/battery_model.h CURVE[0])
+FULL_MIN_V = 4.15           # "charged full" in guide 1.4e step 5; 95 % on the same curve
 CELL_MAX_REVERSE_UA = 1.0   # limit for current into a primary lithium coin cell (spec)
 
 
@@ -145,14 +147,41 @@ def rtc_charge(d):
     return out
 
 
-def ina_tap(d):
-    r2 = d.modules["R2"]["rating"]["ohm"]
+def ina_shunt(d):
+    """The INA219 in the battery's + lead (INAB): what its 0.1 Ohm shunt and the adapter's wires cost."""
+    ina = d.modules["INA"]["rating"]
+    chg = d.modules["CHG"]
     bat = d.modules["BAT"]["battery"]
-    err = r2 / (r2 + INA_VIN_MINUS_OHM) * 100
-    short_ma = bat["v_max"] / r2 * 1000
-    ok = err <= 1.0 and short_ma <= 5.0
-    return [Result("ina_tap", ok, f"reading low by {err:.2f} % (limit 1 %, assumes {INA_VIN_MINUS_OHM / 1e3:.0f} kOhm "
-                                  f"input), short-circuit {short_ma:.1f} mA (limit 5 mA)")]
+    # The loop the charger sees between its BAT+ and BAT- pads: J1's and the adapter's wires there and back,
+    # the shunt, four plug contacts (+ and - at the battery-adapter and adapter-charger joints) and the two
+    # screw-terminal clamps in the + path.
+    contacts = 4 * d.cables["INAB"]["contact_ohm"] + 2 * d.cables["INAB"]["terminal_ohm"]
+    r_path = ina["ohm"] + loop_ohm(d, "INAB") + loop_ohm(d, "J1") + contacts
+    i_dis = check_hardware.cable_current_a(d, "J1")  # the boost's input at the battery's lowest voltage
+    ch = chg["charge"]
+    i_chg = ch["in_max_a"] * ch["in_v"] * ch["efficiency"] / bat["v_min"]  # into a flat cell, at the input limit
+    out = []
+    worst = max(i_dis, i_chg)
+    out.append(Result("ina_shunt (range)", worst <= ina["range_a"],
+                      f"discharging up to {i_dis:.2f} A, charging up to {i_chg:.2f} A; INA219 range "
+                      f"+-{ina['range_a']} A (shunt {worst * ina['ohm'] * 1000:.0f} mV of 320)"))
+    watts = worst ** 2 * ina["ohm"]
+    out.append(Result("ina_shunt (shunt heat)", watts <= ina["w"] / 2,
+                      f"{watts:.2f} W in the shunt at {worst:.2f} A (limit half its {ina['w']} W rating)"))
+    # Discharging: the charger stops at its input minimum, so the cell is left at that plus the loop's drop.
+    drop = i_dis * r_path
+    cell_at_stop = chg["supply"]["min_v"] + drop
+    out.append(Result("ina_shunt (battery left at cut-off)", cell_at_stop <= EMPTY_V,
+                      f"loop {r_path * 1000:.0f} mOhm drops {drop * 1000:.0f} mV at {i_dis:.2f} A: the charger stops "
+                      f"with the cell at {cell_at_stop:.2f} V (must be <= {EMPTY_V} V, the battery level's 0 %; "
+                      f"the charger's {chg['supply']['min_v']} V minimum is its listing's, not measured)"))
+    # Charging: the charger holds 4.2 V at its pads; the cell ends that drop below once the current falls.
+    end_v = ch["cell_full_v"] - ch["term_a"] * r_path
+    out.append(Result("ina_shunt (charged cell)", end_v >= FULL_MIN_V,
+                      f"charge ends at {end_v:.3f} V ({(ch['cell_full_v'] - end_v) * 1000:.0f} mV short of "
+                      f"{ch['cell_full_v']} V at {ch['term_a']} A; must be >= {FULL_MIN_V} V, the guide's "
+                      f"'charged full' reading and the battery level's 95 %)"))
+    return out
 
 
 def runtime(d):
@@ -189,7 +218,7 @@ def rf_filter(d):
 
 
 CASES = {"power_path": power_path, "usb_backfeed": usb_backfeed, "rtc_charge": rtc_charge,
-         "ina_tap": ina_tap, "rf_filter": rf_filter, "runtime": runtime}
+         "ina_shunt": ina_shunt, "rf_filter": rf_filter, "runtime": runtime}
 
 
 def run_all(d, only=None):

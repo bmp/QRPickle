@@ -37,6 +37,11 @@ def _pins(d, *types):
                 yield f"{mid}.{name}", p
 
 
+def _sig(d, pin):
+    """The pins a signal on `pin` reaches, through series resistors, without the resistors' own pins."""
+    return {q for q in d.signal_pins(pin) if not d.modules[hwlib.split_pin(q)[0]].get("series")}
+
+
 def part_usage(d):
     """Part id -> how many the design uses (modules, their `uses`, cables, other_use)."""
     used = {}
@@ -80,12 +85,13 @@ def rule2_pins(d):
     for pin, p in _pins(d, "reserved"):
         if len(d.nets[d.net_of(pin)]) > 1:
             errs.append(f"rule 2: {pin} is reserved ({p.get('why', '')}) but wired")
-    for net, pins in d.nets.items():
+    for group in sorted(set(d.signal.values())):  # a net, or nets joined through series resistors
+        pins = {q for n, g in d.signal.items() if g == group for q in d.nets[n]}
         drivers = sorted(q for q in pins if d.pin(q).get("type") in DRIVERS)
         if len(drivers) > 1:
-            errs.append(f"rule 2: net {net} has {len(drivers)} drivers: {', '.join(drivers)}")
+            errs.append(f"rule 2: net {group} has {len(drivers)} drivers: {', '.join(drivers)}")
     for pin, _ in _pins(d, "input_only"):
-        pins = d.nets[d.net_of(pin)]
+        pins = _sig(d, pin) | d.nets[d.net_of(pin)]
         if len(pins) > 1 and not any(d.pin(q).get("type") in DRIVERS for q in pins):
             errs.append(f"rule 2: {pin} is wired but nothing drives it (floating)")
     return errs
@@ -95,8 +101,8 @@ def rule3_uart(d):
     errs = []
     seen = set()
     for pin, _ in _pins(d, "uart_tx", "uart_rx"):
-        net = d.net_of(pin)
-        pins = d.nets[net]
+        net = d.signal[d.net_of(pin)]
+        pins = _sig(d, pin)
         if net in seen:
             continue
         seen.add(net)
@@ -161,8 +167,10 @@ def rule5_voltage(d):
             if "max_v" not in p:
                 continue
             pin = f"{mid}.{name}"
-            spec = d.net_spec(pin)
-            levels = [d.pin(q).get("level_v") for q in d.nets[d.net_of(pin)] if q != pin]
+            # A series resistor into a high-impedance input passes its DC voltage: take the group's worst net.
+            specs = [s for q in d.signal_pins(pin) if (s := d.net_spec(q))]
+            spec = max(specs, key=lambda s: s["max_v"]) if specs else None
+            levels = [d.pin(q).get("level_v") for q in _sig(d, pin) if q != pin]
             candidates = ([spec["max_v"]] if spec else []) + [v for v in levels if v is not None]
             worst = max(candidates or [0])
             if worst > p["max_v"]:

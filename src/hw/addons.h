@@ -12,7 +12,9 @@ namespace hw {
         uint8_t ina219_address();  // 0x40, or 0 when not fitted
         uint8_t ds3231_address();  // 0x68, or 0 when not fitted
 
-        // The INA219's bus voltage (VIN- to GND) and current through its 0.1 ohm shunt (VIN+ -> VIN- positive).
+        // The INA219 sits in the battery's + lead (VIN+ on the battery, VIN- on the charger): volts at VIN+ (the
+        // battery: bus voltage plus the shunt's drop) and the current through its 0.1 ohm shunt, positive while the
+        // battery discharges (VIN+ -> VIN-), negative while it charges.
         // False when not fitted or the read failed.
         bool ina219_read(float& volts, float& milliamps);
     }  // namespace addons

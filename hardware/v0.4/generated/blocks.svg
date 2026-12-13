@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1980" height="790" viewBox="0 0 1980 790">
+<rect width="1980" height="790" fill="#fff"/>
+<line x1="190" y1="110" x2="210" y2="240" stroke="#c00000" stroke-width="3"/>
+<line x1="1650" y1="520" x2="1760" y2="640" stroke="#e07000" stroke-width="3"/>
+<line x1="1480" y1="460" x2="380" y2="300" stroke="#e07000" stroke-width="3"/>
+<line x1="1480" y1="520" x2="1380" y2="640" stroke="#e07000" stroke-width="3"/>
+<line x1="1650" y1="110" x2="1760" y2="80" stroke="#c00000" stroke-width="3"/>
+<line x1="1565" y1="110" x2="1565" y2="260" stroke="#c00000" stroke-width="3"/>
+<line x1="570" y1="80" x2="670" y2="80" stroke="#c00000" stroke-width="3"/>
+<line x1="1760" y1="350" x2="1650" y2="460" stroke="#e07000" stroke-width="3"/>
+<line x1="1380" y1="80" x2="1480" y2="80" stroke="#c00000" stroke-width="3"/>
+<line x1="840" y1="80" x2="940" y2="80" stroke="#c00000" stroke-width="3"/>
+<line x1="1650" y1="260" x2="1760" y2="290" stroke="#555555" stroke-width="3"/>
+<line x1="380" y1="240" x2="400" y2="110" stroke="#c00000" stroke-width="3"/>
+<line x1="1110" y1="80" x2="1210" y2="80" stroke="#c00000" stroke-width="3"/>
+<rect x="20" y="50" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="105" y="77" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">LiPo battery</text>
+<text x="105" y="94" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">BAT</text>
+<rect x="1760" y="640" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1845" y="667" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">BME280 sensor</text>
+<text x="1845" y="684" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">BME</text>
+<rect x="1480" y="460" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1565" y="487" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">I2C bus</text>
+<text x="1565" y="504" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">BUSI: 3.3 V SDA SCL GND</text>
+<rect x="1480" y="50" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1565" y="77" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">Power bus</text>
+<text x="1565" y="94" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">BUSP: 5 V, GND rows</text>
+<rect x="400" y="50" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="485" y="77" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">Charger / boost</text>
+<text x="485" y="94" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">CHG, set to 5.4 V</text>
+<rect x="1760" y="50" width="200" height="300" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1860" y="197" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">CYD display</text>
+<text x="1860" y="214" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">P5 power, P3 GPS, CN1 I2C</text>
+<rect x="1210" y="50" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1295" y="77" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">Diode</text>
+<text x="1295" y="94" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">D1 1N5819</text>
+<rect x="670" y="50" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="755" y="77" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">RF filter</text>
+<text x="755" y="94" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">L1 C1 C2 (planned)</text>
+<rect x="1480" y="260" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1565" y="287" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">GPS NEO-M8N</text>
+<text x="1565" y="304" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">GPS; R3 1 kOhm in TX</text>
+<rect x="210" y="240" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="295" y="267" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">INA219</text>
+<text x="295" y="284" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">INA: battery V and A</text>
+<rect x="1210" y="640" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1295" y="667" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">Clock DS3231</text>
+<text x="1295" y="684" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">RTC</text>
+<rect x="940" y="50" width="170" height="60" rx="8" fill="#f4f6fa" stroke="#333" stroke-width="1.5"/>
+<text x="1025" y="77" font-size="13" font-weight="bold" fill="#111" text-anchor="middle" font-family="sans-serif">Power switch</text>
+<text x="1025" y="94" font-size="11" font-weight="normal" fill="#444" text-anchor="middle" font-family="sans-serif">SW1</text>
+<rect x="150" y="164" width="101" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="200" y="178" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">J1: battery +</text>
+<rect x="1640" y="569" width="129" height="18" rx="4" fill="#fff" stroke="#e07000"/><text x="1705" y="583" font-size="11" font-weight="normal" fill="#e07000" text-anchor="middle" font-family="sans-serif">BMEW: 3.3 V + I2C</text>
+<rect x="866" y="369" width="129" height="18" rx="4" fill="#fff" stroke="#e07000"/><text x="930" y="383" font-size="11" font-weight="normal" fill="#e07000" text-anchor="middle" font-family="sans-serif">INAW: 3.3 V + I2C</text>
+<rect x="1366" y="569" width="129" height="18" rx="4" fill="#fff" stroke="#e07000"/><text x="1430" y="583" font-size="11" font-weight="normal" fill="#e07000" text-anchor="middle" font-family="sans-serif">RTCW: 3.3 V + I2C</text>
+<rect x="1672" y="84" width="66" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="1705" y="98" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">P5C: 5 V</text>
+<rect x="1528" y="174" width="73" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="1565" y="188" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">GPSP: 5 V</text>
+<rect x="580" y="69" width="80" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="620" y="83" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">WL1: 5.4 V</text>
+<rect x="1640" y="394" width="129" height="18" rx="4" fill="#fff" stroke="#e07000"/><text x="1705" y="408" font-size="11" font-weight="normal" fill="#e07000" text-anchor="middle" font-family="sans-serif">CN1C: 3.3 V + I2C</text>
+<rect x="1397" y="69" width="66" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="1430" y="83" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">WD1: 5 V</text>
+<rect x="854" y="69" width="73" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="890" y="83" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">J2: 5.4 V</text>
+<rect x="1644" y="264" width="122" height="18" rx="4" fill="#fff" stroke="#555555"/><text x="1705" y="278" font-size="11" font-weight="normal" fill="#555555" text-anchor="middle" font-family="sans-serif">P3C: CYD.P3.IO35</text>
+<rect x="332" y="164" width="115" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="390" y="178" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">INAB: battery +</text>
+<rect x="1120" y="69" width="80" height="18" rx="4" fill="#fff" stroke="#c00000"/><text x="1160" y="83" font-size="11" font-weight="normal" fill="#c00000" text-anchor="middle" font-family="sans-serif">WSW: 5.4 V</text>
+<text x="20" y="720" font-size="12" font-weight="normal" fill="#333" text-anchor="start" font-family="sans-serif">Ground is not drawn: every part shares one ground (the battery&#x27;s − goes straight to the</text>
+<text x="20" y="736" font-size="12" font-weight="normal" fill="#333" text-anchor="start" font-family="sans-serif">charger&#x27;s BAT−; the schematics show every ground wire). Dashed box: planned, not fitted yet.</text>
+<text x="20" y="752" font-size="12" font-weight="normal" fill="#333" text-anchor="start" font-family="sans-serif">Each line is one cable (its ID in hardware/v0.4/station.yaml); the INA219 adapter (INAB) plugs</text>
+<text x="20" y="768" font-size="12" font-weight="normal" fill="#333" text-anchor="start" font-family="sans-serif">between the halves of J1, so the INA219 sits in the battery&#x27;s + lead.</text>
+<text x="20" y="22" font-size="16" font-weight="bold" fill="#111" text-anchor="start" font-family="sans-serif">QRPickle v0.4 station: block diagram</text>
+</svg>

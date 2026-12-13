@@ -12,8 +12,8 @@ and wiring tables in this guide are drawn from [`../bringup.yaml`](../bringup.ya
 |---|---|---|
 | [0. The CYD and the bench](00-cyd-and-bench.md) | Learn the breadboard, measure the CYD, prepare the P5 cable, run the test firmware | You have the CYD's readings and `bme280 PASS` |
 | [1. Power](01-power.md) | Battery, charger, switch and diode, the CYD on the battery, the INA219 battery level | The CYD runs on the battery and `ina219 PASS` |
-| [Soldering session](soldering.md) | Every joint for pages 1 to 3 at once (INA219, GPS and clock pins, the clock's charging part, the P3 cable, R2), after 1.4 | All five joints done and beep-tested |
-| [2. GPS](02-gps.md) | Check the regulator and TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
+| [Soldering session](soldering.md) | Every joint for pages 1 to 3 at once (INA219 and GPS pins, the clock's charging part, the P3 cable, the INA219 adapter), after 1.4e | All five joints done and beep-tested |
+| [2. GPS](02-gps.md) | Check the TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
 | [3. Real-time clock](03-rtc.md) | Remove the charging resistor, check it's gone, fit the coin cell | `rtc PASS`; keeps time with the power off |
 | 4. microSD card | (to come) | |
 
@@ -118,8 +118,8 @@ are different parts, never the ones in this table.
 | CHG | Charger / boost module: charges the battery from USB-C, boosts it to 5.4 V. **Not** the INA219. |
 | SW1 | Power switch: 16 mm latching push button |
 | D1 | Diode 1N5819 |
-| R2 | Resistor 1 kΩ (battery tap) |
-| INA | INA219 board (CJMCU-219): measures the battery voltage |
+| INA | INA219 board (CJMCU-219): measures the battery's voltage and current |
+| INAB | The INA219 adapter: a JST-SM plug pair with the INA219 in its + wire, between J1's halves |
 | BME | BME280 sensor |
 | GPS | GPS module NEO-M8N with its ceramic antenna |
 | RTC | Real-time clock DS3231 (ZS-042 board) |

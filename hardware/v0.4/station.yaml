@@ -98,7 +98,7 @@ parts:
     name: "1 kOhm 1/4 W carbon film resistor (pack of 20)"
     store: MakerBazar
     url: "https://makerbazar.in/products/carbon-film-resistor-dip-1-4-watt-resistance-through-hole-1k-to-99kohm"
-    note: "Arrived 2026-11-22: bag label '1K-Ohm / Pack of 20', 85149-20P; bands brown black red gold"
+    note: "Arrived 2026-11-22: bag label '1K-Ohm / Pack of 20', 85149-20P; bands brown black red gold. R2 (a battery tap) was dropped 2026-12-13 when the INA219 moved into the battery's + lead; one is R3 in the GPS TX line"
     price_inr: 15
     ordered: 20
   JMF:
@@ -253,15 +253,19 @@ modules:
     joined:
       - [BAT-, VOUT-]
     supply: {pin: BAT+, min_v: 3.0, max_v: 4.2, source: "Robu listing: 3.7 V 18650 input"}
+    charge: {in_max_a: 1.1, in_v: 5.0, efficiency: 0.9, cell_full_v: 4.2, term_a: 0.1,
+             source: "assumed: input current limit = the guide's 1.4e stop value (1.1 A at 5 V); linear-equivalent efficiency 0.9 and termination 0.1 A assumed for a J5019; 4.2 V full = LiPo"}
     boost: {v_out: 5.4, v_out_min: 5.2, max_w: 5.0, derate: 0.8, efficiency: 0.85,
             source: "Robu listing (notes 2026-11-06): 5 W max; set to 5.4 V with the trimmer (D1 drops ~0.5 V: sim power_path); sag of 0.2 V and efficiency 0.85 assumed"}
     arrival:
       - "Before connecting anything: set VOUT+ to 5.4 V with the trimmer (multimeter); never connect it to the CYD without D1"
       - "Under load (CYD running, full backlight): VOUT+ stays >= 5.2 V (replaces the assumed sag)"
-      - "Continuity BAT- to VOUT- (the INA219 tap and the joined grounds assume it)"
+      - "Continuity BAT- to VOUT- (the INA219's ground reference and the joined grounds assume it)"
       - "Efficiency: battery-side and output-side current with the multimeter in series on the 10 A range, volts at each side (replaces the assumed 0.85); red lead back to V afterwards"
       - "VOUT+ re-measured at the start of every session (the trimmer moves when bumped)"
       - "Low load: CYD with the screen asleep for 5 minutes, the output doesn't switch off"
+      - "Charging current, station off, after 1 minute: under 1.1 A on the USB meter (1.4e; replaces the assumed in_max_a)"
+      - "Charged full (its light changes): the battery reads 4.15-4.20 V at its plug, never above 4.2 V"
       - "Charging while running: plug a charger into CHG's USB-C with the CYD on the battery; the CYD doesn't restart (else: charge with the station off)"
 
   SW1:
@@ -325,15 +329,6 @@ modules:
     arrival:
       - "Leads cut as short as possible (long leads undo it at HF)"
 
-  R2:
-    title: "Resistor 1 kOhm"
-    role: "battery tap to the INA219: limits current if anything slips"
-    part: RES1K
-    pins:
-      "1": {type: passive}
-      "2": {type: passive}
-    rating: {ohm: 1000, w: 0.25, source: "MakerBazar listing: 1 kOhm 1/4 W"}
-
   BUSP:
     title: "Power bus"
     role: "5 V and GND rows (on the bench: the breadboard's top rails)"
@@ -392,12 +387,22 @@ modules:
       TX: {type: uart_tx, level_v: 3.3, baud: 9600, source: "u-blox NEO-M8 datasheet: 3.3 V I/O, 9600 baud default"}
       GND: {type: ground}
     supply: {pin: VCC, min_v: 3.0, max_v: 5.5,
-             source: "assumed: listing title '3-5V'; on-board LDO in the 2026-11-12 photo (typical parts take 5.5-6 V)"}
+             source: "assumed: listing title '3-5V'; a 5-pin regulator by VCC in the owner's photo (GPS-front.jpg, 2026-12-08: GY-GPS6MV2), marking unreadable; GY-GPS6MV2 boards are commonly fed from an Arduino's 5 V"}
     load_ma: {typ: 35, max: 60, source: "u-blox NEO-M8 datasheet: 23 mA tracking at 3 V; + LDO and LED, assumed"}
     arrival:
-      - "A voltage regulator sits by VCC (else move VCC to BUSI 3V3 and re-run the checks)"
-      - "Read the regulator's marking: input rating >= 5.5 V"
+      - "A voltage regulator sits by VCC (seen in GPS-front.jpg, 2026-12-08: 5 legs; marking unreadable, owner: no better photo)"
+      - "On the 5 V rail, before IO35: TX reads 2.8-3.6 V (guide 2.3 steps 5 and 7, on USB and on the battery; above 3.6 V: stop)"
       - "hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)"
+
+  R3:
+    title: "Resistor 1 kOhm"
+    role: "in the GPS's TX line to IO35: if the GPS's regulator ever failed, keeps 5 V from driving IO35 (under 2 mA)"
+    part: RES1K
+    series: true   # the signal passes through: rules 2, 3 and 5 follow TX through it to IO35
+    pins:
+      "1": {type: passive}
+      "2": {type: passive}
+    rating: {ohm: 1000, w: 0.25, source: "MakerBazar listing: 1 kOhm 1/4 W (bands brown black red gold)"}
 
   RTC:
     title: "Real-time clock DS3231"
@@ -436,20 +441,28 @@ modules:
 
   INA:
     title: "INA219 board"
-    role: "measures the battery voltage for the battery level"
+    role: "in the battery's + lead (INAB adapter): measures the battery's voltage and current, charging and discharging"
     part: INA
+    note: "VIN+ and VIN- are used through the green 2-pin screw terminal that came with the board (soldered into the two big holes on the top edge, wire openings facing outwards), never on the 6-pin header: the header's VIN- sits next to SDA, so its two Vin holes get no pins"
     pins:
       VCC: {type: power_in}
       GND: {type: ground}
       SCL: {type: i2c_scl, level_v: 3.3}
       SDA: {type: i2c_sda, level_v: 3.3}
-      VIN+: {type: passive}
-      VIN-: {type: passive, max_v: 26, source: "TI INA219 datasheet: common-mode 0-26 V"}
+      VIN+: {type: passive, max_v: 26, source: "TI INA219 datasheet (SBOS448): common-mode -0.3 to 26 V, with or without VS applied"}
+      VIN-: {type: passive, max_v: 26, source: "TI INA219 datasheet (SBOS448): common-mode -0.3 to 26 V, with or without VS applied"}
+    joined:
+      - [VIN+, VIN-]   # through the board's 0.1 Ohm shunt (R100)
+    rating: {a: 3.2, ohm: 0.1, range_a: 3.2, w: 1.0,
+             source: "printed on the owner's board: 'Max Current: 3.2A' (INA-back.jpg); shunt marked R100 = 0.1 Ohm (INA-front.jpg); range: PGA /8 = +-320 mV over 0.1 Ohm (TI SBOS448), set by src/hw/addons.cpp; power assumed: a 2512 chip resistor (its size in INA-front.jpg), 1 W class"}
     supply: {pin: VCC, min_v: 3.0, max_v: 5.5, source: "TI INA219 datasheet: VS 3-5.5 V"}
     load_ma: {typ: 1, max: 1, source: "TI INA219 datasheet: 0.6-1 mA"}
     i2c: [0x40]
     arrival:
       - "A0/A1 pads open (address 0x40): hwtest i2c_scan"
+      - "Beep VIN+ to VIN- at the big holes: beep (the 0.1 Ohm shunt joins them)"
+      - "Current reading against the multimeter: DC mV across the two big holes' joints / 0.1 Ohm, within 10 % (station on, on the battery)"
+      - "The R100 shunt is not hot after 10 minutes at full backlight (confirms its assumed power rating)"
 
 # ---------------------------------------------------------------------------------------------
 # Nets that matter for voltages: each named by one pin on it, with the voltage range the design
@@ -462,7 +475,6 @@ nets:
   BUS5V:  {pin: BUSP.5V.1, min_v: 4.5, max_v: 5.25, note: "max: USB 5.25 V when plugged in (D1 blocks back-feed)"}
   V3V3:   {pin: CYD.CN1.3V3, min_v: 3.2, max_v: 3.4}
   GND:    {pin: CYD.P5.GND, min_v: 0, max_v: 0}
-  TAP:    {pin: INA.VIN-, min_v: 3.0, max_v: 4.2}
 
 # ---------------------------------------------------------------------------------------------
 # Cables: every connection between modules. `part` and `count` say what is consumed; `feeds`
@@ -480,12 +492,35 @@ cables:
     side: battery
     feeds: [CYD, GPS]
     choke: {part: TOROID, turns: 3, note: "the twisted battery pair wound 3 turns (2 if 22 AWG doesn't fit) through an FT37-43 at the compartment wall"}
+    note: "The battery's half (sockets) and the charger's half (pins). With the INAB adapter fitted, each plugs into the adapter instead of into each other; without it, they plug together and the station runs without the battery level"
     wires:
-      - [BAT.+, CHG.BAT+]
+      - [BAT.+, INA.VIN+]
       - [BAT.-, CHG.BAT-]
     arrival:
       - "Polarity: red to BAT+ (check twice before plugging in)"
       - "Twist the + and - leads together (about one twist per cm): less RF from the boost converter"
+  INAB:
+    part: JSTSM
+    count: 1
+    kind: "INA219 adapter: a JST-SM pair cut in two, plugged between J1's halves; its pin half mates the battery's half, its socket half the charger's. + wires screwed into the INA219's terminal (VIN+ and VIN- sides), the two - wires soldered together (heat-shrink)"
+    awg: 22
+    length_mm: 200
+    rating_a: 2.0
+    rating_source: "assumed: JST SM series 3 A per contact; listing gives no rating"
+    contact_ohm: 0.02
+    contact_source: "assumed: JST SM contacts about 10 mOhm each, doubled for wear and the cut-and-joined pair"
+    terminal_ohm: 0.005
+    terminal_source: "assumed: a screw-terminal clamp a few mOhm each (two in the + path)"
+    side: battery
+    feeds: [CYD, GPS]
+    note: "The battery's - runs through the adapter too: its two - wires are soldered together, so J1's - wire (BAT.- to CHG.BAT-) passes two more contacts and the splice"
+    wires:
+      - [INA.VIN-, CHG.BAT+]
+    arrival:
+      - "Assembled with the battery unplugged; the terminal's solder joints under the INA219 covered (Kapton or tape); each screwed wire holds when tugged"
+      - "Plug order: the adapter onto the charger's half first, the battery last; unplug the battery first"
+      - "Twist the adapter's + and - wires together (about one twist per cm)"
+      - "Charged full through the adapter: the battery reads at least 4.15 V at its plug (the charge end the sim ina_shunt allows)"
   J2:
     part: JSTSM
     count: 1
@@ -581,13 +616,14 @@ cables:
   P3C:
     part: PICO
     count: 1
-    kind: "1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered)"
+    kind: "1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered), R3 in line in its IO35 wire (on the bench: R3's legs in the breadboard between the GPS TX strip and the IO35 strip)"
     awg: 28
     length_mm: 300
     rating_a: 1.0
     rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
     wires:
-      - [GPS.TX, CYD.P3.IO35]
+      - [GPS.TX, R3.1]
+      - [R3.2, CYD.P3.IO35]
   CN1C:
     part: CYD_CABLE
     count: 1
@@ -648,47 +684,15 @@ cables:
       - [BUSI.SDA.4, INA.SDA]
       - [BUSI.SCL.4, INA.SCL]
       - [BUSI.GND.4, INA.GND]
-  TAP1:
-    kind: "R2 soldered to CHG's BAT+ pad, heat-shrunk"
-    awg: 28
-    length_mm: 20
-    rating_a: 0.7
-    rating_source: "wire per awg_rating_a"
-    wires:
-      - [CHG.BAT+, R2.1]
-  TAP2:
-    part: JFF
-    count: 1
-    kind: "half of a F-F jumper from R2 to the INA219's VIN-"
-    awg: 28
-    length_mm: 100
-    rating_a: 1.0
-    rating_source: "assumed: Dupont contact ~1-3 A"
-    wires:
-      - [R2.2, INA.VIN-]
-    arrival:
-      - "Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"
-      - "Fit with the battery unplugged at J1 (the tap is live even with the switch off)"
-  INAJ:
-    part: JFF
-    count: 1
-    kind: "1 F-F jumper joining the INA219's VIN+ and VIN- (voltage only)"
-    awg: 28
-    length_mm: 200
-    rating_a: 1.0
-    rating_source: "assumed: Dupont contact ~1-3 A"
-    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
-    wires:
-      - [INA.VIN+, INA.VIN-]
 
 # Wiring diagrams: every cable in exactly one (check_hardware rule 8).
 diagrams:
   power:
-    title: "v0.4 power: battery, charge module, switch, D1, power bus, CYD and GPS"
-    cables: [J1, WL1, WC1, WC2, J2, WSW, WD1, P5C, GPSP]
+    title: "v0.4 power: battery, INA219 in its + lead, charge module, switch, D1, power bus, CYD and GPS"
+    cables: [J1, INAB, WL1, WC1, WC2, J2, WSW, WD1, P5C, GPSP]
   signals:
-    title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data, battery-level tap"
-    cables: [CN1C, RTCW, BMEW, INAW, P3C, TAP1, TAP2, INAJ]
+    title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data"
+    cables: [CN1C, RTCW, BMEW, INAW, P3C]
 
 # Parts used outside the wiring (counted by the parts check).
 other_use:

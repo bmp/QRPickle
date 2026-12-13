@@ -1,5 +1,5 @@
 // Wokwi model of the INA219 (CJMCU-219) as QRPickle uses it: I2C at 0x40, bus-voltage register
-// only matters (VIN- is the battery tap). The "battery" slider sets the voltage it reports.
+// only matters (VIN- is the charger side of its shunt in the battery + lead). The "battery" slider sets the voltage it reports.
 // Registers (TI INA219 datasheet): 0 config, 1 shunt, 2 bus (mV/4 << 3), 3 power, 4 current, 5 cal.
 #include "wokwi-api.h"
 #include <stdlib.h>

@@ -13,9 +13,11 @@ namespace hw {
         constexpr uint8_t INA219 = 0x40, DS3231 = 0x68;
         constexpr uint8_t REG_CONFIG = 0x00, REG_SHUNT = 0x01, REG_BUS = 0x02;
         constexpr uint16_t POWER_ON_CONFIG = 0x399F;  // the INA219's reset value: tells it from others at 0x40 (HTU21D, Si7021)
-        // 16 V bus range; PGA /4 (+-160 mV: 1.6 A through 0.1 ohm, the station draws up to ~0.93 A); 12-bit with 8 samples
-        // averaged for bus and shunt; shunt and bus continuous.
-        constexpr uint16_t OUR_CONFIG = 0x1000 | 0x0580 | 0x0058 | 0x0007;
+        // 16 V bus range; PGA /8 (+-320 mV: 3.2 A through 0.1 ohm; the shunt sits in the battery's + lead, which carries
+        // up to ~1 A discharging and up to ~1.65 A charging a flat cell: hardware/v0.4 sim ina_shunt; the shunt's 10 uV step
+        // is the same at every PGA setting); 12-bit with 8 samples averaged for bus and shunt; shunt and bus continuous.
+        constexpr uint16_t OUR_CONFIG = 0x1800 | 0x0580 | 0x0058 | 0x0007;
+        constexpr uint16_t V040_CONFIG = 0x1000 | 0x0580 | 0x0058 | 0x0007;  // v0.4.0's PGA /4, after an update without power loss
         constexpr float SHUNT_OHM = 0.1f;
 
         [[maybe_unused]] static bool acks(uint8_t addr) {
@@ -50,7 +52,8 @@ namespace hw {
             // Each part is probed only in an edition that has it (docs/features.toml): elsewhere it reads "not fitted".
 #if QRP_HAS(BATTERY)
             // Configured only when it looks like an INA219: its reset value, or ours after a restart without power loss.
-            if (acks(INA219) && read16(INA219, REG_CONFIG, cfg) && (cfg == POWER_ON_CONFIG || cfg == OUR_CONFIG) &&
+            if (acks(INA219) && read16(INA219, REG_CONFIG, cfg) &&
+                (cfg == POWER_ON_CONFIG || cfg == OUR_CONFIG || cfg == V040_CONFIG) &&
                 write16(INA219, REG_CONFIG, OUR_CONFIG))
                 ina_addr = INA219;
 #endif
@@ -70,8 +73,9 @@ namespace hw {
             if (!ina_addr) return false;
             uint16_t bus = 0, shunt = 0;
             if (!read16(ina_addr, REG_BUS, bus) || !read16(ina_addr, REG_SHUNT, shunt)) return false;
-            volts = (float)(bus >> 3) * 0.004f;  // bits 15-3, 4 mV each
-            milliamps = (float)(int16_t)shunt * 0.01f / SHUNT_OHM;  // signed, 10 uV each
+            const float shunt_volts = (float)(int16_t)shunt * 0.00001f;  // signed, 10 uV each
+            volts = (float)(bus >> 3) * 0.004f + shunt_volts;  // bus (bits 15-3, 4 mV each) is VIN-: add the shunt
+            milliamps = shunt_volts * 1000.0f / SHUNT_OHM;
             return true;
         }
 

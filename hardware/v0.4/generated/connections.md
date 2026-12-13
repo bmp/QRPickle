@@ -3,8 +3,9 @@
 
 | Cable | What | From | To | Net |
 |---|---|---|---|---|
-| J1 | JST-SM 2-pin plug pair | BAT.+ | CHG.BAT+ | VBAT |
+| J1 | JST-SM 2-pin plug pair | BAT.+ | INA.VIN+ | VBAT |
 | J1 | JST-SM 2-pin plug pair | BAT.- | CHG.BAT- | GND |
+| INAB | INA219 adapter: a JST-SM pair cut in two, plugged between J1's halves; its pin half mates the battery's half, its socket half the charger's. + wires screwed into the INA219's terminal (VIN+ and VIN- sides), the two - wires soldered together (heat-shrink) | INA.VIN- | CHG.BAT+ | VBAT |
 | J2 | JST-SM 2-pin plug pair | L1.2 | SW1.+ | VFILT |
 | J2 | JST-SM 2-pin plug pair | CHG.VOUT- | BUSP.GND.1 | GND |
 | WL1 | L1 soldered to CHG's VOUT+ pad, inside the shielded compartment | CHG.VOUT+ | L1.1 | VBOOST |
@@ -18,7 +19,8 @@
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.GND.2 | CYD.P5.GND | GND |
 | GPSP | 2 F-F jumpers, bus to GPS power | BUSP.5V.3 | GPS.VCC | BUS5V |
 | GPSP | 2 F-F jumpers, bus to GPS power | BUSP.GND.3 | GPS.GND | GND |
-| P3C | 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered) | GPS.TX | CYD.P3.IO35 | CYD.P3.IO35 |
+| P3C | 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered), R3 in line in its IO35 wire (on the bench: R3's legs in the breadboard between the GPS TX strip and the IO35 strip) | GPS.TX | R3.1 | GPS.TX |
+| P3C | 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered), R3 in line in its IO35 wire (on the bench: R3's legs in the breadboard between the GPS TX strip and the IO35 strip) | R3.2 | CYD.P3.IO35 | CYD.P3.IO35 |
 | CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.3V3 | BUSI.3V3.1 | V3V3 |
 | CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.IO27 | BUSI.SDA.1 | BME.SDA |
 | CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.IO22 | BUSI.SCL.1 | BME.SCL |
@@ -35,9 +37,6 @@
 | INAW | 4 F-F jumpers, I2C bus to the INA219 | BUSI.SDA.4 | INA.SDA | BME.SDA |
 | INAW | 4 F-F jumpers, I2C bus to the INA219 | BUSI.SCL.4 | INA.SCL | BME.SCL |
 | INAW | 4 F-F jumpers, I2C bus to the INA219 | BUSI.GND.4 | INA.GND | GND |
-| TAP1 | R2 soldered to CHG's BAT+ pad, heat-shrunk | CHG.BAT+ | R2.1 | VBAT |
-| TAP2 | half of a F-F jumper from R2 to the INA219's VIN- | R2.2 | INA.VIN- | TAP |
-| INAJ | 1 F-F jumper joining the INA219's VIN+ and VIN- (voltage only) | INA.VIN+ | INA.VIN- | TAP |
 
 Not connected (ends covered, not cut):
 

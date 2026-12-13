@@ -10,8 +10,9 @@ the coin cell goes in.
 You need: the DS3231 module, a CR2032, header pins, M-F jumpers, flux, the iron, tweezers, desoldering
 wick, a magnifier, the multimeter.
 
-**Power for this page:** the CYD's USB cable, as on page 2. **Unplug J1** before you start and keep
-the station switch **off** throughout. With J1 out, `hwtest`'s `ina219` line shows FAIL, near 0 V:
+**Power for this page:** the CYD's USB cable, as on page 2. **Unplug the battery** (from the INA219
+adapter's A-BAT half) before you start and keep the station switch **off** throughout. With the battery
+out, `hwtest`'s `ina219` line shows FAIL, near 0 V:
 expected on this page.
 
 ## Photos needed
@@ -22,7 +23,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 |---|---|---|
 | `RTC-front-before.jpg` | The clock module (RTC), the side with the big chip, before 3.2 | Sent (2026-12-08: DS3231SN, the accurate one; the 201 resistor is below the POWER LED) |
 | `RTC-back.jpg` | The other side (usually the coin-cell holder) | Sent (2026-12-08; cell: Duracell CR2032, not rechargeable) |
-| `RTC-front-after.jpg` | The chip side after the part came off | After 3.2 |
+| `RTC-front-after.jpg` | The chip side after the part came off | Sent (2026-12-13) |
 | `b3-rtc.jpg` | The bench after 3.7 | After 3.7 |
 
 ## 3.1 Look at the chip
@@ -68,7 +69,7 @@ Schematic, signals:
 
 Wiring table, every wire: [b3-rtc](../generated/bringup/b3-rtc.md)
 
-Power off: CYD USB unplugged, station switch off, J1 unplugged (this page runs on USB). No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
+Power off: CYD USB unplugged, station switch off, the battery unplugged (this page runs on USB). No coin cell yet. Four M-F jumpers, female end on the module: VCC → **BP44**, GND →
 **BN45**, SDA → **I46**, SCL → **I40**. 32K and SQW stay unused. Lay the module so the jumpers
 aren't strained and the coin-cell holder can still be reached in 3.5 (with angled pins: holder side
 up; with straight pins pointing up from the chip side: chip side up, and probe the holder from the
@@ -89,7 +90,7 @@ is a short.
    ```
 
    (Without the `touch`, PlatformIO reuses the old build and its old time.)
-2. DC volts, black probe on the spare pin in BN47 (page 1, 1.5b), red probe on the coin-cell
+2. DC volts, black probe on the spare pin in BN47 (page 1, 1.5c), red probe on the coin-cell
    holder's **+** contact (the metal clip that presses on top of the cell), with no cell fitted:
    **below 0.5 V** (with no cell the pin floats, so a few hundred millivolts is normal).
 3. About 2.5 to 3.3 V means the charging path is still there. Power off and finish step 3.2.
@@ -113,7 +114,7 @@ HWTEST rtc PASS 2026-11-22 10:18:05 advanced 2 s in 2.1 s
 ```
 
 0x68 is the clock, and 0x57 is a small memory chip on the same module. The `ina219` line shows FAIL,
-near 0 V: expected with J1 unplugged. The time is a few minutes
+near 0 V: expected with the battery unplugged. The time is a few minutes
 after you ran the build in 3.5 (QRPickle sets the real time later). If the line says "time was lost"
 again, the coin cell isn't making contact.
 

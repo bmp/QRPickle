@@ -1,48 +1,50 @@
 # Soldering session: every joint for pages 1 to 3 in one sitting
 
 Pages 1 to 3 each have a few joints. This page does all of them while the iron is hot once. Do it
-**after page 1's step 1.4 is finished** (1.4c, d and e) and before 1.5b. Afterwards the pages skip
-the steps done here (each says so).
+**after page 1's step 1.4e (charging)** and before 1.5c. Afterwards the pages skip the steps done here
+(each says so).
 
 | # | Joint | Instead of |
 |---|---|---|
-| 1 | INA219: header pins | 1.5a steps 1-3 |
+| 1 | INA219: header pins (Vcc, Gnd, Scl, Sda only) | 1.5a |
 | 2 | GPS: header pins (VCC, RX, TX, GND) | 2.1 step 3 |
 | 3 | Clock (DS3231): the charging part off, header pins if it has none | 3.2, 3.3 |
 | 4 | P3 cable: find the IO35 wire, a berg pin on it, the other three ends covered | 2.2 |
-| 5 | R2 on the charger's BAT+ pad, with a female jumper half | 1.5a steps 4-5 |
+| 5 | The INA219 adapter: a JST-SM pair with the INA219 in its + wire | 1.5b |
 
 You need: the INA219, the GPS (antenna **off**), the clock module (**no coin cell** in it), the second
-Robu 1.25 mm cable (for P3), R2 (1 kΩ: brown, black, red), a jumper to cut in half (one female end),
-header pins, berg pins, heat-shrink, tape, flux, the iron, tweezers, desoldering wick, a side cutter,
-a magnifier, the multimeter.
+Robu 1.25 mm cable (for P3), a new JST-SM plug pair (the adapter), header pins, berg pins, heat-shrink, Kapton or insulating tape, flux, the iron, tweezers,
+desoldering wick, a side cutter, a magnifier, the multimeter.
 
-## Before the session: photos, and wait for the answer
+## Before the session
 
-Send these first and **wait for the answer before the iron goes on**, so nothing stops halfway:
+The photos are in and answered (2026-12-08): the GPS has VCC, RX, TX and GND holes and its own
+regulator; the clock is a DS3231SN, and the part that comes off is the resistor printed **201**, below
+the POWER light; the clock's 6-pin side already has pins; the INA219 has Vin+ and Vin− as two big holes
+by its R100, for the green screw terminal that came with it.
 
-| File | What | Why |
-|---|---|---|
-| `GPS-front.jpg`, `GPS-back.jpg` | The GPS module, both sides; the small black part next to VCC readable | Confirms the regulator takes at least 5.5 V (2.1 step 2) |
-| `RTC-front-before.jpg`, `RTC-back.jpg` | The clock module, both sides; the big chip's marking readable | Confirms the chip (3.1) and which tiny part comes off (3.2) |
-
-Also look at the GPS now: it needs **holes** marked VCC, RX, TX and GND. A small plug socket instead:
-stop and ask, with a photo.
-
-And at the INA219, before soldering: **VIN+ and VIN− must be holes on the header row**,
-not only on the blue screw terminal. Only on the terminal: stop and ask (the wiring changes).
+**Which side to solder:** a header pin strip goes in with its **long ends up** on the printed side (the
+side with the labels), the plastic spacer against the board, and is soldered **underneath**, where the
+short ends poke through. The INA219's terminal the same way: on the printed side, wire openings facing
+outwards, soldered underneath.
 
 ## Power: everything off and unplugged
 
-Switch **off**. **J1 unplugged** (R2's pad is dead only then). The CYD's **USB unplugged**, and nothing in the charger's USB-C port. The P5 cable
+Switch **off**. **J1 unplugged** (the battery's plug free, taped). The CYD's **USB unplugged**, and nothing in the charger's USB-C port. The P5 cable
 may stay in P5: nothing on this page is powered. Anti-static mat; touch it before handling a board.
 
-## 1. INA219 header pins
+## 1. INA219 header pins (four only)
 
-1. Solder header pins to the INA219, pins pointing up (jumpers plug onto them).
-2. Beep test each pin to its pad: beep. Each pin to its neighbour: silent.
-3. Look at the A0 and A1 pads: **no solder bridge** (that keeps its address at 0x40).
-4. Beep test VIN+ to VIN−: **beep** (the board's 0.1 Ω shunt joins them). Silent: stop and ask.
+1. Header pins into **Vcc, Gnd, Scl and Sda** only (break a 6-pin strip down to 4: pull the last two
+   pins off with pliers). **Leave the header's Vin− and Vin+ holes empty**: they carry the battery's
+   voltage in this design, and Vin− sits next to Sda (a jumper on the wrong pin could damage the CYD).
+   Tape over those two holes on both sides afterwards.
+2. The green terminal into the two big holes by the R100, wire openings facing outwards, away from the
+   board. Solder both legs underneath.
+3. Beep test each pin to its pad: beep. Each pin to its neighbour: silent.
+4. Look at the A0 and A1 pads: **no solder bridge** (that keeps its address at 0x40).
+5. Beep test the terminal's two screws: **beep** (the R100 joins them). Silent: stop and ask. A screw
+   to the Gnd pin: silent.
 
 ## 2. GPS header pins
 
@@ -53,8 +55,8 @@ may stay in P5: nothing on this page is powered. Anti-static mat; touch it befor
 
 ## 3. Clock: the charging part off, then pins
 
-Only the part named in the answer to your photos comes off (usually a tiny resistor marked **201**
-on the chip side, near the 6-pin header, with a small diode beside it). No coin cell in the holder.
+The resistor printed **201**, below the POWER light, comes off (from your photo, 2026-12-08). No coin
+cell in the holder.
 
 1. Flux on the part.
 2. Put a blob of solder across the whole part so both ends melt together, then slide it off with
@@ -63,7 +65,7 @@ on the chip side, near the 6-pin header, with a small diode beside it). No coin 
    neighbouring pads.
 4. If it won't come off cleanly, removing the diode does the same job (page 3's step 3.5 checks it
    either way, with power on).
-5. Pins: if the 6-pin side (32K, SQW, SCL, SDA, VCC, GND) already has pins, skip this. Otherwise solder
+5. Pins: if the 6-pin side (32K, SQW, SCL, SDA, VCC, GND) already has pins (yours does), skip this. Otherwise solder
    header pins there, on the chip side. Beep test each pin to its pad: beep. Each pin to its
    neighbour: silent. The 4-pin side stays empty.
 
@@ -87,22 +89,10 @@ cables **red** is probably IO35).
    the IO22, IO21 and GND ends ("covered end" in the README): don't cut them. IO21 drives the
    backlight, and IO22 is the I2C clock.
 
-## 5. R2 on the charger's BAT+ pad (last)
+## 5. The INA219 adapter (last)
 
-**ON HOLD: don't solder this joint** (owner 2026-12-08). The INA219 will measure the battery's current
-too, through its own shunt, which changes how the battery reaches it; R2 may not be needed at all. This
-step is rewritten, simulated and reviewed before it is used. Stop after joint 4.
-
-1. Check again: **J1 unplugged**.
-2. Solder one leg of R2 to the charger's **BAT+** pad, next to the J1 wire, **leg cut short and
-   sleeved with heat-shrink right up to the pad**: bare, it could touch BAT− and short the battery.
-3. Cut a jumper in the middle. Solder the half with the **female** end to R2's other leg. Heat-shrink
-   that joint. Tape the female end shut: from now on it carries battery voltage (through 1 kΩ)
-   whenever J1 is plugged in, until it goes on the INA219's VIN− in 1.5b.
-4. Resistance from the BAT+ pad to the jumper's end: **0.95 to 1.05 kΩ**. Beep test BAT+ to BAT−:
-   **silent**.
-5. The J1 joint next to it was heated too: beep test J1's **marked +** pin (in the plug) to the BAT+
-   pad: **beep**. Tug the J1 wire gently: it holds.
+Follow page 1's [step 1.5b](01-power.md#b-build-the-adapter), steps 1 to 9, with the INA219 from
+joint 1, with the battery unplugged throughout. Stop if any check in its step 9 differs.
 
 Iron off.
 
@@ -110,18 +100,17 @@ Iron off.
 
 | File | What |
 |---|---|
-| `INA-front.jpg`, `INA-back.jpg` | The INA219, both sides, pins soldered |
+| `INAB-adapter.jpg`, `INAB-back.jpg` | The finished adapter, from the printed side and from underneath (taped) |
 | `RTC-front-after.jpg` | The clock's chip side after the part came off |
 | `P3-cable.jpg` | The P3 cable: one berg pin, three covered ends (taken in step 4) |
 
-Then go on with page 1, step 1.5b.
+Then go on with page 1, step 1.5c.
 
 ## Readings to record
 
 | Reading | Value |
 |---|---|
-| GPS regulator marking | |
-| Clock chip marking | |
-| Clock part removed (resistor or diode) | |
-| P3 cable: colour of IO35, IO22, IO21, GND | |
-| R2 (kΩ) | |
+| Clock chip marking | DS3231SN (photo, 2026-12-08) |
+| Clock part removed (resistor or diode) | resistor 201 (2026-12-13) |
+| P3 cable: colour of IO35, IO22, IO21, GND | red, blue, yellow, black (beep tests and plug order, 2026-12-13) |
+| Adapter: all checks in 1.5b step 9 as expected (yes/no) | yes (2026-12-13; BAT+ to BAT− checked as BAT+ to VOUT−, silent) |

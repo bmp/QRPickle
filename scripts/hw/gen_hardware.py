@@ -6,7 +6,8 @@
     python3 scripts/hw/gen_hardware.py --render   also PNG previews of the schematics (dev container)
 
 Outputs (all checked in CI): schematic-<diagram>.svg (schemdraw, one per `diagrams` entry; every
-wire drawn from the YAML), parts.md, connections.md, arrival-checks.md, hw_pins.h. --render also
+wire drawn from the YAML), blocks.svg (block diagram, one line per cable),
+parts.md, connections.md, arrival-checks.md, hw_pins.h. --render also
 writes schematic-<diagram>.png previews with rsvg-convert (local only).
 """
 import argparse
@@ -15,6 +16,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import draw_blocks  # noqa: E402
 import draw_schematic  # noqa: E402
 import gen_wokwi  # noqa: E402
 import hwlib  # noqa: E402
@@ -72,7 +74,7 @@ def arrival_md(d):
 
 def pins_h(d):
     cyd = d.modules["CYD"]
-    gps_rx = d.pin(next(p for p in d.nets[d.net_of("GPS.TX")] if p.startswith("CYD.")))
+    gps_rx = d.pin(next(p for p in d.signal_pins("GPS.TX") if p.startswith("CYD.")))  # through R3
     bus, sd = cyd["i2c_bus"], cyd["sd_slot"]
     sda, scl = cyd["pins"][bus["sda"]]["gpio"], cyd["pins"][bus["scl"]]["gpio"]
     rtc, bme = d.modules["RTC"]["i2c"], d.modules["BME"]["i2c"]
@@ -118,6 +120,7 @@ def outputs(d):
             raise hwlib.HwError(f"schematic {name}: drawn wires differ from station.yaml: "
                                 f"missing {sorted(wires - drawn)}, extra {sorted(drawn - wires)}")
         out[f"schematic-{name}.svg"] = svg
+    out["blocks.svg"] = draw_blocks.draw(d)[0]
     out.update({"parts.md": parts_md(d), "connections.md": connections_md(d),
                 "arrival-checks.md": arrival_md(d), "hw_pins.h": pins_h(d)})
     return out
@@ -146,6 +149,8 @@ def main():
         for name in d.data["diagrams"]:
             base = os.path.join(args.out, f"schematic-{name}")
             subprocess.run(["rsvg-convert", "-b", "white", "-z", "2", "-o", base + ".png", base + ".svg"], check=True)
+        base = os.path.join(args.out, "blocks")
+        subprocess.run(["rsvg-convert", "-b", "white", "-o", base + ".png", base + ".svg"], check=True)
     print("gen_hardware: up to date" if args.check else f"gen_hardware: wrote {os.path.relpath(args.out)}")
     return 0
 

@@ -8,7 +8,7 @@
 # picture shows everything on the bench at that step (added parts highlighted). A step marked
 # `alone: true` is undone at its end, so later steps don't carry it. A wire's `colour` is the real
 # insulation colour of the owner's cable (drawn as is); `covered` lists taped-off wires of a cable
-# (drawn as short stubs); `probes` are spare berg pins pushed in only to measure on. Each module has one
+# (drawn as short stubs); `removes` takes wires of earlier steps off the bench; `probes` are spare berg pins pushed in only to measure on. Each module has one
 # place in all pictures (`place`, drawing units).
 #
 # Holes, named as printed on the owner's board (photos/breadboard.jpg): A1..J60 (rows A-E, next to
@@ -36,11 +36,11 @@ place:
   SW1: [470, 30]
   D1: [545, 102]   # its anode leg soldered straight onto SW1's − lug (owner's bench, 2026-12-08)
   CYD: [780, 24]
-  R2: [465, 190]
-  INA: [190, 680]
+  INA: [45, 160]   # in the battery's + lead, between the battery and the charger
   RTC: [420, 680]
   BME: [690, 680]
   GPS: [830, 680]
+  R3: [560, 250]
 
 # Bench variants: differences from station.yaml allowed while testing.
 variants:
@@ -104,9 +104,12 @@ steps:
 
   b1-4-ina:
     page: 01-power.md
-    title: "INA219 battery level on the I2C rows"
+    title: "INA219 in the battery's + lead, on the I2C rows"
+    removes:
+      wires:
+        - {from: BAT.+, to: CHG.BAT+}   # J1's + now runs through the INA219 adapter (INAB)
     adds:
-      modules: [R2, INA, BME]
+      modules: [INA, BME]
       wires:
         - {from: CYD.CN1.3V3, to: BP52, cable: CN1C, colour: red}
         - {from: CYD.CN1.GND, to: BN53, cable: CN1C, colour: black}
@@ -120,8 +123,8 @@ steps:
         - {from: INA.GND, to: BN37, cable: INAW}
         - {from: INA.SDA, to: H46, cable: INAW}
         - {from: INA.SCL, to: H40, cable: INAW}
-        - {from: CHG.BAT+, to: R2.1, cable: TAP1}
-        - {from: R2.2, to: INA.VIN-, cable: TAP2}
+        - {from: BAT.+, to: INA.VIN+, cable: J1, colour: red}
+        - {from: INA.VIN-, to: CHG.BAT+, cable: INAB}   # the adapter isn't built yet: colour unknown
         - {from: TN16, to: BN32, bench: "joins the two GND rails, so the bus has one ground even with P5 unplugged"}
       probes: [G40, G46, BP55, BN47]
 
@@ -133,15 +136,19 @@ steps:
       wires:
         - {from: GPS.VCC, to: TP20, cable: GPSP}
         - {from: GPS.GND, to: TN19, cable: GPSP}
-        - {from: GPS.TX, to: C45, bench: "TX into an empty strip, so it is measured alone; IO35 joins it in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
+        - {from: GPS.TX, to: C45, bench: "TX into an empty strip, so it is measured alone; R3 links it to the IO35 strip in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
       probes: [E45]
 
   b2-2-gps-tx:
     page: 02-gps.md
-    title: "GPS TX to the CYD's IO35"
+    title: "GPS TX to the CYD's IO35, through R3 (1 kOhm)"
     adds:
+      modules: [R3]
       wires:
-        - {from: CYD.P3.IO35, to: A45, cable: P3C}
+        - {from: R3.1, to: D45, cable: P3C, kind: "R3's leg, straight into the board (the GPS TX strip)"}
+        - {from: R3.2, to: D49, cable: P3C, kind: "R3's leg, straight into the board (the IO35 strip)"}
+        - {from: CYD.P3.IO35, to: A49, cable: P3C}
+      probes: [E49]
 
   b3-rtc:
     page: 03-rtc.md

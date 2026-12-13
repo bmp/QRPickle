@@ -1,5 +1,5 @@
 #pragma once
-// Battery level from the INA219's reading of the LiPo's voltage (v0.4; the INA219 reads voltage only, through R2).
+// Battery level from the INA219's reading of the LiPo's voltage (v0.4; the INA219 sits in the battery's + lead).
 // Host-safe: no Arduino or FreeRTOS (test/test_battery). The reading itself comes from the INA219 driver; this
 // file turns readings into what the screens show: percent, the icon's level and colour, the lowest reading, the
 // time left from the trend and "charging" (the charger gives the CYD no signal, so a rising voltage means it).
@@ -42,7 +42,7 @@ namespace hw {
         };
         constexpr size_t CURVE_N = sizeof(CURVE) / sizeof(CURVE[0]);
 
-        // Below this the INA219 isn't reading a battery (J1 out, R2's jumper off); the pack's protection
+        // Below this the INA219 isn't reading a battery (the battery unplugged from its adapter); the pack's protection
         // board cuts off around 2.5-3.0 V, so nothing real reads lower.
         constexpr float MIN_REAL_VOLTS = 2.5f;
 
