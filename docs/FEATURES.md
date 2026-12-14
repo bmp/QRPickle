@@ -5,7 +5,7 @@ What QRPickle shows, how it looks, and where its data comes from. Back to the [R
 ## Features and data sources
 
 <!-- BEGIN generated: features (scripts/gen_features.py from docs/features.toml) -->
-What each screen shows and where its data comes from. Accounts and keys are entered in the web console and stay on the device.
+What each screen shows and where its data comes from. Accounts and keys are entered in the web console's Settings and stay on the device.
 
 | Screen | What it shows | Data from |
 | :--- | :--- | :--- |
@@ -35,7 +35,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 * **Splash logos:** your own logos left and right of the title on the start screen (uploaded in the web console, scaled into 60 x 60; kept across updates and in backups; "Preview on the device" shows the start screen for 10 seconds without a restart).
 
 **Web console and updates**
-* **Web console:** a dashboard of what the CYD has downloaded and how fresh it is; every setting, grouped and searchable, the common ones first; accounts and keys on one page; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
+* **Web console:** a dashboard of what the CYD has downloaded and how fresh it is; every setting in one place, grouped and searchable, with what still needs setting up at the top; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable.
 * **Set up over USB:** right after installing, the website's [Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/) page sends your callsign, location, units, WiFi and keys to the board over the USB cable (Chrome or Edge), without joining its hotspot. Its Back up over USB section saves and restores everything, passwords and keys encrypted in your browser.
 * **Updates:** firmware or web files upload in the web console, which checks the file first (another edition or an older version asks once; a file that would leave the CYD unable to start, such as v0.3's or another flash layout's, is refused before anything is written), or **Cloud OTA** from GitHub Pages with a mandatory SHA-256 and verified HTTPS. A new image that doesn't come up healthy within 3 boots is rolled back. First installs: the [web installer](https://quixotic.bharathpalavalli.com/QRPickle/install/).
 
@@ -143,7 +143,7 @@ The web console and the `QRPickle-Setup` hotspot are password-protected.
 
 - **Username:** `admin`
 - **Password:** generated on first boot. It's shown on the device's **Network** screen (the serial boot log masks it). The same password is the WPA2 key for the setup hotspot.
-- **Changing it:** **Settings › Network › Login** → **Admin password** (8-16 characters, no spaces), then **Save**. The browser then asks you to log in again, and the setup hotspot uses the new password.
+- **Changing it:** **Settings › Login** → **Admin password** (8-16 characters, no spaces), then **Save**. The browser then asks you to log in again, and the setup hotspot uses the new password.
 
 Saved secrets (WiFi password, API keys, passcodes) are never shown again in the web console. Leave those fields blank to keep the stored values.
 

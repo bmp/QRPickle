@@ -9,7 +9,7 @@
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const C = (typeof QRP_CONSOLE !== "undefined" && QRP_CONSOLE) || { groups: [], settings: [], panels: [], menu: [],
-    common: [], credits: {}, editions: [], option_names: {}, profiles_max: 6 };
+    credits: {}, editions: [], option_names: {}, profiles_max: 6 };
 let lsBackend;
 try { lsBackend = window.localStorage; } catch (e) { lsBackend = undefined; }
 const store = makeStorage(lsBackend);
@@ -22,7 +22,7 @@ const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings
     bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
 // The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
-const NEEDS = { layout: ["Old flash layout: install v0.4 over USB once", "#/updates"], wifi: ["WiFi isn't connected", "#/accounts/wifi_list"], storm: ["Thunderstorm nearby", "#/"],
+const NEEDS = { layout: ["Old flash layout: install v0.4 over USB once", "#/updates"], wifi: ["WiFi isn't connected", "#/settings/wifi_list"], storm: ["Thunderstorm nearby", "#/"],
     update: ["Update available", "#/updates"], web_files: ["Web files don't match the firmware", "#/updates"] };
 
 // Page state: the device's status and settings, the form being edited (device or a profile).
@@ -68,7 +68,7 @@ function accountsMissing() {
 }
 function drawMenu() {
     const opts = S.status && Array.isArray(S.status.options) ? S.status.options : null;  // null: all (menuFor)
-    const dot = (p) => (p === "accounts" && accountsMissing()) ||
+    const dot = (p) => (p === "settings" && accountsMissing()) ||
         (p === "updates" && ((S.status && S.status.attention) || []).some((a) => a === "update" || a === "web_files"))
         ? ' <span class="dot" title="needs you">●</span>' : "";
     $("#menu").innerHTML = menuFor(C.menu, opts, CYD_PAGES).map((g) => (g.title ? `<h4>${esc(g.title)}</h4>` : "") +
@@ -110,9 +110,8 @@ function drawFoot() {
 function searchIndex() {
     const idx = [];
     const opts = S.status && S.status.options;
-    for (const [id, label] of Object.entries(TITLES)) if (id !== "absent" && pageShown(id, opts)) idx.push({ kind: "page", id, label, where: "Page" });
+    for (const [id, label] of Object.entries(TITLES)) if (id !== "absent" && id !== "accounts" && pageShown(id, opts)) idx.push({ kind: "page", id, label, where: "Page" });
     if (has('web_shot')) idx.push({kind: 'page', id: 'system', label: 'Screenshot of the CYD', words: ['screenshot', 'picture', 'capture'], where: 'System (also 📷 at the top)'});
-    for (const a of accounts()) idx.push({ kind: "account", id: a.key, label: a.label, words: ["account"], where: "Accounts and keys" });
     for (const s of C.settings) {
         if (s.part_of || !has(s.option)) continue;
         idx.push({ kind: "setting", id: s.key, label: s.label, words: (s.words || []).concat(s.section), where: `${GROUP[s.group]} › ${s.section}` });
@@ -123,7 +122,7 @@ function searchIndex() {
     return idx;
 }
 function hitHref(h) {
-    return h.kind === "page" ? `#/${h.id}` : h.kind === "account" ? `#/accounts/${h.id}` : `#/settings/${h.id}`;
+    return h.kind === "page" ? `#/${h.id}` : `#/settings/${h.id}`;
 }
 function drawHits(q) {
     const idx = searchIndex();
@@ -146,7 +145,7 @@ function closeSearch() {
 const PAGE = {};
 // Edits not saved yet: leaving the page (or re-reading it from the CYD) asks first.
 function unsaved() {
-    return !!S.form && (S.page === "settings" || S.page === "accounts") && (changedKeys().length > 0 || !!(S.admin[0] || S.admin[1]));
+    return !!S.form && S.page === "settings" && (changedKeys().length > 0 || !!(S.admin[0] || S.admin[1]));
 }
 const LEAVE = "Your changes aren't saved yet. Leave them?";
 async function show(ev) {
@@ -323,7 +322,7 @@ function readCycle(host) {
     for (const li of lis) $(".no", li).textContent = !li.hidden && $("input", li).checked ? ++n : "";
 }
 
-// An edit in any control: into S.form, then the same setting's other copies (Common, Most changed) follow.
+// An edit in any control: into S.form, then any other control showing the same setting follows.
 function onEdit(e) {
     const el = e.target;
     if (el.dataset.logo) return e.type === "change" && pickLogo(el.dataset.logo, el);
@@ -451,14 +450,10 @@ async function save(msgEl) {
         if (S.admin[0] !== S.admin[1]) return say(msgEl, "The two admin passwords don't match.");
         if (!/^[\x21-\x7E]{8,16}$/.test(S.admin[0])) return say(msgEl, "Admin password: 8-16 characters, no spaces.");
     }
-    const changed = changedKeys();
     say(msgEl, "Saving…");
     const res = await postJSON("/api/config/save", p).catch(() => null);
     if (!res || !res.ok) return say(msgEl, "The CYD refused the settings" + (res ? ` (HTTP ${res.status}).` : ": no answer."));
     const reply = await res.json().catch(() => ({}));
-    const counts = store.get("qrp.counts", {});
-    for (const k of changed) counts[k] = (counts[k] || 0) + 1;
-    store.set("qrp.counts", counts);
     let text = "Saved.";
     if (p.admin_pw) text += ' The admin password changed: your browser asks you to log in again (user "admin").';
     if (reply.restart) text += " The WiFi settings changed: the CYD restarts to join the network; its new address is on its Network screen.";
@@ -529,7 +524,7 @@ function dataRow([id, label, option, to], s) {
         to = acct;
     }
     const page = state === "warn" ? "" : dataLink(id, s.options);
-    const href = page || (to.startsWith("#") ? to : SET[to] && SET[to].account ? `#/accounts/${to}` : `#/settings/${to}`);
+    const href = page || (to.startsWith("#") ? to : `#/settings/${to}`);
     return `<tr class="go" data-href="${href}"><td><a href="${href}">${led(state, esc(label))}</a></td><td class="r m${state === "warn" ? " warn" : ""}">${esc(words)} ›</td></tr>`;
 }
 function drawDashboard() {
@@ -579,20 +574,10 @@ function accounts() {
         return { n, key: keys[0].key, keys, label: keys.map((s) => s.label).join(" and "), set: keys.every(isSet), summary, help: keys[0].help };
     });
 }
-PAGE.accounts = async (box, arg) => {
-    await loadCfg();
-    startForm(S.cfg);
-    const list = accounts();
-    const open = list.find((a) => a.keys.some((s) => s.key === arg));
-    box.innerHTML = `<h2>Accounts and keys</h2><p class="m"><span class="n">${list.filter((a) => a.set).length}</span> of ${list.length} set up. ` +
-        "Each is optional: the CYD shows what it can without them. Passwords and keys stay on the CYD; this page never shows them back.</p>" +
-        "<table>" + list.map((a) => `<tr><td>${led(a.set ? "ok" : "warn", esc(a.label))}<div class="hint">${esc(a.set ? a.summary : a.help || "")}</div>` +
-            (a === open ? a.keys.map((s) => ctl(s)).join("") + '<p><button class="main" data-act="save">Save</button> <a href="#/accounts">Close</a> <span id="saved" class="hint" role="status"></span></p>' : "") +
-            `</td><td class="r">${a === open ? "" : `<a href="#/accounts/${a.key}">${a.set ? "change" : "set"} ›</a>`}</td></tr>`).join("") + "</table>";
-    box.ready = () => { Object.values(HOOK).forEach((h) => h === latLonTyped || h()); };
-};
+// The Accounts and keys page went into Settings (owner 2026-12-14): old links and bookmarks land there.
+PAGE.accounts = async (box, arg) => { location.replace(`#/settings${arg ? "/" + arg : ""}`); };
 
-// Settings: Common, Most changed, then the five groups.
+// Settings: what still needs setting up, then the groups (every setting once, in its group; owner 2026-12-14).
 function visible(s) { return !s.part_of && has(s.option) && !(S.editing && s.device_only); }
 function panelHtml(p) {
     if (S.editing) return "";
@@ -605,15 +590,16 @@ PAGE.settings = async (box, arg) => {
         startForm(S.cfg);
     }
     if (!S.cycle) S.cycle = await getJSON("/api/cycle_list").catch(() => []);
-    const counts = store.get("qrp.counts", {});
-    const mine = Object.keys(counts).filter((k) => SET[k] && visible(SET[k])).sort((a, b) => counts[b] - counts[a]).slice(0, 6);
     let h = S.editing ? `<div class="banner">Editing profile <b>${esc(S.editing)}</b>: Save writes to the profile, not to the CYD. ` +
         '<button data-act="stop-edit">Stop editing</button></div>' : "";
     h += '<h2>Settings</h2><input type="search" id="sf" placeholder="Show only settings matching…" aria-label="Filter settings"> <span id="sfn" class="hint"></span>';
-    const top = (id, title, hint, body) => `<details class="grp" data-top id="g-${id}"><summary><h3>${title}</h3> <span class="hint">${hint}</span></summary>${body}</details>`;
-    h += '<div id="tops">' + top("common", "Common settings", "The ones most people change", C.common.filter((k) => SET[k] && visible(SET[k])).map((k) => ctl(SET[k], "c")).join(""));
-    if (mine.length) h += top("mine", "Most changed here", "Counted in this browser", mine.map((k) => ctl(SET[k], "y")).join(""));
-    h += "</div>";
+    // Needs you: the accounts and keys not set up yet (settings.toml `account`), each a link to its place below.
+    const need = S.editing ? [] : accounts().filter((a) => !a.set);
+    if (need.length) {
+        h += '<div id="needs"><h3>Needs you</h3><ul class="needs">' + need.map((a) => `<li><a href="#/settings/${a.key}" data-act="focus" data-k="${a.key}">` +
+            `${esc(a.label)} ›</a>${a.help ? ` <span class="hint">${esc(a.help)}</span>` : ""}</li>`).join("") +
+            '</ul><p class="hint">Each is optional: the CYD shows what it can without them. Passwords and keys stay on the CYD; this page never shows them back.</p></div>';
+    }
     for (const g of C.groups) {
         const sets = C.settings.filter((s) => s.group === g.id && visible(s));
         const panels = C.panels.filter((p) => p.group === g.id && has(p.option) && !S.editing);
@@ -640,7 +626,7 @@ function focusSetting(arg) {
     const [g, sec] = arg.split("/");
     let target = $(`#g-${CSS.escape(g)}`);
     if (target && sec) target = $(`#${CSS.escape(`sec-${g}-${sec.replace(/\W+/g, "-")}`)}`) || target;
-    if (!target || target.tagName === "DETAILS") target = $(`details.grp:not([data-top]) [data-set="${CSS.escape(arg)}"]`) || target;
+    if (!target || target.tagName === "DETAILS") target = $(`details.grp [data-set="${CSS.escape(arg)}"]`) || target;
     if (!target) return;
     for (let d = target.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
     target.scrollIntoView({ block: "center" });
@@ -654,9 +640,9 @@ function focusSetting(arg) {
 function filterSettings(q) {
     const ids = new Set(search(searchIndex().filter((e) => e.kind === "setting"), q).map((h) => h.id));
     const on = !!q.trim();
-    $("#tops").hidden = on;
+    if ($("#needs")) $("#needs").hidden = on;
     let n = 0;
-    for (const d of $$("details.grp:not([data-top]), details.sec")) {
+    for (const d of $$("details.grp, details.sec")) {
         d.open = on || d.open;
         for (const el of $$("[data-set]", d)) {
             const show = !on || ids.has(el.dataset.set);
@@ -1339,9 +1325,9 @@ const BAT_SPAN = 24 * 3600;
 let batData = null;
 PAGE.battery = async (box) => {
     box.innerHTML = '<h2>Battery</h2><dl class="kv" id="bat-kv"><dt>Now</dt><dd>--</dd></dl>' +
-        '<h3>Voltage, last 24 hours</h3><p class="hint">Volts at the battery (INA219).</p><div class="chart" id="bat-v"></div>' +
+        '<h3>Voltage, last 24 hours</h3><p class="hint">Volts at the battery (INA219).</p><div id="bat-v" style="position:relative"></div>' +
         '<h3>Current, last 24 hours</h3><p class="hint">mA through the battery\'s + lead: above 0 the station uses the battery, below 0 it charges.</p>' +
-        '<div class="chart" id="bat-ma"></div>' +
+        '<div id="bat-ma" style="position:relative"></div>' +
         '<p class="hint">Point at a chart for the time and the value. The CYD keeps one reading every 5 minutes for 24 hours, ' +
         'since its last restart. <a href="#" data-act="bat-csv">Download as CSV</a></p>';
     box.ready = () => {
@@ -1366,7 +1352,7 @@ async function drawBattery() {
 // A chart with its hover: a line at the nearest reading and a tip with its time and value.
 function chart(el, points, o) {
     if (!el) return;
-    el.innerHTML = lineChart(points, BAT_SPAN, o) + '<div class="tip" hidden></div>';
+    el.innerHTML = lineChart(points, BAT_SPAN, o) + '<div class="tip" hidden style="position:absolute;top:0;padding:0 6px;background:var(--panel);border:1px solid var(--rule);pointer-events:none"></div>';
     const svg = $("svg", el), tip = $(".tip", el), cross = $(".cross", el);
     const move = (ev) => {
         const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * CHART.w;
@@ -1813,6 +1799,10 @@ const ACT = {
         drawBattery();
     },
     'bat-csv': batteryCsv,
+    focus: (b) => {
+        history.replaceState(null, "", `#/settings/${b.dataset.k}`);
+        focusSetting(b.dataset.k);
+    },
 };
 
 // ---- Start ----

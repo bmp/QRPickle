@@ -3,8 +3,7 @@
 
   docs/settings.toml   every setting: group, section, label, search words, control, help (checked against the
                        firmware's field table, src/config/config_json.cpp: every key in one, every key in both)
-  docs/features.toml   [[menu]] (the screens' short names, in the CYD menu's order), [console] common (the Common
-                       settings list), [credits] intro
+  docs/features.toml   [[menu]] (the screens' short names, in the CYD menu's order), [credits] intro
   THIRD_PARTY_NOTICES  the Credits page's data sources, fonts, images and software
   profile_cap.h        how many profiles the CYD keeps (MAX_PROFILES)
 
@@ -27,8 +26,9 @@ import gen_features  # noqa: E402  (features.toml loader)
 
 SOURCE = "docs/settings.toml"
 FIELDS = "src/config/config_json.cpp"
-GROUPS = {"station": "Station", "network": "Network", "screen": "Screen", "services": "Services",
-          "hardware": "Hardware"}  # the Settings page's order (owner 2026-12-11: Network after Station)
+# The Settings page's order (owner 2026-12-14).
+GROUPS = {"station": "Station", "location": "Location", "screen": "Screen", "services": "Data sources",
+          "network": "Network", "hardware": "Hardware", "login": "Login"}
 TYPES = ("text", "secret", "number", "bool", "choice", "bits", "widget")
 # What the console gets of each entry (the rest is for the check).
 KEEP = ("key", "group", "section", "label", "words", "type", "choices", "min", "max", "help", "option", "account",
@@ -136,8 +136,8 @@ def settings_data(doc, kinds=None):
     }
 
 
-def menu_problems(features, setting_keys):
-    """features.toml's [[menu]] and common list against its screens, options and docs/settings.toml."""
+def menu_problems(features):
+    """features.toml's [[menu]] against its screens and options."""
     out = []
     screens = {s["name"] for s in features.get("screen", [])}
     options = {o["id"] for o in features.get("option", [])}
@@ -156,15 +156,7 @@ def menu_problems(features, setting_keys):
         if m.get("option") and m["option"] not in options:
             out.append(f"menu: '{s}' option '{m['option']}' is not a features.toml [[option]]")
         out += [f"menu: '{s}' has unknown field '{f}'" for f in m if f not in MENU_FIELDS]
-    for k in common(features):
-        if k not in setting_keys:
-            out.append(f"common: '{k}' is not in {SOURCE}")
     return out
-
-
-def common(features):
-    """The Common settings list ([console] common)."""
-    return features.get("console", {}).get("common", [])
 
 
 def menu_header(features):
@@ -209,7 +201,6 @@ def build(root=ROOT):
     with open(os.path.join(root, "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:
         data["credits"] = credits_data(f.read(), features)
     data["menu"] = menu_data(features)
-    data["common"] = common(features)
     # The Updates page's "Mini has no Satellites, ..." line: each edition's options, and their names.
     opts = features.get("option", [])
     data["editions"] = [{"id": e["id"], "name": e["name"], "purpose": e.get("purpose", ""),
@@ -229,7 +220,7 @@ def run(root=ROOT, check=False):
     doc = load_settings(root)
     features = gen_features.load(root)
     errors = problems(doc, firmware_keys(root), option_ids(root))
-    errors += menu_problems(features, {s.get("key") for s in doc.get("setting", [])})
+    errors += menu_problems(features)
     if errors:
         return errors
     path = os.path.join(root, MENU_HEADER)

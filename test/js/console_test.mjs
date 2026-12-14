@@ -216,9 +216,9 @@ assert.equal(pageShown("spots", ["web_spots", "hamalert"]), true);
 const setUp = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "Set up").items.map((i) => i.page);
 // No options known (an older firmware, or the status not here yet): every page, as before editions.
 assert.deepEqual(cyd(null), cyd(PORTABLE));
-assert.deepEqual(setUp(null), ["accounts", "settings", "profiles", "updates"]);
+assert.deepEqual(setUp(null), ["settings", "profiles", "updates"]);  // Accounts and keys went into Settings (2026-12-14)
 assert.ok(setUp(MINI).includes("profiles"));
-assert.deepEqual(setUp(MINI.filter((o) => o !== "profiles")), ["accounts", "settings", "updates"]);
+assert.deepEqual(setUp(MINI.filter((o) => o !== "profiles")), ["settings", "updates"]);
 assert.equal(pageShown("profiles", MINI.filter((o) => o !== "profiles")), false);
 assert.equal(pageShown("profiles", MINI), true);
 // The Dashboard's data rows open the source's console page where the edition shows it.

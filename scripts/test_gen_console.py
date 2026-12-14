@@ -50,7 +50,7 @@ class Problems(unittest.TestCase):
                                  "type": "widget", "widget": "admin_pw", "api_only": True})
         self.assertEqual(problems(add), [])
 
-    def test_group_must_be_one_of_five(self):
+    def test_group_must_be_a_known_one(self):
         out = problems(lambda d: d["setting"][0].update(group="misc"))
         self.assertTrue(any("callsign: group 'misc'" in p and "station" in p and "network" in p for p in out), out)
 
@@ -100,8 +100,9 @@ class Build(unittest.TestCase):
         out = gen_console.settings_data(copy.deepcopy(BASE))
         self.assertEqual([s["key"] for s in out["settings"]], ["callsign", "theme_id", "apikey"])
         self.assertEqual([g["id"] for g in out["groups"]], list(gen_console.GROUPS))
-        # The Settings page's order (owner 2026-12-11: Network after Station).
-        self.assertEqual(list(gen_console.GROUPS), ["station", "network", "screen", "services", "hardware"])
+        # The Settings page's order (owner 2026-12-14, the settings clean-up).
+        self.assertEqual(list(gen_console.GROUPS),
+                         ["station", "location", "screen", "services", "network", "hardware", "login"])
 
     def test_build_keeps_only_console_fields(self):
         out = gen_console.settings_data(copy.deepcopy(BASE))
@@ -146,7 +147,6 @@ FEATURES = {
         {"short": "Dashboard", "dest": "DEST_DASHBOARD", "screen": "Dashboard"},
         {"short": "PSK", "dest": "DEST_PSK", "screen": "PSK", "option": "PSK"},
     ],
-    "console": {"common": ["callsign"]},
     "credits": {"intro": "QRPickle, MIT."},
 }
 
@@ -155,7 +155,7 @@ def menu_problems(change=None):
     f = copy.deepcopy(FEATURES)
     if change:
         change(f)
-    return gen_console.menu_problems(f, {s["key"] for s in BASE["setting"]})
+    return gen_console.menu_problems(f)
 
 
 class Menu(unittest.TestCase):
@@ -178,17 +178,13 @@ class Menu(unittest.TestCase):
         out = menu_problems(lambda f: f["menu"][1].update(option="NOPE"))
         self.assertIn("menu: 'PSK' option 'NOPE' is not a features.toml [[option]]", out)
 
-    def test_common_keys_exist(self):
-        out = menu_problems(lambda f: f["console"]["common"].append("ghost"))
-        self.assertIn("common: 'ghost' is not in docs/settings.toml", out)
-
     def test_menu_entry_fields_are_known(self):
         # A key after the last [[menu]] belongs to that entry in TOML (common = [...] once landed there).
         out = menu_problems(lambda f: f["menu"][1].update(common=["callsign"]))
         self.assertIn("menu: 'PSK' has unknown field 'common'", out)
 
-    def test_repository_common_list_is_read(self):
-        self.assertIn("callsign", gen_console.build()["common"])
+    def test_no_common_list(self):
+        self.assertNotIn("common", gen_console.build())  # every setting is in its group (owner 2026-12-14)
 
     def test_header_wraps_options(self):
         h = gen_console.menu_header(copy.deepcopy(FEATURES))

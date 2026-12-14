@@ -1,12 +1,12 @@
 # Every setting of the web console (v0.4): where it is shown, what it is called, the words search finds it by, its
-# kind of control and its help. The one source for the console's Settings and Accounts pages and its search;
+# kind of control and its help. The one source for the console's Settings page (and its Needs you list) and its search;
 # scripts/gen_console.py checks it against src/config/config_json.cpp (every key there needs an entry here, and
 # every entry a key there) and builds the console's data from it. Stored values are untouched by this file.
 #
-# Fields: key (config_json key), group (station | screen | services | hardware | network), section (a heading
+# Fields: key (config_json key), group (station | location | screen | services | network | hardware | login), section (a heading
 # inside the group), label, words (extra search words), type (text | secret | number | bool | choice | bits |
 # widget), choices ({value, label[, option]}), min, max, help, option (a features.toml [[option]] id: shown only
-# in editions that have it), account (order on Accounts and keys), device_only (not part of profiles), widget (a
+# in editions that have it), account (order in Settings' Needs you list: an account or key worth setting up), device_only (not part of profiles), widget (a
 # control the console draws itself), part_of (a key shown inside another key's widget), api_only (sent to
 # /api/config/save but not stored in config_json, e.g. the admin password), need_one (bits: the CYD refuses none
 # ticked, so the console keeps the saved value then).
@@ -28,8 +28,8 @@ help = "Your callsign: APRS, HamAlert and PSKReporter use it."
 
 [[setting]]
 key = "grid"
-group = "station"
-section = "Station"
+group = "location"
+section = "Position"
 label = "Grid square"
 words = ["locator", "maidenhead", "qth"]
 type = "text"
@@ -37,8 +37,8 @@ account = 2
 
 [[setting]]
 key = "lat"
-group = "station"
-section = "Location"
+group = "location"
+section = "Position"
 label = "Latitude"
 words = ["position", "location"]
 type = "number"
@@ -47,8 +47,8 @@ max = 90
 
 [[setting]]
 key = "lon"
-group = "station"
-section = "Location"
+group = "location"
+section = "Position"
 label = "Longitude"
 words = ["position", "location"]
 type = "number"
@@ -57,16 +57,18 @@ max = 180
 
 [[setting]]
 key = "latlon_set"
-group = "station"
-section = "Location"
-label = "Use latitude and longitude for band conditions (day/night)"
-type = "bool"
-help = "Unticked: the centre of the grid square is used. Typing a latitude or longitude ticks this."
+group = "location"
+section = "Position"
+label = "Position from"
+words = ["latitude", "longitude", "grid square", "position"]
+type = "choice"
+choices = [{value = 0, label = "Grid square (its centre)"}, {value = 1, label = "Latitude and longitude"}]
+help = "What band conditions (day and night) and the spot distances use. Typing a latitude or longitude picks Latitude and longitude."
 
 [[setting]]
 key = "alt_m"
-group = "station"
-section = "Location"
+group = "location"
+section = "Altitude"
 label = "Altitude (m)"
 words = ["height", "elevation"]
 type = "widget"
@@ -75,8 +77,8 @@ help = "For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitud
 
 [[setting]]
 key = "alt_set"
-group = "station"
-section = "Location"
+group = "location"
+section = "Altitude"
 label = "Altitude entered"
 type = "bool"
 part_of = "alt_m"
@@ -565,8 +567,8 @@ help = "Open the web console at http://<name>.local; your router lists the CYD b
 
 [[setting]]
 key = "admin_pw"
-group = "network"
-section = "Login"
+group = "login"
+section = "Admin password"
 label = "Admin password"
 words = ["password", "login", "admin", "setup hotspot"]
 type = "widget"

@@ -4,7 +4,7 @@
 # Text is Markdown (links, **bold**, `code`). `home` = the one-line version on the website (with
 # `home_name`); a feature without `home` is listed only in the README.
 
-intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console and stay on the device."
+intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console's Settings and stay on the device."
 
 # The editions table (README, FEATURES.md, the website and its installer): this line above it, then one row per option.
 editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition."
@@ -146,7 +146,7 @@ title = "Web console and updates"
 
 [[group.item]]
 name = "Web console"
-text = "a dashboard of what the CYD has downloaded and how fresh it is; every setting, grouped and searchable, the common ones first; accounts and keys on one page; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
+text = "a dashboard of what the CYD has downloaded and how fresh it is; every setting in one place, grouped and searchable, with what still needs setting up at the top; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
 home_name = "Easy to run"
 home = "set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi."
 
@@ -446,10 +446,6 @@ option = "MAP"
 short = "System"
 dest = "DEST_SYSTEM"
 screen = "System"
-
-# The web console's Common settings (v0.4, owner 2026-12-10): docs/settings.toml keys, in this order.
-[console]
-common = ["wifi_list", "callsign", "grid", "theme_id", "brightness", "timeout", "wx_src", "cycle_en"]
 
 # The web console's Credits page: the first line (the rest comes from THIRD_PARTY_NOTICES.md).
 [credits]

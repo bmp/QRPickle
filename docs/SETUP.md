@@ -95,15 +95,15 @@ the search box at the top):
 | Setting | Where | What to enter |
 | :--- | :--- | :--- |
 | Callsign | Station › Station | your callsign (replaces `N0CALL`) |
-| Grid square | Station › Station | your 4- or 6-character locator |
-| Latitude / Longitude | Station › Location | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; tick "Use latitude and longitude for band conditions" |
-| Altitude (m) | Station › Location | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
+| Grid square | Location › Position | your 4- or 6-character locator |
+| Latitude / Longitude | Location › Position | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; then set **Position from** to "Latitude and longitude" (typing them does that) |
+| Altitude (m) | Location › Altitude | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
 | Time zone | Station › Time | tick **Time zone automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your **UTC offset**, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
 | Local clock | Station › Time | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
 | Metric | Station › Units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
 | WiFi networks | Network › WiFi | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club), in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
-Callsign, grid square and WiFi are also under **Common settings** at the top of the page. Click **Save**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
+Anything still missing (WiFi, callsign, a key) is listed under **Needs you** at the top of Settings, each a link to its place. Click **Save**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
 open **http://qrpickle.local** in your browser and log in again as `admin`. If that page doesn't open (some
 Android phones), use the address on the CYD's **Network** screen instead.
 
@@ -127,14 +127,14 @@ Where the name can't work, use the address on the CYD's **Network** screen:
 - **Virtual machines** on a NAT network don't see them (bridged networking does).
 - On the **setup hotspot** use `http://192.168.4.1`.
 
-**Change the admin password** now (Settings › Network › Login, 8-16 characters, no spaces). The
+**Change the admin password** now (Settings › Login, 8-16 characters, no spaces). The
 Network screen always shows the current one, so you can't lock yourself out.
 
 ## 5. Services (all optional)
 
-Passwords, keys and passcodes are also together on the **Accounts and keys** page (☰ menu).
+Each service's password, key or passcode sits next to its other settings; the ones not set yet are under **Needs you** at the top of Settings.
 
-| Service | In the web console (Settings › Services) | Notes |
+| Service | In the web console (Settings › Data sources) | Notes |
 | :--- | :--- | :--- |
 | Weather | Weather › Weather service: Open-Meteo (no key, the default; non-commercial use only) or OpenWeather with your API token (without a token the device uses Open-Meteo: the weather tile and screen name the source in use, and the web console's System page says the key is missing); pick the forecast times | the dashboard and Weather screen fill in within a few minutes; an amber dot on the status button (top right; and an amber LED blink) can mean a thunderstorm now or soon: tap the button, then Weather in its THUNDERSTORM row, to silence the LED |
 | PSKReporter | PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |

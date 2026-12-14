@@ -48,7 +48,6 @@ function menuFor(menu, options, cydPages) {
     groups.push({
         title: 'Set up',
         items: [
-            {label: 'Accounts and keys', page: 'accounts'},
             {label: 'Settings', page: 'settings'},
             {label: 'Profiles', page: 'profiles'},
             {label: 'Updates', page: 'updates'},

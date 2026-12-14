@@ -455,8 +455,9 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
 - **Menu:** drops down under the header at the column's left edge, as tall as its entries. Its entries come
   from `docs/features.toml` (`[[menu]]` short names, the same as the CYD's menu) plus the fixed pages.
 - **Settings:** generated from `docs/settings.toml`; a new setting goes there (and in `config_json`), never
-  hand-written in `app.js`. Common settings first, then Station, Network, Screen, Services, Hardware; every
-  group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
+  hand-written in `app.js`. Each setting has one control, in its group (owner 2026-12-14): **Needs you** first (the
+  accounts and keys not set yet, settings.toml `account`, each a link), then Station, Location, Screen, Data sources,
+  Network, Hardware, Login; every group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
 - **Footer:** QRPickle (repository) | version (its release) | the author's callsign (author's page).
 - **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
 - **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one
