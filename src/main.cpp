@@ -152,6 +152,7 @@ void loop() {
     services::PropagationManager::update();
     services::SpaceManager::update();
     mem_stats::update();
+    sensor_update();  // a BME280 missing at boot: tried again every 30 s
     hw::addons::update();  // the battery's volts and current every 2 s, for /api/status
     hw::gps::update();  // the GPS's NMEA lines that arrived
 #ifdef QRP_TEST_NETLOCK_HOLD  // test builds only (docs/TESTING.md): a task holds NetLock for 45 s (or

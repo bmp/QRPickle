@@ -589,6 +589,46 @@ void web_server_init() {
         request->send(response);
     });
 
+#if QRP_HAS(BATTERY)
+    // The web console's Battery page (v0.4 Portable): the reading, the trend and the last 24 h as 5-minute averages
+    // (millivolts and tenths of a mA, oldest first; 0 mV: no reading in that slot).
+    server.on("/api/battery/reset_lowest", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        hw::addons::battery_reset_lowest();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // After /api/battery/reset_lowest: the library also matches "/api/battery/<anything>" to "/api/battery".
+    server.on("/api/battery", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        using Slot = hw::battery::History::Slot;
+        auto* slots = static_cast<Slot*>(malloc(hw::battery::History::BYTES));
+        if (!slots) {
+            request->send(503, "application/json", "{\"error\":\"low memory\"}");
+            return;
+        }
+        hw::addons::BatteryView b;
+        hw::addons::battery_view(b, slots);
+        // Sized once (each slot at most "65535," and "-32768,"): growing it a few bytes at a time copied the whole
+        // answer ~300 times. Integers only: no float formatting on async_tcp's small stack.
+        AsyncResponseStream* r = request->beginResponseStream("application/json", hw::battery::History::SLOTS * 13 + 256);
+        r->printf("{\"fitted\":%s", b.fitted ? "true" : "false");
+        if (b.now) r->printf(",\"mv\":%ld,\"ma10\":%ld,\"percent\":%d", lroundf(b.v * 1000), lroundf(b.ma * 10), b.percent);
+        if (b.fitted) {
+            r->printf(",\"minutes_left\":%d", b.minutes_left);
+            if (b.have_lowest) r->printf(",\"lowest_mv\":%ld,\"lowest_ago_s\":%lu", lroundf(b.lowest_v * 1000), (unsigned long)b.lowest_ago_s);
+            r->printf(",\"used_mah\":%ld,\"charged_mah\":%ld,\"slot_s\":%lu,\"newest_age_s\":%lu,\"slots_mv\":[", lroundf(b.used_mah),
+                      lroundf(b.charged_mah), (unsigned long)hw::battery::History::SLOT_S, (unsigned long)b.newest_age_s);
+            for (uint16_t k = 0; k < b.count; k++) r->printf(k ? ",%u" : "%u", (unsigned)slots[k].mv);
+            r->print("],\"slots_ma10\":[");
+            for (uint16_t k = 0; k < b.count; k++) r->printf(k ? ",%d" : "%d", (int)slots[k].ma10);
+            r->print("]");
+        }
+        r->print("}");
+        free(slots);
+        request->send(r);
+    });
+#endif  // QRP_HAS(BATTERY)
+
     server.on("/api/board", HTTP_POST, auth_gate, nullptr,
               [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
                   if (!authorized(request)) return;

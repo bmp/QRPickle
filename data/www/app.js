@@ -18,7 +18,7 @@ const SET = Object.fromEntries(C.settings.map((s) => [s.key, s]));
 const GROUP = Object.fromEntries(C.groups.map((g) => [g.id, g.label]));
 const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
 const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings: "Settings", profiles: "Profiles",
-    updates: "Updates", system: "System", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather",
+    updates: "Updates", system: "System", battery: "Battery", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather",
     bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
 // The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
@@ -1334,6 +1334,71 @@ async function sdList() {
     say(msg, "");
 }
 
+// Battery (v0.4 Portable): the reading, time left, lowest, the last 24 hours as two charts (/api/battery).
+const BAT_SPAN = 24 * 3600;
+let batData = null;
+PAGE.battery = async (box) => {
+    box.innerHTML = '<h2>Battery</h2><dl class="kv" id="bat-kv"><dt>Now</dt><dd>--</dd></dl>' +
+        '<h3>Voltage, last 24 hours</h3><p class="hint">Volts at the battery (INA219).</p><div class="chart" id="bat-v"></div>' +
+        '<h3>Current, last 24 hours</h3><p class="hint">mA through the battery\'s + lead: above 0 the station uses the battery, below 0 it charges.</p>' +
+        '<div class="chart" id="bat-ma"></div>' +
+        '<p class="hint">Point at a chart for the time and the value. The CYD keeps one reading every 5 minutes for 24 hours, ' +
+        'since its last restart. <a href="#" data-act="bat-csv">Download as CSV</a></p>';
+    box.ready = () => {
+        drawBattery();
+        every(30000, drawBattery);
+    };
+};
+async function drawBattery() {
+    let d;
+    try { d = await getJSON("/api/battery"); } catch (e) { return say($("#bat-kv dd"), "The CYD didn't answer."); }
+    batData = d;
+    const clock = (ago) => new Date(Date.now() - ago * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const t = batterySummary(d, clock);
+    const kvEl = $("#bat-kv");
+    if (!kvEl) return;
+    kvEl.innerHTML = `<dt>Now</dt><dd><b>${esc(t.now)}</b></dd><dt>Time left</dt><dd>${esc(t.left)}</dd>` +
+        `<dt>Lowest</dt><dd>${esc(t.lowest)} ${d.fitted ? '<button data-act="bat-reset">Reset</button>' : ""}</dd>` +
+        `<dt>Last 24 h</dt><dd>${esc(t.day)}</dd>`;
+    chart($("#bat-v"), batterySeries(d, "v"), { label: "Voltage, last 24 hours", minSpan: 0.2, fmt: (v) => v.toFixed(1), unit: (v) => v.toFixed(3) + " V" });
+    chart($("#bat-ma"), batterySeries(d, "ma"), { label: "Current, last 24 hours", zero: true, minSpan: 100, fmt: (v) => String(Math.round(v)), unit: (v) => Math.round(v) + " mA" });
+}
+// A chart with its hover: a line at the nearest reading and a tip with its time and value.
+function chart(el, points, o) {
+    if (!el) return;
+    el.innerHTML = lineChart(points, BAT_SPAN, o) + '<div class="tip" hidden></div>';
+    const svg = $("svg", el), tip = $(".tip", el), cross = $(".cross", el);
+    const move = (ev) => {
+        const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * CHART.w;
+        const p = chartNearest(points, BAT_SPAN, px);
+        if (!p) { tip.hidden = true; cross.setAttribute("visibility", "hidden"); return; }
+        const x = chartX(p.ago, BAT_SPAN);
+        cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+        const at = new Date(Date.now() - p.ago * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        tip.textContent = `${at}  ${o.unit(p.y)}`;
+        tip.hidden = false;
+        const left = x / CHART.w * r.width;
+        tip.style.left = Math.min(Math.max(0, left - tip.offsetWidth / 2), r.width - tip.offsetWidth) + "px";
+    };
+    svg.addEventListener("pointermove", move);
+    svg.addEventListener("pointerdown", move);
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+}
+function batteryCsv() {
+    const d = batData;
+    if (!d || !Array.isArray(d.slots_mv)) return;
+    const rows = batterySeries(d, "v").map((p, k) => {
+        const at = new Date(Date.now() - p.ago * 1000).toISOString().slice(0, 16).replace("T", " ");
+        return p.y === null ? `${at},,` : `${at},${p.y.toFixed(3)},${(d.slots_ma10[k] / 10).toFixed(1)}`;
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["time (UTC),volts,mA (+ used / - charging)\n" + rows.join("\n") + "\n"], { type: "text/csv" }));
+    a.download = "qrpickle-battery.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+
 // Credits: generated from features.toml and THIRD_PARTY_NOTICES.md (scripts/gen_console.py).
 PAGE.credits = async (box) => {
     const c = C.credits || {};
@@ -1743,6 +1808,11 @@ const ACT = {
     },
     'aprs-send': aprsSend,
     tab: pickTab,
+    'bat-reset': async () => {
+        await fetch("/api/battery/reset_lowest", { method: "POST" }).catch(() => null);
+        drawBattery();
+    },
+    'bat-csv': batteryCsv,
 };
 
 // ---- Start ----

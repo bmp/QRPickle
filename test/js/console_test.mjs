@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName } =
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName,
+    batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -46,6 +47,7 @@ assert.deepEqual(groups[0].items.map((i) => i.page), ["dashboard"]);
 assert.deepEqual(route(""), { page: "dashboard", arg: "" });
 assert.deepEqual(route("#/settings/station"), { page: "settings", arg: "station" });
 assert.deepEqual(route("#/accounts"), { page: "accounts", arg: "" });
+assert.deepEqual(route("#/battery"), { page: "battery", arg: "" });
 assert.deepEqual(route("#/settings/services/APRS%20x"), { page: "settings", arg: "services/APRS x" });
 assert.deepEqual(route("#/nope"), { page: "dashboard", arg: "" });
 assert.deepEqual(route("#/settings/%E0%A4"), { page: "settings", arg: "" }); // malformed: no throw
@@ -244,4 +246,49 @@ assert.equal(inFirmware({ key: "psk_win", type: "choice" }, null), true); // not
 assert.equal(shotName(new Date(2026, 11, 4, 20, 9, 3), "v0.4.0"), "qrpickle-20261204T200903-v0.4.0.png");
 assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), ""), "qrpickle-20260101T000000.png"); // version unknown
 assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), "v1/../x"), "qrpickle-20260101T000000-v1x.png"); // a safe name
+// The Battery page: a menu entry after System only where the edition has the battery.
+const about = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "About").items.map((i) => i.page);
+assert.deepEqual(about(["battery"]), ["system", "battery", "credits"]);
+assert.deepEqual(about([]), ["system", "credits"]);
+assert.deepEqual(about(null), ["system", "battery", "credits"]);
+assert.equal(pageShown("battery", []), false);
+// Its summary: charging, in use and idle by the current's sign; time left; lowest; the day's totals.
+const clock = (ago) => `-${ago}s`;
+const bat = { fitted: true, mv: 4117, ma10: -341, percent: 88, minutes_left: -1, lowest_mv: 3650, lowest_ago_s: 600,
+    used_mah: 2010, charged_mah: 2400, slot_s: 300, newest_age_s: 10, slots_mv: Array(288).fill(4000), slots_ma10: Array(288).fill(0) };
+let t = batterySummary(bat, clock);
+assert.equal(t.now, "4.12 V, about 88 %, charging 34 mA");
+assert.equal(t.left, "-- while charging");
+assert.equal(t.lowest, "3.65 V at -600s");
+assert.equal(t.day, "2,010 mAh used, 2,400 mAh charged");
+t = batterySummary({ ...bat, ma10: 1800, minutes_left: 125 }, clock);
+assert.equal(t.now, "4.12 V, about 88 %, in use 180 mA");
+assert.equal(t.left, "about 2 h 05 min");
+assert.equal(batterySummary({ ...bat, ma10: 30 }, clock).now, "4.12 V, about 88 %, idle, 3 mA");
+assert.match(batterySummary({ ...bat, ma10: 1800 }, clock).left, /needs 20 minutes/);
+assert.match(batterySummary({ ...bat, slots_mv: [4000, 4000] }, clock).day, /the last <1 h/);
+assert.equal(batterySummary({ fitted: false }, clock).now, "No battery monitor (INA219) found");
+assert.equal(batterySummary(null, clock).left, "--");
+assert.equal(minutesText(45), "45 min");
+// Its series: oldest first, each slot at its middle; an empty slot is a gap.
+const ser = batterySeries({ slot_s: 300, newest_age_s: 10, slots_mv: [4000, 0, 3900], slots_ma10: [1200, 0, -55] }, "ma");
+assert.deepEqual(ser.map((p) => p.ago), [760, 460, 160]);
+assert.deepEqual(ser.map((p) => p.y), [120, null, -5.5]);
+assert.equal(batterySeries({ slot_s: 300, newest_age_s: 0, slots_mv: [3912], slots_ma10: [0] }, "v")[0].y, 3.912);
+assert.deepEqual(batterySeries(null, "v"), []);
+// Ticks: round steps covering the range.
+assert.deepEqual(niceTicks(3.62, 4.17, 4), [3.6, 3.8, 4, 4.2]);
+assert.deepEqual(niceTicks(-620, 180, 4), [-800, -600, -400, -200, 0, 200]);
+assert.deepEqual(niceTicks(5, 5, 4), [4, 4.5, 5, 5.5, 6]);
+// The chart: a gap splits the line; no readings says so; the zero line on the current chart.
+const pts = [{ ago: 900, y: 4 }, { ago: 600, y: 4.1 }, { ago: 300, y: null }, { ago: 0, y: 3.9 }];
+const svg = lineChart(pts, 86400, { label: "x" });
+assert.equal((svg.match(/<polyline/g) || []).length, 1);
+assert.equal((svg.match(/<circle/g) || []).length, 1);
+assert.match(lineChart([], 86400, {}), /No readings yet/);
+assert.doesNotMatch(lineChart([], 86400, { fmt: (v) => "T" + v }), />T/); // no scale without readings
+assert.match(lineChart([{ ago: 0, y: 5 }, { ago: 300, y: 10 }], 86400, { zero: true }), /stroke="var\(--muted\)"/);
+// Hover: the nearest reading, not across a long gap.
+assert.equal(chartNearest(pts, 86400, 630).y, 3.9);
+assert.equal(chartNearest([{ ago: 40000, y: 1 }], 86400, 630), null);
 console.log("console_test: OK");

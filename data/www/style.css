@@ -111,6 +111,8 @@ canvas.prev { width: 60px; height: 60px; border: 1px solid var(--rule); margin: 
 canvas.prev.dark { background: #000; } canvas.prev.light { background: #fff; }
 .progress { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
 .progress div { height: 100%; width: 0; background: var(--accent); }
+.chart { position: relative; }
+.chart .tip { position: absolute; top: 0; padding: 1px 6px; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; font-size: 13px; white-space: pre; pointer-events: none; }
 dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 6px 0; }
 dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .inbox { max-height: 20rem; overflow: auto; }

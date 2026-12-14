@@ -1,10 +1,14 @@
 #include "addons.h"
 #include "../core/edition_gen.h"
 #include "board.h"
+#include "battery_model.h"
 #include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <Wire.h>
 #include <atomic>
 #include <cmath>
+#include <new>
 
 namespace hw {
     namespace addons {
@@ -32,8 +36,9 @@ namespace hw {
             Wire.write(reg);
             if (Wire.endTransmission(false) != 0) return false;
             if (Wire.requestFrom(addr, (uint8_t)2) != 2) return false;
-            v = (uint16_t)(Wire.read() << 8);
-            v |= (uint16_t)Wire.read();
+            const int hi = Wire.read(), lo = Wire.read();
+            if (hi < 0 || lo < 0) return false;
+            v = (uint16_t)((hi << 8) | lo);
             return true;
         }
 
@@ -43,6 +48,28 @@ namespace hw {
             Wire.write((uint8_t)(v >> 8));
             Wire.write((uint8_t)v);
             return Wire.endTransmission() == 0;
+        }
+
+        // The battery's history and trend (the Battery page): written by update() on the main loop, read by the web
+        // server's task, both under `bat_lock`.
+        static battery::History history;
+        static battery::Tracker* tracker = nullptr;
+        static SemaphoreHandle_t bat_lock = nullptr;
+
+        static void battery_begin() {
+            auto* buf = static_cast<battery::History::Slot*>(malloc(battery::History::BYTES));
+            tracker = new (std::nothrow) battery::Tracker();
+            bat_lock = xSemaphoreCreateMutex();
+            if (!buf || !tracker || !bat_lock) {  // no history: the page shows the reading only
+                free(buf);
+                delete tracker;
+                tracker = nullptr;
+                if (bat_lock) vSemaphoreDelete(bat_lock);
+                bat_lock = nullptr;
+                Serial.println("[Addons] battery history: out of memory");
+                return;
+            }
+            history.attach(buf);
         }
 
         void probe() {
@@ -63,6 +90,7 @@ namespace hw {
             if (acks(DS3231)) rtc_addr = DS3231;  // read only: the clock slice sets it (docs/TASKS.md)
 #endif
 
+            if (ina_addr) battery_begin();
             Serial.printf("[Addons] INA219 %s, DS3231 %s\n", ina_addr ? "found at 0x40" : "not fitted",
                           rtc_addr ? "found at 0x68" : "not fitted");
             if (!ina_addr && cfg) Serial.printf("[Addons] 0x40 answered with config 0x%04X: not an INA219, left alone\n", cfg);
@@ -98,6 +126,38 @@ namespace hw {
             last_packed.store(((uint32_t)mv << 16) | (uint16_t)(int16_t)ma10, std::memory_order_relaxed);
             const uint32_t now = millis();
             last_at_ms.store(now ? now : 1u, std::memory_order_release);  // never 0 once read
+            if (bat_lock && xSemaphoreTake(bat_lock, pdMS_TO_TICKS(20)) == pdTRUE) {
+                history.add(now / 1000, v, ma);
+                tracker->add(now / 1000, v);
+                xSemaphoreGive(bat_lock);
+            }
+        }
+
+        bool battery_view(BatteryView& out, battery::History::Slot* slots) {
+            out = BatteryView{};
+            uint32_t age_ms;
+            out.now = ina219_last(out.v, out.ma, age_ms);
+            if (!bat_lock || !slots) return false;
+            if (xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return false;
+            const uint32_t now_s = millis() / 1000;
+            out.fitted = true;
+            if (out.now) out.percent = battery::percent_from_volts(out.v);
+            out.minutes_left = tracker->minutes_left();
+            out.have_lowest = tracker->has_reading();
+            out.lowest_v = tracker->lowest_volts();
+            out.lowest_ago_s = now_s - tracker->lowest_at_s();
+            history.totals(out.used_mah, out.charged_mah);
+            out.newest_age_s = history.newest_age_s(now_s);
+            out.count = (uint16_t)history.count();
+            for (size_t k = 0; k < history.count(); k++) slots[k] = history.at(k);
+            xSemaphoreGive(bat_lock);
+            return true;
+        }
+
+        void battery_reset_lowest() {
+            if (!bat_lock || xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return;
+            tracker->reset_lowest(millis() / 1000);
+            xSemaphoreGive(bat_lock);
         }
 
         bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms) {

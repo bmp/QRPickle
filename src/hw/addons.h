@@ -1,9 +1,10 @@
 #pragma once
 // v0.4's add-on parts on the module connector's I2C bus (the BME280's bus): the INA219 battery monitor and
 // the DS3231 clock. Probed once at boot after sensor_init() (owner rule 2026-12-04: a safe probe, no pin driven
-// beyond the bus the BME280 already uses, a time limit; hw/inventory lists the result). Main loop only (the bus
-// has no lock; the BME280 is read there too).
+// beyond the bus the BME280 already uses, a time limit; hw/inventory lists the result). Main loop only: the bus
+// is shared with the BME280, which is read there too (TwoWire's receive buffer isn't safe across tasks).
 #include <stdint.h>
+#include "battery_history.h"
 
 namespace hw {
     namespace addons {
@@ -23,5 +24,24 @@ namespace hw {
         // when it is older than STALE_MS (the INA219 stopped answering).
         constexpr uint32_t STALE_MS = 6000;
         bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms);
+
+        // The web console's Battery page (any task; copied under a lock). The history is kept only while the
+        // INA219 is fitted (its ~1.2 KB is allocated when the probe finds it).
+        struct BatteryView {
+            bool fitted = false;  // INA219 found and the history allocated
+            bool now = false;  // a fresh reading (v, ma)
+            float v = 0, ma = 0;
+            int percent = 0;
+            int minutes_left = -1;  // -1: no estimate (charging, too little trend)
+            bool have_lowest = false;
+            float lowest_v = 0;
+            uint32_t lowest_ago_s = 0;
+            float used_mah = 0, charged_mah = 0;  // over the history's slots
+            uint32_t newest_age_s = 0;  // the newest slot's end, seconds ago
+            uint16_t count = 0;  // slots copied, oldest first
+        };
+        // `slots` holds battery::History::SLOTS entries.
+        bool battery_view(BatteryView& out, battery::History::Slot* slots);
+        void battery_reset_lowest();  // any task
     }  // namespace addons
 }  // namespace hw
