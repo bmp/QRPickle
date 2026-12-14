@@ -1,4 +1,5 @@
 #include "system.h"
+#include <string.h>
 #include "../../core/edition_gen.h"
 #include "../page_parts.h"
 #include "../theme.h"
@@ -39,15 +40,20 @@ namespace ui {
     static lv_obj_t* values[BOXES] = {};
     static parts::Footer footer;
 
+    static Tone shown_tone[BOXES];
+
+    // Only a box whose text or colour changed is redrawn (each change re-renders the box and resends its pixels).
     static void show(Box b, const char* text, Tone tone) {
         if (!values[b]) return;
+        if (shown_tone[b] == tone && !strcmp(lv_label_get_text(values[b]), text)) return;
+        shown_tone[b] = tone;
         lv_label_set_text(values[b], text);
         const ThemeToken col = tone == Tone::Warn ? COLOR_STATUS_WARN : tone == Tone::Muted ? COLOR_TEXT_MUTED
                                                                                             : COLOR_TEXT_MAIN;
         lv_obj_set_style_text_color(values[b], theme_color(col), 0);
     }
 
-    // What changes while the page is open (every 2 s); the parts found at boot are set once in draw_system_page().
+    // What changes while the page is open (every 5 s: the battery is read every 2 s, the rest changes slower); the parts found at boot are set once in draw_system_page().
     static void refresh(lv_timer_t*) {
         char buf[40];
         const config::Config& c = config::get();
@@ -114,8 +120,10 @@ namespace ui {
         const char* titles[BOXES] = {"BATTERY  INA219 40", "CLOCK  DS3231 68", "GPS  NEO-M8N", sensor_t, "SD CARD",
                                      screen_t, touch_t, "WEATHER", "UPTIME", "LAST RESET", "MEMORY", "FILES"};
         constexpr int X = 8, GAP = 6, W2 = (SCREEN_W - 2 * X - GAP) / 2, H = 36;
-        for (int i = 0; i < BOXES; i++)
+        for (int i = 0; i < BOXES; i++) {
             values[i] = parts::value_box(list, X + (i % 2) * (W2 + GAP), 6 + (i / 2) * (H + 4), W2, H, titles[i]);
+            shown_tone[i] = (Tone)0xFF;  // nothing shown yet: the first show() draws every box
+        }
 
         // Set once: what the boot probes found (the battery is read in refresh()). The clock's time comes with its
         // slice.
@@ -139,11 +147,11 @@ namespace ui {
 
         footer = parts::footer_create(page, false);
         snprintf(buf, sizeof(buf), "board %s", inv.board_id ? inv.board_id : "?");
-        parts::footer_set(footer, buf, "updated every 2 s");
+        parts::footer_set(footer, buf, "updated every 5 s");
 
         hw::sdcard::request_refresh();  // a card put in after boot shows up
         refresh(nullptr);
-        lv_timer_t* t = lv_timer_create(refresh, 2000, nullptr);
+        lv_timer_t* t = lv_timer_create(refresh, 5000, nullptr);
         lv_obj_add_event_cb(
             page,
             [](lv_event_t* e) {

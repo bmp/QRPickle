@@ -1,6 +1,6 @@
 #pragma once
 // The v0.4 GPS's NMEA text (its TX into the board's gps_rx pin, 9600 baud): lines checked by their checksum,
-// whether it has a fix and how many satellites it uses. Host-safe (test/test_parsers, test/fuzz/fuzz_nmea.cpp):
+// whether it has a fix, how many satellites it uses, and the position (RMC, GGA). Host-safe (test/test_parsers, test/fuzz/fuzz_nmea.cpp):
 // hw/gps reads the UART and feeds these; nothing here touches a pin.
 #include <stddef.h>
 #include <stdint.h>
@@ -54,12 +54,68 @@ namespace hw {
             return n == 6 || s[6] == ',';
         }
 
+        // A decimal field ("123.45") as an integer scaled by 10^`decimals` (123.45, 1 -> 1234; extra digits cut).
+        // False when empty or not a plain number. No sscanf (the firmware keeps it out: flash).
+        inline bool fixed(const char* f, size_t len, int decimals, int32_t& out) {
+            if (!len) return false;
+            size_t i = 0;
+            bool neg = false;
+            if (f[0] == '-') {
+                neg = true;
+                i = 1;
+            }
+            int64_t v = 0;
+            int frac = -1, digits = 0;  // -1: before the point
+            for (; i < len; i++) {
+                if (f[i] == '.' && frac < 0) {
+                    frac = 0;
+                    continue;
+                }
+                if (f[i] < '0' || f[i] > '9') return false;
+                if (frac >= decimals) continue;
+                if (++digits > 12) return false;
+                v = v * 10 + (f[i] - '0');
+                if (frac >= 0) frac++;
+            }
+            if (!digits) return false;
+            for (int k = frac < 0 ? 0 : frac; k < decimals; k++) v *= 10;
+            if (v > INT32_MAX) return false;  // a long field: "not given", not a wrapped number
+            out = (int32_t)(neg ? -v : v);
+            return true;
+        }
+
+        // "ddmm.mmmm" (latitude, 2 degree digits) or "dddmm.mmmm" (longitude, 3) and N/S or E/W -> millionths of a
+        // degree, south and west negative. False when empty or out of range.
+        inline bool coord(const char* f, size_t len, const char* hemi, size_t hlen, int deg_digits, int32_t& out_e6) {
+            if (len < (size_t)deg_digits + 2 || hlen != 1) return false;
+            int32_t deg = 0, min_e5 = 0;
+            if (!fixed(f, (size_t)deg_digits, 0, deg) || !fixed(f + deg_digits, len - (size_t)deg_digits, 5, min_e5)) return false;
+            if (min_e5 < 0 || min_e5 >= 6000000 || deg < 0) return false;
+            const int64_t e6 = (int64_t)deg * 1000000 + ((int64_t)min_e5 + 3) / 6;  // minutes x 10^5 / 60 = degrees x 10^6, rounded
+            const char h = hemi[0];
+            const int32_t limit = deg_digits == 2 ? 90000000 : 180000000;
+            if (e6 > limit) return false;
+            if (h == 'S' || h == 'W') out_e6 = (int32_t)-e6;
+            else if (h == 'N' || h == 'E') out_e6 = (int32_t)e6;
+            else return false;
+            return true;
+        }
+
         // What the GPS reports, from the checked lines seen so far.
         struct Tracker {
             uint32_t good = 0, bad = 0;  // checked lines, and lines that failed the check (noise, a loose wire)
             uint32_t last_good_ms = 0;  // when the last good line came (0 = none yet)
             bool fix = false;  // the last RMC said A (valid)
             uint8_t sats = 0;  // the last GGA's satellites in use
+            // The position, from the last valid RMC (lat/lon, speed, course) and GGA (quality, HDOP, altitude).
+            bool have_pos = false;  // lat/lon from a valid RMC (kept, as the last known, when the fix goes)
+            int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree, south and west negative
+            uint32_t pos_ms = 0;  // when that RMC came
+            int32_t speed_kn10 = -1, course10 = -1;  // tenths of a knot / degree; -1: not given
+            uint8_t quality = 0;  // GGA fix quality: 0 none, 1 GPS, 2 DGPS/SBAS, 6 estimated
+            int32_t hdop10 = -1;  // tenths; -1: not given
+            bool have_alt = false;
+            int32_t alt_dm = 0;  // altitude above mean sea level, tenths of a metre
 
             void line(const char* s, size_t n, uint32_t now_ms) {
                 if (!checksum_ok(s, n)) {
@@ -70,14 +126,38 @@ namespace hw {
                 last_good_ms = now_ms ? now_ms : 1;
                 const char* f;
                 size_t len;
-                if (is_type(s, n, "RMC") && field(s, n, 2, f, len)) fix = len == 1 && f[0] == 'A';
-                if (is_type(s, n, "GGA") && field(s, n, 7, f, len)) {
-                    unsigned v = 0;
-                    for (size_t i = 0; i < len && i < 2; i++) {
-                        if (f[i] < '0' || f[i] > '9') return;
-                        v = v * 10 + (unsigned)(f[i] - '0');
-                    }
-                    if (len <= 2) sats = (uint8_t)v;
+                if (is_type(s, n, "RMC") && field(s, n, 2, f, len)) {
+                    fix = len == 1 && f[0] == 'A';
+                    if (fix) rmc(s, n, now_ms);
+                }
+                if (is_type(s, n, "GGA")) gga(s, n);
+            }
+
+        private:
+            void rmc(const char* s, size_t n, uint32_t now_ms) {
+                const char *la, *ns, *lo, *ew, *f;
+                size_t lal, nsl, lol, ewl, len;
+                int32_t lat, lon;
+                if (!field(s, n, 3, la, lal) || !field(s, n, 4, ns, nsl) || !field(s, n, 5, lo, lol) || !field(s, n, 6, ew, ewl)) return;
+                if (!coord(la, lal, ns, nsl, 2, lat) || !coord(lo, lol, ew, ewl, 3, lon)) return;
+                lat_e6 = lat;
+                lon_e6 = lon;
+                have_pos = true;
+                pos_ms = now_ms ? now_ms : 1;
+                int32_t v;
+                speed_kn10 = field(s, n, 7, f, len) && fixed(f, len, 1, v) && v >= 0 ? v : -1;
+                course10 = field(s, n, 8, f, len) && fixed(f, len, 1, v) && v >= 0 && v < 3600 ? v : -1;
+            }
+            void gga(const char* s, size_t n) {
+                const char* f;
+                size_t len;
+                int32_t v;
+                if (field(s, n, 6, f, len)) quality = len == 1 && f[0] >= '0' && f[0] <= '8' ? (uint8_t)(f[0] - '0') : 0;
+                if (field(s, n, 7, f, len) && len <= 2 && fixed(f, len, 0, v) && v >= 0) sats = (uint8_t)v;
+                hdop10 = field(s, n, 8, f, len) && fixed(f, len, 1, v) && v >= 0 ? v : -1;
+                if (quality && field(s, n, 9, f, len) && fixed(f, len, 1, v) && v > -10000 && v < 100000) {
+                    alt_dm = v;
+                    have_alt = true;
                 }
             }
         };

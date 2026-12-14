@@ -81,3 +81,64 @@ static void test_nmea_line_reader() {
     TEST_ASSERT_EQUAL_STRING(RMC_FIX, r.buf);
     TEST_ASSERT_TRUE(hw::nmea::checksum_ok(r.buf, r.n));
 }
+
+static void test_nmea_numbers() {
+    int32_t v;
+    TEST_ASSERT_TRUE(hw::nmea::fixed("920.4", 5, 1, v));
+    TEST_ASSERT_EQUAL_INT32(9204, v);
+    TEST_ASSERT_TRUE(hw::nmea::fixed("-86.25", 6, 1, v));  // extra digits cut
+    TEST_ASSERT_EQUAL_INT32(-862, v);
+    TEST_ASSERT_TRUE(hw::nmea::fixed("12", 2, 2, v));
+    TEST_ASSERT_EQUAL_INT32(1200, v);
+    TEST_ASSERT_FALSE(hw::nmea::fixed("", 0, 1, v));
+    TEST_ASSERT_FALSE(hw::nmea::fixed("1.2.3", 5, 1, v));
+    TEST_ASSERT_FALSE(hw::nmea::fixed("12a", 3, 0, v));
+    TEST_ASSERT_FALSE(hw::nmea::fixed("-", 1, 0, v));
+    TEST_ASSERT_FALSE(hw::nmea::fixed("9999999999999", 13, 0, v));  // too long: no overflow
+    TEST_ASSERT_FALSE(hw::nmea::fixed("99999999999", 11, 0, v));  // past 32 bits: refused, not wrapped
+    TEST_ASSERT_TRUE(hw::nmea::coord("1255.28220", 10, "N", 1, 2, v));
+    TEST_ASSERT_EQUAL_INT32(12921370, v);
+    TEST_ASSERT_TRUE(hw::nmea::coord("07735.92320", 11, "W", 1, 3, v));
+    TEST_ASSERT_EQUAL_INT32(-77598720, v);
+    TEST_ASSERT_FALSE(hw::nmea::coord("1260.00000", 10, "N", 1, 2, v));  // 60 minutes
+    TEST_ASSERT_FALSE(hw::nmea::coord("9100.00000", 10, "N", 1, 2, v));  // past the pole
+    TEST_ASSERT_FALSE(hw::nmea::coord("1255.28220", 10, "X", 1, 2, v));
+    TEST_ASSERT_FALSE(hw::nmea::coord("12", 2, "N", 1, 2, v));
+}
+
+static void test_nmea_position() {
+    hw::nmea::Tracker t;
+    feed_line(t, "$GNRMC,183501.00,V,,,,,,,151226,,,N*6E", 1000);
+    feed_line(t, "$GNGGA,183501.00,,,,,0,03,99.99,,,,,,*75", 1000);
+    TEST_ASSERT_FALSE(t.have_pos);
+    TEST_ASSERT_FALSE(t.have_alt);
+    TEST_ASSERT_EQUAL_UINT8(3, t.sats);
+    TEST_ASSERT_EQUAL_INT32(999, t.hdop10);  // 99.99 in tenths
+    feed_line(t, "$GNRMC,183501.00,A,1255.28220,N,07735.92320,E,0.123,45.6,151226,,,A*7F", 2000);
+    feed_line(t, "$GNGGA,183501.00,1255.28220,N,07735.92320,E,1,08,1.21,920.4,M,-86.2,M,,*6D", 2000);
+    TEST_ASSERT_TRUE(t.fix);
+    TEST_ASSERT_TRUE(t.have_pos);
+    TEST_ASSERT_EQUAL_INT32(12921370, t.lat_e6);
+    TEST_ASSERT_EQUAL_INT32(77598720, t.lon_e6);
+    TEST_ASSERT_EQUAL_UINT32(2000, t.pos_ms);
+    TEST_ASSERT_EQUAL_INT32(1, t.speed_kn10);
+    TEST_ASSERT_EQUAL_INT32(456, t.course10);
+    TEST_ASSERT_EQUAL_UINT8(1, t.quality);
+    TEST_ASSERT_EQUAL_UINT8(8, t.sats);
+    TEST_ASSERT_EQUAL_INT32(12, t.hdop10);
+    TEST_ASSERT_TRUE(t.have_alt);
+    TEST_ASSERT_EQUAL_INT32(9204, t.alt_dm);
+    // South and west are negative.
+    feed_line(t, "$GPRMC,000000.00,A,3352.12800,S,15112.54000,W,12.5,270.0,151226,,,A*6A", 3000);
+    TEST_ASSERT_EQUAL_INT32(-33868800, t.lat_e6);
+    TEST_ASSERT_EQUAL_INT32(-151209000, t.lon_e6);
+    TEST_ASSERT_EQUAL_INT32(125, t.speed_kn10);
+    // A bad latitude in a valid RMC leaves the last position.
+    feed_line(t, "$GNRMC,183501.00,A,9500.00000,N,07735.92320,E,,,151226,,,A*4D", 4000);
+    TEST_ASSERT_EQUAL_INT32(-33868800, t.lat_e6);
+    TEST_ASSERT_EQUAL_UINT32(3000, t.pos_ms);
+    // The fix goes: the last position stays known, the fix flag says it is old.
+    feed_line(t, "$GNRMC,183501.00,V,,,,,,,151226,,,N*6E", 5000);
+    TEST_ASSERT_FALSE(t.fix);
+    TEST_ASSERT_TRUE(t.have_pos);
+}
