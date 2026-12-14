@@ -11,7 +11,8 @@
 # (drawn as short stubs); `removes` takes wires of earlier steps off the bench; `probes` are spare berg pins pushed in only to measure on. Each module has one
 # place in all pictures (`place`, drawing units).
 #
-# Holes, named as printed on the owner's board (photos/breadboard.jpg): A1..J60 (rows A-E, next to
+# Holes, named by the column numbers printed along rows A-E (the F-J half prints its numbers backwards:
+# bringup/README.md, "Column numbers"; photos/breadboard.jpg): A1..J60 (rows A-E, next to
 # the top rails, and F-J join in 5-hole strips per column), TP/TN = top rail + / -, BP/BN = bottom
 # rail + / -, followed by a column (TP3). Rail holes come in fives: none at multiples of 6, none
 # past 59. The rails are split at column 30 (1-29 and 31-59).
@@ -104,29 +105,35 @@ steps:
 
   b1-4-ina:
     page: 01-power.md
-    title: "INA219 in the battery's + lead, on the I2C rows"
+    title: "INA219 in the battery's + lead, on the I2C bus (columns 40-41 and 50-51)"
     removes:
       wires:
         - {from: BAT.+, to: CHG.BAT+}   # J1's + now runs through the INA219 adapter (INAB)
     adds:
       modules: [INA, BME]
       wires:
-        - {from: CYD.CN1.3V3, to: BP52, cable: CN1C, colour: red}
-        - {from: CYD.CN1.GND, to: BN53, cable: CN1C, colour: black}
-        - {from: CYD.CN1.IO27, to: J46, cable: CN1C, colour: yellow}
-        - {from: CYD.CN1.IO22, to: J40, cable: CN1C, colour: blue}
+        # The bus: columns 40 (SCL) and 41 (SDA), joined by two U-wires to columns 50 and 51, where the CYD
+        # (and in 3 the clock) plug in. A-E 36-45 stay empty (room for the spare INA219 soldered pins-down, if used).
+        - {from: INA.VCC, to: F38, cable: INAW}
+        - {from: INA.GND, to: F39, cable: INAW}
+        - {from: INA.SCL, to: F40, cable: INAW}
+        - {from: INA.SDA, to: F41, cable: INAW}
+        - {from: J38, to: BP38, bench: "U-wire: the INA219's VCC strip to the 3.3 V rail", kind: "U-wire (solid, bench only)"}
+        - {from: J39, to: BN39, bench: "U-wire: the INA219's GND strip to the GND rail", kind: "U-wire (solid, bench only)"}
+        - {from: J40, to: J50, bench: "U-wire: SCL from column 40 to column 50", kind: "U-wire (solid, bench only)"}
+        - {from: I41, to: I51, bench: "U-wire: SDA from column 41 to column 51", kind: "U-wire (solid, bench only)"}
         - {from: BME.VIN, to: BP57, cable: BMEW}
         - {from: BME.GND, to: BN58, cable: BMEW}
-        - {from: BME.SDA, to: F46, cable: BMEW}
-        - {from: BME.SCL, to: F40, cable: BMEW}
-        - {from: INA.VCC, to: BP35, cable: INAW}
-        - {from: INA.GND, to: BN37, cable: INAW}
-        - {from: INA.SDA, to: H46, cable: INAW}
-        - {from: INA.SCL, to: H40, cable: INAW}
+        - {from: BME.SCL, to: H40, cable: BMEW}
+        - {from: BME.SDA, to: H41, cable: BMEW}
+        - {from: CYD.CN1.3V3, to: BP46, cable: CN1C, colour: red}
+        - {from: CYD.CN1.GND, to: BN46, cable: CN1C, colour: black}
+        - {from: CYD.CN1.IO22, to: H50, cable: CN1C, colour: blue}
+        - {from: CYD.CN1.IO27, to: H51, cable: CN1C, colour: yellow}
         - {from: BAT.+, to: INA.VIN+, cable: J1, colour: red}
         - {from: INA.VIN-, to: CHG.BAT+, cable: INAB}   # the adapter isn't built yet: colour unknown
         - {from: TN16, to: BN32, bench: "joins the two GND rails, so the bus has one ground even with P5 unplugged"}
-      probes: [G40, G46, BP55, BN47]
+      probes: [I40, G50, G51, BP55, BN47]
 
   b2-1-gps-power:
     page: 02-gps.md
@@ -136,8 +143,8 @@ steps:
       wires:
         - {from: GPS.VCC, to: TP20, cable: GPSP}
         - {from: GPS.GND, to: TN19, cable: GPSP}
-        - {from: GPS.TX, to: C45, bench: "TX into an empty strip, so it is measured alone; R3 links it to the IO35 strip in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
-      probes: [E45]
+        - {from: GPS.TX, to: C47, bench: "TX into an empty strip, so it is measured alone; R3 links it to the IO35 strip in 2.4", kind: "M-F jumper, female end on the GPS (bench only)"}
+      probes: [B47]
 
   b2-2-gps-tx:
     page: 02-gps.md
@@ -145,21 +152,25 @@ steps:
     adds:
       modules: [R3]
       wires:
-        - {from: R3.1, to: D45, cable: P3C, kind: "R3's leg, straight into the board (the GPS TX strip)"}
-        - {from: R3.2, to: D49, cable: P3C, kind: "R3's leg, straight into the board (the IO35 strip)"}
-        - {from: CYD.P3.IO35, to: A49, cable: P3C}
-      probes: [E49]
+        - {from: R3.1, to: D47, cable: P3C, kind: "R3's leg, straight into the board (the GPS TX strip)"}
+        - {from: R3.2, to: D51, cable: P3C, kind: "R3's leg, straight into the board (the IO35 strip)"}
+        - {from: CYD.P3.IO35, to: A51, cable: P3C}
+      probes: [B51]
 
   b3-rtc:
     page: 03-rtc.md
-    title: "DS3231 real-time clock on the I2C rows"
+    title: "DS3231 real-time clock, upright in row F, columns 48-53, on the bus at columns 50-51"
     adds:
       modules: [RTC]
       wires:
-        - {from: RTC.VCC, to: BP44, cable: RTCW}
-        - {from: RTC.GND, to: BN45, cable: RTCW}
-        - {from: RTC.SDA, to: I46, cable: RTCW}
-        - {from: RTC.SCL, to: I40, cable: RTCW}
+        # The ZS-042's 6 header pins go straight into F48-F53 (32K F48 and SQW F49 sit in empty strips: unused),
+        # printed side towards row J; two U-wires take VCC and GND to the bottom rails.
+        - {from: RTC.SCL, to: F50, cable: RTCW, kind: "the clock's header pin, straight into the board"}
+        - {from: RTC.SDA, to: F51, cable: RTCW, kind: "the clock's header pin, straight into the board"}
+        - {from: RTC.VCC, to: F52, cable: RTCW, kind: "the clock's header pin, straight into the board"}
+        - {from: RTC.GND, to: F53, cable: RTCW, kind: "the clock's header pin, straight into the board"}
+        - {from: J52, to: BP52, bench: "U-wire: the clock's VCC strip to the 3.3 V rail", kind: "U-wire (solid, bench only)"}
+        - {from: J53, to: BN53, bench: "U-wire: the clock's GND strip to the GND rail", kind: "U-wire (solid, bench only)"}
 
 # Close-ups without the breadboard (one picture each in the guide).
 figures:

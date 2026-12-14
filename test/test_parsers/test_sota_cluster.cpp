@@ -20,6 +20,7 @@
 #include "web_files_tests.h"
 #include "web_busy_tests.h"
 #include "psk_tests.h"
+#include "nmea_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -218,6 +219,10 @@ int main(int, char**) {
     RUN_TEST(test_web_files_needs_upload);
     RUN_TEST(test_web_busy_pages);
     RUN_TEST(test_psk_report_line);
+    RUN_TEST(test_nmea_checksum);
+    RUN_TEST(test_nmea_fix_and_satellites);
+    RUN_TEST(test_nmea_state);
+    RUN_TEST(test_nmea_line_reader);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_psk_countries);

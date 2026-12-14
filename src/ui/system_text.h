@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "../hw/gps_nmea.h"
 
 namespace ui {
     namespace system_text {
@@ -32,6 +33,28 @@ namespace ui {
             }
             snprintf(buf, len, "%.2f V  %.0f mA", volts, milliamps);
             return Tone::Main;
+        }
+
+        // The GPS box (hw/gps): "fix, 8 sats", "searching, 3 sats"; "no data" amber (not fitted, or its TX wire
+        // is off); muted while listening after boot and where the edition or the board has no GPS.
+        inline Tone gps(char* buf, size_t len, bool in_edition, hw::nmea::State state, uint8_t sats) {
+            using S = hw::nmea::State;
+            switch (state) {
+                case S::Fix:
+                case S::Searching:
+                    snprintf(buf, len, "%s, %u sats", state == S::Fix ? "fix" : "searching", (unsigned)sats);
+                    return Tone::Main;
+                case S::NoData:
+                    snprintf(buf, len, "%s", "no data");
+                    return Tone::Warn;
+                case S::Listening:
+                    snprintf(buf, len, "%s", "listening");
+                    return Tone::Muted;
+                case S::Off:
+                default:
+                    snprintf(buf, len, "%s", in_edition ? "not on this board" : NOT_IN_EDITION);
+                    return Tone::Muted;
+            }
         }
 
         // "40 s", "15 min", "2 h 14 min", "3 d 4 h".

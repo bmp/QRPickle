@@ -85,7 +85,7 @@ data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for up
 
 [[screen]]
 name = "System"
-shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts (battery, clock, GPS) as \"not checked yet\""
+shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts where the edition has them: the battery's volts and current, the clock found or not, the GPS heard or not with its fix and satellites"
 data = "the CYD itself (menu, System)"
 
 [[group]]

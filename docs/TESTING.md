@@ -28,7 +28,7 @@ by hand (Actions → Fuzz parsers → Run workflow). A finding fails the run and
 
 | Tool | Covers | Run |
 |---|---|---|
-| `scripts/fuzz.sh` (libFuzzer + AddressSanitizer + UBSan; targets `test/fuzz/fuzz_*.cpp`, seeds `test/fuzz/seeds/`) | Everything that reads outside input, fed random and mutated bytes: SOTA cluster, HamAlert (lines and JSON), APRS-IS fields, PSK Reporter lines, solar XML, the satellite feed, Set up over USB sessions, mDNS packets, backup restore (base64, envelope), settings JSON (`from_json`, `sanitize`, secrets), version strings | `scripts/fuzz.sh [seconds per target] [target ...]`; findings: `.pio/fuzz/<target>/crash-*`, replay with `.pio/fuzz/<target>/fuzz <file>` |
+| `scripts/fuzz.sh` (libFuzzer + AddressSanitizer + UBSan; targets `test/fuzz/fuzz_*.cpp`, seeds `test/fuzz/seeds/`) | Everything that reads outside input, fed random and mutated bytes: SOTA cluster, HamAlert (lines and JSON), APRS-IS fields, PSK Reporter lines, solar XML, the satellite feed, Set up over USB sessions, mDNS packets, GPS NMEA bytes, backup restore (base64, envelope), settings JSON (`from_json`, `sanitize`, secrets), version strings | `scripts/fuzz.sh [seconds per target] [target ...]`; findings: `.pio/fuzz/<target>/crash-*`, replay with `.pio/fuzz/<target>/fuzz <file>` |
 | `scripts/sanitize_tests.py` | The native unit tests built with AddressSanitizer + UBSan (suites and sources read from `[env:native]`; the host gcc's sanitizer runtime isn't needed) | `python3 -I scripts/sanitize_tests.py [suite ...]` |
 
 A new parser of outside input gets a `test/fuzz/fuzz_<name>.cpp` (copy one; `fuzz_util.h` gives exact-size copies of the input so a read past the end is caught) and a seed or two.

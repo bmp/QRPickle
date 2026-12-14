@@ -2,6 +2,7 @@
 #include "board.h"
 #include "sensor.h"
 #include "addons.h"
+#include "gps.h"
 #include "touch.h"
 #include "../config/config.h"
 #include <LittleFS.h>
@@ -22,6 +23,10 @@ namespace hw {
             i.bme280_addr = sensor_address();
             i.ina219_addr = addons::ina219_address();
             i.ds3231_addr = addons::ds3231_address();
+            const gps::Status g = gps::status();
+            i.gps_rx = g.state == nmea::State::Off ? -1 : b.gps_rx;
+            i.gps_state = (uint8_t)g.state;
+            i.gps_sats = g.sats;
             i.ldr_gpio = b.ldr_gpio;
             switch (b.init) {
                 case PanelInit::ILI9341_2:

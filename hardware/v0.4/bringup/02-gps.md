@@ -58,7 +58,7 @@ is probably **IO35** (the GPS signal here, not power). Go by the beep tests:
 1. Everything unpowered: CYD USB unplugged, station switch off, the battery unplugged. Flag this cable **P3**
    with tape and plug it into the socket printed **P3**.
 2. Beep test from each bare end to the spare pin in BN47 (the GND rail, from page 1): the one that beeps is **GND**.
-3. Beep test from each other bare end to the spare pin in G40 (the SCL strip with the CN1 cable's IO22, from page 1):
+3. Beep test from each other bare end to the spare pin in I40 (the SCL strip, joined to the CN1 cable's IO22, from page 1):
    the one that beeps is **IO22**. The CYD joins them inside.
 4. **IO35** is the wire next to GND in the plug, the one that isn't IO22. Mark it. The last wire is IO21.
    Take a photo of the plug in P3 with the print readable (`P3-cable.jpg`) and check the marked wire
@@ -81,22 +81,26 @@ Schematic, signals:
 
 Wiring table, every wire: [b2-1-gps-power](../generated/bringup/b2-1-gps-power.md)
 
-1. Power off. Three M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**, TX → **C45**
+1. Power off. Hold the breadboard with the "5V GND" label upright at the top left and use the numbers above
+   row A (as in 1.5c). Three M-F jumpers, female end on the GPS: VCC → **TP20**, GND → **TN19**, TX → **C47**
    (an empty strip: TX is measured there on its own, and R3 links it to IO35's strip in 2.4). Push a spare berg pin
-   into E45 (the same strip) to measure on.
+   into **B47** (the same strip) to measure on. Keep the GPS beside the board, its antenna facing up.
 2. Beep tests: TP25's spare pin to TN11's: silent (a short chirp is the CYD's capacitors). TP25's
-   to BP55's: **silent** (5 V and 3.3 V apart). GPS VCC pin (its solder joint) to TP25's spare pin: beep. E45's pin
-   to TP25's, BP55's, TN11's and BN47's spare pins: silent.
-3. Power on (USB). The GPS's power LED lights.
+   to BP55's: **silent** (5 V and 3.3 V apart). GPS VCC pin (its solder joint) to TP25's spare pin: beep. GPS GND pin to TN11's spare pin: beep.
+   GPS TX pin to B47's pin: beep. B47's pin to TP25's, BP55's, TN11's and BN47's spare pins: silent.
+3. Power on (USB). This board has no power LED: its one LED is the fix LED, dark until it has a fix
+   (then it blinks once a second, also indoors near a window).
 4. DC volts (20 V range), black probe on the spare pin in TN11, red probe on the spare pin in TP25:
    **4.4 to 5.3 V** (the 5 V rail the GPS is on; on USB it is lower than on the battery: yours
    read 4.67 V at P5 without the GPS, in 0.4). **Below 4.4 V: power off and ask.**
-5. Red probe on E45's pin: **2.8 to 3.6 V**, flickering slightly as the GPS sends. **Above 3.6 V:
-   stop**: IO35 must never see it. Below 2.8 V: stop and ask.
+5. Red probe on B47's pin (row B, not the BN47 rail): it flickers as the GPS sends, and the meter averages the
+   bursts, so watch for a few seconds: the **highest** reading is **2.8 to 3.6 V** (dips to about 1.9 V in between
+   are normal). **Above 3.6 V:
+   stop**: IO35 must never see it. Highest reading below 2.8 V: stop and ask.
 6. Power off: unplug USB.
 7. **The same on the battery** (its 5 V rail is higher than USB's, up to about 5.35 V): plug the
    battery into A-BAT, switch **on** (USB stays unplugged). Black probe on TN11's spare pin, red on
-   TP25's: **4.6 to 5.4 V** (above that, switch off and ask); then red on E45's pin: **2.8 to 3.6 V** again. Switch **off** and unplug the battery.
+   TP25's: **4.6 to 5.4 V** (above that, switch off and ask); then red on B47's pin: the same as in step 5 again. Switch **off** and unplug the battery.
 
 ## 2.4 TX to IO35
 
@@ -113,11 +117,15 @@ Schematic, signals:
 Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
 1. The CYD runs `hwtest` (left on since 1.5). If it shows the dashboard, flash it: `pio run -e hwtest -t upload`.
-2. Power off. **R3** (1 kΩ: brown, black, red; no direction): push one leg into **D45** (the strip
-   GPS TX is in) and the other into **D49**. Push a spare berg pin into **E49** to measure on. Beep test
-   E45's pin to E49's pin: **silent** (a meter on resistance reads about 1 kΩ: 0.93 to 1.07).
+2. Power off. **R3** (1 kΩ: brown, black, red; no direction): push one leg into **D47** (the strip
+   GPS TX is in) and the other into **D51**. Push a spare berg pin into **B51** to measure on (row B: the
+   clock in 3 overhangs row E). Beep test B47's pin to B51's pin: **silent** (a meter on resistance reads about 1 kΩ: 0.93 to 1.07).
 3. Plug the cable flagged **P3** into the socket printed **P3** and push its IO35 berg pin into
-   **A49**, the strip R3's other leg is in (never into column 45: TX must reach IO35 only through R3).
+   **A51**, the strip R3's other leg is in (never into column 47: TX must reach IO35 only through R3). Look
+   before power: the P3 pin and C47's jumper are 4 columns apart, R3 between them, lying flat with its legs
+   pushed fully in.
+   Columns 51 in rows A to E and F to J are separate strips: A51 isn't on the SDA strip (G51). Beep test
+   B51's pin to G51's pin: **silent**.
 4. Power on, then run `pio device monitor`.
 5. Expected (your numbers differ):
 
@@ -135,7 +143,7 @@ Wiring table, every wire: [b2-2-gps-tx](../generated/bringup/b2-2-gps-tx.md)
 
 **If it fails:**
 - `gps SKIP no valid NMEA on IO35`: TX isn't reaching IO35. With power off, check that the GPS's TX
-  jumper is in column 45, R3 in D45 and D49, and the P3 cable's IO35 pin in A49 (2.4).
+  jumper is in C47, R3 in D47 and D51, and the P3 cable's IO35 pin in A51 (2.4).
 - `gps FAIL ... bad sentences`: loose contact on TX or GND.
 - `gps FAIL ... (NOT an M8 chip)`: the module isn't the NEO-M8N it was sold as. Note the version
   line and stop: it's a return.
@@ -172,9 +180,9 @@ Restarts under this load are checked later with the dashboard (its uptime), once
 
 | Reading | Value |
 |---|---|
-| GPS VCC (V) | |
-| GPS TX before connecting (V) | |
-| On the battery (2.3 step 7): rail / GPS TX (V) | |
+| GPS VCC (V) | 5 V rail 4.74 at TP25 with the GPS on (CYD running; battery with the wall charger in) (2026-12-14) |
+| GPS TX before connecting (V) | 1.87 to 3.24, flickering (the meter averages the bursts; never above 3.6), at B47 with TX in C47 (the bench layout of 1.5c and 2.3) (2026-12-14). Power LED: none lit (the board's one LED is the fix LED). The CYD's reset reason after switching on with the GPS: 9, brown-out (once; later power-ons: 1) |
+| On the battery (2.3 step 7): rail / GPS TX (V) | 4.74 / 1.87-3.24 flickering, battery with the wall charger in (2026-12-14); battery alone: not yet |
 | Rail with CYD + GPS on the battery, start / 10 min (V) | |
 | Version line (HW ... / FWVER ...) | |
 | First fix: where, how long | |

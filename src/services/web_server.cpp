@@ -1,4 +1,6 @@
 #include "../core/crashlog.h"
+#include "../hw/addons.h"
+#include "../hw/gps.h"
 #include "../hw/board.h"
 #include "web_server.h"
 #include "mdns_lite.h"
@@ -503,6 +505,24 @@ void web_server_init() {
             char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
             services::mdns_lite::name(name, sizeof(name));
             doc["mdns_name"] = name;
+        }
+        {
+            float volts, ma;
+            uint32_t age_ms;
+            if (hw::addons::ina219_last(volts, ma, age_ms)) {  // v0.4 Portable: the INA219 in the battery's + lead
+                JsonObject bat = doc["battery"].to<JsonObject>();
+                bat["v"] = serialized(String(volts, 3));
+                bat["ma"] = serialized(String(ma, 1));  // + discharging, - charging
+                bat["age_ms"] = age_ms;
+            }
+        }
+        {
+            const hw::gps::Status g = hw::gps::status();  // v0.4: the GPS on the board's gps.rx (hw/gps.h)
+            JsonObject gps = doc["gps"].to<JsonObject>();
+            gps["state"] = hw::gps::state_name(g.state);
+            gps["sats"] = g.sats;
+            gps["lines"] = g.good;
+            gps["bad_lines"] = g.bad;
         }
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {

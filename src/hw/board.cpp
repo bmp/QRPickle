@@ -2,6 +2,7 @@
 #include "touch.h"
 #include "display.h"
 #include "sensor.h"
+#include "gps.h"
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -235,6 +236,7 @@ namespace hw {
             const uint8_t addr = sensor_address();
             snprintf(found, sizeof(found), addr ? "bme280-%02x" : "none", addr);
             out["sensor"] = found;
+            out["gps"] = gps::state_name(gps::status().state);  // v0.4: "off" where the edition or board has none
             out["orient"] = display_orientation();  // v0.3.4 board check: 0 = as the board list says
             out["colour"] = display_colours();
             // Touch calibration (resistive boards): what raw readings are mapped with, for the web

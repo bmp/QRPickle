@@ -5,6 +5,7 @@
 #include "../system_text.h"
 #include "../../hw/inventory.h"
 #include "../../hw/addons.h"
+#include "../../hw/gps.h"
 #include "../../hw/sensor.h"
 #include "../../hw/sdcard.h"
 #include "../../config/config.h"
@@ -52,9 +53,13 @@ namespace ui {
         const config::Config& c = config::get();
 
         float volts = 0, ma = 0;
-        const bool battery_read = hw::addons::ina219_read(volts, ma);
+        uint32_t age_ms;
+        const bool battery_read = hw::addons::ina219_last(volts, ma, age_ms);  // the main loop's 2 s reading
         if (!QRP_HAS(BATTERY)) show(BATTERY, system_text::NOT_IN_EDITION, Tone::Muted);
         else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
+
+        const hw::gps::Status g = hw::gps::status();  // listened to since boot: its state changes while open
+        show(GPS, buf, system_text::gps(buf, sizeof(buf), QRP_HAS(GPS), g.state, g.sats));
 
         if (sensor_is_online()) {
             char t[16], p[16];
@@ -109,17 +114,8 @@ namespace ui {
         const char* titles[BOXES] = {"BATTERY  INA219 40", "CLOCK  DS3231 68", "GPS  NEO-M8N", sensor_t, "SD CARD",
                                      screen_t, touch_t, "WEATHER", "UPTIME", "LAST RESET", "MEMORY", "FILES"};
         constexpr int X = 8, GAP = 6, W2 = (SCREEN_W - 2 * X - GAP) / 2, H = 36;
-        // A part with no code yet gets no box (owner 2026-12-11, v0.4.0: nothing says "not checked yet"): the GPS
-        // until its slice (docs/TASKS.md). Its values[] stays null, so show() skips it.
-        int pos = 0;
-        for (int i = 0; i < BOXES; i++, pos++) {
-            if (i == GPS) {
-                values[i] = nullptr;
-                pos--;
-                continue;
-            }
-            values[i] = parts::value_box(list, X + (pos % 2) * (W2 + GAP), 6 + (pos / 2) * (H + 4), W2, H, titles[i]);
-        }
+        for (int i = 0; i < BOXES; i++)
+            values[i] = parts::value_box(list, X + (i % 2) * (W2 + GAP), 6 + (i / 2) * (H + 4), W2, H, titles[i]);
 
         // Set once: what the boot probes found (the battery is read in refresh()). The clock's time comes with its
         // slice.

@@ -200,6 +200,27 @@ def test_header_has_every_board_and_fallback():
     assert f"BOARD_FALLBACK = {[b['id'] for b in d['board']].index(d['fallback'])};" in h
 
 
+@case
+def test_gps_needs_addons_and_connector():
+    has(data(board(gps={"rx": 35, "connector": "P3"})), "gps without addons_v04")
+    has(data(board(addons_v04=True, gps={"rx": 35})), "gps.connector missing")
+    assert errs(data(board(addons_v04=True, gps={"rx": 35, "connector": "P3"}))) == []
+
+
+@case
+def test_gps_rx_not_a_chip_output_or_used_twice():
+    has(data(board(addons_v04=True, chip_outputs=[12, 35], gps={"rx": 35, "connector": "P3"})), "driven by a chip")
+    has(data(board(addons_v04=True, ldr={"gpio": 35}, gps={"rx": 35, "connector": "P3"})), "used twice")
+
+
+@case
+def test_gps_pin_in_header_and_docs():
+    b = board(addons_v04=True, gps={"rx": 35, "connector": "P3"})
+    assert ", 35, 28, 0x" in gen_boards.header(data(b)), "gps_rx follows the SD pins in the row"
+    assert "P3 RX GPIO35" in gen_boards.doc(data(b))
+    assert ", NO_PIN, 28, 0x" in gen_boards.header(data(board())), "no GPS: NO_PIN"
+
+
 if __name__ == "__main__":
     print(f"{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all passed'}")
     sys.exit(1 if FAILED else 0)

@@ -77,14 +77,14 @@ class Check(unittest.TestCase):
         step = self.step("b1-4-ina")
         for w in step["wires"]:
             if w["from"] == "INA.SCL":
-                w["to"] = "G46"  # the SDA strip
+                w["to"] = "G41"  # the SDA strip
         self.assertTrue(any("different nets" in e for e in self.errors(step)))
 
     def test_rail_split_not_bridged_fails(self):
         step = self.step("b1-4-ina")
         for w in step["wires"]:
             if w["from"] == "INA.VCC":
-                w["to"] = "BP20"  # left half: not joined to CN1's 3.3 V in BP52
+                w["to"] = "BP20"  # left half: not joined to CN1's 3.3 V in BP46
         self.assertTrue(any("not connected" in e for e in self.errors(step)))
 
     def test_wire_needs_cable_or_bench_reason(self):
@@ -201,7 +201,7 @@ class GuidePages(unittest.TestCase):
                     self.assertTrue(os.path.exists(os.path.join(pages, link)), f"{name}: broken link {link}")
 
     def test_every_hole_named_exists_on_the_board(self):
-        """Measuring holes in the text (TP23, E45 ..) aren't in bringup.yaml: they must still exist."""
+        """Measuring holes in the text (TP23, B47 ..) aren't in bringup.yaml: they must still exist."""
         import re
         pages = os.path.join(HW, "bringup")
         for name in sorted(f for f in os.listdir(pages) if f.endswith(".md")):

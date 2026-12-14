@@ -3,6 +3,8 @@
 #include "board.h"
 #include <Arduino.h>
 #include <Wire.h>
+#include <atomic>
+#include <cmath>
 
 namespace hw {
     namespace addons {
@@ -77,6 +79,36 @@ namespace hw {
             volts = (float)(bus >> 3) * 0.004f + shunt_volts;  // bus (bits 15-3, 4 mV each) is VIN-: add the shunt
             milliamps = shunt_volts * 1000.0f / SHUNT_OHM;
             return true;
+        }
+
+        // The last reading, for other tasks, in one atomic word so volts and current always come from the same
+        // reading: millivolts in the upper 16 bits (the bus reads up to 32 V), tenths of a mA as int16 in the lower
+        // (+-320 mV over 0.1 ohm at PGA /8 = +-3200 mA). Not a 64-bit atomic: not lock-free on the ESP32.
+        static std::atomic<uint32_t> last_packed{0};
+        static std::atomic<uint32_t> last_at_ms{0};  // when it was read; 0: no reading yet
+
+        void update() {
+            static uint32_t next_ms = 0;
+            if (!ina_addr || (int32_t)(millis() - next_ms) < 0) return;
+            next_ms = millis() + 2000;
+            float v, ma;
+            if (!ina219_read(v, ma)) return;
+            const long mv = constrain(lroundf(v * 1000.0f), 0L, 65535L);
+            const long ma10 = constrain(lroundf(ma * 10.0f), -32768L, 32767L);
+            last_packed.store(((uint32_t)mv << 16) | (uint16_t)(int16_t)ma10, std::memory_order_relaxed);
+            const uint32_t now = millis();
+            last_at_ms.store(now ? now : 1u, std::memory_order_release);  // never 0 once read
+        }
+
+        bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms) {
+            const uint32_t at = last_at_ms.load(std::memory_order_acquire);
+            if (!at) return false;
+            const uint32_t packed = last_packed.load(std::memory_order_relaxed);
+            volts = (packed >> 16) / 1000.0f;
+            milliamps = (int16_t)(packed & 0xFFFF) / 10.0f;
+            const uint32_t d = millis() - at;
+            age_ms = (int32_t)d < 0 ? 0 : d;  // read in the same millisecond as the store: 0, not a wrap
+            return age_ms <= STALE_MS;  // the INA219 stopped answering: no reading rather than an old one
         }
 
     }  // namespace addons

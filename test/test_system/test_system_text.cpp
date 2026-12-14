@@ -107,6 +107,24 @@ void test_battery() {
     TEST_ASSERT_EQUAL_STRING("4.20 V  456 mA", b);
 }
 
+void test_gps() {
+    using hw::nmea::State;
+    char b[40];
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), false, State::Off, 0) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("not in this edition", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Off, 0) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("not on this board", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Listening, 0) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("listening", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::NoData, 5) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("no data", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Searching, 3) == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("searching, 3 sats", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Fix, 12) == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("fix, 12 sats", b);
+}
+
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_uptime);
@@ -116,5 +134,6 @@ int main(int, char**) {
     RUN_TEST(test_files);
     RUN_TEST(test_wx_glyph);
     RUN_TEST(test_battery);
+    RUN_TEST(test_gps);
     return UNITY_END();
 }

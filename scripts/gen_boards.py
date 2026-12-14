@@ -90,7 +90,7 @@ def _bool(v):
 
 def _row(b):
     s, bl, led, t = b["screen"], b["backlight"], b["led"], b.get("touch", {})
-    i2c, ldr, sd = b.get("i2c", {}), b.get("ldr", {}), b.get("sd", {})
+    i2c, ldr, sd, gps = b.get("i2c", {}), b.get("ldr", {}), b.get("sd", {}), b.get("gps", {})
     ui_x = s.get("ui_x", (s["width"] - UI_W) // 2)
     ui_y = s.get("ui_y", (s["height"] - UI_H) // 2)
     cal = t.get("cal", [0, 0, 0, 0])
@@ -108,6 +108,7 @@ def _row(b):
         *(_pin(t, k) for k in ("sclk", "mosi", "miso", "cs", "irq", "sda", "scl", "rst")),
         f"0x{t.get('addr', 0):02X}", "{" + ", ".join(str(c) for c in cal) + "}", _c_str(t.get("note", "")),
         _pin(i2c, "sda"), _pin(i2c, "scl"), _pin(ldr, "gpio"), *(_pin(sd, k) for k in ("cs", "sclk", "mosi", "miso")),
+        _pin(gps, "rx"),
         str(round(float(b["size"].strip('"')) * 10)), f"0x{chips:X}ull",
     ]
     return "    {" + ", ".join(fields) + "},"
@@ -207,6 +208,7 @@ def doc(data):
             + (f"GPIO{b['ldr']['gpio']}" if "ldr" in b else "none")
             + (" · **SD card:** " + ", ".join(f"{k.upper()} GPIO{b['sd'][k]}" for k in ("cs", "sclk", "mosi", "miso")
                                                if k in b["sd"]) if "sd" in b else ""),
+            "- **GPS (v0.4):** " + (f"{b['gps']['connector']} RX GPIO{b['gps']['rx']}" if "gps" in b else "none"),
             f"- **v0.4 add-ons:** {'tested' if b.get('addons_v04') else 'not tested on this board'}",
             "- **Sources:** " + "; ".join(b.get("sources", [])),
         ]

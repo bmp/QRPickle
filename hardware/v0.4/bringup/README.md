@@ -16,6 +16,7 @@ and wiring tables in this guide are drawn from [`../bringup.yaml`](../bringup.ya
 | [2. GPS](02-gps.md) | Check the TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
 | [3. Real-time clock](03-rtc.md) | Remove the charging resistor, check it's gone, fit the coin cell | `rtc PASS`; keeps time with the power off |
 | 4. microSD card | (to come) | |
+| [5. Power budget](05-power-budget.md) | Measure what the whole station draws in each state and what charging puts back | The table filled in; `station.yaml`'s assumed loads replaced |
 
 ## What you need
 
@@ -36,11 +37,17 @@ Only these. If a step seems to need something else, stop and ask.
   Touch the two probes to two points: a beep means they're joined.
 - **Rail:** the long rows along the board's edges, marked + (red) and − (blue). Their holes come in
   groups of five; each rail is split in the middle (column 30), so it is two separate halves.
+- **Column numbers:** use the numbers printed along rows **A-E** (0 at the 5V/GND label's end) for the
+  whole board. The F-J half prints its numbers upside down, counting from the other end: its "20" is
+  column 40.
 - **Strip:** five holes in one column (A-E, or F-J) that are joined inside the board.
 - **Berg pin:** one pin snapped off a 2.54 mm male header strip: the black plastic strip of 40 pins
   (sold in India as a "berg strip", elsewhere as a "pin header"). Snap off as many as you need. Soldered
   onto a module, they let jumpers plug on; pushed loose into a hole, one gives a jumper's female end or
   a multimeter probe something to hold.
+- **U-wire:** a short piece of solid wire, pre-bent into a U, from the box of them. It lies flat on the
+  board and joins two holes, nothing else.
+- **M-M jumper:** a jumper wire with a pin at each end; one end into a cable's socket, the other into a hole.
 - **M-F jumper:** a jumper wire with a pin (male) at one end and a socket (female) at the other.
 - **Multimeter leads:** black always in **COM**; red in **VΩmA** for volts, resistance and beep tests
   (the 10A socket only where a step measures current).
@@ -63,7 +70,7 @@ Only these. If a step seems to need something else, stop and ask.
 - **Move the bench only unpowered:** USB and J1 unplugged; check every jumper is still seated before
   powering it again.
 - **Never pull a jumper's male end out of a powered board.** A loose live pin can touch the 3.3 V rail
-  or the I2C rows, and 5 V there destroys the sensors and the CYD's pins. Lift the female end off the
+  or the I2C bus strips, and 5 V there destroys the sensors and the CYD's pins. Lift the female end off the
   module instead.
 - **Beep tests only on an unpowered circuit:** switch off, USB unplugged, J1 unplugged.
 - **Measure against a rail, not a neighbouring pin:** black probe in a − rail hole, red probe on the one

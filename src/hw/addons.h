@@ -17,5 +17,11 @@ namespace hw {
         // battery discharges (VIN+ -> VIN-), negative while it charges.
         // False when not fitted or the read failed.
         bool ina219_read(float& volts, float& milliamps);
+
+        void update();  // main loop: reads the INA219 every 2 s and keeps the result for other tasks
+        // The last reading update() took (any task: /api/status, the System screen); false before the first and
+        // when it is older than STALE_MS (the INA219 stopped answering).
+        constexpr uint32_t STALE_MS = 6000;
+        bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms);
     }  // namespace addons
 }  // namespace hw
