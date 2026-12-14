@@ -3,6 +3,8 @@
 #include "sensor.h"
 #include "addons.h"
 #include "gps.h"
+#include "sdcard.h"
+#include "../core/edition_gen.h"
 #include "touch.h"
 #include "../config/config.h"
 #include <LittleFS.h>
@@ -21,12 +23,6 @@ namespace hw {
                                                                              : Touch::None;
             i.touch_calibrated = touch_calibrated();
             i.bme280_addr = sensor_address();
-            i.ina219_addr = addons::ina219_address();
-            i.ds3231_addr = addons::ds3231_address();
-            const gps::Status g = gps::status();
-            i.gps_rx = g.state == nmea::State::Off ? -1 : b.gps_rx;
-            i.gps_state = (uint8_t)g.state;
-            i.gps_sats = g.sats;
             i.ldr_gpio = b.ldr_gpio;
             switch (b.init) {
                 case PanelInit::ILI9341_2:
@@ -45,7 +41,29 @@ namespace hw {
             i.wifi_set = c.wifi_ssid[0] != '\0';
             i.weather_key_set = c.openweather_api_key[0] != '\0';
             i.weather_openweather = c.wx_source == config::WX_OPENWEATHER;
+            i.has_bme280 = QRP_HAS(BME280);
+            i.has_battery = QRP_HAS(BATTERY);
+            i.has_rtc = QRP_HAS(RTC);
+            i.has_gps = QRP_HAS(GPS);
+            i.has_sd = QRP_HAS(SD);
+            refresh_optional(i);
             return i;
+        }
+
+        void refresh_optional(Info& i) {
+            i.ina219_addr = addons::ina219_address();
+            i.ds3231_addr = addons::ds3231_address();
+            const gps::Status g = gps::status();
+            i.gps_rx = g.state == nmea::State::Off ? -1 : board::active().gps_rx;
+            i.gps_state = (uint8_t)g.state;
+            i.gps_sats = g.sats;
+            float ma;
+            uint32_t age_ms;
+            i.battery_read = addons::ina219_last(i.battery_v, ma, age_ms);
+            const sdcard::Info sd = sdcard::info();
+            i.sd_slot = sd.slot;
+            i.sd_present = sd.present;
+            i.sd_total_mb = sd.total_mb;
         }
     }  // namespace inventory
 }  // namespace hw

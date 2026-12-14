@@ -25,8 +25,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 |---|---|---|
 | `GPS-front.jpg`, `GPS-back.jpg` | The GPS module (GPS) with its antenna, both sides; the regulator by VCC readable | Sent (2026-12-08: GY-GPS6MV2 with a u-blox NEO-M8N-0-10, VCC RX TX GND holes, a 5-legged regulator by VCC; its marking can't be read, and doesn't need to be) |
 | `P3-cable.jpg` | The P3 cable after 2.2: one berg pin, three covered ends | Sent (2026-12-13) |
-| `b2-1-gps-power.jpg` | The bench after 2.3 | After 2.3 |
-| `b2-2-gps-tx.jpg` | The bench after 2.4 (R3 visible) | After 2.4 |
+| `b2-1-gps-power.jpg` | The bench after 2.3 | Not taken: 2.4 followed at once (2026-12-14); `b2-2-gps-tx.jpg` shows it |
+| `b2-2-gps-tx.jpg` | The bench after 2.4 (R3 visible) | Taken 2026-12-14, from the row A side (the clock in place) |
 | `R3.jpg` | Not needed: R3 is one of the 1 kΩ resistors already in `D1-R2.jpg` (page 1) | - |
 
 ## 2.1 Prepare the GPS
@@ -184,6 +184,7 @@ Restarts under this load are checked later with the dashboard (its uptime), once
 | GPS TX before connecting (V) | 1.87 to 3.24, flickering (the meter averages the bursts; never above 3.6), at B47 with TX in C47 (the bench layout of 1.5c and 2.3) (2026-12-14). Power LED: none lit (the board's one LED is the fix LED). The CYD's reset reason after switching on with the GPS: 9, brown-out (once; later power-ons: 1) |
 | On the battery (2.3 step 7): rail / GPS TX (V) | 4.74 / 1.87-3.24 flickering, battery with the wall charger in (2026-12-14); battery alone: not yet |
 | Rail with CYD + GPS on the battery, start / 10 min (V) | |
+| TX on IO35 through R3 (2.4), dashboard firmware over WiFi | GPS "searching", 2-3 satellites indoors; about 13 good lines a second, 0 bad (2 at start, a sentence cut by the start); the same after a WiFi restart (2026-12-14) |
 | Version line (HW ... / FWVER ...) | |
 | First fix: where, how long | |
 | Second fix: how long | |

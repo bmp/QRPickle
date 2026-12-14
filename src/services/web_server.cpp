@@ -524,6 +524,8 @@ void web_server_init() {
             gps["lines"] = g.good;
             gps["bad_lines"] = g.bad;
         }
+        if (QRP_HAS(RTC)) doc["clock"] = hw::addons::ds3231_address() ? "found" : "not fitted";  // v0.4 DS3231
+        if (QRP_HAS(BATTERY)) doc["battery_fitted"] = hw::addons::ina219_address() != 0;  // battery: the reading
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {
             doc["temp"] = sensor_get_temp();

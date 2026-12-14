@@ -37,7 +37,7 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `INA-front.jpg`, `INA-back.jpg` | The INA219 board (INA), both sides | Sent before soldering (2026-12-08: Vin+ and Vin− on the header row and as two big holes on the top edge; 0.1 Ω shunt R100; address 0x40; 2026-12-13: a green 2-pin screw terminal came with it, for the big holes) |
 | `INAB-adapter.jpg`, `INAB-back.jpg` | The finished adapter: the INA219 with its two plug halves, from the printed side and from underneath (taped) | Sent (2026-12-13; INAB-back before the terminal joints were taped) |
 | `BME-front.jpg`, `BME-back.jpg` | The BME280 sensor (BME), both sides | Sent (2026-12-08: 7SEMI board, 3V3 GND SDA SCL) |
-| `b1-4-ina.jpg` | The bench after 1.5 | After 1.5 |
+| `b1-4-ina.jpg` | The bench after 1.5 | Not taken: the bench was rebuilt (2026-12-14); `b3-rtc.jpg` shows the final layout |
 
 ## 1.1 The battery
 

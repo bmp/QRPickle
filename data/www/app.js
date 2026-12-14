@@ -541,6 +541,9 @@ function drawDashboard() {
     const hw = [[s.board ? (S.board ? S.board.name : s.board.id) : "", "ok", "Board", "#/system"],
         has("bme280") ? [s.sensor_online ? `${tempText(s.temp)} · ${Math.round(s.humidity || 0)} % · ${presText(s.pressure)}` : "not found",
             s.sensor_online ? "ok" : "off", "Sensor (BME280)", "#/system"] : null,
+        has("battery") ? [batteryText(s), s.battery ? "ok" : "off", "Battery (INA219)", "#/system"] : null,
+        has("rtc") && s.clock ? [s.clock, s.clock === "found" ? "ok" : "off", "Clock (DS3231)", "#/system"] : null,
+        has("gps") && s.gps ? [gpsText(s.gps), s.gps.state === "fix" || s.gps.state === "searching" ? "ok" : "off", "GPS", "#/system"] : null,
         has("sd") && S.sd ? [!S.sd.slot ? "no slot" : !S.sd.present ? "no card" : `${sdSize(S.sd.free_mb)} free`, S.sd.present ? "ok" : "off", "SD card", "#/system"] : null];
     box.innerHTML = `<p>${led(att.length ? "warn" : "ok", esc(needsText(att)))} ${att.map((a) => `<a class="warn" href="${(NEEDS[a] || [])[1] || "#/"}">${esc((NEEDS[a] || [a])[0])}</a>`).join(", ")}</p>` +
         `<p class="m">${fw}</p>` +
@@ -1226,6 +1229,18 @@ function toggleShot(open) {
 }
 
 // System: the CYD's details, memory, SD card and screenshots, restart.
+// v0.4 add-ons (/api/status): the battery's reading (+ mA = the battery feeds the station, - = it charges) and the GPS.
+function batteryText(s) {
+    const b = s.battery;
+    if (!b) return s.battery_fitted ? "no reading" : "not fitted";
+    const ma = Number(b.ma);
+    return `${Number(b.v).toFixed(2)} V, ${Math.abs(ma).toFixed(0)} mA ${ma < 0 ? "charging" : "in use"}`;
+}
+function batteryHtml(s) { return s.battery ? esc(batteryText(s)) : `<span class="warn">${esc(batteryText(s))}</span>`; }
+function gpsText(g) {
+    return g.state === "fix" || g.state === "searching" ? `${g.state}, ${g.sats} satellites` : g.state === "off" ? "not on this board" : g.state;
+}
+function gpsHtml(g) { return g.state === "no data" ? `<span class="warn">no data</span> (not fitted, or its TX wire is off)` : esc(gpsText(g)); }
 function sdSize(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }
 function drawSystem() {
     const el = $("#sys");
@@ -1235,6 +1250,9 @@ function drawSystem() {
         ["Up", esc(upText(s.uptime || 0))], ["WiFi", esc((s.rssi || 0) + " dBm")],
         ["Memory", esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)],
         has("bme280") ? ["Sensor", esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : "not found")] : null,
+        has("battery") ? ["Battery", batteryHtml(s)] : null,
+        has("rtc") && s.clock ? ["Clock", s.clock === "found" ? "DS3231 found" : '<span class="warn">not fitted</span>'] : null,
+        has("gps") && s.gps ? ["GPS", gpsHtml(s.gps)] : null,
         ["Board", esc(b.name || (s.board && s.board.id) || "--") + ' <a href="#/settings/panel-board">change ›</a>'],
         ["Firmware", esc(`${s.fw_version} ${editionName(s.edition)}`)], ["Web files", esc(s.web_files == null ? "--" : s.web_files || "before v0.3.5")],
         ["Weather", esc(!s.wx ? "--" : s.wx.source + (s.wx.key_missing ? " (OpenWeather chosen, no key)" : ""))],

@@ -38,10 +38,32 @@ namespace ui {
     static int wifi_attempts = 0;
     static constexpr int MAX_WIFI_ATTEMPTS = 20;
 
+    // The splash's value labels, by cell; the optional parts' values change while it shows (the GPS is heard,
+    // the battery's first reading arrives), so the timer sets them again each second.
+    static lv_obj_t* splash_value[hw::inventory::CELLS] = {};
+
+    static hw::inventory::Info splash_info;  // the boot splash's, from its first draw; refreshed each second
+
+    static void show_cell(lv_obj_t* v, const hw::inventory::Cell& c) {
+        if (strcmp(lv_label_get_text(v), c.value)) lv_label_set_text(v, c.value);  // unchanged: no redraw
+        lv_obj_set_style_text_color(v, theme_color(c.missing ? COLOR_STATUS_WARN : c.muted ? COLOR_TEXT_MUTED
+                                                                                           : COLOR_TEXT_MAIN),
+                                    0);
+    }
+
+    static void refresh_optional() {
+        hw::inventory::Cell cell[hw::inventory::CELLS];
+        hw::inventory::refresh_optional(splash_info);
+        const size_t n = hw::inventory::cells(splash_info, cell);  // the same cells in the same order (tested)
+        for (size_t i = 0; i < n; i++)
+            if (cell[i].group == hw::inventory::Group::Optional && splash_value[i]) show_cell(splash_value[i], cell[i]);
+    }
+
     static void splash_timer_cb(lv_timer_t* timer) {
 #ifdef QRP_SCREEN_TOOLS
         if (screen_tools::splash_held()) return;  // being photographed (tools/device_screens.py)
 #endif
+        refresh_optional();
         wifi_attempts++;
         Serial.printf("[Splash] Verifying Wi-Fi Link... Attempt %d/%d\n", wifi_attempts, MAX_WIFI_ATTEMPTS);
 
@@ -85,7 +107,8 @@ namespace ui {
     }
 
     // The splash page (title, logos, version, diagnostics, status line); returns the status label.
-    static lv_obj_t* build_splash(lv_obj_t* page) {
+    // live: the boot splash (its optional values refresh each second); the preview from the web console is a still.
+    static lv_obj_t* build_splash(lv_obj_t* page, bool live) {
         // 1. Build Fullscreen Splash Layer Base
         lv_obj_set_size(page, SCREEN_W, SCREEN_H);
         lv_obj_set_style_bg_color(page, theme_color(COLOR_BG_APP), 0);
@@ -145,36 +168,65 @@ namespace ui {
             snprintf(hint, sizeof(hint), "%s\nor check %s", first, meta::CHECK_PAGE);
             break;
         }
-        lv_obj_t* diag_box = lv_obj_create(page);
-        lv_obj_set_size(diag_box, 300, hint[0] ? 113 : 125);  // 47 characters of JetBrains 10 inside
-        lv_obj_align(diag_box, LV_ALIGN_CENTER, 0, hint[0] ? 20 : 26);
-        lv_obj_set_style_bg_color(diag_box, theme_color(COLOR_BG_BAR), 0);
-        lv_obj_set_style_border_color(diag_box, theme_color(COLOR_BORDER), 0);
-        lv_obj_set_style_border_width(diag_box, 1, 0);
-        lv_obj_set_style_radius(diag_box, 4, 0);
-        lv_obj_set_style_pad_all(diag_box, 8, 0);
-        lv_obj_set_scrollable(diag_box, false);
+        // Two boxes side by side (owner 2026-12-14, splash E2): the CYD's own parts on the left, the optional ones
+        // the edition has on the right, no titles; the setup as a line under both. With the board suggestion
+        // (two lines at the bottom) the rows close up from 14 to 12 px so the setup line stays above it.
+        const int pitch = hint[0] ? 12 : 14;
+        const int box_h = 2 * 6 + 7 * pitch;
+        lv_obj_t* box[2];
+        for (int b = 0; b < 2; b++) {
+            box[b] = lv_obj_create(page);
+            lv_obj_set_size(box[b], 147, box_h);
+            lv_obj_set_pos(box[b], b ? 163 : 10, 80);
+            lv_obj_set_style_bg_color(box[b], theme_color(COLOR_BG_BAR), 0);
+            lv_obj_set_style_border_color(box[b], theme_color(COLOR_BORDER), 0);
+            lv_obj_set_style_border_width(box[b], 1, 0);
+            lv_obj_set_style_radius(box[b], 4, 0);
+            lv_obj_set_style_pad_all(box[b], 6, 0);
+            lv_obj_set_scrollable(box[b], false);
+        }
 
         hw::inventory::Cell cell[hw::inventory::CELLS];
         const size_t n_cells = hw::inventory::cells(inv, cell);
-        // {cell, row, x of the key, x of the value}; 6 px per character
-        static const struct {
-            uint8_t row;
-            uint8_t key_x, value_x;
-        } place[hw::inventory::CELLS] = {
-            {0, 0, 42}, {0, 144, 186}, {1, 0, 42}, {1, 144, 186}, {2, 0, 42}, {2, 144, 186}, {3, 0, 42}, {3, 144, 186}, {4, 0, 48}, {4, 96, 126}, {4, 174, 222}};  // "not set" values end 6 px before the next key
+        int row[2] = {0, 0}, setup = 0;
+        // {x of the key, x of the value} in the setup line; 6 px per character, "not set" ends 6 px before the next key
+        static const uint8_t setup_x[3][2] = {{18, 66}, {114, 144}, {192, 240}};
         for (size_t i = 0; i < n_cells; i++) {
-            const int y = place[i].row * 21;
-            lv_obj_t* k = lv_label_create(diag_box);
+            lv_obj_t *parent, *k, *v;
+            int kx, vx, y;
+            if (cell[i].group == hw::inventory::Group::Setup) {
+                parent = page;
+                kx = setup_x[setup][0];
+                vx = setup_x[setup][1];
+                setup = setup < 2 ? setup + 1 : 2;
+                y = 80 + box_h + 6;
+            } else {
+                const int b = cell[i].group == hw::inventory::Group::Optional;
+                parent = box[b];
+                kx = 0;
+                vx = b ? 48 : 42;  // a key and a space: "BATTERY" is 7 characters, "SCREEN" 6; the longest board id
+                    // (16 characters) still ends inside the border
+                y = row[b]++ * pitch;
+            }
+            k = lv_label_create(parent);
             lv_obj_set_style_text_font(k, &font_jetbrains_10, 0);
             lv_obj_set_style_text_color(k, theme_color(COLOR_TEXT_MUTED), 0);
             lv_label_set_text(k, cell[i].key);
-            lv_obj_set_pos(k, place[i].key_x, y);
-            lv_obj_t* v = lv_label_create(diag_box);
+            lv_obj_set_pos(k, kx, y);
+            v = lv_label_create(parent);
             lv_obj_set_style_text_font(v, &font_jetbrains_10, 0);
-            lv_obj_set_style_text_color(v, theme_color(cell[i].missing ? COLOR_STATUS_WARN : COLOR_TEXT_MAIN), 0);
-            lv_label_set_text(v, cell[i].value);
-            lv_obj_set_pos(v, place[i].value_x, y);
+            lv_obj_set_pos(v, vx, y);
+            if (live) splash_value[i] = v;
+            lv_label_set_text(v, "");
+            show_cell(v, cell[i]);
+        }
+
+        if (live) {
+            splash_info = inv;
+            lv_obj_add_event_cb(page, [](lv_event_t*) {
+                for (lv_obj_t*& v : splash_value) v = nullptr;  // deleted with the page
+            },
+                                LV_EVENT_DELETE, nullptr);
         }
 
         if (hint[0]) {
@@ -201,7 +253,7 @@ namespace ui {
         splash_complete_callback = on_complete;
         wifi_attempts = 0;
         lv_obj_t* page = lv_obj_create(parent);
-        lbl_wifi_status = build_splash(page);
+        lbl_wifi_status = build_splash(page, true);
 
         // 8. Spawn Asynchronous Network Interrogation Timer
         lv_timer_t* splash_timer = lv_timer_create(splash_timer_cb, 1000, nullptr);
@@ -226,7 +278,7 @@ namespace ui {
         if (preview_page) return false;
         // On the top layer, over the current page, which stays as it is underneath.
         preview_page = lv_obj_create(lv_layer_top());
-        lv_obj_t* status = build_splash(preview_page);
+        lv_obj_t* status = build_splash(preview_page, false);
         lv_label_set_text_fmt(status, "Preview: closes in %u s, or tap to close", (unsigned)(ms / 1000));
         lv_obj_set_clickable(preview_page, true);
         lv_obj_add_event_cb(preview_page, [](lv_event_t*) { lv_obj_delete_async(preview_page); }, LV_EVENT_CLICKED, nullptr);

@@ -24,7 +24,8 @@ Send these as you go (how: [README](README.md#photos)). They replace the drawing
 | `RTC-front-before.jpg` | The clock module (RTC), the side with the big chip, before 3.2 | Sent (2026-12-08: DS3231SN, the accurate one; the 201 resistor is below the POWER LED) |
 | `RTC-back.jpg` | The other side (usually the coin-cell holder) | Sent (2026-12-08; cell: Duracell CR2032, not rechargeable) |
 | `RTC-front-after.jpg` | The chip side after the part came off | Sent (2026-12-13) |
-| `b3-rtc.jpg` | The bench after 3.7 | After 3.7 |
+| `b3-rtc.jpg` | The bench after 3.7 | Taken 2026-12-14: the whole bench from above |
+| `b3-rtc-pins.jpg` | The clock's pins in row F, columns 48-53, with the U-wires at 52 and 53 | Taken 2026-12-14, from the row J side |
 
 ## 3.1 Look at the chip
 
@@ -154,7 +155,8 @@ poor chip.
 |---|---|
 | Chip marking | |
 | Part removed (resistor or diode) | |
-| Holder + with no cell, powered (V) | |
-| Coin cell (V) | |
+| Found at 0x68 by the dashboard firmware (upright in row F, columns 48-53) | yes, on power-on and after a WiFi restart; POWER light on (2026-12-14) |
+| Holder + with no cell, powered (V) | not measured: the clip is hard to reach with the clock upright (201 removed 2026-12-13); checked by touch instead: neither the coin cell nor the battery warm after it went in (2026-12-14) |
+| Coin cell (V) | fitted 2026-12-14, not measured; clock found again after power-on with it in |
 | After 2 min off: time kept? | |
 | Offset to phone: day 1, day 2 (s) | |

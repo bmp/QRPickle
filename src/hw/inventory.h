@@ -8,5 +8,8 @@ namespace hw {
     namespace inventory {
         // Collected now (cheap: no bus traffic; the parts were probed at boot by their own drivers).
         Info snapshot();
+        // Only the optional parts' live fields (battery reading, clock, GPS, SD), into an Info from snapshot():
+        // cheap (atomics and copies, no file system scan), for the splash's 1 s refresh.
+        void refresh_optional(Info& i);
     }  // namespace inventory
 }  // namespace hw
