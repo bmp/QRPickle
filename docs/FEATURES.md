@@ -48,7 +48,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 ## Editions
 
 <!-- BEGIN generated: editions (scripts/gen_features.py from docs/features.toml) -->
-Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition.
+Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition. Features marked planned may have partial code or hardware detection, but remain planned until their open milestone work is complete.
 
 | Feature | Shack | Portable | Mini |
 | :--- | :---: | :---: | :---: |

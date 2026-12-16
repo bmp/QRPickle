@@ -31,8 +31,11 @@ class Features(unittest.TestCase):
         self.assertEqual(len(md), 2 + len(d["option"]))
         row = next(r for r in md if r.startswith("| Satellite passes"))
         self.assertEqual(row.split("|")[2:5], [" ✓ ", " ✓ ", " – "])
-        gps = next(r for r in md if r.startswith("| GPS"))
-        self.assertIn("planned", gps)
+        for option_id in ("BATTERY", "GPS", "RTC"):
+            option = next(o for o in d["option"] if o["id"] == option_id)
+            self.assertTrue(option.get("planned"), option_id)
+            row = next(r for r in md if r.startswith(f"| {option['name']} |"))
+            self.assertEqual(row.split("|")[2:5], [" – ", " planned ", " – "])
         html = g.editions_html(d)
         self.assertIn('id="editions"', html)  # the installer links ../#editions
         # The website lists only what differs between editions (owner 2026-12-11: the ✓ rows hid the differences).

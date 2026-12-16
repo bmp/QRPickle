@@ -7,7 +7,7 @@
 intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console's Settings and stay on the device."
 
 # The editions table (README, FEATURES.md, the website and its installer): this line above it, then one row per option.
-editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition."
+editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition. Features marked planned may have partial code or hardware detection, but remain planned until their open milestone work is complete."
 
 [[screen]]
 name = "Dashboard"
@@ -337,19 +337,19 @@ editions = ["portable"]
 id = "GPS"
 name = "GPS (position, time, track log on the SD card)"
 editions = ["portable"]
-planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+planned = true  # Position/grid, GPS time-source integration, ignore setting, and track logging remain open (docs/TASKS.md).
 
 [[option]]
 id = "RTC"
 name = "Clock module (DS3231)"
 editions = ["portable"]
-planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+planned = true  # RTC read/write, NTP > GPS > RTC source ordering, and drift handling remain open (docs/TASKS.md).
 
 [[option]]
 id = "BATTERY"
 name = "Battery monitor (INA219)"
 editions = ["portable"]
-planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
+planned = true  # Battery milestone work, low-memory fallback and rollover edge cases, and load/charger validation remain open (docs/TASKS.md).
 
 [[option]]
 id = "ACCEL"
