@@ -33,11 +33,19 @@
 #include "link_watch_tests.h"
 #include "wifi_retry_tests.h"
 #include "addr_try_tests.h"
+#include "../../src/services/location_source.h"
+#include "../../src/services/gps_motion.h"
 
 using services::sota_cluster::ParsedSpot;
 using services::sota_cluster::parse_line;
 using services::sota_cluster::is_summit_ref;
 using services::sota_cluster::mode_for_freq;
+
+namespace hw {
+    namespace gps {
+        Status status() { return Status{}; }
+    }
+}
 
 void setUp() {}
 void tearDown() {}
@@ -56,6 +64,83 @@ void test_spot_recent() {
     TEST_ASSERT_TRUE(spot_recent("08:45", 8 * 60 + 40, 120));  // a few minutes ahead (clock skew): now
     TEST_ASSERT_TRUE(spot_recent("20:25", -1, 120));  // clock not set yet: not judged
     TEST_ASSERT_FALSE(spot_recent("", 8 * 60 + 40, 120));
+}
+
+void test_position_source_resolution() {
+    using services::location_source::Kind;
+    config::Config c{};
+    strcpy(c.grid, "MK82tw");
+    c.lat = 12.95f;
+    c.lon = 77.60f;
+    hw::gps::Status g{};
+    c.position_source = config::POSITION_GPS;
+    g.fix = true;
+    g.have_position = true;
+    g.lat_e6 = 12921370;
+    g.lon_e6 = 77598720;
+    g.position_age_ms = 1000;
+    auto p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_TRUE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLive);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, p.lat);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+
+    g.fix = false;
+    c.gps_fallback = config::GPS_FALLBACK_CONFIGURED;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+
+    c.gps_fallback = config::GPS_FALLBACK_LAST;
+    g.position_age_ms = 30000;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLast);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, p.lat);
+
+    c.gps_ignored = true;
+    g.fix = true;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::IgnoredGrid);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+
+    c.gps_ignored = false;
+    g.position_age_ms = services::location_source::GPS_FRESH_MS + 1;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLast);
+    TEST_ASSERT_FALSE(p.fresh);
+
+    g.have_position = false;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+
+    c.position_source = config::POSITION_LATLON;
+    c.latlon_set = true;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_TRUE(p.kind == Kind::LatLon);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.95f, p.lat);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+}
+
+void test_gps_motion_and_trace_limits() {
+    using services::gps_motion::State;
+    TEST_ASSERT_TRUE(services::gps_motion::update(State::Unknown, true, 15) == State::Moving);
+    TEST_ASSERT_TRUE(services::gps_motion::update(State::Moving, true, 10) == State::Moving);
+    TEST_ASSERT_TRUE(services::gps_motion::update(State::Moving, true, 5) == State::Still);
+    TEST_ASSERT_TRUE(services::gps_motion::update(State::Still, false, 50) == State::Unknown);
+
+    using services::gps_motion::trace_due;
+    TEST_ASSERT_TRUE(trace_due(false, false, 10, 0, 0));
+    TEST_ASSERT_FALSE(trace_due(true, true, 39, 10, 100));
+    TEST_ASSERT_FALSE(trace_due(true, true, 40, 10, 24.9f));
+    TEST_ASSERT_TRUE(trace_due(true, true, 40, 10, 25.0f));
+    TEST_ASSERT_FALSE(trace_due(true, true, 9, 10, 100));  // monotonic-time rollback
 }
 
 void test_parses_standard_spot() {
@@ -161,6 +246,9 @@ int main(int, char**) {
     RUN_TEST(test_solar_fetch_schedule);
     RUN_TEST(test_solar_manual_refresh_limit);
     RUN_TEST(test_grid_to_latlon);
+    RUN_TEST(test_latlon_to_grid);
+    RUN_TEST(test_position_source_resolution);
+    RUN_TEST(test_gps_motion_and_trace_limits);
     RUN_TEST(test_station_location);
     RUN_TEST(test_sun_elevation);
     RUN_TEST(test_next_sun_event);
@@ -225,6 +313,7 @@ int main(int, char**) {
     RUN_TEST(test_nmea_line_reader);
     RUN_TEST(test_nmea_numbers);
     RUN_TEST(test_nmea_position);
+    RUN_TEST(test_nmea_gsv_satellites);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_psk_countries);

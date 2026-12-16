@@ -18,7 +18,7 @@ const SET = Object.fromEntries(C.settings.map((s) => [s.key, s]));
 const GROUP = Object.fromEntries(C.groups.map((g) => [g.id, g.label]));
 const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
 const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings: "Settings", profiles: "Profiles",
-    updates: "Updates", system: "System", battery: "Battery", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather",
+    updates: "Updates", system: "System", battery: "Battery", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather", gps: "GPS",
     bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
 // The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
@@ -253,7 +253,11 @@ function ctl(s, twin) {
     } else if (s.type === "secret") {
         inner = `<span class="row"><input type="password" ${attr} autocomplete="new-password" placeholder="${esc(secretHint(s.key))}">` +
             `<button type="button" data-act="peek" aria-label="Show">👁</button><button type="button" data-act="clear" data-k="${s.key}">Clear</button></span>`;
-    } else if (s.type === "choice") inner = `<select ${attr}>${choiceOpts(s, v)}</select>`;
+    } else if (s.type === "choice") {
+        inner = `<select ${attr}>${choiceOpts(s, v)}</select>`;
+        if (s.key === "position_source") inner += '<p><button type="button" data-act="gps-copy">Use the GPS position now</button> ' +
+            '<span class="hint" role="status"></span></p>';
+    }
     else if (s.type === "bits") {
         inner = `<div class="bits" ${attr}>` + s.choices.filter((c) => has(c.option)).map((c) =>
             `<label><input type="checkbox" data-bit="${c.value}"${(Number(v) >> c.value) & 1 ? " checked" : ""}> ${esc(c.label)}</label>`).join("") + "</div>";
@@ -402,7 +406,8 @@ function gridWarn() {
 }
 function latLonTyped() {
     S.form.latlon_set = true;
-    syncTwins("latlon_set");
+    S.form.position_source = 1;
+    syncTwins("position_source");
     const g = calcGridSquare(parseFloat(S.form.lat), parseFloat(S.form.lon));
     if (g) {
         S.form.grid = g;
@@ -1226,7 +1231,12 @@ function batteryHtml(s) { return s.battery ? esc(batteryText(s)) : `<span class=
 function gpsText(g) {
     return g.state === "fix" || g.state === "searching" ? `${g.state}, ${g.sats} satellites` : g.state === "off" ? "not on this board" : g.state;
 }
-function gpsHtml(g) { return g.state === "no data" ? `<span class="warn">no data</span> (not fitted, or its TX wire is off)` : esc(gpsText(g)); }
+function gpsHtml(g, p) {
+    const fix = g.has_position ? `${Number(g.lat).toFixed(5)}, ${Number(g.lon).toFixed(5)} · ${ago(Math.floor((g.position_age_ms || 0) / 1000))}` : "no position received";
+    return `${g.state === "no data" ? '<span class="warn">no data</span> (not fitted, or its TX wire is off)' : esc(gpsText(g))}` +
+        `<div class="hint">${esc(fix)}${p && p.grid ? ` · ${esc(p.grid)}` : ""}${p && p.source ? ` · ${esc(p.source)}` : ""}</div>` +
+        '<a href="#/gps">GPS details ›</a>';
+}
 function sdSize(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }
 function drawSystem() {
     const el = $("#sys");
@@ -1238,12 +1248,59 @@ function drawSystem() {
         has("bme280") ? ["Sensor", esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : "not found")] : null,
         has("battery") ? ["Battery", batteryHtml(s)] : null,
         has("rtc") && s.clock ? ["Clock", s.clock === "found" ? "DS3231 found" : '<span class="warn">not fitted</span>'] : null,
-        has("gps") && s.gps ? ["GPS", gpsHtml(s.gps)] : null,
+        has("gps") && s.gps ? ["GPS", gpsHtml(s.gps, s.position)] : null,
         ["Board", esc(b.name || (s.board && s.board.id) || "--") + ' <a href="#/settings/panel-board">change ›</a>'],
         ["Firmware", esc(`${s.fw_version} ${editionName(s.edition)}`)], ["Web files", esc(s.web_files == null ? "--" : s.web_files || "before v0.3.5")],
         ["Weather", esc(!s.wx ? "--" : s.wx.source + (s.wx.key_missing ? " (OpenWeather chosen, no key)" : ""))],
         ["Software", esc(`LVGL ${s.ver_lvgl || "?"}, ArduinoJson ${s.ver_json || "?"}, Arduino core ${s.ver_core || "?"}, ESP-IDF ${s.ver_idf || "?"}`)]]);
 }
+
+PAGE.gps = async (box) => {
+   box.innerHTML = '<h2>GPS</h2><div id="gps-summary"><p class="m">Loading…</p></div>' +
+       '<h3>Satellites in view</h3><div id="gps-satellites"><p class="m">Loading…</p></div>' +
+       '<h3>Movement trace</h3><div id="gps-trace"><p class="m">Loading…</p></div>' +
+       '<p class="hint">GPS time does not set the device clock yet. GPS ignore is software-only and does not switch off the receiver.</p>';
+   const draw = async () => {
+       const [s, trace] = await Promise.all([
+           getJSON("/api/status").catch(() => null),
+           getJSON("/api/gps/traces").catch(() => null)
+       ]);
+       if (!s) return say($("#gps-summary"), "The CYD didn't answer.");
+       S.status = s;
+       const g = s.gps || {}, p = s.position || {};
+       const raw = g.has_position ? `${Number(g.lat).toFixed(6)}, ${Number(g.lon).toFixed(6)} · ${ago(Math.floor((g.position_age_ms || 0) / 1000))}` : "No GPS position received this boot.";
+       const fresh = !!g.fix && !!g.has_position && Number(g.position_age_ms) <= 5000;
+       $("#gps-summary").innerHTML = kv([
+           ["Receiver", esc(g.state || "off")],
+           ["Position fix", esc(fresh ? "fresh" : g.has_position ? "stale / no current fix" : "no current fix")],
+           ["Satellites in use / view", esc(`${g.sats || 0} / ${g.satellites_in_view || 0}`)],
+           ["Last GPS position", esc(raw)],
+           ["Selected position", esc(p.source || "unavailable")],
+           ["Station position", esc(p.valid ? `${Number(p.lat).toFixed(6)}, ${Number(p.lon).toFixed(6)} · ${p.grid || ""}` : "unavailable")],
+           ["Movement", esc(p.motion || "unknown")],
+           ["GPS lines", esc(`${g.lines || 0} good · ${g.bad_lines || 0} bad`)]
+       ]);
+       const sats = Array.isArray(g.satellites) ? g.satellites : [];
+       $("#gps-satellites").innerHTML = sats.length
+           ? '<table><tr><th>SV</th><th class="r">Elevation</th><th class="r">Azimuth</th><th class="r">C/N0</th></tr>' +
+               sats.map((v) => `<tr><td>${Number(v.id)}</td><td class="r">${v.elevation == null ? "--" : esc(v.elevation + "°")}</td>` +
+                   `<td class="r">${v.azimuth == null ? "--" : esc(v.azimuth + "°")}</td><td class="r">${v.snr == null ? "--" : esc(v.snr + " dB-Hz")}</td></tr>`).join("") + "</table>" +
+               `<p class="hint">${Number(g.satellites_in_view || 0)} satellites in view; GSV data ${ago(Math.floor((g.gsv_age_ms || 0) / 1000))}.</p>`
+           : '<p class="m">No GSV satellite-view data received yet.</p>';
+       const rows = trace && Array.isArray(trace.recent) ? trace.recent : [];
+       $("#gps-trace").innerHTML = `<p>${esc(trace ? trace.state : "Trace status unavailable")} · ${esc(trace ? trace.motion : "unknown")}; ` +
+           `${Number(trace && trace.writes || 0)} points written to <code>/qrpickle/gps_trace.csv</code>.</p>` +
+           (rows.length ? '<table><tr><th>Since boot</th><th>Position</th><th class="r">Speed</th></tr>' +
+               rows.map((v) => `<tr><td>${Number(v.elapsed_s)} s</td><td>${Number(v.lat).toFixed(5)}, ${Number(v.lon).toFixed(5)}</td>` +
+                   `<td class="r">${v.speed_knots == null ? "--" : Number(v.speed_knots).toFixed(1) + " kn"}</td></tr>`).join("") + "</table>"
+               : '<p class="m">No trace points written this boot.</p>');
+   };
+   box.ready = () => {
+       void draw();
+       every(10000, draw);
+   };
+};
+
 PAGE.system = async (box) => {
     const [st, b] = await Promise.all([getJSON("/api/status"), getJSON("/api/board").catch(() => null), S.cfg ? null : loadCfg()]);
     S.status = st;
@@ -1659,6 +1716,24 @@ const ACT = {
     'shot-take': () => takeShot(),
     'shot-save': () => saveShot(),
     'shot-close': () => toggleShot(false),
+    'gps-copy': async (b) => {
+        const status = await getJSON("/api/status").catch(() => null);
+        const g = status && status.gps;
+        const msg = b.parentElement.querySelector('[role=status]') || b.parentElement.parentElement.querySelector('[role=status]');
+        if (!g || !g.fix || !g.has_position || g.position_age_ms > 5000) return say(msg, "No fresh GPS fix to copy.");
+        const lat = Number(g.lat), lon = Number(g.lon), grid = g.grid;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || !/^[A-R]{2}[0-9]{2}[a-x]{2}$/i.test(grid || ""))
+            return say(msg, "The current GPS position is invalid.");
+        S.form.lat = lat;
+        S.form.lon = lon;
+        S.form.grid = grid;
+        S.form.latlon_set = true;
+        S.form.position_source = 1;
+        for (const k of ["lat", "lon", "grid", "position_source"]) syncTwins(k);
+        gridWarn();
+        say(msg, S.editing ? "Copied once to the profile's manual position. Save the profile to keep it."
+                           : "Copied once to the manual position. Save settings to keep it; GPS will no longer move this position.");
+    },
     reload: () => location.reload(),
     save: (b) => save(b.parentElement.querySelector('[role=status]')),
     'stop-edit': () => {

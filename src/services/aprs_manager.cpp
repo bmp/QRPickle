@@ -11,6 +11,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "sun_calc.h"
+#include "location_source.h"
 #include "../core/geo.h"
 #include "../core/top_n.h"
 #include "../config/config.h"
@@ -216,7 +217,9 @@ namespace services {
     // position when only a grid had been entered).
     static void station_position(float& lat, float& lon) {
         const auto& c = config::get();
-        sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+        const auto location = location_source::resolve(c);
+        lat = location.lat;
+        lon = location.lon;
     }
 
     void AprsManager::convert_decimal_to_aprs(float lat, float lon, char* out_str, char& table, char& symbol) {

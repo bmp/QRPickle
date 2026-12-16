@@ -9,6 +9,7 @@
 #include "../core/json_field.h"
 #include "../config/config.h"
 #include "sun_calc.h"
+#include "location_source.h"
 #include <math.h>
 #include "../core/geo.h"
 #include "../core/top_n.h"
@@ -161,11 +162,7 @@ namespace services {
                 spot_count = 0;
                 char chunk[512];
 
-                float my_lat, my_lon;  // the station (Settings lat/lon, else the grid centre)
-                {
-                    const auto& c = config::get();
-                    sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
-                }
+                const auto location = location_source::resolve(config::get());
                 // The API lists one spot per activator in no time order: keep the 30 newest, newest first
                 // (owner 2026-12-03: NEW must mean newest first; the first 30 sent weren't the newest).
                 for (int objects = 0; objects < 400; objects++) {
@@ -202,8 +199,8 @@ namespace services {
                     char lat_buf[16] = {0}, lon_buf[16] = {0};
                     extract_json_value(chunk, "latitude", lat_buf, sizeof(lat_buf));
                     extract_json_value(chunk, "longitude", lon_buf, sizeof(lon_buf));
-                    if (lat_buf[0] && lon_buf[0]) {
-                        s.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, (float)atof(lat_buf), (float)atof(lon_buf)));
+                    if (location.valid && lat_buf[0] && lon_buf[0]) {
+                        s.dist_km = (int16_t)lroundf(geo::distance_km(location.lat, location.lon, (float)atof(lat_buf), (float)atof(lon_buf)));
                     }
                     spot_count = top_n::insert(spots, spot_count, 30, s,
                                                [](const PotaSpot& a, const PotaSpot& b) { return a.id > b.id; });

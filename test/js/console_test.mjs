@@ -48,6 +48,7 @@ assert.deepEqual(route(""), { page: "dashboard", arg: "" });
 assert.deepEqual(route("#/settings/station"), { page: "settings", arg: "station" });
 assert.deepEqual(route("#/accounts"), { page: "accounts", arg: "" });
 assert.deepEqual(route("#/battery"), { page: "battery", arg: "" });
+assert.deepEqual(route("#/gps"), { page: "gps", arg: "" });
 assert.deepEqual(route("#/settings/services/APRS%20x"), { page: "settings", arg: "services/APRS x" });
 assert.deepEqual(route("#/nope"), { page: "dashboard", arg: "" });
 assert.deepEqual(route("#/settings/%E0%A4"), { page: "settings", arg: "" }); // malformed: no throw
@@ -198,11 +199,11 @@ const MINI = ALL_DATA.concat(["setup_usb", "cloud_ota", "profiles", "backup", "m
     SHACK = MINI.concat(["satellites", "web_spots", "web_weather", "web_bands", "web_psk", "web_sats", "web_aprs"]),
     PORTABLE = SHACK.concat(["sd", "gps", "rtc", "battery", "accel", "sd_cache"]);
 const cydMenu = ["Dashboard", "Weather", "Network", "Settings", "DX Cluster", "xOTA", "APRS", "Bands", "HamAlert",
-    "Satellites", "PSK", "Map", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES" }[short] }));
+    "Satellites", "PSK", "Map", "GPS", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES", GPS: "GPS" }[short] }));
 const cyd = (opts) => (menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "On the CYD") || { items: [] }).items.map((i) => i.page);
 assert.deepEqual(cyd(MINI), []);
 assert.deepEqual(cyd(SHACK), ["weather", "spots", "aprs", "bands", "sats", "psk"]);
-assert.deepEqual(cyd(PORTABLE), cyd(SHACK));
+assert.deepEqual(cyd(PORTABLE), cyd(SHACK).concat("gps"));
 // A page this edition doesn't show (typed address, old bookmark); every page with an older firmware (no options).
 assert.equal(pageShown("spots", MINI), false);
 assert.equal(pageShown("aprs", SHACK), true);

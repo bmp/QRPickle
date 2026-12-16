@@ -45,6 +45,9 @@ namespace ui::menu_gen {
 #if QRP_HAS(MAP)
         {"Map", DEST_MAP},
 #endif
+#if QRP_HAS(GPS)
+        {"GPS", DEST_GPS},
+#endif
         {"System", DEST_SYSTEM},
     };
     inline constexpr int COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);

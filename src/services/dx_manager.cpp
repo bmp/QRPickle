@@ -12,6 +12,7 @@
 #include "../core/spot_time.h"
 #include "../core/top_n.h"
 #include "sun_calc.h"
+#include "location_source.h"
 #include "../core/geo.h"
 #include "../config/config.h"
 #include <WiFi.h>
@@ -331,11 +332,12 @@ namespace services {
         bool approx = false;
         if (dxloc::parse(line, cluster, lat, lon, approx)) {
             const auto& c = config::get();
-            float my_lat, my_lon;
-            sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
-            spot.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, lat, lon));
-            spot.dist_approx = approx;
-            if (located_since_login < UINT16_MAX) located_since_login++;
+            const auto location = location_source::resolve(c);
+            if (location.valid) {
+                spot.dist_km = (int16_t)lroundf(geo::distance_km(location.lat, location.lon, lat, lon));
+                spot.dist_approx = approx;
+                if (located_since_login < UINT16_MAX) located_since_login++;
+            }
         }
         if (spots_since_login < UINT16_MAX) spots_since_login++;
 

@@ -3,6 +3,7 @@
 #include "board.h"
 #include <Arduino.h>
 #include <atomic>
+#include <esp_timer.h>
 
 namespace hw {
     namespace gps {
@@ -11,11 +12,11 @@ namespace hw {
         static nmea::LineReader reader;
         static nmea::Tracker tracker;
         static bool listening = false;
-        static uint32_t started_ms = 0;  // written once in begin(), before any task reads it
+        static uint64_t started_ms = 0;  // written once in begin(), before any task reads it
 
         // The loop owns the parser; readers in the web task take one short snapshot of its decoded values.
         static Status published{};
-        static uint32_t published_last_good_ms = 0, published_pos_ms = 0;
+        static uint64_t published_last_good_ms = 0, published_pos_ms = 0, published_gsv_ms = 0;
         static portMUX_TYPE status_mux = portMUX_INITIALIZER_UNLOCKED;
         static std::atomic<bool> shared_listening{false};
 
@@ -23,6 +24,10 @@ namespace hw {
             portENTER_CRITICAL(&status_mux);
             published.fix = tracker.fix;
             published.sats = tracker.sats;
+            published.satellites_in_view = tracker.satellites_in_view;
+            published.satellite_records = tracker.satellite_records;
+            published.have_gsv = tracker.have_gsv;
+            memcpy(published.satellite, tracker.satellite, sizeof(published.satellite));
             published.good = tracker.good;
             published.bad = tracker.bad;
             published.have_position = tracker.have_pos;
@@ -36,6 +41,7 @@ namespace hw {
             published.alt_dm = tracker.alt_dm;
             published_last_good_ms = tracker.last_good_ms;
             published_pos_ms = tracker.pos_ms;
+            published_gsv_ms = tracker.gsv_ms;
             portEXIT_CRITICAL(&status_mux);
         }
 
@@ -52,7 +58,7 @@ namespace hw {
                 Serial.println("[GPS] UART2 failed to start");
                 return;
             }
-            started_ms = millis();
+            started_ms = (uint64_t)(esp_timer_get_time() / 1000ULL);
             listening = true;
             shared_listening.store(true, std::memory_order_release);
             Serial.printf("[GPS] listening on GPIO%d at 9600\n", b.gps_rx);
@@ -69,7 +75,7 @@ namespace hw {
                 left -= (int)got;
                 for (size_t i = 0; i < got; i++) {
                     if (!reader.feed((char)chunk[i])) continue;
-                    tracker.line(reader.buf, reader.n, millis());
+                    tracker.line(reader.buf, reader.n, (uint64_t)(esp_timer_get_time() / 1000ULL));
                     publish_tracker();
                 }
             }
@@ -78,19 +84,27 @@ namespace hw {
         Status status() {
             const bool on = shared_listening.load(std::memory_order_acquire);
             Status s;
-            uint32_t last_good_ms, pos_ms;
+            uint64_t last_good_ms, pos_ms, gsv_ms;
             portENTER_CRITICAL(&status_mux);
             s = published;
             last_good_ms = published_last_good_ms;
             pos_ms = published_pos_ms;
+            gsv_ms = published_gsv_ms;
             portEXIT_CRITICAL(&status_mux);
-            const uint32_t now_ms = millis();
+            const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000ULL);
             nmea::Tracker t;
             t.last_good_ms = last_good_ms;
             t.fix = s.fix;
             s.state = nmea::state(t, on, now_ms, started_ms);
             s.fix = s.state == nmea::State::Fix;
-            if (s.have_position) s.position_age_ms = now_ms - pos_ms;
+            if (s.have_position) {
+                const uint64_t age = now_ms - pos_ms;
+                s.position_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
+            }
+            if (s.have_gsv) {
+                const uint64_t age = now_ms - gsv_ms;
+                s.gsv_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
+            }
             return s;
         }
 

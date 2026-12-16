@@ -15,10 +15,14 @@ namespace hw {
             nmea::State state = nmea::State::Off;  // Off when this edition or board has none
             bool fix = false;  // a recent checked stream and the last RMC says valid
             uint8_t sats = 0;  // satellites in use (the last GGA); 0 before one
+            uint8_t satellites_in_view = 0, satellite_records = 0;
+            bool have_gsv = false;
+            uint32_t gsv_age_ms = 0;
+            nmea::Satellite satellite[nmea::MAX_SATELLITES_IN_VIEW] = {};
             uint32_t good = 0, bad = 0;  // checked lines, and lines that failed the check
             bool have_position = false;  // coordinates from the last valid RMC; may be stale when fix is false
             int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree; south and west are negative
-            uint32_t position_age_ms = 0;  // since that RMC; 0 when no position
+            uint32_t position_age_ms = 0;  // since that RMC; saturated at UINT32_MAX, 0 when no position
             int32_t speed_kn10 = -1, course10 = -1;  // tenths of a knot / degree; -1: not given
             uint8_t quality = 0;  // latest GGA fix quality
             int32_t hdop10 = -1;  // latest GGA HDOP in tenths; -1: not given

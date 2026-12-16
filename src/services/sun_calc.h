@@ -8,6 +8,8 @@ namespace services {
 
         // Centre of a 4- or 6-character Maidenhead locator (case-insensitive). False if malformed.
         bool grid_to_latlon(const char* grid, float& lat, float& lon);
+        // Six-character locator containing a coordinate; false for non-finite/out-of-range input.
+        bool latlon_to_grid(float lat, float lon, char out[7]);
         // Whether lat/lon lie inside the locator's square (4 or 6 characters).
         bool latlon_in_grid(const char* grid, float lat, float lon);
 

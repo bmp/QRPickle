@@ -12,6 +12,7 @@
 #include "open_meteo.h"
 #include "../core/metadata.h"
 #include "sun_calc.h"
+#include "location_source.h"
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <time.h>
@@ -33,10 +34,11 @@ namespace services {
         static uint32_t fetched_for = 0;  // config::weather_key() of the last fetch (update(): a change starts over)
         static float elevation_m = 0.0f;
 
-        // The station's position: Settings lat/lon when entered, else the grid square's centre (the weather
-        // used the factory lat/lon for stations set up with a grid only, before v0.3.5).
+        // The current configured or GPS position; network refresh cadence remains independent of fixes.
         static void station_position(const config::Config& cfg, float& lat, float& lon) {
-            sun::station_location(cfg.latlon_set, cfg.lat, cfg.lon, cfg.grid, lat, lon);
+            const auto location = location_source::resolve(cfg);
+            lat = location.lat;
+            lon = location.lon;
         }
 
         // Open-Meteo: current weather, forecast, elevation and time zone in one ~1.8 KB reply (open_meteo.h).

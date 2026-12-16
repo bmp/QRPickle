@@ -263,6 +263,10 @@ namespace config {
         if (c.aprs_ssid < 0 || c.aprs_ssid > 15) c.aprs_ssid = prev.aprs_ssid;
         if (!(c.lat >= -90.0f && c.lat <= 90.0f)) c.lat = prev.lat;  // also rejects NaN
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
+        if (c.position_source >= POSITION_SOURCES)
+            c.position_source = prev.position_source < POSITION_SOURCES ? prev.position_source : (uint8_t)POSITION_GRID;
+        if (c.gps_fallback >= GPS_FALLBACKS)
+            c.gps_fallback = prev.gps_fallback < GPS_FALLBACKS ? prev.gps_fallback : (uint8_t)GPS_FALLBACK_CONFIGURED;
         // WiFi networks: terminated, and no gaps (network 1 is the one the CYD's Settings and USB setup show).
         // In place: this runs on the web server's small task stack too.
         {

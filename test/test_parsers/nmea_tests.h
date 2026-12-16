@@ -1,6 +1,7 @@
 #pragma once
 // The v0.4 GPS's NMEA lines (src/hw/gps_nmea.h): checksums, fix, satellites, the shown state, line building.
 #include <unity.h>
+#include <stdio.h>
 #include <string.h>
 #include "../../src/hw/gps_nmea.h"
 
@@ -9,7 +10,7 @@ namespace {
     const char* const RMC_NOFIX = "$GNRMC,123519.00,V,,,,,,,141226,,,N*6C";
     const char* const GGA_8 = "$GNGGA,123519.00,1259.123,N,07735.456,E,1,08,0.9,920.0,M,-86.0,M,,*58";
     const char* const GGA_0 = "$GNGGA,123520.00,,,,,0,00,99.99,,,,,,*7F";
-    void feed_line(hw::nmea::Tracker& t, const char* s, uint32_t now) { t.line(s, strlen(s), now); }
+    void feed_line(hw::nmea::Tracker& t, const char* s, uint64_t now) { t.line(s, strlen(s), now); }
 }  // namespace
 
 static void test_nmea_checksum() {
@@ -59,8 +60,12 @@ static void test_nmea_state() {
     TEST_ASSERT_EQUAL(State::NoData, hw::nmea::state(t, true, 12000, 0));  // its wire came off
     // millis() wraps: a line just before the wrap, read just after it, is still fresh.
     hw::nmea::Tracker w;
-    feed_line(w, RMC_FIX, 0xFFFFFF00u);
-    TEST_ASSERT_EQUAL(State::Fix, hw::nmea::state(w, true, 0x100u, 0xFFFF0000u));
+    feed_line(w, RMC_FIX, 0xFFFFFF00ULL);
+    TEST_ASSERT_EQUAL(State::Fix, hw::nmea::state(w, true, 0x100000100ULL, 0xFFFF0000ULL));
+    hw::nmea::Tracker old;
+    old.fix = true;
+    old.last_good_ms = 1000;
+    TEST_ASSERT_EQUAL(State::NoData, hw::nmea::state(old, true, 0x100001000ULL, 0));
 }
 
 static void test_nmea_line_reader() {
@@ -141,4 +146,35 @@ static void test_nmea_position() {
     feed_line(t, "$GNRMC,183501.00,V,,,,,,,151226,,,N*6E", 5000);
     TEST_ASSERT_FALSE(t.fix);
     TEST_ASSERT_TRUE(t.have_pos);
+}
+
+static void test_nmea_gsv_satellites() {
+    auto sentence = [](const char* body, char* out, size_t cap) {
+        uint8_t sum = 0;
+        for (const char* p = body; *p; ++p) sum ^= (uint8_t)*p;
+        snprintf(out, cap, "$%s*%02X", body, sum);
+    };
+    char line[96];
+    hw::nmea::Tracker t;
+    sentence("GPGSV,2,1,05,01,40,083,41,02,17,273,35,03,22,123,30,04,10,010,20", line, sizeof(line));
+    feed_line(t, line, 1000);
+    TEST_ASSERT_TRUE(t.have_gsv);
+    TEST_ASSERT_EQUAL_UINT8(5, t.satellites_in_view);
+    TEST_ASSERT_EQUAL_UINT8(4, t.satellite_records);
+    TEST_ASSERT_EQUAL_UINT8(1, t.satellite[0].id);
+    TEST_ASSERT_EQUAL_INT8(40, t.satellite[0].elevation);
+    TEST_ASSERT_EQUAL_UINT16(83, t.satellite[0].azimuth);
+    TEST_ASSERT_EQUAL_UINT8(41, t.satellite[0].snr);
+    TEST_ASSERT_TRUE(t.satellite[0].has_snr);
+    sentence("GPGSV,2,2,05,05,05,350,10", line, sizeof(line));
+    feed_line(t, line, 2000);
+    TEST_ASSERT_EQUAL_UINT8(5, t.satellite_records);
+    TEST_ASSERT_EQUAL_UINT8(5, t.satellite[4].id);
+    TEST_ASSERT_EQUAL_UINT32(2000, t.gsv_ms);
+
+    sentence("GPGSV,1,1,01,12,45,180,", line, sizeof(line));
+    feed_line(t, line, 3000);
+    TEST_ASSERT_EQUAL_UINT8(1, t.satellite_records);
+    TEST_ASSERT_EQUAL_UINT8(12, t.satellite[0].id);
+    TEST_ASSERT_FALSE(t.satellite[0].has_snr);
 }

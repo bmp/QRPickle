@@ -18,7 +18,7 @@ function search(index, query) {
     return first.concat(then).map((e) => ({ kind: e.kind, id: e.id, label: e.label }));
 }
 
-const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "battery", "credits", "aprs", "spots", "weather",
+const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "battery", "credits", "aprs", "spots", "weather", "gps",
     "bands", "psk", "sats"];
 
 // "#/settings/station" -> {page: "settings", arg: "station"}; anything unknown is the Dashboard.
@@ -175,7 +175,8 @@ const CYD_PAGES = {
     Bands: {page: 'bands', label: 'Band conditions', option: 'web_bands', needs: ['bands']},
     HamAlert: SPOTS_PAGE,
     Satellites: {page: 'sats', label: 'Satellites', option: 'web_sats', needs: ['satellites']},
-    PSK: {page: 'psk', label: 'PSK', option: 'web_psk', needs: ['psk']}
+    PSK: {page: 'psk', label: 'PSK', option: 'web_psk', needs: ['psk']},
+    GPS: {page: 'gps', label: 'GPS', option: 'gps', needs: ['gps']}
 };
 // The console's own pages that an option brings (docs/features.toml [[option]], lower case).
 const OWN_PAGES = {

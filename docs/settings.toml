@@ -56,14 +56,43 @@ min = -180
 max = 180
 
 [[setting]]
-key = "latlon_set"
+key = "position_source"
 group = "location"
 section = "Position"
 label = "Position from"
-words = ["latitude", "longitude", "grid square", "position"]
+words = ["latitude", "longitude", "grid square", "GPS", "position", "location"]
 type = "choice"
-choices = [{value = 0, label = "Grid square (its centre)"}, {value = 1, label = "Latitude and longitude"}]
-help = "What band conditions (day and night) and the spot distances use. Typing a latitude or longitude picks Latitude and longitude."
+choices = [{value = 0, label = "Grid square (its centre)"}, {value = 1, label = "Latitude and longitude"}, {value = 2, label = "GPS (live fix)", option = "GPS"}]
+help = "GPS follows a fresh fix while it is available. If GPS is ignored or has no fresh fix, use the fallback below. “Use the GPS position now” copies one fix into the manual fields and switches to Latitude and longitude."
+
+[[setting]]
+key = "latlon_set"
+group = "location"
+section = "Position"
+label = "Legacy manual-position preference"
+type = "bool"
+part_of = "position_source"
+
+[[setting]]
+key = "gps_fallback"
+group = "location"
+section = "Position"
+label = "GPS fallback"
+words = ["last known", "manual", "configured", "position"]
+type = "choice"
+choices = [{value = 0, label = "Configured grid / manual position"}, {value = 1, label = "Latest GPS position"}]
+help = "Latest GPS position is held in RAM for this boot only; it is not written to internal flash."
+option = "GPS"
+
+[[setting]]
+key = "gps_ignored"
+group = "location"
+section = "Position"
+label = "Ignore GPS in software"
+words = ["disable GPS", "power", "battery"]
+type = "bool"
+help = "GPS data is ignored by position consumers. This does not switch off receiver power or save power; hardware power control remains future work."
+option = "GPS"
 
 [[setting]]
 key = "alt_m"

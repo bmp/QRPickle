@@ -320,6 +320,21 @@ refresh).
   short timeout (never block the main loop on it).
 - LVGL pool on any tab or the pass view: 33-38 % (measured 2026-10-12).
 
+## GPS screen
+
+`src/ui/screens/gps.cpp` (menu: GPS, `PAGE_GPS`; Portable only, not in cycling) uses three tabs:
+**STATUS** shows the receiver state, fresh-fix coordinates and derived Maidenhead grid, the selected
+position source, and the age/fallback when there is no fresh fix; **SATELLITES** lists bounded GSV
+satellite-view records; **TRACES** shows movement state and the last eight successful SD trace points.
+The screen polls the published GPS snapshot and trace manager on an LVGL timer; it does no network or
+SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
+`/api/gps/traces` endpoint.
+
+Position source/fallback and the one-time “Use the GPS position now” copy action are in the web
+console's Location settings. Software ignore stops consumers and trace logging from using GPS but does
+not power down the receiver or save power. Last-known GPS coordinates stay in RAM for the current boot;
+they are not written to NVS per fix.
+
 ## Map screen
 
 `src/ui/screens/world_map.cpp` (menu: Map, `PAGE_MAP`; not in cycling), laid out like Band Conditions: tabs
@@ -463,7 +478,8 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
 - **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one
   table, filtered by source, band and mode), Weather, Band conditions, PSK (a table only: the map stays on the
   CYD), Satellites, APRS (radar and list, a click marks a station in both; messages where the edition has them).
-  Read-only, from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
+  GPS is a separate status view backed by `/api/status` and `/api/gps/traces`. The data pages are read-only,
+  from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
   row layouts are in its comments). Readings come metric and the console shows them in the CYD's units; times
   are the browser's. Their styles are `screens.css`, carried inside `app.js`, so the shell page stays small.
   Which edition shows which page: its option in `docs/features.toml` ([[option]] `WEB_*`, `PSK`, `SATELLITES`;

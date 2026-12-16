@@ -1,0 +1,210 @@
+#include "gps_trace.h"
+#include "../config/config.h"
+#include "../core/geo.h"
+#include "../hw/gps.h"
+#include "../hw/sdcard.h"
+#include "location_source.h"
+#include "net_lock.h"
+#include "sun_calc.h"
+#include <Arduino.h>
+#include <FS.h>
+#include <esp_timer.h>
+#include <time.h>
+#include <stdio.h>
+#include <string.h>
+
+#if QRP_HAS(GPS)
+namespace services {
+    namespace gps_trace {
+        namespace {
+            constexpr uint32_t MIN_VALID_UTC = 1700000000;
+            constexpr size_t MAX_FILE_BYTES = 64 * 1024;
+            static Snapshot published;
+            static uint64_t last_tick_s = UINT64_MAX;
+            static uint64_t last_attempt_s = 0;
+            static bool attempted = false;
+            static bool have_last_point = false;
+            static Point last_point;
+            static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+
+#if QRP_HAS(SD)
+            struct Write {
+                const Point* point;
+                bool ok = false;
+            };
+
+            void append_point(fs::FS& card, void* context) {
+                Write& write = *static_cast<Write*>(context);
+                if (!card.exists("/qrpickle") && !card.mkdir("/qrpickle")) return;
+                File file = card.open(PATH, FILE_APPEND);
+                if (!file) return;
+                if (file.size() == 0) {
+                    file.close();
+                    file = card.open(PATH, FILE_WRITE);
+                    if (!file) return;
+                    if (file.println("uptime_s,utc,lat,lon,grid,speed_kn,course_deg") == 0) {
+                        file.close();
+                        return;
+                    }
+                    file.close();
+                    file = card.open(PATH, FILE_APPEND);
+                    if (!file) return;
+                }
+
+                char grid[7], line[112];
+                if (!sun::latlon_to_grid(write.point->lat_e6 / 1000000.0f, write.point->lon_e6 / 1000000.0f, grid)) {
+                    file.close();
+                    return;
+                }
+                const double speed_kn = write.point->speed_kn10 < 0 ? -1.0 : write.point->speed_kn10 / 10.0;
+                const double course_deg = write.point->course10 < 0 ? -1.0 : write.point->course10 / 10.0;
+                const int n = snprintf(line, sizeof(line), "%llu,%lu,%.6f,%.6f,%s,%.1f,%.1f\n",
+                                       (unsigned long long)write.point->elapsed_s, (unsigned long)write.point->utc,
+                                       write.point->lat_e6 / 1000000.0, write.point->lon_e6 / 1000000.0, grid,
+                                       speed_kn, course_deg);
+                if (n <= 0 || (size_t)n >= sizeof(line)) {
+                    file.close();
+                    return;
+                }
+                if (file.size() + (size_t)n > MAX_FILE_BYTES) {
+                    file.close();
+                    card.remove(PATH);
+                    file = card.open(PATH, FILE_WRITE);
+                    if (!file || file.println("uptime_s,utc,lat,lon,grid,speed_kn,course_deg") == 0) {
+                        if (file) file.close();
+                        return;
+                    }
+                    file.close();
+                    file = card.open(PATH, FILE_APPEND);
+                    if (!file) return;
+                }
+                write.ok = file.write((const uint8_t*)line, (size_t)n) == (size_t)n;
+                file.close();
+            }
+#endif
+
+            void publish(State state, gps_motion::State motion, const Point* point, bool success) {
+                portENTER_CRITICAL(&mux);
+                published.state = state;
+                published.motion = motion;
+                if (success && point) {
+                    published.writes++;
+                    published.last_write_elapsed_s = point->elapsed_s;
+                    published.recent[published.writes % RECENT_MAX] = *point;
+                    if (published.recent_count < RECENT_MAX) published.recent_count++;
+                } else if (state == State::WriteFailed) {
+                    published.failures++;
+                }
+                portEXIT_CRITICAL(&mux);
+            }
+        }  // namespace
+
+        void update() {
+            const uint64_t now_s = (uint64_t)(esp_timer_get_time() / 1000000ULL);
+            if (now_s == last_tick_s) return;
+            last_tick_s = now_s;
+
+            const auto gps = hw::gps::status();
+            const auto& cfg = config::get();
+            const bool fresh = gps.fix && gps.have_position && gps.position_age_ms <= location_source::GPS_FRESH_MS;
+            gps_motion::State previous_motion;
+            portENTER_CRITICAL(&mux);
+            previous_motion = published.motion;
+            portEXIT_CRITICAL(&mux);
+            const auto motion = gps_motion::update(previous_motion, fresh && !cfg.gps_ignored, gps.speed_kn10);
+            if (cfg.gps_ignored) {
+                publish(State::Ignored, motion, nullptr, false);
+                return;
+            }
+            if (!fresh) {
+                publish(State::NoFix, motion, nullptr, false);
+                return;
+            }
+
+            Point point;
+            point.elapsed_s = now_s;
+            const time_t utc = time(nullptr);
+            if (utc >= MIN_VALID_UTC) point.utc = (uint32_t)utc;
+            point.lat_e6 = gps.lat_e6;
+            point.lon_e6 = gps.lon_e6;
+            point.speed_kn10 = gps.speed_kn10;
+            point.course10 = gps.course10;
+            const float distance_m = have_last_point
+                                         ? geo::distance_km(last_point.lat_e6 / 1000000.0f, last_point.lon_e6 / 1000000.0f,
+                                                            point.lat_e6 / 1000000.0f, point.lon_e6 / 1000000.0f) *
+                                               1000.0f
+                                         : 0.0f;
+            if (!gps_motion::trace_due(have_last_point, attempted, now_s, last_attempt_s, distance_m)) {
+                publish(State::Recording, motion, nullptr, false);
+                return;
+            }
+            last_attempt_s = now_s;
+            attempted = true;
+#if QRP_HAS(SD)
+            services::NetLock network(0);
+            if (!network.held()) {
+                publish(State::Busy, motion, nullptr, false);
+                return;
+            }
+            Write write{&point};
+            const hw::sdcard::Open open = hw::sdcard::with_card(append_point, &write);
+            State state = State::Recording;
+            if (!write.ok) {
+                switch (open) {
+                    case hw::sdcard::Open::NoSlot: state = State::NoSlot; break;
+                    case hw::sdcard::Open::NoCard: state = State::NoCard; break;
+                    case hw::sdcard::Open::Busy: state = State::Busy; break;
+                    case hw::sdcard::Open::LowMem: state = State::LowMemory; break;
+                    case hw::sdcard::Open::Ok: state = State::WriteFailed; break;
+                }
+                publish(state, motion, nullptr, false);
+                if (state == State::WriteFailed) Serial.println("[GPS] SD trace write failed");
+                return;
+            }
+#else
+            publish(State::NoSlot, motion, nullptr, false);
+            return;
+#endif
+            last_point = point;
+            have_last_point = true;
+            publish(state, motion, &point, true);
+        }
+
+        Snapshot snapshot() {
+            portENTER_CRITICAL(&mux);
+            Snapshot out = published;
+            portEXIT_CRITICAL(&mux);
+            if (out.recent_count) {
+                const uint32_t start = out.writes >= out.recent_count ? out.writes - out.recent_count : 0;
+                Point ordered[RECENT_MAX];
+                for (uint8_t i = 0; i < out.recent_count; i++)
+                    ordered[i] = out.recent[(start + i + 1) % RECENT_MAX];
+                memcpy(out.recent, ordered, sizeof(Point) * out.recent_count);
+            }
+            return out;
+        }
+
+        const char* state_name(State state) {
+            switch (state) {
+                case State::Recording: return "recording movement";
+                case State::Ignored: return "GPS ignored in software";
+                case State::NoFix: return "waiting for a fresh fix";
+                case State::NoSlot: return "no SD slot";
+                case State::NoCard: return "no mounted SD card";
+                case State::Busy: return "network or SD card busy";
+                case State::LowMemory: return "not enough memory to mount SD";
+                case State::WriteFailed: return "SD write failed";
+                default: return "waiting for GPS";
+            }
+        }
+
+        const char* motion_name(gps_motion::State state) {
+            switch (state) {
+                case gps_motion::State::Still: return "still";
+                case gps_motion::State::Moving: return "moving";
+                default: return "unknown";
+            }
+        }
+    }  // namespace gps_trace
+}  // namespace services
+#endif

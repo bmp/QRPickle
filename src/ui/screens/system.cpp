@@ -13,6 +13,7 @@
 #include "../../core/units.h"
 #include "../../core/web_files.h"
 #include "../../services/weather_manager.h"
+#include "../../services/location_source.h"
 #include <Arduino.h>
 #include <esp_system.h>
 #include <esp_timer.h>
@@ -65,11 +66,29 @@ namespace ui {
         else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
 
         const hw::gps::Status g = hw::gps::status();  // listened to since boot: its state changes while open
-        if (g.fix && g.have_position) {
-            snprintf(buf, sizeof(buf), "%.4f, %.4f", g.lat_e6 / 1000000.0f, g.lon_e6 / 1000000.0f);
-            show(GPS, buf, Tone::Main);
+        if (!QRP_HAS(GPS)) {
+            show(GPS, system_text::NOT_IN_EDITION, Tone::Muted);
         } else {
-            show(GPS, buf, system_text::gps(buf, sizeof(buf), QRP_HAS(GPS), g.state, g.sats));
+            const auto location = services::location_source::resolve(c, g);
+            if (!location.valid) {
+                show(GPS, buf, system_text::gps(buf, sizeof(buf), true, g.state, g.sats));
+            } else if (location.kind == services::location_source::Kind::GpsLive) {
+                snprintf(buf, sizeof(buf), "%s live", location.grid);
+                show(GPS, buf, Tone::Main);
+            } else if (location.kind == services::location_source::Kind::GpsLast) {
+                if (location.age_ms < 60000) snprintf(buf, sizeof(buf), "%s last <1m", location.grid);
+                else snprintf(buf, sizeof(buf), "%s last %lum", location.grid, (unsigned long)(location.age_ms / 60000));
+                show(GPS, buf, Tone::Warn);
+            } else if (c.position_source == config::POSITION_GPS && c.gps_ignored) {
+                snprintf(buf, sizeof(buf), "%s ignored", location.grid);
+                show(GPS, buf, Tone::Warn);
+            } else if (c.position_source == config::POSITION_GPS) {
+                snprintf(buf, sizeof(buf), "%s no fix", location.grid);
+                show(GPS, buf, Tone::Warn);
+            } else {
+                snprintf(buf, sizeof(buf), "%s manual", location.grid);
+                show(GPS, buf, Tone::Main);
+            }
         }
 
         if (sensor_is_online()) {

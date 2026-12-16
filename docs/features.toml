@@ -85,8 +85,14 @@ data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for up
 
 [[screen]]
 name = "System"
-shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts where the edition has them: the battery's volts and current, the clock found or not, the GPS heard or not with its fix and satellites"
+shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts where the edition has them: the battery's volts and current, the clock found or not, and the GPS's selected Maidenhead grid with live, last-known, fallback or ignored state"
 data = "the CYD itself (menu, System)"
+
+[[screen]]
+name = "GPS"
+option = "GPS"
+shows = "the receiver state and last GPS position with age, selected station position and fallback, satellites in view, movement state and recent SD trace points"
+data = "checked NMEA sentences from the receive-only GPS UART; movement traces are rate-limited to the SD card"
 
 [[group]]
 title = "On the device"
@@ -330,14 +336,14 @@ editions = ["shack", "portable", "mini"]
 
 [[option]]
 id = "SD"
-name = "SD card (screenshots on the card; logs and backups planned)"
+name = "SD card (screenshots and GPS movement traces; backups planned)"
 editions = ["portable"]
 
 [[option]]
 id = "GPS"
-name = "GPS (position, time, track log on the SD card)"
+name = "GPS (position, time and movement trace on the SD card)"
 editions = ["portable"]
-planned = true  # Position/grid, GPS time-source integration, ignore setting, and track logging remain open (docs/TASKS.md).
+planned = true  # Live location, fallback, software ignore, GPS view and SD traces exist; GPS time integration and hardware power control remain open (docs/TASKS.md).
 
 [[option]]
 id = "RTC"
@@ -441,6 +447,12 @@ short = "Map"
 dest = "DEST_MAP"
 screen = "Map"
 option = "MAP"
+
+[[menu]]
+short = "GPS"
+dest = "DEST_GPS"
+screen = "GPS"
+option = "GPS"
 
 [[menu]]
 short = "System"

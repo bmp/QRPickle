@@ -49,6 +49,8 @@
 #include "../core/logo_file.h"
 #include "../core/cycle_list.h"
 #include "weather_manager.h"
+#include "location_source.h"
+#include "gps_trace.h"
 #include "../core/local_time.h"
 #include "../core/web_files.h"
 #include "../ui/status_facts.h"
@@ -529,12 +531,44 @@ void web_server_init() {
                 gps["lat"] = g.lat_e6 / 1000000.0f;
                 gps["lon"] = g.lon_e6 / 1000000.0f;
                 gps["position_age_ms"] = g.position_age_ms;
+                char grid[7] = "";
+                if (services::sun::latlon_to_grid(g.lat_e6 / 1000000.0f, g.lon_e6 / 1000000.0f, grid))
+                    gps["grid"] = grid;
                 if (g.speed_kn10 >= 0) gps["speed_knots"] = g.speed_kn10 / 10.0f;
                 if (g.course10 >= 0) gps["course_deg"] = g.course10 / 10.0f;
+            }
+            gps["satellites_in_view"] = g.satellites_in_view;
+            gps["gsv_age_ms"] = g.have_gsv ? g.gsv_age_ms : 0;
+            if (g.have_gsv) {
+                JsonArray sats = gps["satellites"].to<JsonArray>();
+                for (uint8_t i = 0; i < g.satellite_records; i++) {
+                    JsonObject sat = sats.add<JsonObject>();
+                    sat["id"] = g.satellite[i].id;
+                    if (g.satellite[i].elevation >= 0) sat["elevation"] = g.satellite[i].elevation;
+                    sat["azimuth"] = g.satellite[i].azimuth;
+                    if (g.satellite[i].has_snr) sat["snr"] = g.satellite[i].snr;
+                }
             }
             gps["quality"] = g.quality;
             if (g.hdop10 >= 0) gps["hdop"] = g.hdop10 / 10.0f;
             if (g.have_alt) gps["altitude_m"] = g.alt_dm / 10.0f;
+
+            const auto location = services::location_source::resolve(config::get(), g);
+            JsonObject pos = doc["position"].to<JsonObject>();
+            pos["source"] = services::location_source::kind_name(location.kind);
+            pos["valid"] = location.valid;
+            pos["fresh"] = location.fresh;
+            pos["grid"] = location.grid;
+            if (location.valid) {
+                pos["lat"] = location.lat;
+                pos["lon"] = location.lon;
+            }
+            if (location.kind == services::location_source::Kind::GpsLive ||
+                location.kind == services::location_source::Kind::GpsLast)
+                pos["age_ms"] = location.age_ms;
+            const auto trace = services::gps_trace::snapshot();
+            pos["motion"] = services::gps_trace::motion_name(trace.motion);
+            pos["trace_state"] = services::gps_trace::state_name(trace.state);
         }
         if (QRP_HAS(RTC)) doc["clock"] = hw::addons::ds3231_address() ? "found" : "not fitted";  // v0.4 DS3231
         if (QRP_HAS(BATTERY)) doc["battery_fitted"] = hw::addons::ina219_address() != 0;  // battery: the reading
@@ -589,6 +623,32 @@ void web_server_init() {
         serializeJson(doc, *response);
         request->send(response);
     });
+
+#if QRP_HAS(GPS)
+    server.on("/api/gps/traces", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const auto trace = services::gps_trace::snapshot();
+        JsonDocument doc;
+        doc["state"] = services::gps_trace::state_name(trace.state);
+        doc["motion"] = services::gps_trace::motion_name(trace.motion);
+        doc["writes"] = trace.writes;
+        doc["failures"] = trace.failures;
+        doc["path"] = services::gps_trace::PATH;
+        JsonArray rows = doc["recent"].to<JsonArray>();
+        for (uint8_t i = 0; i < trace.recent_count; i++) {
+            const auto& p = trace.recent[i];
+            JsonObject row = rows.add<JsonObject>();
+            row["elapsed_s"] = p.elapsed_s;
+            if (p.utc) row["utc"] = p.utc;
+            row["lat"] = p.lat_e6 / 1000000.0f;
+            row["lon"] = p.lon_e6 / 1000000.0f;
+            if (p.speed_kn10 >= 0) row["speed_knots"] = p.speed_kn10 / 10.0f;
+        }
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        serializeJson(doc, *response);
+        request->send(response);
+    });
+#endif
 
     // The board (v0.3.2): what was detected and the "board" setting. Not part of /api/config, profiles
     // or backups (it describes the hardware); changing it restarts the board.
@@ -937,7 +997,7 @@ void web_server_init() {
         }
         int page = request->getParam("page")->value().toInt();
         int theme = request->hasParam("theme") ? request->getParam("theme")->value().toInt() : -1;
-        if (page < 0 || page > ui::PAGE_SYSTEM || theme > config::THEME_ID_MAX) {
+        if (page < 0 || page > ui::PAGE_GPS || theme > config::THEME_ID_MAX) {
             request->send(400);
             return;
         }

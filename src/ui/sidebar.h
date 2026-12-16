@@ -17,6 +17,7 @@ namespace ui {
         DEST_SATELLITES,
         DEST_PSK,
         DEST_MAP,
+        DEST_GPS,
         DEST_SYSTEM
     };
 

@@ -29,6 +29,7 @@
 #include "services/prop_manager.h"
 #include "services/space_manager.h"
 #include "services/cloud_ota.h"
+#include "services/gps_trace.h"
 #include "services/net_lock.h"
 #include "services/aprs_manager.h"
 #include "services/storm_alert.h"
@@ -155,6 +156,7 @@ void loop() {
     sensor_update();  // a BME280 missing at boot: tried again every 30 s
     hw::addons::update();  // the battery's volts and current every 2 s, for /api/status
     hw::gps::update();  // the GPS's NMEA lines that arrived
+    services::gps_trace::update();  // the GPS's NMEA lines that arrived
 #ifdef QRP_TEST_NETLOCK_HOLD  // test builds only (docs/TESTING.md): a task holds NetLock for 45 s (or
     // QRP_TEST_NETLOCK_HOLD_S) at
     // 2 min while weather is due; the main loop must not wait for it (30 s loop watchdog). Never release.

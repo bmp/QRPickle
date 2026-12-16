@@ -9,6 +9,15 @@ namespace hw {
     namespace nmea {
 
         constexpr size_t SENTENCE_MAX = 82;  // NMEA 0183: at most 82 characters from '$' to the line end
+        constexpr uint8_t MAX_SATELLITES_IN_VIEW = 16;
+
+        struct Satellite {
+            uint8_t id = 0;
+            int8_t elevation = -1;
+            uint16_t azimuth = 0;
+            uint8_t snr = 0;
+            bool has_snr = false;
+        };
 
         inline int hex_digit(char c) {
             if (c >= '0' && c <= '9') return c - '0';
@@ -104,20 +113,25 @@ namespace hw {
         // What the GPS reports, from the checked lines seen so far.
         struct Tracker {
             uint32_t good = 0, bad = 0;  // checked lines, and lines that failed the check (noise, a loose wire)
-            uint32_t last_good_ms = 0;  // when the last good line came (0 = none yet)
+            uint64_t last_good_ms = 0;  // monotonic milliseconds; 0 = none yet
             bool fix = false;  // the last RMC said A (valid)
             uint8_t sats = 0;  // the last GGA's satellites in use
+            uint8_t satellites_in_view = 0, satellite_records = 0;
+            bool have_gsv = false;
+            uint64_t gsv_ms = 0;
+            uint8_t gsv_total_messages = 0, gsv_next_message = 0;
+            Satellite satellite[MAX_SATELLITES_IN_VIEW] = {};
             // The position, from the last valid RMC (lat/lon, speed, course) and GGA (quality, HDOP, altitude).
             bool have_pos = false;  // lat/lon from a valid RMC (kept, as the last known, when the fix goes)
             int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree, south and west negative
-            uint32_t pos_ms = 0;  // when that RMC came
+            uint64_t pos_ms = 0;  // monotonic milliseconds when that RMC came
             int32_t speed_kn10 = -1, course10 = -1;  // tenths of a knot / degree; -1: not given
             uint8_t quality = 0;  // GGA fix quality: 0 none, 1 GPS, 2 DGPS/SBAS, 6 estimated
             int32_t hdop10 = -1;  // tenths; -1: not given
             bool have_alt = false;
             int32_t alt_dm = 0;  // altitude above mean sea level, tenths of a metre
 
-            void line(const char* s, size_t n, uint32_t now_ms) {
+            void line(const char* s, size_t n, uint64_t now_ms) {
                 if (!checksum_ok(s, n)) {
                     if (n) bad++;
                     return;
@@ -131,10 +145,11 @@ namespace hw {
                     if (fix) rmc(s, n, now_ms);
                 }
                 if (is_type(s, n, "GGA")) gga(s, n);
+                if (is_type(s, n, "GSV")) gsv(s, n, now_ms);
             }
 
         private:
-            void rmc(const char* s, size_t n, uint32_t now_ms) {
+            void rmc(const char* s, size_t n, uint64_t now_ms) {
                 const char *la, *ns, *lo, *ew, *f;
                 size_t lal, nsl, lol, ewl, len;
                 int32_t lat, lon;
@@ -160,6 +175,48 @@ namespace hw {
                     have_alt = true;
                 }
             }
+            void gsv(const char* s, size_t n, uint64_t now_ms) {
+                const char *f, *total_field, *count_field;
+                size_t len, total_len, count_len;
+                int32_t total_msgs, message, total_sats;
+                if (!field(s, n, 1, total_field, total_len) || !fixed(total_field, total_len, 0, total_msgs) ||
+                    !field(s, n, 2, count_field, count_len) || !fixed(count_field, count_len, 0, message) ||
+                    !field(s, n, 3, f, len) || !fixed(f, len, 0, total_sats) || total_msgs < 1 ||
+                    total_msgs > 9 || message < 1 || message > total_msgs || total_sats < 0 || total_sats > 99)
+                    return;
+                if (message == 1) {
+                    satellites_in_view = (uint8_t)total_sats;
+                    satellite_records = 0;
+                    have_gsv = true;
+                    gsv_total_messages = (uint8_t)total_msgs;
+                    gsv_next_message = 1;
+                }
+                if (message != gsv_next_message) return;
+                gsv_ms = now_ms ? now_ms : 1;
+                for (int i = 0; i < 4; i++) {
+                    const int base = 4 + i * 4;
+                    int32_t id, el, az, snr;
+                    size_t id_len, el_len, az_len, snr_len;
+                    const char *id_f, *el_f, *az_f, *snr_f;
+                    if (!field(s, n, base, id_f, id_len) || !id_len) break;
+                    if (!fixed(id_f, id_len, 0, id) || id < 1 || id > 255) continue;
+                    if (satellite_records >= MAX_SATELLITES_IN_VIEW) continue;
+                    Satellite& sat = satellite[satellite_records++];
+                    sat.id = (uint8_t)id;
+                    sat.elevation = field(s, n, base + 1, el_f, el_len) && fixed(el_f, el_len, 0, el) &&
+                                            el >= 0 && el <= 90
+                                        ? (int8_t)el
+                                        : -1;
+                    sat.azimuth = field(s, n, base + 2, az_f, az_len) && fixed(az_f, az_len, 0, az) &&
+                                          az >= 0 && az < 360
+                                      ? (uint16_t)az
+                                      : 0;
+                    sat.has_snr = field(s, n, base + 3, snr_f, snr_len) && fixed(snr_f, snr_len, 0, snr) &&
+                                  snr >= 0 && snr <= 99;
+                    sat.snr = sat.has_snr ? (uint8_t)snr : 0;
+                }
+                gsv_next_message = message == gsv_total_messages ? 0 : (uint8_t)(message + 1);
+            }
         };
 
         // Shown on the System screen, /api/status and the board report.
@@ -170,7 +227,7 @@ namespace hw {
                                      Fix };
         constexpr uint32_t QUIET_MS = 5000;  // the GPS sends every second: 5 s without a good line means none
 
-        inline State state(const Tracker& t, bool listening, uint32_t now_ms, uint32_t started_ms) {
+        inline State state(const Tracker& t, bool listening, uint64_t now_ms, uint64_t started_ms) {
             if (!listening) return State::Off;
             if (!t.last_good_ms) return now_ms - started_ms < QUIET_MS ? State::Listening : State::NoData;
             if (now_ms - t.last_good_ms >= QUIET_MS) return State::NoData;

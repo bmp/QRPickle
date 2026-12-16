@@ -7,6 +7,7 @@
 #include "../fonts.h"
 #include "../../services/prop_manager.h"
 #include "../../services/sun_calc.h"
+#include "../../services/location_source.h"
 #include "../../config/config.h"
 #include <cmath>
 #include <cstdio>
@@ -239,8 +240,8 @@ namespace ui {
 
         void refresh_vhf_tab(const services::PropagationTelemetry& tel) {
             const auto& c = config::get();
-            float lat, lon;
-            services::sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+            const auto location = services::location_source::resolve(c);
+            const float lat = location.lat, lon = location.lon;
             const solar::VhfArea area = solar::vhf_area(lat, lon);
             const char* cover = area == solar::VhfArea::Europe         ? "Your area: Europe (from HAMQSL)"
                                 : area == solar::VhfArea::NorthAmerica ? "Your area: North America (from HAMQSL)"

@@ -30,6 +30,9 @@ namespace config {
             FIELD("lat",          F32,      lat),
             FIELD("lon",          F32,      lon),
             FIELD("latlon_set",   BOOL,     latlon_set),
+            FIELD("position_source", U8,    position_source),
+            FIELD("gps_fallback", U8,       gps_fallback),
+            FIELD("gps_ignored",  BOOL,     gps_ignored),
             FIELD("alt_m",        I16,      altitude_m),
             FIELD("alt_set",      BOOL,     altitude_set),
             FIELD("band_groups",  U8,       band_groups),
@@ -230,6 +233,14 @@ namespace config {
                     }
                     break;
                 }
+            }
+            if (in["position_source"].is<long>()) {
+                c.position_source = (uint8_t)clamp_int(in["position_source"], 0, POSITION_SOURCES - 1);
+                if (c.position_source == POSITION_GRID) c.latlon_set = false;
+                else if (c.position_source == POSITION_LATLON) c.latlon_set = true;
+            } else if (in["latlon_set"].is<bool>()) {
+                // Older profiles, firmware and Setup-over-USB send only this bool.
+                c.position_source = c.latlon_set ? POSITION_LATLON : POSITION_GRID;
             }
         }
     }

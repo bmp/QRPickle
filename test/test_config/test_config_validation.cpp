@@ -102,6 +102,31 @@ void test_json_round_trip_with_secrets() {
     TEST_ASSERT_EQUAL_UINT8(0x81, dst.forecast_slots);
     TEST_ASSERT_TRUE(dst.auto_brightness);
     TEST_ASSERT_EQUAL_STRING("", dst.admin_password);
+    TEST_ASSERT_EQUAL_UINT8(POSITION_GRID, dst.position_source);
+}
+
+void test_position_source_json_compatibility() {
+    Config c = full();
+    JsonDocument doc;
+    doc["position_source"] = POSITION_GPS;
+    doc["gps_fallback"] = GPS_FALLBACK_LAST;
+    doc["gps_ignored"] = true;
+    doc["latlon_set"] = true;
+    from_json(c, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(POSITION_GPS, c.position_source);
+    TEST_ASSERT_EQUAL_UINT8(GPS_FALLBACK_LAST, c.gps_fallback);
+    TEST_ASSERT_TRUE(c.gps_ignored);
+    TEST_ASSERT_TRUE(c.latlon_set);  // GPS mode retains the configured fallback
+
+    JsonDocument legacy;
+    legacy["latlon_set"] = false;
+    from_json(c, legacy.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(POSITION_GRID, c.position_source);
+    TEST_ASSERT_FALSE(c.latlon_set);
+    legacy["latlon_set"] = true;
+    from_json(c, legacy.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(POSITION_LATLON, c.position_source);
+    TEST_ASSERT_TRUE(c.latlon_set);
 }
 
 void test_json_masked_secrets_are_kept_on_input() {
@@ -187,6 +212,7 @@ void test_location_marker_and_band_groups() {
 
     Config src = base(), dst{};
     src.latlon_set = true;
+    src.position_source = POSITION_LATLON;
     src.band_groups = 0x06;
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Include);
@@ -1059,6 +1085,7 @@ int main(int, char**) {
     RUN_TEST(test_unterminated_strings_are_terminated);
     RUN_TEST(test_profile_names);
     RUN_TEST(test_json_round_trip_with_secrets);
+    RUN_TEST(test_position_source_json_compatibility);
     RUN_TEST(test_json_masked_secrets_are_kept_on_input);
     RUN_TEST(test_json_missing_wrong_type_and_range);
     RUN_TEST(test_clear_secrets);

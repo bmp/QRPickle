@@ -18,6 +18,7 @@ namespace ui {
         PAGE_PSK,  // v0.3.5
         PAGE_MAP,  // v0.3.6
         PAGE_SYSTEM,  // v0.3.8: parts and settings (menu only, not in cycling)
+        PAGE_GPS,  // v0.4: live fix, satellites and SD movement traces
         PAGE_TOUCH_CAL  // full screen; opened by ui::touch_cal_open()
     };
 

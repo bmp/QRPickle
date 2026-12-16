@@ -44,6 +44,13 @@ namespace config {
     enum : uint8_t { WX_OPEN_METEO = 0,
                      WX_OPENWEATHER = 1,
                      WX_SOURCES };
+    enum : uint8_t { POSITION_GRID = 0,
+                     POSITION_LATLON = 1,
+                     POSITION_GPS = 2,
+                     POSITION_SOURCES };
+    enum : uint8_t { GPS_FALLBACK_CONFIGURED = 0,
+                     GPS_FALLBACK_LAST = 1,
+                     GPS_FALLBACKS };
 
     struct Config {
         char callsign[12];
@@ -72,7 +79,10 @@ namespace config {
         uint8_t psk_window;  // minutes: 15, 30 or 60
         float lat;
         float lon;
-        bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square
+        bool latlon_set;  // legacy manual-position preference; kept for old profiles and Setup over USB
+        uint8_t position_source;  // POSITION_*; GPS is live only with a fresh fix
+        uint8_t gps_fallback;  // GPS_FALLBACK_*; LAST uses this boot's RAM snapshot, never NVS per fix
+        bool gps_ignored;  // software use only; the receiver remains powered and parsed (no power savings)
         int16_t altitude_m;  // station altitude above sea level, ALTITUDE_MIN_M..MAX_M
         bool altitude_set;  // altitude entered by the user; else it is unknown (estimated from pressure)
         uint8_t band_groups;  // groups on the dashboard band tile, bit 0 = 160-60 m ... bit 4 = 6 m
@@ -175,6 +185,9 @@ namespace config {
         k.mix(&c.lat, sizeof(c.lat));
         k.mix(&c.lon, sizeof(c.lon));
         k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        k.mix(&c.position_source, sizeof(c.position_source));
+        k.mix(&c.gps_fallback, sizeof(c.gps_fallback));
+        k.mix(&c.gps_ignored, sizeof(c.gps_ignored));
         return k.h;
     }
 
@@ -196,6 +209,9 @@ namespace config {
         k.mix(&c.lat, sizeof(c.lat));
         k.mix(&c.lon, sizeof(c.lon));
         k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        k.mix(&c.position_source, sizeof(c.position_source));
+        k.mix(&c.gps_fallback, sizeof(c.gps_fallback));
+        k.mix(&c.gps_ignored, sizeof(c.gps_ignored));
         return k.h;
     }
 

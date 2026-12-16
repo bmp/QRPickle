@@ -54,6 +54,9 @@ namespace config {
         FIELD("lat",        F32,  lat),
         FIELD("lon",        F32,  lon),
         FIELD("ll_set",     BOOL, latlon_set),
+        FIELD("pos_src",    U8,   position_source),
+        FIELD("gps_fb",     U8,   gps_fallback),
+        FIELD("gps_ign",    BOOL, gps_ignored),
         FIELD("alt_m",      I16,  altitude_m),
         FIELD("alt_set",    BOOL, altitude_set),
         FIELD("band_grp",   U8,   band_groups),
@@ -157,6 +160,9 @@ namespace config {
         cfg.lat = DEFAULT_LAT;
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;
+        cfg.position_source = POSITION_GRID;
+        cfg.gps_fallback = GPS_FALLBACK_CONFIGURED;
+        cfg.gps_ignored = false;
         cfg.altitude_m = 0;
         cfg.altitude_set = false;
         cfg.band_groups = BAND_GROUPS_ALL;
@@ -207,6 +213,8 @@ namespace config {
         }
         // Upgrade from v0.2.3 (no marker yet): lat/lon other than the factory values were entered.
         if (has_settings && !p.isKey("ll_set")) cfg.latlon_set = cfg.lat != DEFAULT_LAT || cfg.lon != DEFAULT_LON;
+        if (has_settings && !p.isKey("pos_src"))
+            cfg.position_source = cfg.latlon_set ? POSITION_LATLON : POSITION_GRID;
         apply_update_defaults(cfg, has_settings, p.isKey("wx_src"), p.isKey("tz_auto"));
         p.end();
 
