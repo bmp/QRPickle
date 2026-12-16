@@ -13,11 +13,31 @@ namespace hw {
         static bool listening = false;
         static uint32_t started_ms = 0;  // written once in begin(), before any task reads it
 
-        // For other tasks: fix and satellites in one word (always from the same lines), the last good line's time.
-        static std::atomic<uint32_t> shared_fix_sats{0};  // bit 8: fix, bits 0-7: satellites
-        static std::atomic<uint32_t> shared_last_good{0};
-        static std::atomic<uint32_t> shared_good{0}, shared_bad{0};
+        // The loop owns the parser; readers in the web task take one short snapshot of its decoded values.
+        static Status published{};
+        static uint32_t published_last_good_ms = 0, published_pos_ms = 0;
+        static portMUX_TYPE status_mux = portMUX_INITIALIZER_UNLOCKED;
         static std::atomic<bool> shared_listening{false};
+
+        static void publish_tracker() {
+            portENTER_CRITICAL(&status_mux);
+            published.fix = tracker.fix;
+            published.sats = tracker.sats;
+            published.good = tracker.good;
+            published.bad = tracker.bad;
+            published.have_position = tracker.have_pos;
+            published.lat_e6 = tracker.lat_e6;
+            published.lon_e6 = tracker.lon_e6;
+            published.speed_kn10 = tracker.speed_kn10;
+            published.course10 = tracker.course10;
+            published.quality = tracker.quality;
+            published.hdop10 = tracker.hdop10;
+            published.have_alt = tracker.have_alt;
+            published.alt_dm = tracker.alt_dm;
+            published_last_good_ms = tracker.last_good_ms;
+            published_pos_ms = tracker.pos_ms;
+            portEXIT_CRITICAL(&status_mux);
+        }
 
         void begin() {
             if (!QRP_HAS(GPS)) return;
@@ -49,29 +69,28 @@ namespace hw {
                 left -= (int)got;
                 for (size_t i = 0; i < got; i++) {
                     if (!reader.feed((char)chunk[i])) continue;
-                    const uint32_t good_before = tracker.good;
                     tracker.line(reader.buf, reader.n, millis());
-                    shared_bad.store(tracker.bad, std::memory_order_relaxed);
-                    if (tracker.good == good_before) continue;
-                    shared_good.store(tracker.good, std::memory_order_relaxed);
-                    shared_fix_sats.store((tracker.fix ? 0x100u : 0u) | tracker.sats, std::memory_order_relaxed);
-                    shared_last_good.store(tracker.last_good_ms, std::memory_order_release);
+                    publish_tracker();
                 }
             }
         }
 
         Status status() {
-            Status s{};
             const bool on = shared_listening.load(std::memory_order_acquire);
+            Status s;
+            uint32_t last_good_ms, pos_ms;
+            portENTER_CRITICAL(&status_mux);
+            s = published;
+            last_good_ms = published_last_good_ms;
+            pos_ms = published_pos_ms;
+            portEXIT_CRITICAL(&status_mux);
+            const uint32_t now_ms = millis();
             nmea::Tracker t;
-            t.last_good_ms = shared_last_good.load(std::memory_order_acquire);
-            const uint32_t fs = shared_fix_sats.load(std::memory_order_relaxed);
-            t.fix = fs & 0x100u;
-            t.sats = (uint8_t)(fs & 0xFF);
-            s.state = nmea::state(t, on, millis(), started_ms);
-            s.sats = t.sats;
-            s.good = shared_good.load(std::memory_order_relaxed);
-            s.bad = shared_bad.load(std::memory_order_relaxed);
+            t.last_good_ms = last_good_ms;
+            t.fix = s.fix;
+            s.state = nmea::state(t, on, now_ms, started_ms);
+            s.fix = s.state == nmea::State::Fix;
+            if (s.have_position) s.position_age_ms = now_ms - pos_ms;
             return s;
         }
 

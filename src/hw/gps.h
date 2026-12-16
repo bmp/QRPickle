@@ -12,11 +12,20 @@ namespace hw {
         void update();  // main loop: reads what arrived (non-blocking)
 
         struct Status {
-            nmea::State state;  // Off when this edition or board has none
-            uint8_t sats;  // satellites in use (the last GGA); 0 before one
-            uint32_t good, bad;  // checked lines, and lines that failed the check
+            nmea::State state = nmea::State::Off;  // Off when this edition or board has none
+            bool fix = false;  // a recent checked stream and the last RMC says valid
+            uint8_t sats = 0;  // satellites in use (the last GGA); 0 before one
+            uint32_t good = 0, bad = 0;  // checked lines, and lines that failed the check
+            bool have_position = false;  // coordinates from the last valid RMC; may be stale when fix is false
+            int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree; south and west are negative
+            uint32_t position_age_ms = 0;  // since that RMC; 0 when no position
+            int32_t speed_kn10 = -1, course10 = -1;  // tenths of a knot / degree; -1: not given
+            uint8_t quality = 0;  // latest GGA fix quality
+            int32_t hdop10 = -1;  // latest GGA HDOP in tenths; -1: not given
+            bool have_alt = false;
+            int32_t alt_dm = 0;  // latest parsed GGA altitude in tenths of a metre
         };
-        Status status();  // any task
+        Status status();  // any task; position and fix fields are a consistent snapshot
 
         // "off", "listening", "no data", "searching", "fix" (/api/status, /api/board).
         const char* state_name(nmea::State s);

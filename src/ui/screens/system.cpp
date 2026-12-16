@@ -65,7 +65,12 @@ namespace ui {
         else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
 
         const hw::gps::Status g = hw::gps::status();  // listened to since boot: its state changes while open
-        show(GPS, buf, system_text::gps(buf, sizeof(buf), QRP_HAS(GPS), g.state, g.sats));
+        if (g.fix && g.have_position) {
+            snprintf(buf, sizeof(buf), "%.4f, %.4f", g.lat_e6 / 1000000.0f, g.lon_e6 / 1000000.0f);
+            show(GPS, buf, Tone::Main);
+        } else {
+            show(GPS, buf, system_text::gps(buf, sizeof(buf), QRP_HAS(GPS), g.state, g.sats));
+        }
 
         if (sensor_is_online()) {
             char t[16], p[16];

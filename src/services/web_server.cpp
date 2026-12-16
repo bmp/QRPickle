@@ -523,6 +523,18 @@ void web_server_init() {
             gps["sats"] = g.sats;
             gps["lines"] = g.good;
             gps["bad_lines"] = g.bad;
+            gps["fix"] = g.fix;
+            gps["has_position"] = g.have_position;
+            if (g.have_position) {
+                gps["lat"] = g.lat_e6 / 1000000.0f;
+                gps["lon"] = g.lon_e6 / 1000000.0f;
+                gps["position_age_ms"] = g.position_age_ms;
+                if (g.speed_kn10 >= 0) gps["speed_knots"] = g.speed_kn10 / 10.0f;
+                if (g.course10 >= 0) gps["course_deg"] = g.course10 / 10.0f;
+            }
+            gps["quality"] = g.quality;
+            if (g.hdop10 >= 0) gps["hdop"] = g.hdop10 / 10.0f;
+            if (g.have_alt) gps["altitude_m"] = g.alt_dm / 10.0f;
         }
         if (QRP_HAS(RTC)) doc["clock"] = hw::addons::ds3231_address() ? "found" : "not fitted";  // v0.4 DS3231
         if (QRP_HAS(BATTERY)) doc["battery_fitted"] = hw::addons::ina219_address() != 0;  // battery: the reading
