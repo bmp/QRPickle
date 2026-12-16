@@ -8,6 +8,7 @@
 #include <Wire.h>
 #include <atomic>
 #include <cmath>
+#include <esp_timer.h>
 #include <new>
 
 namespace hw {
@@ -55,6 +56,9 @@ namespace hw {
         static battery::History history;
         static battery::Tracker* tracker = nullptr;
         static SemaphoreHandle_t bat_lock = nullptr;
+
+        // Battery history uses monotonic seconds; millis() wraps after about 49.7 days.
+        static uint32_t battery_uptime_s() { return (uint32_t)(esp_timer_get_time() / 1000000LL); }
 
         static void battery_begin() {
             auto* buf = static_cast<battery::History::Slot*>(malloc(battery::History::BYTES));
@@ -124,24 +128,25 @@ namespace hw {
             const long mv = constrain(lroundf(v * 1000.0f), 0L, 65535L);
             const long ma10 = constrain(lroundf(ma * 10.0f), -32768L, 32767L);
             last_packed.store(((uint32_t)mv << 16) | (uint16_t)(int16_t)ma10, std::memory_order_relaxed);
-            const uint32_t now = millis();
-            last_at_ms.store(now ? now : 1u, std::memory_order_release);  // never 0 once read
+            const uint32_t now_ms = millis();
+            last_at_ms.store(now_ms ? now_ms : 1u, std::memory_order_release);  // never 0 once read
             if (bat_lock && xSemaphoreTake(bat_lock, pdMS_TO_TICKS(20)) == pdTRUE) {
-                history.add(now / 1000, v, ma);
-                tracker->add(now / 1000, v);
+                const uint32_t now_s = battery_uptime_s();
+                history.add(now_s, v, ma);
+                tracker->add(now_s, v);
                 xSemaphoreGive(bat_lock);
             }
         }
 
         bool battery_view(BatteryView& out, battery::History::Slot* slots) {
             out = BatteryView{};
+            out.fitted = ina_addr != 0;
             uint32_t age_ms;
             out.now = ina219_last(out.v, out.ma, age_ms);
-            if (!bat_lock || !slots) return false;
-            if (xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return false;
-            const uint32_t now_s = millis() / 1000;
-            out.fitted = true;
             if (out.now) out.percent = battery::percent_from_volts(out.v);
+            if (!out.fitted || !bat_lock || !tracker || !history.ready() || !slots) return false;
+            if (xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return false;
+            const uint32_t now_s = battery_uptime_s();
             out.minutes_left = tracker->minutes_left();
             out.have_lowest = tracker->has_reading();
             out.lowest_v = tracker->lowest_volts();
@@ -155,8 +160,9 @@ namespace hw {
         }
 
         void battery_reset_lowest() {
-            if (!bat_lock || xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return;
-            tracker->reset_lowest(millis() / 1000);
+            if (!bat_lock || !tracker || !history.ready() || xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE)
+                return;
+            tracker->reset_lowest(battery_uptime_s());
             xSemaphoreGive(bat_lock);
         }
 

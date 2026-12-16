@@ -25,10 +25,10 @@ namespace hw {
         constexpr uint32_t STALE_MS = 6000;
         bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms);
 
-        // The web console's Battery page (any task; copied under a lock). The history is kept only while the
-        // INA219 is fitted (its ~1.2 KB is allocated when the probe finds it).
+        // The web console's Battery page (any task; history copied under a lock). `fitted` means the INA219 was
+        // detected; the current reading remains available if history allocation or copying is unavailable.
         struct BatteryView {
-            bool fitted = false;  // INA219 found and the history allocated
+            bool fitted = false;  // INA219 found
             bool now = false;  // a fresh reading (v, ma)
             float v = 0, ma = 0;
             int percent = 0;
@@ -40,7 +40,8 @@ namespace hw {
             uint32_t newest_age_s = 0;  // the newest slot's end, seconds ago
             uint16_t count = 0;  // slots copied, oldest first
         };
-        // `slots` holds battery::History::SLOTS entries.
+        // `slots` holds battery::History::SLOTS entries. Returns true when history was copied; on false, `fitted`
+        // and `now` still describe the detected monitor and its fresh reading.
         bool battery_view(BatteryView& out, battery::History::Slot* slots);
         void battery_reset_lowest();  // any task
     }  // namespace addons

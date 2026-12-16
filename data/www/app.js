@@ -1328,8 +1328,7 @@ PAGE.battery = async (box) => {
         '<h3>Voltage, last 24 hours</h3><p class="hint">Volts at the battery (INA219).</p><div id="bat-v" style="position:relative"></div>' +
         '<h3>Current, last 24 hours</h3><p class="hint">mA through the battery\'s + lead: above 0 the station uses the battery, below 0 it charges.</p>' +
         '<div id="bat-ma" style="position:relative"></div>' +
-        '<p class="hint">Point at a chart for the time and the value. The CYD keeps one reading every 5 minutes for 24 hours, ' +
-        'since its last restart. <a href="#" data-act="bat-csv">Download as CSV</a></p>';
+        '<p class="hint" id="bat-history-note">--</p><p><a href="#" data-act="bat-csv">Download as CSV</a></p>';
     box.ready = () => {
         drawBattery();
         every(30000, drawBattery);
@@ -1343,9 +1342,24 @@ async function drawBattery() {
     const t = batterySummary(d, clock);
     const kvEl = $("#bat-kv");
     if (!kvEl) return;
+    const historyAvailable = typeof d.history_available === "boolean" ? d.history_available : Array.isArray(d.slots_mv);
     kvEl.innerHTML = `<dt>Now</dt><dd><b>${esc(t.now)}</b></dd><dt>Time left</dt><dd>${esc(t.left)}</dd>` +
-        `<dt>Lowest</dt><dd>${esc(t.lowest)} ${d.fitted ? '<button data-act="bat-reset">Reset</button>' : ""}</dd>` +
+        `<dt>Lowest</dt><dd>${esc(t.lowest)} ${historyAvailable ? '<button data-act="bat-reset">Reset</button>' : ""}</dd>` +
         `<dt>Last 24 h</dt><dd>${esc(t.day)}</dd>`;
+    const historyNote = $("#bat-history-note");
+    if (historyNote) {
+        historyNote.textContent = !d.fitted ? "No battery monitor (INA219) found."
+            : historyAvailable ? "Point at a chart for the time and value. The CYD keeps one reading every 5 minutes for 24 hours, since its last restart."
+                               : "Battery history unavailable; current readings are shown when available.";
+    }
+    const csvLink = $('[data-act="bat-csv"]');
+    if (csvLink) csvLink.hidden = !historyAvailable;
+    if (!d.fitted || !historyAvailable) {
+        const message = d.fitted ? "Battery history unavailable." : "No battery monitor (INA219) found.";
+        say($("#bat-v"), message);
+        say($("#bat-ma"), message);
+        return;
+    }
     chart($("#bat-v"), batterySeries(d, "v"), { label: "Voltage, last 24 hours", minSpan: 0.2, fmt: (v) => v.toFixed(1), unit: (v) => v.toFixed(3) + " V" });
     chart($("#bat-ma"), batterySeries(d, "ma"), { label: "Current, last 24 hours", zero: true, minSpan: 100, fmt: (v) => String(Math.round(v)), unit: (v) => Math.round(v) + " mA" });
 }

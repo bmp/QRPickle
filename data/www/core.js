@@ -274,11 +274,17 @@ function minutesText(m) {
 function batterySummary(d, clock) {
     const out = { now: 'No reading', left: '--', lowest: '--', day: '--', charging: false };
     if (!d || !d.fitted) return Object.assign(out, { now: 'No battery monitor (INA219) found' });
+    const historyAvailable = typeof d.history_available === 'boolean' ? d.history_available : Array.isArray(d.slots_mv);
     if (typeof d.mv === 'number') {
         const ma = d.ma10 / 10, abs = Math.round(Math.abs(ma));
         out.charging = ma < -BAT_IDLE_MA;
         const what = out.charging ? `charging ${abs} mA` : ma > BAT_IDLE_MA ? `in use ${abs} mA` : `idle, ${abs} mA`;
         out.now = `${(d.mv / 1000).toFixed(2)} V, about ${d.percent} %, ${what}`;
+    }
+    if (!historyAvailable) {
+        out.left = '-- (history unavailable)';
+        out.day = 'History unavailable';
+        return out;
     }
     out.left = d.minutes_left >= 0 ? `about ${minutesText(d.minutes_left)}`
         : out.charging ? '-- while charging' : '-- (needs 20 minutes of falling readings)';

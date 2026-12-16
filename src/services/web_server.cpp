@@ -602,18 +602,16 @@ void web_server_init() {
         REQUIRE_AUTH(request);
         using Slot = hw::battery::History::Slot;
         auto* slots = static_cast<Slot*>(malloc(hw::battery::History::BYTES));
-        if (!slots) {
-            request->send(503, "application/json", "{\"error\":\"low memory\"}");
-            return;
-        }
         hw::addons::BatteryView b;
-        hw::addons::battery_view(b, slots);
+        // History is optional: still return monitor presence and a fresh current reading if it cannot be copied.
+        const bool history_available = hw::addons::battery_view(b, slots);
         // Sized once (each slot at most "65535," and "-32768,"): growing it a few bytes at a time copied the whole
         // answer ~300 times. Integers only: no float formatting on async_tcp's small stack.
         AsyncResponseStream* r = request->beginResponseStream("application/json", hw::battery::History::SLOTS * 13 + 256);
-        r->printf("{\"fitted\":%s", b.fitted ? "true" : "false");
+        r->printf("{\"fitted\":%s,\"history_available\":%s", b.fitted ? "true" : "false",
+                  history_available ? "true" : "false");
         if (b.now) r->printf(",\"mv\":%ld,\"ma10\":%ld,\"percent\":%d", lroundf(b.v * 1000), lroundf(b.ma * 10), b.percent);
-        if (b.fitted) {
+        if (history_available) {
             r->printf(",\"minutes_left\":%d", b.minutes_left);
             if (b.have_lowest) r->printf(",\"lowest_mv\":%ld,\"lowest_ago_s\":%lu", lroundf(b.lowest_v * 1000), (unsigned long)b.lowest_ago_s);
             r->printf(",\"used_mah\":%ld,\"charged_mah\":%ld,\"slot_s\":%lu,\"newest_age_s\":%lu,\"slots_mv\":[", lroundf(b.used_mah),
