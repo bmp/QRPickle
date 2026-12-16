@@ -2,22 +2,30 @@
 #define TIMEKEEPER_H
 
 #include <time.h>
+#include <stdint.h>
+#include "time_source.h"
 
-// Initializes internal hardware clocks and configures core NTP server arrays
+// Called on the main loop after the add-on I2C probe; seeds from a valid RTC and registers the SNTP callback.
 void timekeeper_init();
 
-// Non-blocking engine task polled inside the main loop to process clock increments
+// Main-loop poll: SNTP events, coherent GPS UTC samples, clock formatting and source status.
 void timekeeper_update();
 
-// Thread-safe text query getters to pull live formatted time strings into the UI
+// Main-loop UI text getters; the buffers are refreshed by timekeeper_update().
 const char * timekeeper_get_utc_string();
 const char * timekeeper_get_local_string();
 
-// Local time (UTC offset applied) as numbers; false before NTP. Format it with
-// units::fmt_clock() so the 12-hour setting applies; don't cut the local string apart.
+// Main-loop UI getter: local time (UTC offset applied) as numbers; false before any valid source.
+// Format with units::fmt_clock() so the 12-hour setting applies.
 bool timekeeper_get_local_tm(struct tm* out);
 
-// Returns true if the native lwIP engine has achieved a valid atomic lock with an NTP server
+// True only after an SNTP notification has promoted the source to NTP.
 bool timekeeper_is_synced();
+
+bool timekeeper_has_time();
+bool timekeeper_in_holdover();
+uint32_t timekeeper_utc_epoch();
+core::time_source::Source timekeeper_source();
+const char* timekeeper_source_name();
 
 #endif // TIMEKEEPER_H

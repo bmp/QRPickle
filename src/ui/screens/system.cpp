@@ -11,6 +11,7 @@
 #include "../../hw/sdcard.h"
 #include "../../config/config.h"
 #include "../../core/units.h"
+#include "../../core/timekeeper.h"
 #include "../../core/web_files.h"
 #include "../../services/weather_manager.h"
 #include "../../services/location_source.h"
@@ -66,6 +67,10 @@ namespace ui {
         else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
 
         const hw::gps::Status g = hw::gps::status();  // listened to since boot: its state changes while open
+        const Tone clock_tone = system_text::clock(
+            buf, sizeof(buf), QRP_HAS(RTC), hw::addons::ds3231_address() != 0, timekeeper_has_time(),
+            timekeeper_source_name(), timekeeper_in_holdover(), timekeeper_get_utc_string());
+        show(CLOCK, buf, clock_tone);
         if (!QRP_HAS(GPS)) {
             show(GPS, system_text::NOT_IN_EDITION, Tone::Muted);
         } else {
@@ -149,11 +154,7 @@ namespace ui {
             shown_tone[i] = (Tone)0xFF;  // nothing shown yet: the first show() draws every box
         }
 
-        // Set once: what the boot probes found (the battery is read in refresh()). The clock's time comes with its
-        // slice.
-        if (!QRP_HAS(RTC)) show(CLOCK, system_text::NOT_IN_EDITION, Tone::Muted);
-        else if (inv.ds3231_addr) show(CLOCK, "found", Tone::Main);
-        else show(CLOCK, system_text::NOT_FITTED, Tone::Warn);
+        // The clock box is refreshed with the source and UTC time alongside the other live facts.
         if (!QRP_HAS(BME280)) show(SENSOR, system_text::NOT_IN_EDITION, Tone::Muted);
         else if (!inv.bme280_addr) show(SENSOR, "not found", Tone::Warn);
         char buf[40];

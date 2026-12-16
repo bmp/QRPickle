@@ -3,6 +3,7 @@
 #include "msg_box.h"
 #include "theme.h"
 #include "fonts.h"
+#include "layout.h"
 #include "privacy.h"
 #include "screen_cycle.h"
 #include "../config/config.h"
@@ -106,6 +107,7 @@ namespace ui {
         callbacks = cb;
         ui_hide_page(true);  // only the background is redrawn under the dimming (ui.h)
         panel = msg_box::open(nullptr, nullptr);
+        if (status::row_count(f) > 5) lv_obj_set_height(panel, SCREEN_H - 16);
         lv_obj_add_event_cb(
             panel,
             [](lv_event_t*) {
@@ -116,6 +118,10 @@ namespace ui {
             LV_EVENT_DELETE, nullptr);
         lv_obj_t* content = lv_msgbox_get_content(panel);
         lv_obj_set_style_pad_row(content, 0, 0);
+        if (status::row_count(f) > 5) {
+            lv_obj_set_scroll_dir(content, LV_DIR_VER);
+            lv_obj_set_scrollbar_mode(content, LV_SCROLLBAR_MODE_AUTO);
+        }
 
         char buf[64];
         if (f.old_layout) {  // first: updates and web files can't be fixed until then; the fix is a USB install
@@ -127,6 +133,10 @@ namespace ui {
         add_row(content, LV_SYMBOL_WIFI, f.wifi ? COLOR_STATUS_OK : COLOR_STATUS_WARN, "WI-FI", buf,
                 f.wifi ? COLOR_TEXT_MAIN : COLOR_STATUS_WARN, "Network >",
                 [](lv_event_t*) { close_then(callbacks.on_network); });
+
+        snprintf(buf, sizeof(buf), "%s%s", f.time_source ? f.time_source : "none",
+                 f.time_holdover ? " (holdover)" : "");
+        add_row(content, "", COLOR_TEXT_MAIN, "TIME SOURCE", buf, COLOR_TEXT_MAIN, nullptr, nullptr);
 
         if (f.storm) {
             add_row(content, LV_SYMBOL_CHARGE, f.storm_silenced ? COLOR_TEXT_MUTED : COLOR_STATUS_WARN, "THUNDERSTORM",

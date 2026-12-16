@@ -13,6 +13,11 @@ namespace hw {
         uint8_t ina219_address();  // 0x40, or 0 when not fitted
         uint8_t ds3231_address();  // 0x68, or 0 when not fitted
 
+        // DS3231 calendar access; main-loop only, like the rest of this shared I2C bus.
+        // A read fails for invalid BCD/calendar data or when the oscillator-stop flag is set.
+        bool ds3231_read_utc(uint32_t& epoch);
+        bool ds3231_write_utc(uint32_t epoch);
+
         // The INA219 sits in the battery's + lead (VIN+ on the battery, VIN- on the charger): volts at VIN+ (the
         // battery: bus voltage plus the shunt's drop) and the current through its 0.1 ohm shunt, positive while the
         // battery discharges (VIN+ -> VIN-), negative while it charges.

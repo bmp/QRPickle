@@ -52,6 +52,7 @@
 #include "location_source.h"
 #include "gps_trace.h"
 #include "../core/local_time.h"
+#include "../core/timekeeper.h"
 #include "../core/web_files.h"
 #include "../ui/status_facts.h"
 #include "../hw/sdcard.h"
@@ -503,6 +504,10 @@ void web_server_init() {
         }
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["ip"] = WiFi.localIP().toString();
+        doc["time_source"] = timekeeper_source_name();
+        doc["time_valid"] = timekeeper_has_time();
+        doc["time_holdover"] = timekeeper_in_holdover();
+        if (timekeeper_has_time()) doc["utc_epoch"] = timekeeper_utc_epoch();
         {
             char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
             services::mdns_lite::name(name, sizeof(name));
@@ -526,6 +531,12 @@ void web_server_init() {
             gps["lines"] = g.good;
             gps["bad_lines"] = g.bad;
             gps["fix"] = g.fix;
+            gps["utc_valid"] = g.utc_valid;
+            gps["has_utc"] = g.have_utc;
+            if (g.have_utc) {
+                gps["utc_epoch"] = g.utc_epoch;
+                gps["utc_age_ms"] = g.utc_age_ms;
+            }
             gps["has_position"] = g.have_position;
             if (g.have_position) {
                 gps["lat"] = g.lat_e6 / 1000000.0f;

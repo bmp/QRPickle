@@ -161,15 +161,18 @@ void test_gps_motion_and_trace_limits() {
     TEST_ASSERT_TRUE(stalled.update(true, 9, 270, 0, 64) == State::Moving);
     TEST_ASSERT_TRUE(stalled.update(true, 70, 270, 0, 64) == State::Still);  // high speed without continued displacement
 
+    using services::gps_motion::TRACE_DISTANCE_M;
     using services::gps_motion::trace_due;
+    using services::gps_motion::TRACE_INTERVAL_S;
+    TEST_ASSERT_EQUAL_FLOAT(35.0f, TRACE_DISTANCE_M);
     TEST_ASSERT_FALSE(trace_due(State::Still, true, 64, false, false, 1, 0, 0));
     TEST_ASSERT_FALSE(trace_due(State::Moving, false, 64, false, false, 1, 0, 0));
     TEST_ASSERT_FALSE(trace_due(State::Moving, true, 14, false, false, 1, 0, 0));
     TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, false, false, 1, 0, 0));
-    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, false, 1, 0, 35));
-    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, false, 1, 0, 34.9f));
-    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, 29, 0, 35));
-    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, true, 30, 0, 35));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, false, 1, 0, TRACE_DISTANCE_M));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, false, 1, 0, TRACE_DISTANCE_M - 0.1f));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, TRACE_INTERVAL_S - 1, 0, TRACE_DISTANCE_M));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, true, TRACE_INTERVAL_S, 0, TRACE_DISTANCE_M));
     TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, 9, 10, 100));  // monotonic-time rollback
 }
 
@@ -343,6 +346,7 @@ int main(int, char**) {
     RUN_TEST(test_nmea_line_reader);
     RUN_TEST(test_nmea_numbers);
     RUN_TEST(test_nmea_position);
+    RUN_TEST(test_nmea_utc_does_not_require_position);
     RUN_TEST(test_nmea_gsv_satellites);
     RUN_TEST(test_nmea_fix_quality_gate);
     RUN_TEST(test_psk_other_lines_and_missing_fields);

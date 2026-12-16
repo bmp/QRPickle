@@ -43,11 +43,11 @@ void test_cycling_never_shows_the_dot() {
 
 void test_rows_follow_the_facts() {
     Facts f = calm();
-    TEST_ASSERT_EQUAL_INT(1, row_count(f));  // WiFi only
+    TEST_ASSERT_EQUAL_INT(2, row_count(f));  // WiFi and time source
     f.storm = true;
     f.update = true;
     f.cycle = 1;
-    TEST_ASSERT_EQUAL_INT(4, row_count(f));  // WiFi, thunderstorm, update, cycling
+    TEST_ASSERT_EQUAL_INT(5, row_count(f));  // WiFi, time source, thunderstorm, update, cycling
 }
 
 // v0.4: out-of-date web files need the owner too, and the web console lists the same things (one rule).
@@ -55,7 +55,7 @@ void test_web_files_stale_needs_attention() {
     Facts f = calm();
     f.web_files_stale = true;
     TEST_ASSERT_TRUE(attention(f));
-    TEST_ASSERT_EQUAL_INT(2, row_count(f));  // WiFi, web files
+    TEST_ASSERT_EQUAL_INT(3, row_count(f));  // WiFi, time source, web files
 }
 
 // v0.4 on a CYD that still has layout A (a v0.3 web upload of a v0.4 image): one USB install fixes it.
@@ -63,7 +63,7 @@ void test_old_layout_needs_attention_first() {
     Facts f = calm();
     f.old_layout = true;
     TEST_ASSERT_TRUE(attention(f));
-    TEST_ASSERT_EQUAL_INT(2, row_count(f));  // WiFi, flash layout
+    TEST_ASSERT_EQUAL_INT(3, row_count(f));  // WiFi, time source, flash layout
     f.wifi = false;
     f.update = true;
     const char* ids[MAX_NEEDS];
@@ -93,8 +93,10 @@ void test_every_need_fits_max_needs() {
     f.update = true;
     f.web_files_stale = true;
     f.old_layout = true;  // wifi false: all five
+    f.cycle = 1;
     const char* ids[MAX_NEEDS];
     TEST_ASSERT_EQUAL_UINT(MAX_NEEDS, needs(f, ids, MAX_NEEDS));
+    TEST_ASSERT_EQUAL_INT(7, row_count(f));  // with the time source, this is the scrollable-panel case
 }
 
 void test_needs_respects_max() {

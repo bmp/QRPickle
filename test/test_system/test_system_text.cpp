@@ -107,6 +107,20 @@ void test_battery() {
     TEST_ASSERT_EQUAL_STRING("4.20 V  456 mA", b);
 }
 
+void test_clock_source_and_holdover() {
+    char b[40];
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), false, false, false, "none", false, nullptr) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("not in this edition", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, false, false, "none", false, nullptr) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("no RTC / no time", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, true, false, "none", false, nullptr) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("RTC found, no time", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, false, true, "GPS", true, "12:34:56 UTC") == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("GPS holdover 12:34:56 UTC", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, true, true, "NTP", false, "12:34:56 UTC") == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("NTP 12:34:56 UTC", b);
+}
+
 void test_gps() {
     using hw::nmea::State;
     char b[40];
@@ -134,6 +148,7 @@ int main(int, char**) {
     RUN_TEST(test_files);
     RUN_TEST(test_wx_glyph);
     RUN_TEST(test_battery);
+    RUN_TEST(test_clock_source_and_holdover);
     RUN_TEST(test_gps);
     return UNITY_END();
 }

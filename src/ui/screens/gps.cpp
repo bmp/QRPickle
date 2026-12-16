@@ -1,6 +1,8 @@
 #include "gps.h"
 #include "../../config/config.h"
+#include "../../core/utc_time.h"
 #include "../../hw/gps.h"
+#include "../../services/gps_motion.h"
 #include "../../services/gps_trace.h"
 #include "../../services/location_source.h"
 #include "../fonts.h"
@@ -37,6 +39,8 @@ namespace ui {
             const auto gps = hw::gps::status();
             const auto location = services::location_source::resolve(config::get(), gps);
             const auto trace = services::gps_trace::snapshot();
+            char utc[24] = "--";
+            if (gps.have_utc) core::utc_time::format_iso8601(gps.utc_epoch, utc, sizeof(utc));
             if (active_tab == STATUS) {
                 if (location.kind == services::location_source::Kind::GpsLive) {
                     char speed[20], course[20], hdop[16], altitude[20];
@@ -51,28 +55,38 @@ namespace ui {
                     snprintf(text, sizeof(text),
                              "GPS  NEO-M8N\n%s / %u satellites in use\n"
                              "Live fix: %.6f, %.6f\nGrid: %s\nPosition from: %s\n"
-                             "Age: %.1f s\nSpeed: %s  Course: %s\n"
+                             "Age: %.1f s\nGPS UTC: %s%s\nSpeed: %s  Course: %s\n"
                              "Quality: %u  HDOP: %s  Altitude: %s",
                              hw::gps::state_name(gps.state), gps.sats,
                              location.lat, location.lon,
                              location.grid, services::location_source::kind_name(location.kind),
                              gps.position_age_ms / 1000.0,
+                             utc, gps.utc_valid ? "" : " (last valid)",
                              speed, course, gps.quality, hdop, altitude);
                 } else {
                     if (gps.have_position) {
+                        char last_utc[48];
+                        if (gps.have_utc)
+                            snprintf(last_utc, sizeof(last_utc), "Last GPS UTC: %s / age %.1f s", utc,
+                                     gps.utc_age_ms / 1000.0);
+                        else
+                            snprintf(last_utc, sizeof(last_utc), "%s", "No valid GPS UTC received");
                         snprintf(text, sizeof(text),
                                  "GPS  NEO-M8N\nReceiver: %s / %u satellites in use\n"
                                  "Last GPS position: %.6f, %.6f / age %.1f s\n"
+                                 "%s\n"
                                  "Selected position: %s\nResolved grid: %s",
                                  hw::gps::state_name(gps.state), gps.sats,
                                  gps.lat_e6 / 1000000.0, gps.lon_e6 / 1000000.0, gps.position_age_ms / 1000.0,
+                                 last_utc,
                                  services::location_source::kind_name(location.kind), location.grid);
                     } else {
                         snprintf(text, sizeof(text),
                                  "GPS  NEO-M8N\nReceiver: %s / %u satellites in use\n"
-                                 "No GPS position received this boot.\n"
+                                 "No GPS position received this boot.\nLast GPS UTC: %s\n"
                                  "Selected position: %s\nResolved grid: %s",
                                  hw::gps::state_name(gps.state), gps.sats,
+                                 gps.have_utc ? utc : "--",
                                  services::location_source::kind_name(location.kind), location.grid);
                     }
                 }
@@ -101,9 +115,10 @@ namespace ui {
                 int used = snprintf(text, sizeof(text),
                                     "SD trace: %s\nFile: %s\n"
                                     "Movement: %s / successful writes: %lu\n"
-                                    "One CSV point per 30 s minimum and 25 m movement; file rotates at 64 KB.\n",
+                                    "One CSV point per 30 s minimum and %.0f m movement; file rotates at 64 KB.\n",
                                     services::gps_trace::state_name(trace.state), services::gps_trace::PATH,
-                                    services::gps_trace::motion_name(trace.motion), (unsigned long)trace.writes);
+                                    services::gps_trace::motion_name(trace.motion), (unsigned long)trace.writes,
+                                    services::gps_motion::TRACE_DISTANCE_M);
                 for (uint8_t i = 0; i < trace.recent_count && used > 0 && (size_t)used < sizeof(text); i++) {
                     const auto& p = trace.recent[i];
                     used += snprintf(text + used, sizeof(text) - (size_t)used,

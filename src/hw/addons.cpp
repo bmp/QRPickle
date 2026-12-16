@@ -2,6 +2,7 @@
 #include "../core/edition_gen.h"
 #include "board.h"
 #include "battery_model.h"
+#include "ds3231_clock.h"
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -111,6 +112,42 @@ namespace hw {
             volts = (float)(bus >> 3) * 0.004f + shunt_volts;  // bus (bits 15-3, 4 mV each) is VIN-: add the shunt
             milliamps = shunt_volts * 1000.0f / SHUNT_OHM;
             return true;
+        }
+
+        static bool ds3231_read(uint8_t reg, uint8_t* out, size_t count) {
+            if (!rtc_addr || !out || !count || count > 7) return false;
+            Wire.beginTransmission(rtc_addr);
+            Wire.write(reg);
+            if (Wire.endTransmission(false) != 0) return false;
+            if (Wire.requestFrom(rtc_addr, (uint8_t)count) != count) return false;
+            for (size_t i = 0; i < count; ++i) {
+                const int b = Wire.read();
+                if (b < 0) return false;
+                out[i] = (uint8_t)b;
+            }
+            return true;
+        }
+
+        static bool ds3231_write(uint8_t reg, const uint8_t* data, size_t count) {
+            if (!rtc_addr || !data || !count || count > 7) return false;
+            Wire.beginTransmission(rtc_addr);
+            Wire.write(reg);
+            for (size_t i = 0; i < count; ++i) Wire.write(data[i]);
+            return Wire.endTransmission() == 0;
+        }
+
+        bool ds3231_read_utc(uint32_t& epoch) {
+            uint8_t registers[7], status;
+            if (!ds3231_read(0x00, registers, sizeof(registers)) || !ds3231_read(0x0F, &status, 1)) return false;
+            return ds3231_clock::decode(registers, status, epoch);
+        }
+
+        bool ds3231_write_utc(uint32_t epoch) {
+            uint8_t registers[7], status;
+            if (!ds3231_clock::encode(epoch, registers) || !ds3231_read(0x0F, &status, 1)) return false;
+            if (!ds3231_write(0x00, registers, sizeof(registers))) return false;
+            status &= (uint8_t)~ds3231_clock::OSCILLATOR_STOPPED;
+            return ds3231_write(0x0F, &status, 1);
         }
 
         // The last reading, for other tasks, in one atomic word so volts and current always come from the same

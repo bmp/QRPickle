@@ -25,6 +25,11 @@ namespace hw {
             bool have_position = false;  // coordinates from the last valid RMC; may be stale when fix is false
             int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree; south and west are negative
             uint32_t position_age_ms = 0;  // since that RMC; saturated at UINT32_MAX, 0 when no position
+            bool utc_valid = false;  // latest RMC has valid status and fresh UTC/date fields
+            bool have_utc = false;
+            uint32_t utc_epoch = 0;
+            uint32_t utc_age_ms = 0;
+            uint32_t utc_seq = 0;
             int32_t speed_kn10 = -1, course10 = -1;  // tenths of a knot / degree; -1: not given
             uint8_t quality = 0;  // latest GGA fix quality
             int32_t hdop10 = -1;  // latest GGA HDOP in tenths; -1: not given

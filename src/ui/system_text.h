@@ -35,6 +35,21 @@ namespace ui {
             return Tone::Main;
         }
 
+        // The clock card names the selected UTC source; a valid running clock is useful even without a DS3231.
+        inline Tone clock(char* buf, size_t len, bool in_edition, bool rtc_fitted, bool valid_time,
+                          const char* source, bool holdover, const char* utc) {
+            if (!in_edition) {
+                snprintf(buf, len, "%s", NOT_IN_EDITION);
+                return Tone::Muted;
+            }
+            if (!valid_time || !source || !utc) {
+                snprintf(buf, len, "%s", rtc_fitted ? "RTC found, no time" : "no RTC / no time");
+                return Tone::Warn;
+            }
+            snprintf(buf, len, "%s%s %s", source, holdover ? " holdover" : "", utc);
+            return Tone::Main;
+        }
+
         // The GPS box (hw/gps): "fix, 8 sats", "searching, 3 sats"; "no data" amber (not fitted, or its TX wire
         // is off); muted while listening after boot and where the edition or the board has no GPS.
         inline Tone gps(char* buf, size_t len, bool in_edition, hw::nmea::State state, uint8_t sats) {

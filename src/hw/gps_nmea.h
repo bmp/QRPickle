@@ -4,6 +4,7 @@
 // hw/gps reads the UART and feeds these; nothing here touches a pin.
 #include <stddef.h>
 #include <stdint.h>
+#include "../core/utc_time.h"
 
 namespace hw {
     namespace nmea {
@@ -126,6 +127,10 @@ namespace hw {
             bool have_pos = false;  // lat/lon from a valid RMC (kept, as the last known, when the fix goes)
             int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree, south and west negative
             uint64_t pos_ms = 0;  // monotonic milliseconds when that RMC came
+            bool utc_valid = false;  // the latest RMC said A and carried a valid UTC time/date
+            uint32_t utc_epoch = 0;  // UTC seconds from RMC; independent of the location-quality gate
+            uint64_t utc_ms = 0;
+            uint32_t utc_seq = 0;  // increments only for a valid RMC UTC/date sample
             int32_t speed_kn10 = -1, course10 = -1;  // tenths of a knot / degree; -1: not given
             uint8_t quality = 0;  // GGA fix quality: 0 none, 1 GPS, 2 DGPS/SBAS, 6 estimated
             int32_t hdop10 = -1;  // tenths; -1: not given
@@ -143,13 +148,30 @@ namespace hw {
                 size_t len;
                 if (is_type(s, n, "RMC") && field(s, n, 2, f, len)) {
                     fix = len == 1 && f[0] == 'A';
-                    if (fix) rmc(s, n, now_ms);
+                    utc_valid = false;
+                    if (fix) {
+                        uint32_t epoch;
+                        if (rmc_utc(s, n, epoch)) {
+                            utc_valid = true;
+                            utc_epoch = epoch;
+                            utc_ms = now_ms ? now_ms : 1;
+                            ++utc_seq;
+                        }
+                        rmc(s, n, now_ms);
+                    }
                 }
                 if (is_type(s, n, "GGA")) gga(s, n, now_ms);
                 if (is_type(s, n, "GSV")) gsv(s, n, now_ms);
             }
 
         private:
+            bool rmc_utc(const char* s, size_t n, uint32_t& epoch) const {
+                const char *time, *date;
+                size_t time_len, date_len;
+                return field(s, n, 1, time, time_len) && field(s, n, 9, date, date_len) &&
+                       core::utc_time::parse_rmc(time, time_len, date, date_len, epoch);
+            }
+
             void rmc(const char* s, size_t n, uint64_t now_ms) {
                 const char *la, *ns, *lo, *ew, *f;
                 size_t lal, nsl, lol, ewl, len;

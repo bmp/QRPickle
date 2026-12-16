@@ -134,6 +134,9 @@ static void test_nmea_position() {
     TEST_ASSERT_EQUAL_INT32(12, t.hdop10);
     TEST_ASSERT_TRUE(t.have_alt);
     TEST_ASSERT_EQUAL_INT32(9204, t.alt_dm);
+    TEST_ASSERT_TRUE(t.utc_valid);
+    TEST_ASSERT_TRUE(t.utc_seq == 1);
+    TEST_ASSERT_EQUAL_UINT32(1797359701u, t.utc_epoch);
     // South and west are negative.
     feed_line(t, "$GPRMC,000000.00,A,3352.12800,S,15112.54000,W,12.5,270.0,151226,,,A*6A", 3000);
     TEST_ASSERT_EQUAL_INT32(-33868800, t.lat_e6);
@@ -146,7 +149,22 @@ static void test_nmea_position() {
     // The fix goes: the last position stays known, the fix flag says it is old.
     feed_line(t, "$GNRMC,183501.00,V,,,,,,,151226,,,N*6E", 5000);
     TEST_ASSERT_FALSE(t.fix);
+    TEST_ASSERT_FALSE(t.utc_valid);
     TEST_ASSERT_TRUE(t.have_pos);
+}
+
+static void test_nmea_utc_does_not_require_position() {
+    const char* body = "GNRMC,123519.00,A,,,,,,,141226,,,A";
+    char line[96];
+    uint8_t sum = 0;
+    for (const char* p = body; *p; ++p) sum ^= (uint8_t)*p;
+    snprintf(line, sizeof(line), "$%s*%02X", body, sum);
+    hw::nmea::Tracker t;
+    feed_line(t, line, 1000);
+    TEST_ASSERT_TRUE(t.fix);
+    TEST_ASSERT_FALSE(t.have_pos);
+    TEST_ASSERT_TRUE(t.utc_valid);
+    TEST_ASSERT_EQUAL_UINT32(1797251719u, t.utc_epoch);
 }
 
 static void test_nmea_gsv_satellites() {

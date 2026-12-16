@@ -79,6 +79,7 @@ void setup() {
     Serial.flush();
     sensor_init();
     hw::addons::probe();  // INA219, DS3231 on the same bus (v0.4)
+    timekeeper_init();  // seed from a valid RTC before GPS samples or SNTP are available
     hw::gps::begin();  // v0.4 GPS: listens on the board's gps.rx (receive only)
     heap_step("sensor");
     Serial.println("[Boot Check] Sensors OK.");

@@ -287,8 +287,8 @@ function batterySummary(d, clock) {
         out.day = 'History unavailable';
         return out;
     }
-    out.left = d.minutes_left >= 0 ? `about ${minutesText(d.minutes_left)}`
-        : out.charging ? '-- while charging' : '-- (needs 20 minutes of falling readings)';
+    out.left = out.charging ? '-- while charging'
+        : d.minutes_left >= 0 ? `about ${minutesText(d.minutes_left)}` : '-- (no reliable discharge trend)';
     if (typeof d.lowest_mv === 'number') out.lowest = `${(d.lowest_mv / 1000).toFixed(2)} V at ${clock(d.lowest_ago_s)}`;
     if (Array.isArray(d.slots_mv) && d.slots_mv.length) {
         const hours = Math.round(d.slots_mv.length * (d.slot_s || 300) / 3600);

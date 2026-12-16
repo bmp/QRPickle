@@ -15,6 +15,8 @@ namespace ui {
             uint8_t cycle;  // ui::cycle::State: 0 off, 1 running, 2 paused by a touch, 3 paused by the owner
             bool web_files_stale;  // the web console's files need a littlefs.bin upload (web_files::needs_upload)
             bool old_layout;  // this v0.4 image runs on layout A's table: one USB install (image_marker::wrong_layout)
+            const char* time_source;  // NTP, GPS, RTC or none (timekeeper); stable string literal
+            bool time_holdover;  // the last trusted source is being held without fresh input
         };
 
         // The amber dot on the status button: something the owner should look at.
@@ -22,10 +24,10 @@ namespace ui {
             return f.old_layout || !f.wifi || (f.storm && !f.storm_silenced) || f.update || f.web_files_stale;
         }
 
-        // The panel's rows: WiFi always; the flash layout, the thunderstorm, the update, the web files and screen
-        // cycling only when they apply.
+        // WiFi and time source always; other rows only when they apply.
         inline int row_count(const Facts& f) {
-            return 1 + (f.old_layout ? 1 : 0) + (f.storm ? 1 : 0) + (f.update ? 1 : 0) + (f.web_files_stale ? 1 : 0) + (f.cycle ? 1 : 0);
+            return 2 + (f.old_layout ? 1 : 0) + (f.storm ? 1 : 0) + (f.update ? 1 : 0) + (f.web_files_stale ? 1 : 0) +
+                   (f.cycle ? 1 : 0);
         }
 
         constexpr size_t MAX_NEEDS = 5;  // the ids needs() can write

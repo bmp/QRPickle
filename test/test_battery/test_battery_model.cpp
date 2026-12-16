@@ -95,6 +95,23 @@ void test_time_left_needs_twenty_minutes() {
     TEST_ASSERT_EQUAL_INT(-1, t.minutes_left());
 }
 
+void test_time_left_is_available_at_twenty_minutes() {
+    Tracker t;
+    for (uint32_t s = 0; s <= 20 * 60; s += 60) t.add(s, 3.87f - 0.03f * (s / 3600.0f));
+    TEST_ASSERT_TRUE(t.minutes_left() >= 0);
+}
+
+void test_time_left_one_percent_per_hour_threshold() {
+    Tracker at_threshold, below_threshold;
+    // On the 3.85-3.87 V curve segment, a 0.004 V/h fall is exactly 1 %/h.
+    for (uint32_t s = 0; s <= 20 * 60; s += 60) {
+        at_threshold.add(s, 3.86f - 0.004f * (s / 3600.0f));
+        below_threshold.add(s, 3.86f - 0.0036f * (s / 3600.0f));
+    }
+    TEST_ASSERT_TRUE(at_threshold.minutes_left() >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, below_threshold.minutes_left());
+}
+
 void test_time_left_from_a_steady_discharge() {
     Tracker t;
     for (uint32_t s = 0; s <= 40 * 60; s += 60) t.add(s, volts_for_percent(60 - (int)(s / 360)));
@@ -116,6 +133,17 @@ void test_rising_voltage_is_charging() {
     for (uint32_t s = 0; s <= 10 * 60; s += 60) t.add(s, 3.80f + 0.002f * (s / 60));  // +0.12 V/h
     TEST_ASSERT_TRUE(t.charging());
     TEST_ASSERT_EQUAL_INT(-1, t.minutes_left());  // no time left while charging
+}
+
+void test_charging_threshold_is_point_zero_five_volts_per_hour() {
+    Tracker at_threshold, below_threshold;
+    for (uint32_t s = 0; s <= 10 * 60; s += 60) {
+        at_threshold.add(s, 3.80f + 0.05f * (s / 3600.0f));
+        below_threshold.add(s, 3.80f + 0.049f * (s / 3600.0f));
+    }
+    TEST_ASSERT_TRUE(at_threshold.charging());
+    TEST_ASSERT_FALSE(below_threshold.charging());
+    TEST_ASSERT_EQUAL_INT(-1, at_threshold.minutes_left());
 }
 
 void test_charging_ends_when_the_voltage_falls_again() {
@@ -216,9 +244,12 @@ int main(int, char**) {
     RUN_TEST(test_lowest_and_reset);
     RUN_TEST(test_no_reading_is_ignored);
     RUN_TEST(test_time_left_needs_twenty_minutes);
+    RUN_TEST(test_time_left_is_available_at_twenty_minutes);
+    RUN_TEST(test_time_left_one_percent_per_hour_threshold);
     RUN_TEST(test_time_left_from_a_steady_discharge);
     RUN_TEST(test_flat_voltage_gives_no_estimate);
     RUN_TEST(test_rising_voltage_is_charging);
+    RUN_TEST(test_charging_threshold_is_point_zero_five_volts_per_hour);
     RUN_TEST(test_charging_ends_when_the_voltage_falls_again);
     RUN_TEST(test_readings_faster_than_a_minute_keep_the_trend);
     RUN_TEST(test_history_averages_a_slot_and_closes_it_at_the_boundary);

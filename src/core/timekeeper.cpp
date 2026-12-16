@@ -1,70 +1,220 @@
 #include "timekeeper.h"
-#include "../config/config.h" // Wire directly into our new NVS storage system
-#include "../hw/led_rgb.h"     // RGB LED controller inclusion
+#include "../config/config.h"
+#include "../hw/addons.h"
+#include "../hw/gps.h"
+#include "../hw/led_rgb.h"
+#include "time_source.h"
 #include "units.h"
 #include "local_time.h"
 #include <WiFi.h>
 #include <Arduino.h>
+#include <esp_sntp.h>
+#include <esp_timer.h>
+#include <sys/time.h>
 #include <time.h>
+#include <atomic>
+#include <stdint.h>
 #include <string.h>
 
-static char utc_time_str[32] = "--:--:-- UTC";
-static char local_time_str[32] = "--:--:-- LOC";
-static bool ntp_requested = false;
-static bool ntp_synchronized = false;
-static struct tm local_tm;  // valid once ntp_synchronized
+namespace {
 
-void timekeeper_init() {
-    // Internal software clock tracking initialization
-    Serial.println("[Timekeeper] Internal software clock initialized.");
-}
+    constexpr uint32_t DEVICE_EPOCH_MIN = 946684800u;  // 2000-01-01
+    constexpr uint32_t TRUSTED_EPOCH_MIN = 1577836800u;  // 2020-01-01
+    constexpr uint32_t EPOCH_MAX = 4102444799u;  // 2099-12-31 23:59:59
 
-void timekeeper_update() {
-    // Automatically trigger native SNTP sync the moment the Wi-Fi link establishes
-    if (WiFi.status() == WL_CONNECTED && !ntp_requested) {
-        Serial.println("[Timekeeper] Wi-Fi Link Active. Initiating native lwIP SNTP synchronization...");
-        // Configures built-in core UDP socket infrastructure; time-sync operates asynchronously in background
-        configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-        ntp_requested = true;
+    char utc_time_str[32] = "--:--:-- UTC";
+    char local_time_str[32] = "--:--:-- LOC";
+    struct tm local_tm{};
+    bool ntp_requested = false;
+    uint32_t last_gps_seq = 0;
+    uint64_t last_ntp_sync_ms = 0;
+    core::time_source::GpsSequence gps_sequence;
+    std::atomic<core::time_source::Source> active_source{core::time_source::Source::None};
+    std::atomic<bool> clock_valid{false};
+    std::atomic<bool> clock_holdover{false};
+    std::atomic<uint32_t> current_epoch{0};
+    std::atomic<uint32_t> ntp_epoch_pending{0};
+    std::atomic<bool> ntp_sync_pending{false};
+
+    bool device_epoch_valid(uint64_t epoch) {
+        return epoch >= DEVICE_EPOCH_MIN && epoch <= EPOCH_MAX;
     }
 
-    time_t now = time(nullptr);
-
-    // Validate sync state: Core epoch will instantly clear 1577836800 (Jan 01 2020) once internet packet lands
-    if (!ntp_synchronized && now > 1577836800) {
-        ntp_synchronized = true;
-        Serial.println("[Timekeeper] NTP Synchronization Successful! System clock is accurate.");
-        
-        // Set Stage 3 -> Breathing Cyan to indicate active internet services sync active
-        hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_SYNC);
+    bool trusted_epoch_valid(uint32_t epoch) {
+        return epoch >= TRUSTED_EPOCH_MIN && epoch <= EPOCH_MAX;
     }
 
-    if (ntp_synchronized) {
+    uint64_t monotonic_ms() {
+        return (uint64_t)(esp_timer_get_time() / 1000ULL);
+    }
+
+    void ntp_sync_callback(struct timeval* tv) {
+        if (!tv || tv->tv_sec < 0 || (uint64_t)tv->tv_sec > EPOCH_MAX) return;
+        const uint32_t epoch = (uint32_t)tv->tv_sec;
+        if (!trusted_epoch_valid(epoch)) return;
+        ntp_epoch_pending.store(epoch, std::memory_order_relaxed);
+        ntp_sync_pending.store(true, std::memory_order_release);
+    }
+
+    bool set_system_time(uint32_t epoch) {
+        const struct timeval value = {.tv_sec = (time_t)epoch, .tv_usec = 0};
+        return settimeofday(&value, nullptr) == 0;
+    }
+
+    bool adjust_gps_time(uint32_t epoch) {
+        const time_t now = time(nullptr);
+        if (!device_epoch_valid((uint64_t)now)) return set_system_time(epoch);
+        const int64_t correction = (int64_t)epoch - (int64_t)now;
+        if (core::time_source::gps_correction(true, correction) == core::time_source::GpsCorrection::Slew) {
+            if (!correction) return true;
+            const struct timeval delta = {.tv_sec = (time_t)correction, .tv_usec = 0};
+            if (adjtime(&delta, nullptr) == 0) return true;
+        }
+        return set_system_time(epoch);
+    }
+
+    void write_rtc(uint32_t epoch) {
+        if (!hw::addons::ds3231_address()) return;
+        if (!hw::addons::ds3231_write_utc(epoch)) Serial.println("[Timekeeper] DS3231 time write failed");
+    }
+
+    void publish_source(core::time_source::Source source) {
+        active_source.store(source, std::memory_order_release);
+    }
+
+    void accept_ntp(uint32_t epoch) {
+        const auto current = active_source.load(std::memory_order_acquire);
+        const auto promoted = core::time_source::promote(current, core::time_source::Source::NTP);
+        if (promoted != current) {
+            publish_source(promoted);
+            write_rtc(epoch);
+            hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_SYNC);
+            Serial.println("[Timekeeper] NTP synchronized; source promoted to NTP");
+        }
+        last_ntp_sync_ms = monotonic_ms();
+    }
+
+    void accept_gps(uint32_t epoch) {
+        const auto current = active_source.load(std::memory_order_acquire);
+        const auto promoted = core::time_source::promote(current, core::time_source::Source::GPS);
+        if (promoted != core::time_source::Source::GPS || current == promoted) return;
+        if (!adjust_gps_time(epoch)) {
+            Serial.println("[Timekeeper] GPS time correction failed");
+            return;
+        }
+        publish_source(promoted);
+        write_rtc(epoch);
+        Serial.println("[Timekeeper] coherent GPS UTC stream; source promoted to GPS");
+    }
+
+    void update_clock_state(const hw::gps::Status& gps) {
+        const auto source = active_source.load(std::memory_order_acquire);
+        const uint64_t now_ms = monotonic_ms();
+        const bool gps_fresh = gps.utc_valid && gps.utc_age_ms <= core::time_source::GPS_TIME_MAX_AGE_MS;
+        const uint64_t ntp_age_ms = last_ntp_sync_ms ? now_ms - last_ntp_sync_ms : UINT64_MAX;
+        const bool holdover = core::time_source::holdover(
+            source, gps_fresh, config::get().gps_ignored, WiFi.status() == WL_CONNECTED, ntp_age_ms);
+        clock_holdover.store(holdover, std::memory_order_release);
+
+        const time_t now = time(nullptr);
+        const bool valid = source != core::time_source::Source::None && device_epoch_valid((uint64_t)now);
+        clock_valid.store(valid, std::memory_order_release);
+        current_epoch.store(valid ? (uint32_t)now : 0, std::memory_order_release);
+        if (!valid) {
+            local_time_str[0] = '\0';
+            utc_time_str[0] = '\0';
+            strlcpy(local_time_str, "--:--:-- LOC", sizeof(local_time_str));
+            strlcpy(utc_time_str, "--:--:-- UTC", sizeof(utc_time_str));
+            return;
+        }
+
         const config::Config& c = config::get();
         units::utc_to_local((uint32_t)now, local_time::offset_min(), &local_tm);
         char clock[16];
         units::fmt_clock(clock, sizeof(clock), c.clock_12h, local_tm.tm_hour, local_tm.tm_min, local_tm.tm_sec, true);
         snprintf(local_time_str, sizeof(local_time_str), "%s LOC", clock);
 
-        struct tm timeinfo;
-        gmtime_r(&now, &timeinfo);
+        struct tm utc;
+        gmtime_r(&now, &utc);
         snprintf(utc_time_str, sizeof(utc_time_str), "%02d:%02d:%02d UTC",
-                 timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
-    } else {
-        // Enforce safe placeholder boundaries while waiting for the background socket transaction
-        strncpy(local_time_str, "--:--:-- LOC", sizeof(local_time_str) - 1);
-        strncpy(utc_time_str, "--:--:-- UTC", sizeof(utc_time_str) - 1);
+                 utc.tm_hour, utc.tm_min, utc.tm_sec);
     }
+
+}  // namespace
+
+void timekeeper_init() {
+    uint32_t epoch;
+    if (hw::addons::ds3231_address()) {
+        if (hw::addons::ds3231_read_utc(epoch) && epoch >= DEVICE_EPOCH_MIN) {
+            if (set_system_time(epoch)) {
+                publish_source(core::time_source::Source::RTC);
+                Serial.println("[Timekeeper] seeded system clock from valid DS3231 UTC");
+            } else {
+                Serial.println("[Timekeeper] setting system clock from DS3231 failed");
+            }
+        } else {
+            Serial.println("[Timekeeper] DS3231 time invalid or oscillator-stop flag set");
+        }
+    }
+    sntp_set_time_sync_notification_cb(ntp_sync_callback);
+}
+
+void timekeeper_update() {
+    if (WiFi.status() == WL_CONNECTED && !ntp_requested) {
+        Serial.println("[Timekeeper] Wi-Fi link active; starting SNTP");
+        sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
+        configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+        ntp_requested = true;
+    }
+
+    if (ntp_sync_pending.exchange(false, std::memory_order_acq_rel)) {
+        const uint32_t epoch = ntp_epoch_pending.load(std::memory_order_acquire);
+        if (trusted_epoch_valid(epoch)) accept_ntp(epoch);
+    }
+
+    const hw::gps::Status gps = hw::gps::status();
+    const bool gps_time_usable = core::time_source::gps_candidate_valid(
+        gps.utc_valid, gps.utc_age_ms, config::get().gps_ignored, gps.utc_epoch);
+    if (!gps_time_usable) {
+        gps_sequence.reset();
+        last_gps_seq = gps.utc_seq;
+    } else if (gps.utc_seq != last_gps_seq) {
+        last_gps_seq = gps.utc_seq;
+        if (gps_sequence.observe(gps.utc_epoch, monotonic_ms())) accept_gps(gps.utc_epoch);
+    }
+
+    update_clock_state(gps);
 }
 
 bool timekeeper_get_local_tm(struct tm* out) {
-    if (!ntp_synchronized || !out) return false;
+    if (!out || !clock_valid.load(std::memory_order_acquire)) return false;
     *out = local_tm;
     return true;
 }
 
 bool timekeeper_is_synced() {
-    return ntp_synchronized;
+    return active_source.load(std::memory_order_acquire) == core::time_source::Source::NTP &&
+           clock_valid.load(std::memory_order_acquire);
+}
+
+bool timekeeper_has_time() {
+    return clock_valid.load(std::memory_order_acquire);
+}
+
+bool timekeeper_in_holdover() {
+    return clock_holdover.load(std::memory_order_acquire);
+}
+
+uint32_t timekeeper_utc_epoch() {
+    return current_epoch.load(std::memory_order_acquire);
+}
+
+core::time_source::Source timekeeper_source() {
+    return active_source.load(std::memory_order_acquire);
+}
+
+const char* timekeeper_source_name() {
+    return core::time_source::name(timekeeper_source());
 }
 
 const char* timekeeper_get_utc_string() { return utc_time_str; }

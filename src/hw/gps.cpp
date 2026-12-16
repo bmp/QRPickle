@@ -17,6 +17,7 @@ namespace hw {
         // The loop owns the parser; readers in the web task take one short snapshot of its decoded values.
         static Status published{};
         static uint64_t published_last_good_ms = 0, published_pos_ms = 0, published_gga_ms = 0, published_gsv_ms = 0;
+        static uint64_t published_utc_ms = 0;
         static portMUX_TYPE status_mux = portMUX_INITIALIZER_UNLOCKED;
         static std::atomic<bool> shared_listening{false};
 
@@ -33,6 +34,10 @@ namespace hw {
             published.have_position = tracker.have_pos;
             published.lat_e6 = tracker.lat_e6;
             published.lon_e6 = tracker.lon_e6;
+            published.utc_valid = tracker.utc_valid;
+            published.have_utc = tracker.utc_ms != 0;
+            published.utc_epoch = tracker.utc_epoch;
+            published.utc_seq = tracker.utc_seq;
             published.speed_kn10 = tracker.speed_kn10;
             published.course10 = tracker.course10;
             published.quality = tracker.quality;
@@ -43,6 +48,7 @@ namespace hw {
             published_pos_ms = tracker.pos_ms;
             published_gga_ms = tracker.gga_ms;
             published_gsv_ms = tracker.gsv_ms;
+            published_utc_ms = tracker.utc_ms;
             portEXIT_CRITICAL(&status_mux);
         }
 
@@ -85,13 +91,14 @@ namespace hw {
         Status status() {
             const bool on = shared_listening.load(std::memory_order_acquire);
             Status s;
-            uint64_t last_good_ms, pos_ms, gga_ms, gsv_ms;
+            uint64_t last_good_ms, pos_ms, gga_ms, gsv_ms, utc_ms;
             portENTER_CRITICAL(&status_mux);
             s = published;
             last_good_ms = published_last_good_ms;
             pos_ms = published_pos_ms;
             gga_ms = published_gga_ms;
             gsv_ms = published_gsv_ms;
+            utc_ms = published_utc_ms;
             portEXIT_CRITICAL(&status_mux);
             const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000ULL);
             nmea::Tracker t;
@@ -101,6 +108,11 @@ namespace hw {
             if (s.have_position) {
                 const uint64_t age = now_ms - pos_ms;
                 s.position_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
+            }
+            if (s.have_utc) {
+                const uint64_t age = now_ms - utc_ms;
+                s.utc_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
+                s.utc_valid = s.utc_valid && s.utc_age_ms <= nmea::QUIET_MS;
             }
             if (gga_ms) {
                 const uint64_t age = now_ms - gga_ms;
