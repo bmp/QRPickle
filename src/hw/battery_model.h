@@ -1,8 +1,8 @@
 #pragma once
 // Battery level from the INA219's reading of the LiPo's voltage (v0.4; the INA219 sits in the battery's + lead).
-// Host-safe: no Arduino or FreeRTOS (test/test_battery). The reading itself comes from the INA219 driver; this
-// file turns readings into what the screens show: percent, the icon's level and colour, the lowest reading, the
-// time left from the trend and "charging" (the charger gives the CYD no signal, so a rising voltage means it).
+// Host-safe: no Arduino or FreeRTOS (test/test_battery). The percent is a voltage-curve estimate and time left
+// comes from its trend; neither is BMS-reported state of charge or based on configured pack capacity. The INA219
+// separately measures signed current; there is no digital BMS telemetry interface.
 #include <stddef.h>
 #include <stdint.h>
 #include <math.h>
@@ -137,8 +137,8 @@ namespace hw {
 
             // Minutes until empty at the present rate; -1 when there is no estimate (too little trend,
             // charging, or not falling measurably).
-            int minutes_left() const {
-                if (charging()) return -1;
+            int minutes_left(bool has_fresh_reading = true) const {
+                if (!has_fresh_reading || charging()) return -1;
                 float slope_pct_per_s;
                 if (!slope(SAMPLES * SAMPLE_S, true, slope_pct_per_s, ESTIMATE_AFTER_S)) return -1;
                 const float fall_per_h = -slope_pct_per_s * 3600.0f;

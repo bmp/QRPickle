@@ -37,7 +37,7 @@ namespace hw {
             bool now = false;  // a fresh reading (v, ma)
             float v = 0, ma = 0;
             int percent = 0;
-            int minutes_left = -1;  // -1: no estimate (charging, too little trend)
+            int minutes_left = -1;  // -1: no estimate (stale reading, charging, too little trend)
             bool have_lowest = false;
             float lowest_v = 0;
             uint32_t lowest_ago_s = 0;

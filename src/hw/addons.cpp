@@ -184,7 +184,7 @@ namespace hw {
             if (!out.fitted || !bat_lock || !tracker || !history.ready() || !slots) return false;
             if (xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return false;
             const uint32_t now_s = battery_uptime_s();
-            out.minutes_left = tracker->minutes_left();
+            out.minutes_left = tracker->minutes_left(out.now);
             out.have_lowest = tracker->has_reading();
             out.lowest_v = tracker->lowest_volts();
             out.lowest_ago_s = now_s - tracker->lowest_at_s();

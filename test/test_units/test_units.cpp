@@ -205,6 +205,13 @@ void test_time_source_priority_and_gps_sequence() {
     TEST_ASSERT_TRUE(core::time_source::promote(Source::RTC, Source::GPS) == Source::GPS);
     TEST_ASSERT_TRUE(core::time_source::promote(Source::GPS, Source::NTP) == Source::NTP);
     TEST_ASSERT_TRUE(core::time_source::promote(Source::NTP, Source::GPS) == Source::NTP);
+    Source active = core::time_source::promote(Source::None, Source::RTC);
+    active = core::time_source::promote(active, Source::GPS);
+    TEST_ASSERT_TRUE(active == Source::GPS);
+    TEST_ASSERT_TRUE(core::time_source::holdover(active, false, false, true, 0));
+    active = core::time_source::promote(active, Source::NTP);
+    TEST_ASSERT_TRUE(active == Source::NTP);
+    TEST_ASSERT_TRUE(core::time_source::promote(active, Source::GPS) == Source::NTP);
     TEST_ASSERT_TRUE(core::time_source::gps_candidate_valid(true, 5000, false, 1797251719u));
     TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(false, 0, false, 1797251719u));
     TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(true, 5001, false, 1797251719u));
@@ -216,6 +223,8 @@ void test_time_source_priority_and_gps_sequence() {
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::GPS, true, true, true, 0));
     TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true, 1000));
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, false, 1000));
+    TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true,
+                                                  core::time_source::NTP_HOLDOVER_MS));
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, true,
                                                  core::time_source::NTP_HOLDOVER_MS + 1));
     TEST_ASSERT_TRUE(core::time_source::gps_correction(true, 2100) == core::time_source::GpsCorrection::Slew);

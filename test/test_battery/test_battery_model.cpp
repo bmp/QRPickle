@@ -101,6 +101,13 @@ void test_time_left_is_available_at_twenty_minutes() {
     TEST_ASSERT_TRUE(t.minutes_left() >= 0);
 }
 
+void test_time_left_requires_a_fresh_reading() {
+    Tracker t;
+    for (uint32_t s = 0; s <= 40 * 60; s += 60) t.add(s, volts_for_percent(60 - (int)(s / 360)));
+    TEST_ASSERT_TRUE(t.minutes_left() >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, t.minutes_left(false));
+}
+
 void test_time_left_one_percent_per_hour_threshold() {
     Tracker at_threshold, below_threshold;
     // On the 3.85-3.87 V curve segment, a 0.004 V/h fall is exactly 1 %/h.
@@ -245,6 +252,7 @@ int main(int, char**) {
     RUN_TEST(test_no_reading_is_ignored);
     RUN_TEST(test_time_left_needs_twenty_minutes);
     RUN_TEST(test_time_left_is_available_at_twenty_minutes);
+    RUN_TEST(test_time_left_requires_a_fresh_reading);
     RUN_TEST(test_time_left_one_percent_per_hour_threshold);
     RUN_TEST(test_time_left_from_a_steady_discharge);
     RUN_TEST(test_flat_voltage_gives_no_estimate);

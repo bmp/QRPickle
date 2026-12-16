@@ -265,6 +265,7 @@ assert.equal(t.day, "2,010 mAh used, 2,400 mAh charged");
 t = batterySummary({ ...bat, ma10: 1800, minutes_left: 125 }, clock);
 assert.equal(t.now, "4.12 V, about 88 %, in use 180 mA");
 assert.equal(t.left, "about 2 h 05 min");
+assert.equal(batterySummary({ ...bat, mv: undefined, ma10: undefined, minutes_left: 125 }, clock).left, "-- (no current reading)");
 assert.equal(batterySummary({ ...bat, ma10: 1800 }, clock).left, "-- (no reliable discharge trend)");
 assert.equal(batterySummary({ ...bat, ma10: -341, minutes_left: 125 }, clock).left, "-- while charging");
 assert.equal(batterySummary({ ...bat, ma10: 30 }, clock).now, "4.12 V, about 88 %, idle, 3 mA");
