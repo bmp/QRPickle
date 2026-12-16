@@ -553,7 +553,7 @@ void web_server_init() {
             if (g.hdop10 >= 0) gps["hdop"] = g.hdop10 / 10.0f;
             if (g.have_alt) gps["altitude_m"] = g.alt_dm / 10.0f;
 
-            const auto location = services::location_source::resolve(config::get(), g);
+            auto location = services::location_source::resolve(config::get(), g);
             JsonObject pos = doc["position"].to<JsonObject>();
             pos["source"] = services::location_source::kind_name(location.kind);
             pos["valid"] = location.valid;
