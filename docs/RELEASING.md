@@ -98,9 +98,11 @@ Fixed
 **Before you update (owner rule 2026-12-08):** whenever a release changes something a user must know before or
 right after updating, the section starts (after the summary line) with a **Before you update** list, in plain words
 for users. It covers, when they apply:
-- which parts to update and in what order (firmware first, `littlefs.bin` once the trial boot has passed, when
-  `data/` changed), and the filesystem rules in "What devices do with a release" below (web console upload keeps profiles
-  and logos, a USB install erases them, back up first with the manual link);
+- which parts to update and in what order: upload firmware first; keep Wi-Fi active and verify authenticated
+  `GET /api/status` checks for at least 60 seconds after its restart; only then upload `littlefs.bin` if `data/`
+  changed. The filesystem update restarts the device, and restarting before the trial boot passes can roll back the
+  firmware. Also explain the filesystem rules in "What devices do with a release" below (web console upload keeps
+  profiles and logos, a USB install erases them, back up first with the manual link);
 - what a rollback to the previous version would show with the new files (e.g. pictures it can't find);
 - anything the user has to do afterwards (reload the web console, re-enter a key, recalibrate touch);
 - controls that moved or disappeared (where to find them now);

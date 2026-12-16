@@ -188,6 +188,7 @@ namespace ui {
         lv_obj_set_width(s.content, SCREEN_W - 16);
         lv_label_set_long_mode(s.content, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_style_text_font(s.content, &font_atkinson_14, 0);
+        lv_obj_set_style_text_color(s.content, theme_color(COLOR_TEXT_MAIN), 0);
         s.footer = parts::footer_create(s.root, false);
         show_tab(active_tab);
         s.timer = lv_timer_create([](lv_timer_t*) { refresh(); }, 2000, nullptr);
