@@ -1,7 +1,24 @@
 # Hardware
 
 Designs for add-on hardware around the CYD. Today: the **v0.4 portable station** (battery, GPS,
-real-time clock, battery-level sensor, microSD card), planned and checked before any part is bought.
+real-time clock, battery-level sensor, microSD card), now in bench validation rather than design-only.
+
+## Current v0.4 status
+
+The battery/charger, GPS, RTC and INA219 have been ordered and brought onto the bench. Tests so far
+include the power path, INA219 readings against a meter, indoor GPS reception and RTC detection.
+The bench battery is a 2.5 Ah test pack; the 10 Ah field pack is still planned, as are the L1/C1/C2
+filter parts and microSD integration.
+
+Firmware support is partial: the Portable edition reports battery readings, GPS NMEA position/fix
+data is available to status and the System screen, and the RTC is detected but not yet used for
+timekeeping. Remaining physical checks include the GPS outdoor fix and signal-level verification,
+battery-only power/runtime and charge-end measurements, and RTC holdover/drift. See
+[`docs/TASKS.md`](../docs/TASKS.md) for the open firmware and validation work.
+
+The GPS TX check in the generated arrival checklist has a one-slice manual clarification for the
+recorded meter reading; `station.yaml` remains unchanged and authoritative for generation. Reconcile
+that source criterion and regenerate the checklist in a later hardware-design change.
 
 ## v0.4: how it fits together
 

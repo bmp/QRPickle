@@ -1,6 +1,8 @@
 # Hardware and Wiring
 
-QRPickle runs on the **"Cheap Yellow Display" (CYD)** family (boards and their status: table below). Nothing needs soldering. The only optional extra is a **BME280** sensor for indoor temperature, humidity and pressure.
+QRPickle runs on the **"Cheap Yellow Display" (CYD)** family (boards and their status: table below).
+The base CYD setup needs no soldering. The optional **BME280** adds indoor temperature, humidity and
+pressure; the separate v0.4 portable-station add-ons may require soldering.
 
 ## What you need
 
@@ -10,7 +12,7 @@ QRPickle runs on the **"Cheap Yellow Display" (CYD)** family (boards and their s
 | USB **data** cable | yes | some cables only charge; on some two-port boards the USB-C port needs a USB-A to USB-C cable |
 | BME280 sensor module (3.3 V, I2C, 4 pins) | optional | indoor temperature, humidity and pressure on connector CN1 ([wiring](#optional-bme280-sensor)); **not a BMP280** (no humidity) |
 | 4-pin JST 1.25 mm cable | with the BME280 | often in the box with the CYD |
-| Battery, charger, GPS, RTC, battery monitor | planned for v0.4 | the portable station: not supported yet |
+| v0.4 portable station (battery, charger, GPS, RTC, INA219, microSD) | in progress | Core bench hardware has been ordered and partly tested; firmware support is partial, not complete. The test pack is 2.5 Ah; the 10 Ah field pack, some power/fix/holdover measurements and microSD integration remain open. See the [hardware status and bring-up notes](../hardware/README.md) and [open tasks](TASKS.md). |
 
 Electronics shops that sell ESP32 boards carry these parts. Go by the number on the back of the board, not the shop's title.
 

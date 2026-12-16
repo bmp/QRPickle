@@ -1,4 +1,6 @@
-<!-- Generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py: do not edit. -->
+<!-- Generated from hardware/v0.4/station.yaml by scripts/hw/gen_hardware.py.
+     Manual exception for this documentation slice: the GPS TX check below is reconciled with the
+     recorded DMM reading; station.yaml remains unchanged and must be reconciled before regeneration. -->
 # v0.4 arrival checks
 
 Checks on the real parts that no simulation can make. Do them in build order.
@@ -26,7 +28,7 @@ Checks on the real parts that no simulation can make. Do them in build order.
 - [ ] **Module C1:** Polarity: the stripe (-) to VOUT-
 - [ ] **Module C2:** Leads cut as short as possible (long leads undo it at HF)
 - [ ] **Module GPS:** A voltage regulator sits by VCC (seen in GPS-front.jpg, 2026-12-08: 5 legs; marking unreadable, owner: no better photo)
-- [ ] **Module GPS:** On the 5 V rail, before IO35: TX reads 2.8-3.6 V (guide 2.3 steps 5 and 7, on USB and on the battery; above 3.6 V: stop)
+- [ ] **Module GPS:** Before connecting TX to IO35, verify the waveform at the GPS output on USB and battery with a scope or logic analyzer: logic high should be 2.8-3.6 V and must not exceed 3.6 V. The 2026-12-14 DMM reading was 1.87-3.24 V, flickering because the meter averages bursts; it does not establish the logic-high voltage. Resolve an out-of-range or uncertain level before connecting. R3 (1 kOhm) limits fault current to under 2 mA but is not a level shifter or voltage clamp.
 - [ ] **Module GPS:** hwtest gps: power-up $GxTXT lines name an M8 chip (else return it as not genuine)
 - [ ] **Module RTC:** Chip marked DS3231SN (a DS3231M is less accurate; anything else: return it)
 - [ ] **Module RTC:** Remove the 200 Ohm charge resistor (SMD marked 201) before fitting the CR2032 (sim rtc_charge)
