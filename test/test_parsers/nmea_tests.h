@@ -126,6 +126,7 @@ static void test_nmea_position() {
     TEST_ASSERT_EQUAL_INT32(12921370, t.lat_e6);
     TEST_ASSERT_EQUAL_INT32(77598720, t.lon_e6);
     TEST_ASSERT_EQUAL_UINT32(2000, t.pos_ms);
+    TEST_ASSERT_EQUAL_UINT32(2000, t.gga_ms);
     TEST_ASSERT_EQUAL_INT32(1, t.speed_kn10);
     TEST_ASSERT_EQUAL_INT32(456, t.course10);
     TEST_ASSERT_EQUAL_UINT8(1, t.quality);
@@ -177,4 +178,30 @@ static void test_nmea_gsv_satellites() {
     TEST_ASSERT_EQUAL_UINT8(1, t.satellite_records);
     TEST_ASSERT_EQUAL_UINT8(12, t.satellite[0].id);
     TEST_ASSERT_FALSE(t.satellite[0].has_snr);
+}
+
+static void test_nmea_fix_quality_gate() {
+    using hw::nmea::Satellite;
+    Satellite sats[4] = {};
+    for (auto& sat : sats) {
+        sat.has_snr = true;
+        sat.snr = 25;
+    }
+
+    TEST_ASSERT_TRUE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(false, true, 1000, true, 1000, 1, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 5001, true, 1000, 1, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, false, 0, 1, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 5001, 1, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 0, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 3, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 31, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, false, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 10001, sats, 4));
+
+    sats[3].snr = 15;
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 500, sats, 4));
+    sats[3].has_snr = false;
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 500, sats, 4));
+    TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 500, nullptr, 4));
 }

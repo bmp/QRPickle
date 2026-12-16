@@ -116,6 +116,7 @@ namespace hw {
             uint64_t last_good_ms = 0;  // monotonic milliseconds; 0 = none yet
             bool fix = false;  // the last RMC said A (valid)
             uint8_t sats = 0;  // the last GGA's satellites in use
+            uint64_t gga_ms = 0;
             uint8_t satellites_in_view = 0, satellite_records = 0;
             bool have_gsv = false;
             uint64_t gsv_ms = 0;
@@ -144,7 +145,7 @@ namespace hw {
                     fix = len == 1 && f[0] == 'A';
                     if (fix) rmc(s, n, now_ms);
                 }
-                if (is_type(s, n, "GGA")) gga(s, n);
+                if (is_type(s, n, "GGA")) gga(s, n, now_ms);
                 if (is_type(s, n, "GSV")) gsv(s, n, now_ms);
             }
 
@@ -163,12 +164,13 @@ namespace hw {
                 speed_kn10 = field(s, n, 7, f, len) && fixed(f, len, 1, v) && v >= 0 ? v : -1;
                 course10 = field(s, n, 8, f, len) && fixed(f, len, 1, v) && v >= 0 && v < 3600 ? v : -1;
             }
-            void gga(const char* s, size_t n) {
+            void gga(const char* s, size_t n, uint64_t now_ms) {
                 const char* f;
                 size_t len;
                 int32_t v;
-                if (field(s, n, 6, f, len)) quality = len == 1 && f[0] >= '0' && f[0] <= '8' ? (uint8_t)(f[0] - '0') : 0;
-                if (field(s, n, 7, f, len) && len <= 2 && fixed(f, len, 0, v) && v >= 0) sats = (uint8_t)v;
+                gga_ms = now_ms ? now_ms : 1;
+                quality = field(s, n, 6, f, len) && len == 1 && f[0] >= '0' && f[0] <= '8' ? (uint8_t)(f[0] - '0') : 0;
+                sats = field(s, n, 7, f, len) && len <= 2 && fixed(f, len, 0, v) && v >= 0 ? (uint8_t)v : 0;
                 hdop10 = field(s, n, 8, f, len) && fixed(f, len, 1, v) && v >= 0 ? v : -1;
                 if (quality && field(s, n, 9, f, len) && fixed(f, len, 1, v) && v > -10000 && v < 100000) {
                     alt_dm = v;
@@ -226,6 +228,34 @@ namespace hw {
                                      Searching,  // lines arrive, no fix
                                      Fix };
         constexpr uint32_t QUIET_MS = 5000;  // the GPS sends every second: 5 s without a good line means none
+        constexpr uint32_t GSV_FRESH_MS = 10000;
+        constexpr uint8_t FIX_MIN_SATELLITES = 4;
+        constexpr uint8_t FIX_MIN_CNO_DBHZ = 20;
+        constexpr uint8_t FIX_MIN_CNO_SATELLITES = 4;
+        constexpr int32_t FIX_MAX_HDOP10 = 30;
+
+        // A valid RMC alone can still describe a noisy indoor position. Publish a fix only when
+        // the position and supporting GGA/GSV measurements are recent and coherent.
+        inline bool fix_quality_ok(bool rmc_valid, bool have_position, uint32_t position_age_ms, bool have_gga,
+                                   uint32_t gga_age_ms, uint8_t quality, uint8_t satellites_used, int32_t hdop10,
+                                   bool have_gsv, uint32_t gsv_age_ms, const Satellite* satellites,
+                                   uint8_t satellite_records) {
+            if (!rmc_valid || !have_position || position_age_ms > QUIET_MS) return false;
+            if (!have_gga || gga_age_ms > QUIET_MS) return false;
+            if (quality < 1 || quality > 2 || satellites_used < FIX_MIN_SATELLITES || hdop10 < 0 ||
+                hdop10 > FIX_MAX_HDOP10)
+                return false;
+            if (!have_gsv || gsv_age_ms > GSV_FRESH_MS || !satellites) return false;
+
+            const uint8_t count = satellite_records > MAX_SATELLITES_IN_VIEW ? MAX_SATELLITES_IN_VIEW : satellite_records;
+            uint8_t strong_satellites = 0;
+            for (uint8_t i = 0; i < count; i++) {
+                if (satellites[i].has_snr && satellites[i].snr >= FIX_MIN_CNO_DBHZ &&
+                    ++strong_satellites >= FIX_MIN_CNO_SATELLITES)
+                    return true;
+            }
+            return false;
+        }
 
         inline State state(const Tracker& t, bool listening, uint64_t now_ms, uint64_t started_ms) {
             if (!listening) return State::Off;

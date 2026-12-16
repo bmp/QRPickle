@@ -330,6 +330,13 @@ The screen polls the published GPS snapshot and trace manager on an LVGL timer; 
 SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
 `/api/gps/traces` endpoint.
 
+The displayed fix is quality-gated: it requires a recent valid RMC position, a valid GGA solution with
+at least four satellites in use and HDOP no greater than 3.0, plus recent GSV data showing at least
+four satellites at 20 dB-Hz or stronger. Otherwise the receiver remains “searching”; its last RMC
+position can still be shown separately as a last-known fallback. Movement requires repeated high-speed
+fixes and real displacement before a trace can start, and trace points are written only while movement
+is confirmed. Stationary readings and weak or incomplete signal data do not create trace points.
+
 Position source/fallback and the one-time “Use the GPS position now” copy action are in the web
 console's Location settings. Software ignore stops consumers and trace logging from using GPS but does
 not power down the receiver or save power. Last-known GPS coordinates stay in RAM for the current boot;

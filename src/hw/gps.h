@@ -13,8 +13,10 @@ namespace hw {
 
         struct Status {
             nmea::State state = nmea::State::Off;  // Off when this edition or board has none
-            bool fix = false;  // a recent checked stream and the last RMC says valid
+            bool fix = false;  // recent valid RMC plus GGA/GSV measurements passing the quality gate
             uint8_t sats = 0;  // satellites in use (the last GGA); 0 before one
+            bool have_gga = false;
+            uint32_t gga_age_ms = 0;
             uint8_t satellites_in_view = 0, satellite_records = 0;
             bool have_gsv = false;
             uint32_t gsv_age_ms = 0;

@@ -24,6 +24,7 @@ namespace services {
             static uint64_t last_attempt_s = 0;
             static bool attempted = false;
             static State last_attempt_state = State::Waiting;
+            static gps_motion::Tracker motion_tracker;
             static bool have_last_point = false;
             static Point last_point;
             static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -108,17 +109,18 @@ namespace services {
             const auto gps = hw::gps::status();
             const auto& cfg = config::get();
             const bool fresh = gps.fix && gps.have_position && gps.position_age_ms <= location_source::GPS_FRESH_MS;
-            gps_motion::State previous_motion;
-            portENTER_CRITICAL(&mux);
-            previous_motion = published.motion;
-            portEXIT_CRITICAL(&mux);
-            const auto motion = gps_motion::update(previous_motion, fresh && !cfg.gps_ignored, gps.speed_kn10);
+            const auto motion =
+                motion_tracker.update(fresh && !cfg.gps_ignored, now_s, gps.lat_e6, gps.lon_e6, gps.speed_kn10);
             if (cfg.gps_ignored) {
                 publish(State::Ignored, motion, nullptr, false);
                 return;
             }
             if (!fresh) {
                 publish(State::NoFix, motion, nullptr, false);
+                return;
+            }
+            if (motion != gps_motion::State::Moving) {
+                publish(State::WaitingMovement, motion, nullptr, false);
                 return;
             }
 
@@ -135,7 +137,8 @@ namespace services {
                                                             point.lat_e6 / 1000000.0f, point.lon_e6 / 1000000.0f) *
                                                1000.0f
                                          : 0.0f;
-            if (!gps_motion::trace_due(have_last_point, attempted, now_s, last_attempt_s, distance_m)) {
+            if (!gps_motion::trace_due(motion, fresh, gps.speed_kn10, have_last_point, attempted, now_s, last_attempt_s,
+                                       distance_m)) {
                 publish(last_attempt_state, motion, nullptr, false);
                 return;
             }
@@ -191,15 +194,16 @@ namespace services {
 
         const char* state_name(State state) {
             switch (state) {
-                case State::Recording:   return "recording movement";
-                case State::Ignored:     return "GPS ignored in software";
-                case State::NoFix:       return "waiting for a fresh fix";
-                case State::NoSlot:      return "no SD slot";
-                case State::NoCard:      return "no mounted SD card";
-                case State::Busy:        return "network or SD card busy";
-                case State::LowMemory:   return "not enough memory to mount SD";
-                case State::WriteFailed: return "SD write failed";
-                default:                 return "waiting for GPS";
+                case State::WaitingMovement: return "waiting for movement";
+                case State::Recording:       return "recording movement";
+                case State::Ignored:         return "GPS ignored in software";
+                case State::NoFix:           return "waiting for a fresh fix";
+                case State::NoSlot:          return "no SD slot";
+                case State::NoCard:          return "no mounted SD card";
+                case State::Busy:            return "network or SD card busy";
+                case State::LowMemory:       return "not enough memory to mount SD";
+                case State::WriteFailed:     return "SD write failed";
+                default:                     return "waiting for GPS";
             }
         }
 

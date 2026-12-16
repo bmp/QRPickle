@@ -130,17 +130,47 @@ void test_position_source_resolution() {
 
 void test_gps_motion_and_trace_limits() {
     using services::gps_motion::State;
-    TEST_ASSERT_TRUE(services::gps_motion::update(State::Unknown, true, 15) == State::Moving);
-    TEST_ASSERT_TRUE(services::gps_motion::update(State::Moving, true, 10) == State::Moving);
-    TEST_ASSERT_TRUE(services::gps_motion::update(State::Moving, true, 5) == State::Still);
-    TEST_ASSERT_TRUE(services::gps_motion::update(State::Still, false, 50) == State::Unknown);
+    services::gps_motion::Tracker motion;
+    TEST_ASSERT_TRUE(motion.update(true, 0, 0, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 1, 100, 0, 64) == State::Still);  // isolated 6.4 kn spike, 11 m jitter
+    TEST_ASSERT_TRUE(motion.update(true, 2, 200, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 3, 300, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 4, 400, 0, 0) == State::Still);
+
+    motion.reset();
+    TEST_ASSERT_TRUE(motion.update(true, 10, 0, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 11, 100, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 12, 200, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 13, 300, 0, 64) == State::Still);  // displacement is too fast for 6.4 kn
+
+    motion.reset();
+    TEST_ASSERT_TRUE(motion.update(true, 10, 0, 0, 0) == State::Still);
+    for (uint64_t second = 11; second <= 18; second++)
+        TEST_ASSERT_TRUE(motion.update(true, second, (int32_t)(second - 10) * 30, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 19, 270, 0, 64) == State::Moving);  // ~30 m over 9 s at 6.4 kn
+    TEST_ASSERT_TRUE(motion.update(true, 80, 2100, 0, 64) == State::Moving);  // a confirmed track stays moving past 60 s
+    TEST_ASSERT_TRUE(motion.update(true, 81, 2110, 0, 0) == State::Moving);
+    TEST_ASSERT_TRUE(motion.update(true, 82, 2120, 0, 0) == State::Moving);
+    TEST_ASSERT_TRUE(motion.update(true, 83, 2130, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(false, 84, 2200, 0, 64) == State::Unknown);
+
+    services::gps_motion::Tracker stalled;
+    TEST_ASSERT_TRUE(stalled.update(true, 0, 0, 0, 0) == State::Still);
+    for (uint64_t second = 1; second <= 8; second++)
+        TEST_ASSERT_TRUE(stalled.update(true, second, (int32_t)second * 30, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(stalled.update(true, 9, 270, 0, 64) == State::Moving);
+    TEST_ASSERT_TRUE(stalled.update(true, 70, 270, 0, 64) == State::Still);  // high speed without continued displacement
 
     using services::gps_motion::trace_due;
-    TEST_ASSERT_TRUE(trace_due(false, false, 10, 0, 0));
-    TEST_ASSERT_FALSE(trace_due(true, true, 39, 10, 100));
-    TEST_ASSERT_FALSE(trace_due(true, true, 40, 10, 24.9f));
-    TEST_ASSERT_TRUE(trace_due(true, true, 40, 10, 25.0f));
-    TEST_ASSERT_FALSE(trace_due(true, true, 9, 10, 100));  // monotonic-time rollback
+    TEST_ASSERT_FALSE(trace_due(State::Still, true, 64, false, false, 1, 0, 0));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, false, 64, false, false, 1, 0, 0));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 14, false, false, 1, 0, 0));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, false, false, 1, 0, 0));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, false, 1, 0, 35));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, false, 1, 0, 34.9f));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, 29, 0, 35));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, true, 30, 0, 35));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, 9, 10, 100));  // monotonic-time rollback
 }
 
 void test_parses_standard_spot() {
@@ -314,6 +344,7 @@ int main(int, char**) {
     RUN_TEST(test_nmea_numbers);
     RUN_TEST(test_nmea_position);
     RUN_TEST(test_nmea_gsv_satellites);
+    RUN_TEST(test_nmea_fix_quality_gate);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_psk_countries);

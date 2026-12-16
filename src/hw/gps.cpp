@@ -16,7 +16,7 @@ namespace hw {
 
         // The loop owns the parser; readers in the web task take one short snapshot of its decoded values.
         static Status published{};
-        static uint64_t published_last_good_ms = 0, published_pos_ms = 0, published_gsv_ms = 0;
+        static uint64_t published_last_good_ms = 0, published_pos_ms = 0, published_gga_ms = 0, published_gsv_ms = 0;
         static portMUX_TYPE status_mux = portMUX_INITIALIZER_UNLOCKED;
         static std::atomic<bool> shared_listening{false};
 
@@ -41,6 +41,7 @@ namespace hw {
             published.alt_dm = tracker.alt_dm;
             published_last_good_ms = tracker.last_good_ms;
             published_pos_ms = tracker.pos_ms;
+            published_gga_ms = tracker.gga_ms;
             published_gsv_ms = tracker.gsv_ms;
             portEXIT_CRITICAL(&status_mux);
         }
@@ -84,27 +85,36 @@ namespace hw {
         Status status() {
             const bool on = shared_listening.load(std::memory_order_acquire);
             Status s;
-            uint64_t last_good_ms, pos_ms, gsv_ms;
+            uint64_t last_good_ms, pos_ms, gga_ms, gsv_ms;
             portENTER_CRITICAL(&status_mux);
             s = published;
             last_good_ms = published_last_good_ms;
             pos_ms = published_pos_ms;
+            gga_ms = published_gga_ms;
             gsv_ms = published_gsv_ms;
             portEXIT_CRITICAL(&status_mux);
             const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000ULL);
             nmea::Tracker t;
             t.last_good_ms = last_good_ms;
             t.fix = s.fix;
-            s.state = nmea::state(t, on, now_ms, started_ms);
-            s.fix = s.state == nmea::State::Fix;
+            const nmea::State stream_state = nmea::state(t, on, now_ms, started_ms);
             if (s.have_position) {
                 const uint64_t age = now_ms - pos_ms;
                 s.position_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
+            }
+            if (gga_ms) {
+                const uint64_t age = now_ms - gga_ms;
+                s.have_gga = true;
+                s.gga_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
             }
             if (s.have_gsv) {
                 const uint64_t age = now_ms - gsv_ms;
                 s.gsv_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
             }
+            s.fix = stream_state == nmea::State::Fix &&
+                    nmea::fix_quality_ok(s.fix, s.have_position, s.position_age_ms, s.have_gga, s.gga_age_ms, s.quality,
+                                         s.sats, s.hdop10, s.have_gsv, s.gsv_age_ms, s.satellite, s.satellite_records);
+            s.state = stream_state == nmea::State::Fix && !s.fix ? nmea::State::Searching : stream_state;
             return s;
         }
 

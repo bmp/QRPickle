@@ -12,6 +12,7 @@ namespace services {
         constexpr const char* PATH = "/qrpickle/gps_trace.csv";
 
         enum class State : uint8_t { Waiting,
+                                     WaitingMovement,
                                      Recording,
                                      Ignored,
                                      NoFix,
@@ -48,6 +49,7 @@ namespace services {
     namespace gps_trace {
         constexpr size_t RECENT_MAX = 8;
         enum class State : uint8_t { Waiting,
+                                     WaitingMovement,
                                      Recording,
                                      Ignored,
                                      NoFix,

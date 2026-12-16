@@ -534,10 +534,13 @@ void web_server_init() {
                 char grid[7] = "";
                 if (services::sun::latlon_to_grid(g.lat_e6 / 1000000.0f, g.lon_e6 / 1000000.0f, grid))
                     gps["grid"] = grid;
-                if (g.speed_kn10 >= 0) gps["speed_knots"] = g.speed_kn10 / 10.0f;
-                if (g.course10 >= 0) gps["course_deg"] = g.course10 / 10.0f;
+                if (g.fix) {
+                    if (g.speed_kn10 >= 0) gps["speed_knots"] = g.speed_kn10 / 10.0f;
+                    if (g.course10 >= 0) gps["course_deg"] = g.course10 / 10.0f;
+                }
             }
             gps["satellites_in_view"] = g.satellites_in_view;
+            gps["gga_age_ms"] = g.have_gga ? g.gga_age_ms : 0;
             gps["gsv_age_ms"] = g.have_gsv ? g.gsv_age_ms : 0;
             if (g.have_gsv) {
                 JsonArray sats = gps["satellites"].to<JsonArray>();
