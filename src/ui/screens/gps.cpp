@@ -12,7 +12,10 @@
 
 namespace ui {
     namespace {
-        enum Tab : uint8_t { STATUS, SATELLITES, TRACES, TAB_COUNT };
+        enum Tab : uint8_t { STATUS,
+                             SATELLITES,
+                             TRACES,
+                             TAB_COUNT };
         constexpr int TAB_H = parts::TAB_H, FOOT_H = parts::FOOTER_H;
         constexpr int BODY_Y = TAB_H, BODY_H = CONTENT_H - TAB_H - FOOT_H;
         static Tab active_tab = STATUS;
@@ -75,9 +78,10 @@ namespace ui {
                 }
             } else if (active_tab == SATELLITES) {
                 if (!gps.have_gsv || !gps.satellite_records) {
-                    snprintf(text, sizeof(text), "No satellite-view data yet.\n"
-                                                 "GGA satellites in use: %u\n"
-                                                 "GSV view: %s",
+                    snprintf(text, sizeof(text),
+                             "No satellite-view data yet.\n"
+                             "GGA satellites in use: %u\n"
+                             "GSV view: %s",
                              gps.sats, gps.have_gsv ? "waiting for entries" : "not received");
                 } else {
                     int used = snprintf(text, sizeof(text), "In view: %u / listed: %u / GSV age: %.1f s\n",
@@ -112,9 +116,9 @@ namespace ui {
             if (strcmp(lv_label_get_text(s.content), text)) lv_label_set_text(s.content, text);
             const bool fresh = gps.fix && gps.have_position && gps.position_age_ms <= services::location_source::GPS_FRESH_MS;
             const char* state = config::get().gps_ignored ? "GPS ignored in software"
-                                 : fresh                  ? "fresh GPS fix"
-                                 : gps.have_position       ? "last GPS position"
-                                                           : "no GPS fix";
+                                : fresh                   ? "fresh GPS fix"
+                                : gps.have_position       ? "last GPS position"
+                                                          : "no GPS fix";
             parts::footer_set(s.footer, state, services::gps_trace::motion_name(trace.motion), !fresh || config::get().gps_ignored);
         }
 
@@ -150,8 +154,7 @@ namespace ui {
             lv_obj_set_style_bg_color(b, theme_color(COLOR_BG_PANEL), 0);
             lv_obj_set_style_border_side(b, LV_BORDER_SIDE_BOTTOM, 0);
             lv_obj_set_style_border_color(b, theme_color(COLOR_ACCENT_PRIMARY), 0);
-            lv_obj_add_event_cb(b, [](lv_event_t* e) { show_tab((Tab)(intptr_t)lv_event_get_user_data(e)); },
-                                LV_EVENT_CLICKED, (void*)(intptr_t)i);
+            lv_obj_add_event_cb(b, [](lv_event_t* e) { show_tab((Tab)(intptr_t)lv_event_get_user_data(e)); }, LV_EVENT_CLICKED, (void*)(intptr_t)i);
             s.tabs[i] = b;
             s.tab_text[i] = lv_label_create(b);
             lv_label_set_text(s.tab_text[i], names[i]);
@@ -175,7 +178,6 @@ namespace ui {
         s.timer = lv_timer_create([](lv_timer_t*) { refresh(); }, 2000, nullptr);
         lv_obj_add_event_cb(s.root, [](lv_event_t* e) {
             if (s.timer) lv_timer_delete(s.timer);
-            s = Screen{};
-        }, LV_EVENT_DELETE, nullptr);
+            s = Screen{}; }, LV_EVENT_DELETE, nullptr);
     }
 }  // namespace ui

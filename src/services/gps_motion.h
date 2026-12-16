@@ -4,7 +4,9 @@
 namespace services {
     namespace gps_motion {
 
-        enum class State : uint8_t { Unknown, Still, Moving };
+        enum class State : uint8_t { Unknown,
+                                     Still,
+                                     Moving };
         constexpr int32_t MOVING_KN10 = 15;  // 1.5 kn
         constexpr int32_t STILL_KN10 = 5;  // 0.5 kn; between thresholds retains the prior state
 

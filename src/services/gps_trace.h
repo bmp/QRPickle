@@ -11,7 +11,15 @@ namespace services {
         constexpr size_t RECENT_MAX = 8;
         constexpr const char* PATH = "/qrpickle/gps_trace.csv";
 
-        enum class State : uint8_t { Waiting, Recording, Ignored, NoFix, NoSlot, NoCard, Busy, LowMemory, WriteFailed };
+        enum class State : uint8_t { Waiting,
+                                     Recording,
+                                     Ignored,
+                                     NoFix,
+                                     NoSlot,
+                                     NoCard,
+                                     Busy,
+                                     LowMemory,
+                                     WriteFailed };
 
         struct Point {
             uint64_t elapsed_s = 0;
@@ -39,7 +47,15 @@ namespace services {
 namespace services {
     namespace gps_trace {
         constexpr size_t RECENT_MAX = 8;
-        enum class State : uint8_t { Waiting, Recording, Ignored, NoFix, NoSlot, NoCard, Busy, LowMemory, WriteFailed };
+        enum class State : uint8_t { Waiting,
+                                     Recording,
+                                     Ignored,
+                                     NoFix,
+                                     NoSlot,
+                                     NoCard,
+                                     Busy,
+                                     LowMemory,
+                                     WriteFailed };
         struct Point {
             uint64_t elapsed_s = 0;
             uint32_t utc = 0;

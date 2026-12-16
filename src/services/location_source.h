@@ -91,15 +91,15 @@ namespace services {
 
         inline const char* kind_name(Kind kind) {
             switch (kind) {
-                case Kind::Grid: return "grid";
-                case Kind::LatLon: return "latitude/longitude";
-                case Kind::GpsLive: return "GPS";
-                case Kind::GpsLast: return "last GPS position";
-                case Kind::FallbackGrid: return "configured grid fallback";
+                case Kind::Grid:           return "grid";
+                case Kind::LatLon:         return "latitude/longitude";
+                case Kind::GpsLive:        return "GPS";
+                case Kind::GpsLast:        return "last GPS position";
+                case Kind::FallbackGrid:   return "configured grid fallback";
                 case Kind::FallbackLatLon: return "configured latitude/longitude fallback";
-                case Kind::IgnoredGrid: return "GPS ignored; configured grid";
-                case Kind::IgnoredLatLon: return "GPS ignored; configured latitude/longitude";
-                default: return "unavailable";
+                case Kind::IgnoredGrid:    return "GPS ignored; configured grid";
+                case Kind::IgnoredLatLon:  return "GPS ignored; configured latitude/longitude";
+                default:                   return "unavailable";
             }
         }
     }  // namespace location_source

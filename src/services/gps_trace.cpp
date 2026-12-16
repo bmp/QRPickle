@@ -23,6 +23,7 @@ namespace services {
             static uint64_t last_tick_s = UINT64_MAX;
             static uint64_t last_attempt_s = 0;
             static bool attempted = false;
+            static State last_attempt_state = State::Waiting;
             static bool have_last_point = false;
             static Point last_point;
             static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -135,7 +136,7 @@ namespace services {
                                                1000.0f
                                          : 0.0f;
             if (!gps_motion::trace_due(have_last_point, attempted, now_s, last_attempt_s, distance_m)) {
-                publish(State::Recording, motion, nullptr, false);
+                publish(last_attempt_state, motion, nullptr, false);
                 return;
             }
             last_attempt_s = now_s;
@@ -143,7 +144,8 @@ namespace services {
 #if QRP_HAS(SD)
             services::NetLock network(0);
             if (!network.held()) {
-                publish(State::Busy, motion, nullptr, false);
+                last_attempt_state = State::Busy;
+                publish(last_attempt_state, motion, nullptr, false);
                 return;
             }
             Write write{&point};
@@ -153,20 +155,23 @@ namespace services {
                 switch (open) {
                     case hw::sdcard::Open::NoSlot: state = State::NoSlot; break;
                     case hw::sdcard::Open::NoCard: state = State::NoCard; break;
-                    case hw::sdcard::Open::Busy: state = State::Busy; break;
+                    case hw::sdcard::Open::Busy:   state = State::Busy; break;
                     case hw::sdcard::Open::LowMem: state = State::LowMemory; break;
-                    case hw::sdcard::Open::Ok: state = State::WriteFailed; break;
+                    case hw::sdcard::Open::Ok:     state = State::WriteFailed; break;
                 }
-                publish(state, motion, nullptr, false);
+                last_attempt_state = state;
+                publish(last_attempt_state, motion, nullptr, false);
                 if (state == State::WriteFailed) Serial.println("[GPS] SD trace write failed");
                 return;
             }
 #else
-            publish(State::NoSlot, motion, nullptr, false);
+            last_attempt_state = State::NoSlot;
+            publish(last_attempt_state, motion, nullptr, false);
             return;
 #endif
             last_point = point;
             have_last_point = true;
+            last_attempt_state = State::Recording;
             publish(state, motion, &point, true);
         }
 
@@ -186,23 +191,23 @@ namespace services {
 
         const char* state_name(State state) {
             switch (state) {
-                case State::Recording: return "recording movement";
-                case State::Ignored: return "GPS ignored in software";
-                case State::NoFix: return "waiting for a fresh fix";
-                case State::NoSlot: return "no SD slot";
-                case State::NoCard: return "no mounted SD card";
-                case State::Busy: return "network or SD card busy";
-                case State::LowMemory: return "not enough memory to mount SD";
+                case State::Recording:   return "recording movement";
+                case State::Ignored:     return "GPS ignored in software";
+                case State::NoFix:       return "waiting for a fresh fix";
+                case State::NoSlot:      return "no SD slot";
+                case State::NoCard:      return "no mounted SD card";
+                case State::Busy:        return "network or SD card busy";
+                case State::LowMemory:   return "not enough memory to mount SD";
                 case State::WriteFailed: return "SD write failed";
-                default: return "waiting for GPS";
+                default:                 return "waiting for GPS";
             }
         }
 
         const char* motion_name(gps_motion::State state) {
             switch (state) {
-                case gps_motion::State::Still: return "still";
+                case gps_motion::State::Still:  return "still";
                 case gps_motion::State::Moving: return "moving";
-                default: return "unknown";
+                default:                        return "unknown";
             }
         }
     }  // namespace gps_trace
