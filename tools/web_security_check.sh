@@ -29,9 +29,6 @@ check "POST /api/logos/delete requires auth"     "$(code -X POST "$B/api/logos/d
 check "POST /api/splash/preview requires auth"   "$(code -X POST "$B/api/splash/preview")" 401
 check "GET /api/board requires auth"             "$(code "$B/api/board")" 401
 check "GET /api/cycle_list requires auth"        "$(code "$B/api/cycle_list")" 401
-check "POST /api/board requires auth"            "$(code -X POST -H 'Content-Type: application/json' -d '{"board":"auto"}' "$B/api/board")" 401
-check "POST /api/touch/calibrate requires auth"  "$(code -X POST "$B/api/touch/calibrate")" 401
-check "POST /api/touch/reset requires auth"      "$(code -X POST "$B/api/touch/reset")" 401
 # The edition's options (/api/status "options", features.toml [[option]] ids in lower case): routes of an
 # option the edition leaves out aren't registered at all (404), so their checks only run where it's built in.
 OPTS=$(curl -s -m 10 "${auth[@]}" "$B/api/status" | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin).get("options", [])))' 2>/dev/null)
@@ -78,8 +75,6 @@ up2=$(curl -s -m 10 "${auth[@]}" "$B/api/status" | python3 -c 'import sys,json;p
 check "device did not reboot after bad JSON"     "$([ "${up2:-0}" -ge "${up1:-0}" ] && echo yes || echo no)" yes
 check "path-traversal profile name rejected"     "$(code "${auth[@]}" "$B/api/profiles/get?name=../www/app")" 404
 check "markup profile name rejected"             "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"name":"<img src=x>","config":{}}' "$B/api/profiles/save")" 400
-check "unknown board rejected"                   "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"board":"<x>"}' "$B/api/board")" 400
-check "non-string board rejected"                "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"board":5}' "$B/api/board")" 400
 check "board not in /api/config"                 "$(echo "$cfg" | python3 -c 'import sys,json;print("board" not in json.load(sys.stdin))')" True
 check "touch_cal not in /api/config"             "$(echo "$cfg" | python3 -c 'import sys,json;print("touch_cal" not in json.load(sys.stdin))')" True
 check "path-traversal profile delete rejected"  "$(code "${auth[@]}" -X POST "$B/api/profiles/delete?name=..%2Fwww%2Findex.html")" 404

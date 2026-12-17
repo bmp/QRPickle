@@ -236,7 +236,7 @@ Resistive (XPT2046) boards only; a capacitive chip reports pixels itself. `src/u
 (page `PAGE_TOUCH_CAL`, full screen), maths in `src/hw/touch_cal.cpp` (host-tested in `test/test_boards`).
 
 - Opened from Settings (Touch → Calibrate), the website's Check your board page (USB: `QRPSETUP TEST TOUCHCAL`;
-  the web console no longer has the button, `POST /api/touch/calibrate` stays) or, once, the
+  the web console has no button) or, once, the
   first start of an untested resistive board. It returns to the page it came from. Opening it closes any
   dialog and the menu (`msg_box::close_all()`): nothing may cover the crosses or the buttons.
 - Four crosses, 20 px inside the UI's corners (on a bigger panel, inside the centred 320 x 240 area). Each

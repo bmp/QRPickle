@@ -32,8 +32,6 @@
 #endif
 #include "json_copy.h"
 #include <atomic>
-#include "../hw/touch.h"
-#include "../ui/screens/touch_cal.h"
 #include "storm_alert.h"
 #include "web_data.h"
 #include "../core/edition_gen.h"
@@ -87,8 +85,6 @@ static unsigned long reboot_timer_mark = 0;
 static std::atomic<config::Config*> pending_config{nullptr};
 static char pending_profile[25];
 static std::atomic<bool> pending_profile_flag{false};
-static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate -> main loop
-static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
 #ifdef QRP_SCREEN_TOOLS
 static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
 static std::atomic<int> reset_countdown{-1};
@@ -744,30 +740,6 @@ void web_server_init() {
     });
 #endif  // QRP_HAS(BATTERY)
 
-    server.on("/api/board", HTTP_POST, auth_gate, nullptr,
-              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
-                  if (!authorized(request)) return;
-                  const char* body = collect_body(request, data, len, index, total);
-                  if (!body) return;
-                  JsonDocument doc;
-                  char board[sizeof(config::Config::board)] = "";
-                  if (deserializeJson(doc, body, total) || !doc["board"].is<const char*>()) {
-                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
-                      return;
-                  }
-                  services::copy_str(board, doc["board"]);
-                  if (!config::is_valid_board_setting(board)) {
-                      request->send(400, "application/json", "{\"status\":\"unknown_board\"}");
-                      return;
-                  }
-                  auto* c = new config::Config(config::get());
-                  strlcpy(c->board, board, sizeof(c->board));
-                  const bool restart = config::board_changed(config::get(), *c);
-                  queue_config(c);
-                  request->send(200, "application/json",
-                                restart ? "{\"status\":\"success\",\"restart\":true}" : "{\"status\":\"success\"}");
-              });
-
     server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         AsyncResponseStream *response = request->beginResponseStream("application/json");
@@ -1194,8 +1166,6 @@ void web_server_init() {
         reboot_timer_mark = millis();
     });
 
-    // Touch calibration (resistive boards): start the calibration screen on the CYD (for when touch is too
-    // far off to reach Settings), or go back to the board list's values. Both run on the main loop.
 #ifdef QRP_TEST_RADIO  // test builds only: the RTC/NTP check without hands (core/radio_test.h)
     server.on("/api/debug/radio_off", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
@@ -1206,21 +1176,6 @@ void web_server_init() {
         request->send(202, "application/json", "{\"status\":\"queued\"}");
     });
 #endif
-    server.on("/api/touch/calibrate", HTTP_POST, [](AsyncWebServerRequest* request) {
-        REQUIRE_AUTH(request);
-        if (!touch_resistive()) {
-            request->send(409, "application/json", "{\"status\":\"not_resistive\"}");
-            return;
-        }
-        pending_touch_cal = true;
-        request->send(200, "application/json", "{\"status\":\"started\"}");
-    });
-    server.on("/api/touch/reset", HTTP_POST, [](AsyncWebServerRequest* request) {
-        REQUIRE_AUTH(request);
-        pending_touch_reset = true;
-        request->send(200, "application/json", "{\"status\":\"reset\"}");
-    });
-
     server.on("/api/system/reboot", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         request->send(200, "application/json", "{\"status\":\"rebooting\"}");
@@ -1576,16 +1531,6 @@ void web_server_update() {
         *(volatile uint32_t*)nullptr = 0;
     }
 #endif
-    if (pending_touch_reset.exchange(false)) {
-        config::mutable_get().touch_cal[0] = '\0';
-        config::save();
-        touch_reload_cal();
-        Serial.println("[Touch] back to the board's values");
-    }
-    if (pending_touch_cal.exchange(false) && touch_resistive() && ui::ui_active_page() != ui::PAGE_TOUCH_CAL) {
-        if (services::display_manager::is_sleeping()) services::display_manager::wake();
-        ui::touch_cal_open(ui::ui_active_page());
-    }
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
@@ -1597,7 +1542,7 @@ void web_server_update() {
     if (config::Config* staged = pending_config.exchange(nullptr)) {
         wifi_new = config::wifi_changed(config::get(), *staged);
         board_new = config::board_changed(config::get(), *staged);  // pins are fixed at boot
-        // Touch calibration is set on its own (device screen, /api/touch/*), never by a staged config: keep
+        // Touch calibration is set on its own (device screen), never by a staged config: keep
         // the live value (review 2026-12-03: a reset or Save in the same pass was undone).
         memcpy(staged->touch_cal, config::get().touch_cal, sizeof(staged->touch_cal));
         config::mutable_get() = *staged;

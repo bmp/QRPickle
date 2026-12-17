@@ -75,7 +75,7 @@ namespace services {
                     if (r.value < 0) Serial.println("QRPSETUP OK LED OFF");
                     else Serial.printf("QRPSETUP OK LED %c\n", "RGB"[r.value]);
                     break;
-                case Test::TouchCal:  // as the web console's /api/touch/calibrate and /api/touch/reset
+                case Test::TouchCal:  // the website's Check your board page: calibrate, or back to the board's values
                     if (!r.value) {
                         config::mutable_get().touch_cal[0] = '\0';
                         config::save();
