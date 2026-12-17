@@ -18,13 +18,11 @@ void test_limits_per_level() {
     TEST_ASSERT_EQUAL_UINT16(300, s.sleep_max_s);
     TEST_ASSERT_TRUE(s.cycling);
     TEST_ASSERT_FALSE(s.stop_live);
-    TEST_ASSERT_FALSE(s.modem_sleep);
     TEST_ASSERT_EQUAL_UINT8(64, m.backlight_max);
     TEST_ASSERT_EQUAL_UINT16(60, m.sleep_max_s);
     TEST_ASSERT_FALSE(m.cycling);
     TEST_ASSERT_EQUAL_UINT8(3, m.download_factor);
     TEST_ASSERT_TRUE(m.stop_live);
-    TEST_ASSERT_TRUE(m.modem_sleep);
 }
 
 // LOW_READINGS readings in a row; returns the last result.

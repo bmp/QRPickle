@@ -1,5 +1,6 @@
 #include "fresh_registry.h"
 #include "sources.h"
+#include "power_save.h"
 #include <Arduino.h>
 
 namespace services {
@@ -15,7 +16,9 @@ namespace services {
                               same(jobs::OTA_CHECK, OTA_CHECK) && same(jobs::PSK, PSK),
                           "fresh::Source must follow the order of QRP_JOBS");
             const char* name_of(uint8_t i) { return jobs::job_name(static_cast<jobs::Job>(i)); }
-            uint32_t interval_of(uint8_t i) { return jobs::job_interval_ms(static_cast<jobs::Job>(i)); }
+            uint32_t interval_of(uint8_t i) {  // weather is fetched less often in Max power save: not stale sooner
+                return jobs::job_interval_ms(static_cast<jobs::Job>(i)) * (i == WEATHER ? power_save::limits().download_factor : 1);
+            }
             Freshness recs[COUNT];
             portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
         }  // namespace

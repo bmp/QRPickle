@@ -1,3 +1,4 @@
+#include "power_save.h"
 #include "sources.h"
 #include "../core/utf8_trim.h"
 #include "link_watch.h"
@@ -40,7 +41,7 @@ namespace services {
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h)
 
     void HamAlertManager::start() {
-        if (running) return;
+        if (running || power_save::limits().stop_live) return;  // Max power save: off
         if (strlen(config::get().hamalert_password) == 0) {
             Serial.println("[HamAlert-Engine] Token password missing. Aborting start.");
             return;

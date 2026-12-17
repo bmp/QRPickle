@@ -17,22 +17,24 @@ namespace ui {
             bool old_layout;  // this v0.4 image runs on layout A's table: one USB install (image_marker::wrong_layout)
             const char* time_source;  // NTP, GPS, RTC or none (timekeeper); stable string literal
             bool time_holdover;  // the last trusted source is being held without fresh input
+            uint8_t power;  // services::power::Level in force: 0 off, 1 saver, 2 max
+            bool power_auto;  // the battery stepped it up above the owner's level
         };
 
         // The amber dot on the status button: something the owner should look at.
         inline bool attention(const Facts& f) {
-            return f.old_layout || !f.wifi || (f.storm && !f.storm_silenced) || f.update || f.web_files_stale;
+            return f.old_layout || !f.wifi || (f.storm && !f.storm_silenced) || f.update || f.web_files_stale || f.power_auto;
         }
 
-        // WiFi and time source always; other rows only when they apply.
+        // WiFi, time source and power save always; other rows only when they apply.
         inline int row_count(const Facts& f) {
-            return 2 + (f.old_layout ? 1 : 0) + (f.storm ? 1 : 0) + (f.update ? 1 : 0) + (f.web_files_stale ? 1 : 0) +
+            return 3 + (f.old_layout ? 1 : 0) + (f.storm ? 1 : 0) + (f.update ? 1 : 0) + (f.web_files_stale ? 1 : 0) +
                    (f.cycle ? 1 : 0);
         }
 
-        constexpr size_t MAX_NEEDS = 5;  // the ids needs() can write
+        constexpr size_t MAX_NEEDS = 6;  // the ids needs() can write
 
-        // What needs the owner, as ids in the panel's order ("layout", "wifi", "storm", "update", "web_files"): the web
+        // What needs the owner, as ids in the panel's order ("layout", "wifi", "storm", "update", "web_files", "power"): the web
         // console's status strip shows the same (/api/status "attention"). Returns how many were written.
         inline size_t needs(const Facts& f, const char** out, size_t max) {
             size_t n = 0;
@@ -44,6 +46,7 @@ namespace ui {
             put(f.storm && !f.storm_silenced, "storm");
             put(f.update, "update");
             put(f.web_files_stale, "web_files");
+            put(f.power_auto, "power");
             return n;
         }
 

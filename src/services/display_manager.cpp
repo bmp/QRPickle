@@ -1,5 +1,6 @@
 #include "display_manager.h"
 #include "auto_brightness.h"
+#include "power_save.h"
 #include "../config/config.h"
 #include "../hw/board.h"
 #include "../hw/touch.h"
@@ -28,11 +29,15 @@ namespace services {
         // ADC1 only (GPIO 32-39): ADC2 doesn't work while WiFi is on.
         static bool on_adc1(int8_t gpio) { return gpio >= 32 && gpio <= 39; }
 
+        static uint32_t test_until = 0;  // board check: a test level holds until then (0 = none)
+
         // Every backlight write goes through here: off until the panel is ready, never on a pin the
-        // board selection keeps off, inverted for boards whose backlight is active low.
+        // board selection keeps off, inverted for boards whose backlight is active low, capped by power save
+        // (not the board check's test levels).
         static void write_bl(uint8_t level) {
             if (bl_pin < 0) return;
             if (!ready) level = 0;
+            if (!test_until && level > power_save::limits().backlight_max) level = power_save::limits().backlight_max;
             analogWrite(bl_pin, bl_active_high ? level : 255 - level);
         }
 
@@ -64,8 +69,6 @@ namespace services {
             last_ldr_read_ms = 0; // Forces update() to sample immediately
         }
 
-        static uint32_t test_until = 0;  // board check: a test level holds until then (0 = none)
-
         void test_level(uint8_t level) {
             if (sleeping) wake();
             lv_display_trigger_activity(lv_display_get_default());
@@ -85,9 +88,11 @@ namespace services {
             // Sleep after the configured idle time. 0 = manual sleep only. Without a working touch chip
             // nothing could wake the screen again, so it never sleeps by itself there. (Before v0.3.2 a
             // timeout of 0 also returned here and so skipped the brightness logic below.)
-            const uint32_t timeout_min = config::get().screen_timeout_min;
-            if (timeout_min > 0 && touch_available() &&
-                lv_display_get_inactive_time(lv_display_get_default()) > timeout_min * 60000) {
+            uint32_t timeout_s = config::get().screen_timeout_min * 60;
+            const uint32_t cap_s = power_save::limits().sleep_max_s;
+            if (cap_s && (!timeout_s || timeout_s > cap_s)) timeout_s = cap_s;
+            if (timeout_s > 0 && touch_available() &&
+                lv_display_get_inactive_time(lv_display_get_default()) > timeout_s * 1000) {
                 sleep();
                 return;
             }
@@ -116,8 +121,10 @@ namespace services {
                 // If Auto is OFF, ensure the screen respects the manual config value!
                 // We only write it once to avoid spamming the PWM controller.
                 static uint8_t last_manual_write = 0;
-                if (last_manual_write != config::get().brightness) {
-                    last_manual_write = config::get().brightness;
+                const uint8_t cap = power_save::limits().backlight_max;
+                const uint8_t want = config::get().brightness < cap ? config::get().brightness : cap;
+                if (last_manual_write != want) {
+                    last_manual_write = want;
                     write_bl(last_manual_write);
 
                     Serial.printf("[Display] Manual Mode | PWM Restored: %d\n", last_manual_write);

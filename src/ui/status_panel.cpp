@@ -8,6 +8,7 @@
 #include "screen_cycle.h"
 #include "../config/config.h"
 #include "../services/display_manager.h"
+#include "../services/power_save.h"
 #include "../core/web_files.h"
 #include <WiFi.h>
 #include <stdio.h>
@@ -102,6 +103,30 @@ namespace ui {
         return v;
     }
 
+    // The power save picker: each level's settings, one button per level (owner 2026-12-17: no estimated saving).
+    static void power_pick(lv_event_t* e) {
+        using services::power::Level;
+        const Level l = static_cast<Level>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)) - 1);  // 0 = the box
+        config::mutable_get().power_level = l;
+        config::save();
+        services::power_save::owner_picked();  // also when it's the same level: the owner overrides the step-up
+        lv_obj_t* footer = lv_obj_get_parent(static_cast<lv_obj_t*>(lv_event_get_target(e)));
+        lv_msgbox_close_async(lv_obj_get_parent(footer));
+    }
+
+    static void power_picker() {
+        using namespace services::power;
+        static char text[160];
+        snprintf(text, sizeof(text), "%s\n%s\n%s", level_text(Off), level_text(Saver), level_text(Max));
+        lv_obj_t* box = msg_box::open("Power save", text);
+        static const char* const NAMES[] = {"Off", "Saver", "Max"};
+        for (uintptr_t l = Off; l <= Max; l++) {
+            msg_box::button(box, NAMES[l], l == config::get().power_level ? msg_box::Button::Primary : msg_box::Button::Neutral,
+                            power_pick, reinterpret_cast<void*>(l + 1));
+        }
+        msg_box::button(box, "Close", msg_box::Button::Neutral, msg_box::close_cb);
+    }
+
     void status_panel_open(const status::Facts& f, const StatusBarCallbacks& cb) {
         if (panel) return;
         callbacks = cb;
@@ -137,6 +162,13 @@ namespace ui {
         snprintf(buf, sizeof(buf), "%s%s", f.time_source ? f.time_source : "none",
                  f.time_holdover ? " (holdover)" : "");
         add_row(content, "", COLOR_TEXT_MAIN, "TIME SOURCE", buf, COLOR_TEXT_MAIN, nullptr, nullptr);
+
+        {  // always, also without a battery monitor (owner 2026-12-17); amber when the battery stepped it up
+            static const char* const LEVEL[] = {"off", "Saver", "Max"};
+            snprintf(buf, sizeof(buf), "%s%s", LEVEL[f.power < 3 ? f.power : 0], f.power_auto ? " (battery low)" : "");
+            add_row(content, "", COLOR_TEXT_MAIN, "POWER SAVE", buf, f.power_auto ? COLOR_STATUS_WARN : COLOR_TEXT_MAIN,
+                    "Change >", [](lv_event_t*) { close_then(power_picker); });
+        }
 
         if (f.storm) {
             add_row(content, LV_SYMBOL_CHARGE, f.storm_silenced ? COLOR_TEXT_MUTED : COLOR_STATUS_WARN, "THUNDERSTORM",

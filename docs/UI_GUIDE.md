@@ -99,7 +99,9 @@ ui_navigate_local(PAGE_X)
   message-box style) over any page: one row per item with its own button (WiFi -> Network, thunderstorm
   -> Weather, which silences the LED, update -> Cloud OTA, web files: no button, the fix is an upload;
   screen cycling -> Pause/Resume), plus a read-only TIME SOURCE row (NTP, GPS, RTC or none; marked
-  holdover when that source has no fresh input), then Sleep,
+  holdover when that source has no fresh input) and an always-shown POWER SAVE row (Change > opens the
+  picker: each level's settings, one button per level; amber with "(battery low)" and the dot when the
+  battery stepped it up), then Sleep,
   Settings and Close. When many rows apply, the panel keeps its footer visible and scrolls the rows.
   **A new status item is a panel row (and, if the owner should look, part of
   `attention()`), never another bar icon.** Measured 2026-12-08: the icons and the text are centred within

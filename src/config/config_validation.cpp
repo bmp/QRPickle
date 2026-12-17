@@ -256,6 +256,7 @@ namespace config {
         c.theme_id = clamp_theme_id((int)c.theme_id);
         c.tz_offset_hh = clamp_tz_hh((int)c.tz_offset_hh);
         if (c.screen_timeout_min > 60) c.screen_timeout_min = 60;
+        if (c.power_level > 2) c.power_level = 0;  // services::power::Level
         if (c.unit_temp >= TEMP_UNITS) c.unit_temp = TEMP_C;  // unknown unit -> metric
         if (c.unit_pres >= PRES_UNITS) c.unit_pres = PRES_HPA;
         if (c.unit_wind >= WIND_UNITS) c.unit_wind = WIND_MPS;

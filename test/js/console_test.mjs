@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName,
-    batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText, gpsQuality } =
+    batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText, gpsQuality, powerText } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -306,4 +306,10 @@ assert.match(lineChart([{ ago: 0, y: 5 }, { ago: 300, y: 10 }], 86400, { zero: t
 // Hover: the nearest reading, not across a long gap.
 assert.equal(chartNearest(pts, 86400, 630).y, 3.9);
 assert.equal(chartNearest([{ ago: 40000, y: 1 }], 86400, 630), null);
+
+// Power save: shown only when Saver or Max; auto is flagged.
+assert.equal(powerText({ level: "off", auto: false }), null);
+assert.equal(powerText(undefined), null);
+assert.deepEqual(powerText({ level: "saver", auto: false }), { text: "Saver", auto: false });
+assert.deepEqual(powerText({ level: "max", auto: true }), { text: "Max", auto: true });
 console.log("console_test: OK");

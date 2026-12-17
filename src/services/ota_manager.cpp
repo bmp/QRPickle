@@ -245,6 +245,7 @@ namespace services {
         void restart_requested() {
             if (guard_active) requested_magic = REQUESTED;  // only a new image on trial gets the trial back
             ESP.restart();
+            __builtin_unreachable();  // ESP.restart() is not marked noreturn
         }
     }
 }

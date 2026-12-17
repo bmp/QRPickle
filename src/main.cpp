@@ -25,6 +25,7 @@
 #include "services/mdns_lite.h"
 #include "services/web_server.h"
 #include "services/display_manager.h"
+#include "services/power_save.h"
 #include "services/weather_manager.h"
 #include "services/prop_manager.h"
 #include "services/space_manager.h"
@@ -156,6 +157,7 @@ void loop() {
     mem_stats::update();
     sensor_update();  // a BME280 missing at boot: tried again every 30 s
     hw::addons::update();  // the battery's volts and current every 2 s, for /api/status
+    services::power_save::update();  // the power save level in force (setting, low-battery step-up)
     hw::gps::update();  // the GPS's NMEA lines that arrived
     services::gps_trace::update();  // the GPS's NMEA lines that arrived
 #ifdef QRP_TEST_NETLOCK_HOLD  // test builds only (docs/TESTING.md): a task holds NetLock for 45 s (or

@@ -1,4 +1,5 @@
 #include "fresh_registry.h"
+#include "power_save.h"
 #include "../core/utf8_trim.h"
 #include "../core/mem_stats.h"
 #include <WiFiClientSecure.h>
@@ -228,7 +229,8 @@ namespace services {
             // A failed fetch (heap is tight at boot) is retried after RETRY_MS, not after the normal
             // 2-hour interval: the OpenWeather tab showed "Connecting..." for up to 2 hours.
             constexpr uint32_t RETRY_MS = 300000;
-            const uint32_t interval = (current_wx.valid && forecast_wx.valid) ? active_interval_ms : RETRY_MS;
+            const uint32_t interval = ((current_wx.valid && forecast_wx.valid) ? active_interval_ms : RETRY_MS) *
+                                      power_save::limits().download_factor;
             if (!initial_fetch_done || (now - last_fetch_ms >= interval)) {
                 last_fetch_ms = now;
                 initial_fetch_done = true;

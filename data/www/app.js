@@ -22,8 +22,14 @@ const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings
     bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
 // The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
-const NEEDS = { layout: ["Old flash layout: install v0.4 over USB once", "#/updates"], wifi: ["WiFi isn't connected", "#/settings/wifi_list"], storm: ["Thunderstorm nearby", "#/"],
-    update: ["Update available", "#/updates"], web_files: ["Web files don't match the firmware", "#/updates"] };
+const NEEDS = {
+    layout: ['Old flash layout: install v0.4 over USB once', '#/updates'],
+    wifi: ['WiFi isn\'t connected', '#/settings/wifi_list'],
+    storm: ['Thunderstorm nearby', '#/'],
+    update: ['Update available', '#/updates'],
+    web_files: ['Web files don\'t match the firmware', '#/updates'],
+    power: ['Battery low: power save stepped up', '#/system']
+};
 
 // Page state: the device's status and settings, the form being edited (device or a profile).
 const S = { status: null, cfg: null, base: null, form: null, secrets: {}, clears: {}, admin: ["", ""], editing: null,
@@ -536,8 +542,7 @@ function drawDashboard() {
     const box = $("#dash");
     if (!box || !S.status) return;
     const s = S.status, att = s.attention || [];
-    const fw = [esc(`${s.fw_version || ""} ${editionName(s.edition)}`), webFilesText(s) ? '<span class="warn">web files don\'t match</span>' : "web files match",
-        "up " + upText(s.uptime || 0), s.rssi ? `WiFi ${s.rssi} dBm` : "", s.sensor_online ? tempText(s.temp) : ""].filter(Boolean).join(" · ");
+    const fw = [esc(`${s.fw_version || ''} ${editionName(s.edition)}`), webFilesText(s) ? '<span class="warn">web files don\'t match</span>' : 'web files match', 'up ' + upText(s.uptime || 0), s.rssi ? `WiFi ${s.rssi} dBm` : '', powerText(s.power) ? 'power save ' + powerHtml(s) : '', s.sensor_online ? tempText(s.temp) : ''].filter(Boolean).join(' · ');
     const hw = [[s.board ? (S.board ? S.board.name : s.board.id) : "", "ok", "Board", "#/system"],
         has("bme280") ? [s.sensor_online ? `${tempText(s.temp)} · ${Math.round(s.humidity || 0)} % · ${presText(s.pressure)}` : "not found",
             s.sensor_online ? "ok" : "off", "Sensor (BME280)", "#/system"] : null,
@@ -1230,6 +1235,10 @@ function batteryText(s) {
     return `${Number(b.v).toFixed(2)} V, ${Math.abs(ma).toFixed(0)} mA ${ma < 0 ? "charging" : "in use"}`;
 }
 function batteryHtml(s) { return s.battery ? esc(batteryText(s)) : `<span class="warn">${esc(batteryText(s))}</span>`; }
+function powerHtml(s) {
+    const p = powerText(s.power);
+    return p ? esc(p.text) + (p.auto ? ' <span class="warn">(auto)</span>' : '') : '';
+}
 function gpsText(g) {
     const quality = gpsQuality(g);
     if (quality.strict) return `fix, ${g.sats} satellites`;
@@ -1247,17 +1256,7 @@ function drawSystem() {
     const el = $("#sys");
     if (!el || !S.status) return;
     const s = S.status, mem = s.mem || {}, b = S.board || {};
-    el.innerHTML = kv([["Address", esc((s.mdns_name ? `http://${s.mdns_name}.local  ` : "") + `(${s.ip && s.ip !== "0.0.0.0" ? s.ip : location.hostname})`)],
-        ["Up", esc(upText(s.uptime || 0))], ["WiFi", esc((s.rssi || 0) + " dBm")],
-        ["Memory", esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)],
-        has("bme280") ? ["Sensor", esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : "not found")] : null,
-        has("battery") ? ["Battery", batteryHtml(s)] : null,
-        has("rtc") && s.clock ? ["Clock", s.clock === "found" ? "DS3231 found" : '<span class="warn">not fitted</span>'] : null,
-        has("gps") && s.gps ? ["GPS", gpsHtml(s.gps, s.position)] : null,
-        ["Board", esc(b.name || (s.board && s.board.id) || "--") + ' <a href="#/settings/panel-board">change ›</a>'],
-        ["Firmware", esc(`${s.fw_version} ${editionName(s.edition)}`)], ["Web files", esc(s.web_files == null ? "--" : s.web_files || "before v0.3.5")],
-        ["Weather", esc(!s.wx ? "--" : s.wx.source + (s.wx.key_missing ? " (OpenWeather chosen, no key)" : ""))],
-        ["Software", esc(`LVGL ${s.ver_lvgl || "?"}, ArduinoJson ${s.ver_json || "?"}, Arduino core ${s.ver_core || "?"}, ESP-IDF ${s.ver_idf || "?"}`)]]);
+    el.innerHTML = kv([['Address', esc((s.mdns_name ? `http://${s.mdns_name}.local  ` : '') + `(${s.ip && s.ip !== '0.0.0.0' ? s.ip : location.hostname})`)], ['Up', esc(upText(s.uptime || 0))], ['WiFi', esc((s.rssi || 0) + ' dBm')], ['Memory', esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)], has('bme280') ? ['Sensor', esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : 'not found')] : null, has('battery') ? ['Battery', batteryHtml(s)] : null, powerText(s.power) ? ['Power save', powerHtml(s)] : null, has('rtc') && s.clock ? ['Clock', s.clock === 'found' ? 'DS3231 found' : '<span class="warn">not fitted</span>'] : null, has('gps') && s.gps ? ['GPS', gpsHtml(s.gps, s.position)] : null, ['Board', esc(b.name || (s.board && s.board.id) || '--') + ' <a href="#/settings/panel-board">change ›</a>'], ['Firmware', esc(`${s.fw_version} ${editionName(s.edition)}`)], ['Web files', esc(s.web_files == null ? '--' : s.web_files || 'before v0.3.5')], ['Weather', esc(!s.wx ? '--' : s.wx.source + (s.wx.key_missing ? ' (OpenWeather chosen, no key)' : ''))], ['Software', esc(`LVGL ${s.ver_lvgl || '?'}, ArduinoJson ${s.ver_json || '?'}, Arduino core ${s.ver_core || '?'}, ESP-IDF ${s.ver_idf || '?'}`)]]);
 }
 
 PAGE.gps = async (box) => {

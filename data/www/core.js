@@ -272,6 +272,12 @@ function shotName(d, version) {
 }
 
 
+// Power save level from /api/status "power" ({level, auto}); null when Off or absent.
+function powerText(p) {
+    if (!p || (p.level !== 'saver' && p.level !== 'max')) return null;
+    return {text: p.level === 'max' ? 'Max' : 'Saver', auto: !!p.auto};
+}
+
 // ---- The Battery page (/api/battery, v0.4 Portable) ----
 // Current within this of 0 counts as idle (the INA219's noise and the charger's trickle at the end).
 const BAT_IDLE_MA = 5;
@@ -371,5 +377,5 @@ function chartNearest(points, span, px) {
 function chartX(ago, span) { return CHART.l + (1 - Math.min(ago, span) / span) * (CHART.w - CHART.l - CHART.r); }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName, powerText, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
 }

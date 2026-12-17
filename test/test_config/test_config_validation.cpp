@@ -35,7 +35,11 @@ void test_valid_config_is_normalised_not_reverted() {
 void test_invalid_fields_revert_or_clamp() {
     Config prev = base(), c = base();
     strcpy(c.callsign, "<b>x");  c.brightness = 0; c.theme_id = 200; c.tz_offset_hh = -100;
-    c.screen_timeout_min = 250; c.aprs_ssid = 40; c.lat = NAN; c.lon = 500.0f;
+    c.screen_timeout_min = 250;
+    c.power_level = 9;
+    c.aprs_ssid = 40;
+    c.lat = NAN;
+    c.lon = 500.0f;
     c.dx_port_primary = 0; strcpy(c.admin_password, "short");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("VU3GLJ", c.callsign);
@@ -43,6 +47,7 @@ void test_invalid_fields_revert_or_clamp() {
     TEST_ASSERT_EQUAL_UINT8(THEME_ID_MAX, c.theme_id);  // 6 = E-Ink Monochrome Dark (all 7 themes valid)
     TEST_ASSERT_EQUAL_INT8(-24, c.tz_offset_hh);
     TEST_ASSERT_EQUAL_UINT8(60, c.screen_timeout_min);
+    TEST_ASSERT_EQUAL_UINT8(0, c.power_level);
     TEST_ASSERT_EQUAL_INT8(7, c.aprs_ssid);
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 12.9f, c.lat);
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 77.6f, c.lon);

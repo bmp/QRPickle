@@ -1,3 +1,4 @@
+#include "power_save.h"
 #include "sources.h"
 #include "../core/utf8_trim.h"
 #include "link_watch.h"
@@ -57,7 +58,7 @@ namespace services {
     static const size_t TX_LEN = 160;
 
     void AprsManager::start() {
-        if (running || !config::get().aprs_enabled) return;
+        if (running || !config::get().aprs_enabled || power_save::limits().stop_live) return;  // Max power save: off
 
         if (!stations) stations = (AprsStation*)calloc(30, sizeof(AprsStation));
         if (!messages) messages = (AprsMessage*)calloc(MSG_MAX, sizeof(AprsMessage));

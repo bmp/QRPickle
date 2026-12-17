@@ -30,6 +30,7 @@ namespace config {
         FIELD("theme_id",   U8,   theme_id),
         FIELD("tz_hh",      I8,   tz_offset_hh),
         FIELD("scr_to",     U8,   screen_timeout_min),
+        FIELD("pwr_lvl",    U8,   power_level),
         FIELD("fc_slots",   U8,   forecast_slots),
         FIELD("u_temp",     U8,   unit_temp),
         FIELD("u_pres",     U8,   unit_pres),
@@ -144,6 +145,7 @@ namespace config {
         cfg.theme_id     = 0;
         cfg.tz_offset_hh = 11; 
         cfg.screen_timeout_min = 5;
+        cfg.power_level = 0;
         cfg.forecast_slots = 0x0F;
         cfg.unit_temp = TEMP_C;
         cfg.unit_pres = PRES_HPA;

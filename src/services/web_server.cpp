@@ -1,3 +1,4 @@
+#include "power_save.h"
 #include "../core/crashlog.h"
 #include "../hw/addons.h"
 #include "../hw/gps.h"
@@ -613,6 +614,12 @@ void web_server_init() {
             JsonArray need = doc["attention"].to<JsonArray>();
             const size_t n = ui::status::needs(ui::status::device_facts(), ids, ui::status::MAX_NEEDS);
             for (size_t i = 0; i < n; i++) need.add(ids[i]);
+        }
+        {  // power save in force (services/power_save.h); auto: the battery stepped it up
+            static const char* const LEVEL[] = {"off", "saver", "max"};
+            JsonObject p = doc["power"].to<JsonObject>();
+            p["level"] = LEVEL[services::power_save::level()];
+            p["auto"] = services::power_save::automatic();
         }
         {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
             JsonObject tz = doc["tz"].to<JsonObject>();
