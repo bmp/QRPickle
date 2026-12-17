@@ -46,7 +46,9 @@ namespace ui {
                 snprintf(buf, len, "%s", rtc_fitted ? "RTC found, no time" : "no RTC / no time");
                 return Tone::Warn;
             }
-            snprintf(buf, len, "%s%s %s", source, holdover ? " holdover" : "", utc);
+            // Held over: "NTP held 12:34:56", the box's width (2026-12-17: "NTP holdover ... UTC" ran over its title).
+            if (holdover) snprintf(buf, len, "%s held %.8s", source, utc);
+            else snprintf(buf, len, "%s %s", source, utc);
             return Tone::Main;
         }
 

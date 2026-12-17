@@ -98,7 +98,10 @@ namespace {
 
     void accept_gps(uint32_t epoch) {
         const auto current = active_source.load(std::memory_order_acquire);
-        const auto promoted = core::time_source::promote(current, core::time_source::Source::GPS);
+        // GPS also replaces NTP held over (no WiFi): live satellite time beats a free-running clock (2026-12-17)
+        const bool ntp_held = current == core::time_source::Source::NTP && clock_holdover.load(std::memory_order_acquire);
+        const auto promoted = ntp_held ? core::time_source::Source::GPS
+                                       : core::time_source::promote(current, core::time_source::Source::GPS);
         if (promoted != core::time_source::Source::GPS || current == promoted) return;
         if (!adjust_gps_time(epoch)) {
             Serial.println("[Timekeeper] GPS time correction failed");

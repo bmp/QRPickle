@@ -21,8 +21,7 @@ namespace radio_test {
             wifi_manager_set_radio(false);
             off_since = millis() | 1;
             off_for_ms = seconds * 1000;
-            next_shot = millis() + 20000;
-            ui::ui_navigate_local(ui::PAGE_SYSTEM);
+            next_shot = millis() + 40000;  // after the splash (20 s without WiFi): update() opens the System screen
             Serial.printf("[RadioTest] radio off for %lu s\n", (unsigned long)seconds);
         }
     }  // namespace
