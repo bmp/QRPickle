@@ -166,3 +166,4 @@ Rules:
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 - graphify-out/ is gitignored: build it locally with `graphify update .`; if `graphify` is not installed, search the code directly.
+- The graph misses namespace-qualified calls to inline header functions (`location_source::resolve(c)`): for "who calls X" use `graphify callers` (it lists rg hits the graph lacks), not query/path/explain.
