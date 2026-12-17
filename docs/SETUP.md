@@ -97,6 +97,7 @@ the search box at the top):
 | Callsign | Station › Station | your callsign (replaces `N0CALL`) |
 | Grid square | Location › Position | your 4- or 6-character locator |
 | Latitude / Longitude | Location › Position | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; then set **Position from** to "Latitude and longitude" (typing them does that) |
+| Position from | Location › Position | grid square (default), latitude and longitude, or in the Portable edition with a GPS, **GPS**: a live fix. With no fresh fix, **GPS fallback** uses your grid or manual position, or this start's latest GPS position. **Ignore GPS in software** passes over the GPS (the receiver stays powered). APRS beacons and SD traces use only a good fix |
 | Altitude (m) | Location › Altitude | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
 | Time zone | Station › Time | tick **Time zone automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your **UTC offset**, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
 | Local clock | Station › Time | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |

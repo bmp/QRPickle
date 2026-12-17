@@ -2,6 +2,54 @@
 
 User-facing changes per release, newest first. Each section is also the release commit message (see `docs/RELEASING.md`).
 
+## [Unreleased]
+
+Settings sorted into groups, a Battery page, GPS position, GPS page and GPS time (Portable), battery time-left fix
+
+Before you update
+- Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then
+  `littlefs.bin`. The firmware and the web files go together: the new Battery page and the new Settings need
+  both.
+- Install the web files through the web console's filesystem upload: it keeps profiles and logos. A USB
+  install erases saved profiles and uploaded logos: back up first.
+- The web console's Settings are sorted again: every setting is in one place, in its group. The Accounts and keys
+  page and the Common and Most changed lists are gone. Settings opens with **Needs you**: the accounts and keys
+  not set yet, each a link to its place. Old `#/accounts` links open Settings.
+- Grid square, latitude, longitude and altitude are now in Settings › Location. **Position from** (grid square,
+  latitude and longitude, or GPS in the Portable edition) replaces the "Use latitude and longitude" tick box; your
+  choice carries over.
+- The admin password is now in Settings › Login, and Services is now called Data sources.
+- Portable edition with a GPS: positions for weather, band conditions, satellites and the other lookups can come
+  from the GPS. If you choose **Position from** › GPS, the APRS beacon and SD traces only use a good fix and
+  otherwise your grid or manual position (GPS fallback); nothing is sent from a poor GPS position.
+
+New
+- Web console: a Battery page (Portable): the last 24 hours of charge, the lowest level, the time left and the
+  current, from the battery monitor.
+- GPS (Portable): the CYD reads the position, speed and course. A GPS page on the CYD lists satellites in view,
+  the last position and its age, and movement. The System screen shows the grid square in use and whether it is live,
+  last known, a fallback or ignored.
+- Position from › GPS uses a live position. When there is no fresh fix, the **GPS fallback** is your grid or manual
+  position, or the latest GPS position of this start (kept in memory only; it isn't saved).
+- **Ignore GPS in software** makes the CYD pass over the GPS. It doesn't switch the receiver off or save power.
+- GPS movement traces: while you move with a good fix, points are written to `/qrpickle/gps_trace.csv` on the SD
+  card, at a limited rate. Standing still or a weak signal writes nothing. A full trace (64 KB) is kept as
+  `gps_trace.1.csv` when a new one starts.
+- Time from the GPS and the clock module: the CYD takes the time from NTP first, then the GPS, then the clock
+  module's backup. The Status panel, the System screen and `/api/status` show the source.
+- The System screen updates every 5 seconds and redraws only the boxes that changed.
+- The splash shows the CYD's own parts and the optional ones side by side; the web console's System page also
+  lists the battery, clock and GPS.
+
+Fixed
+- Battery: the time left is no longer shown from old readings when the monitor has stopped answering.
+- Battery page: when the history can't be copied (low memory), it still shows the monitor and its current reading.
+- Uploading the web files soon after a firmware update no longer rolls the new firmware back: a restart you ask for
+  (web files, Reboot, a new WiFi network) no longer counts as a failed start.
+- The GPS page's text has more contrast.
+- The temperature sensor is read on the main loop only and set up with a time limit, and a missing one is retried
+  (`/api/board` says why it is missing).
+
 ## v0.4.0 (2026-12-11)
 
 Three editions, a new web console that also shows the CYD's screens, more room for firmware (one USB install from v0.3)
