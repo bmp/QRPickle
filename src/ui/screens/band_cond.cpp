@@ -1,3 +1,4 @@
+#include "../fresh_text.h"
 #include "band_cond.h"
 #include "../band_badge.h"
 #include "../layout.h"
@@ -393,9 +394,9 @@ namespace ui {
                 snprintf(buf, sizeof(buf), "retry at %s", hhmm);
                 warn = true;
             } else if (tel.has_data) {
-                char age[16];
+                char age[24];
                 const uint32_t age_s = now > tel.fetched_utc ? now - tel.fetched_utc : 0;
-                band_age_text(age, sizeof(age), age_s);
+                as_of_text(age, sizeof(age), age_s);
                 snprintf(buf, sizeof(buf), "%s %s", tel.own_source ? "own src" : "hamqsl", age);
                 warn = age_s > 6 * 3600;
             } else {

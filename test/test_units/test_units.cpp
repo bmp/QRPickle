@@ -365,6 +365,29 @@ void test_bare_conversions() {
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, units::wind_in(0 /* m/s */, 10.0f));
 }
 
+// "as of" for the screens' data (owner 2026-12-17): 2026-12-17 04:30 UTC is 10:00 at +5:30.
+void test_as_of() {
+    const uint32_t now = 1797481800;
+    const int16_t ist = 330;
+    char b[24];
+    units::fmt_as_of(b, sizeof(b), now, UINT32_MAX, ist, false);
+    TEST_ASSERT_EQUAL_STRING("no data", b);
+    units::fmt_as_of(b, sizeof(b), now, 1200, ist, false);
+    TEST_ASSERT_EQUAL_STRING("as of 09:40", b);
+    units::fmt_as_of(b, sizeof(b), now, 1200, ist, true);
+    TEST_ASSERT_EQUAL_STRING("as of 9:40 AM", b);
+    units::fmt_as_of(b, sizeof(b), now, 86400, ist, true);
+    TEST_ASSERT_EQUAL_STRING("as of Wed 10:00 AM", b);  // the longest form: 18 characters
+    units::fmt_as_of(b, sizeof(b), now, 10 * 86400, ist, false);
+    TEST_ASSERT_EQUAL_STRING("as of 7 Dec", b);
+    units::fmt_as_of(b, sizeof(b), 0, 1200, ist, false);  // no clock: the age
+    TEST_ASSERT_EQUAL_STRING("20 min ago", b);
+    units::fmt_as_of(b, sizeof(b), 0, 30, ist, false);
+    TEST_ASSERT_EQUAL_STRING("just now", b);
+    units::fmt_as_of(b, sizeof(b), 100, 1200, ist, false);  // older than the clock: no time to show
+    TEST_ASSERT_EQUAL_STRING("20 min ago", b);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_bare_conversions);
@@ -388,5 +411,6 @@ int main(int, char**) {
     RUN_TEST(test_time_source_priority_and_gps_sequence);
     RUN_TEST(test_offset_in_use);
     RUN_TEST(test_sea_level_pressure);
+    RUN_TEST(test_as_of);
     return UNITY_END();
 }
