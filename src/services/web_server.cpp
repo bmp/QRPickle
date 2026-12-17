@@ -268,6 +268,20 @@ namespace {
 
     void sd_list_scan(fs::FS& card, void* p) { hw::sdcard::each_screenshot(card, sd_list_add, p); }
 
+    // Deletes the screenshots sd_list_scan found (up to SD_LIST_MAX a call: async_tcp mustn't wait long); after the
+    // scan, not during it (FatFs directory reads and removes don't mix). n becomes how many were removed.
+    void sd_clear_scan(fs::FS& card, void* p) {
+        SdList& c = *static_cast<SdList*>(p);
+        sd_list_scan(card, p);
+        int removed = 0;
+        char path[96];
+        for (int i = 0; i < c.n; i++) {
+            snprintf(path, sizeof(path), "%s/%s", hw::sdcard::SHOTS_DIR, c.names[i]);
+            if (card.remove(path)) removed++;
+        }
+        c.n = removed;
+    }
+
     // A file from the SD card. Holds the card session (hw::sdcard::begin(), already taken) and closes the file,
     // then ends the session, when the library deletes the response: sent, or the client went away.
     class SdFileResponse : public AsyncAbstractResponse {
@@ -1307,6 +1321,27 @@ void web_server_init() {
         delete ctx;
         String out;
         serializeJson(doc, out);
+        request->send(200, "application/json", out);
+    });
+#endif  // QRP_HAS(SD)
+
+#if QRP_HAS(SD)
+    // Clear the screenshots (v0.4, the web console asks first): up to SD_LIST_MAX a call; "left" says how many
+    // remain, so the console calls again until 0.
+    server.on("/api/sd/clear", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        SdList* ctx = new (std::nothrow) SdList;  // off async_tcp's stack, as /api/sd/list
+        if (!ctx) return request->send(503, "application/json", "{\"error\":\"memory\"}");
+        hw::sdcard::Open o = hw::sdcard::Open::Busy;
+        if (sd_web_open()) o = hw::sdcard::with_card(sd_clear_scan, ctx);
+        if (o != hw::sdcard::Open::Ok) {
+            delete ctx;
+            return sd_web_refuse(request, o);
+        }
+        char out[48];
+        snprintf(out, sizeof(out), "{\"deleted\":%d,\"left\":%d}", ctx->n, (int)ctx->total - ctx->n);
+        delete ctx;
+        hw::sdcard::request_refresh();  // /api/sd's count
         request->send(200, "application/json", out);
     });
 #endif  // QRP_HAS(SD)

@@ -42,6 +42,7 @@ if has sd; then
     check "GET /api/sd/list requires auth"           "$(code "$B/api/sd/list")" 401
     check "GET /api/sd/file requires auth"           "$(code "$B/api/sd/file?name=SCR0001.BMP")" 401
     check "POST /api/sd/screenshot requires auth"    "$(code -X POST "$B/api/sd/screenshot")" 401
+    check "POST /api/sd/clear requires auth"         "$(code -X POST "$B/api/sd/clear")" 401
     check "GET /api/sd/file refuses other names"     "$(code "${auth[@]}" "$B/api/sd/file?name=..%2Fconfig.json")" 400
 else
     echo "SKIP  SD card checks (not in this edition)"
