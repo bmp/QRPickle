@@ -1571,7 +1571,7 @@ void web_server_update() {
     }
     
     if (flag_trigger_reboot && (millis() - reboot_timer_mark > 1500)) {
-        ESP.restart();
+        services::ota_manager::restart_requested();
     }
     if (flag_splash_preview.exchange(false)) {
         // The splash takes ~SPLASH_LVGL_NEED of the LVGL pool on top of the page in view; a heavy page

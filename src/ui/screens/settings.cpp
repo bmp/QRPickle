@@ -22,6 +22,7 @@
 #include <Arduino.h>
 #include <string.h>
 #include <vector>
+#include "../../services/ota_manager.h"
 
 namespace ui {
 
@@ -379,7 +380,7 @@ namespace ui {
             lv_obj_set_style_text_color(lbl, theme_color(COLOR_TEXT_ON_SUCCESS), 0);
             if (wifi_new) {
                 Serial.println("[Wi-Fi] New network settings saved: restarting to join");
-                lv_timer_t* t = lv_timer_create([](lv_timer_t*) { ESP.restart(); }, 1500, nullptr);
+                lv_timer_t* t = lv_timer_create([](lv_timer_t*) { services::ota_manager::restart_requested(); }, 1500, nullptr);
                 lv_timer_set_repeat_count(t, 1);
             }
         } else {

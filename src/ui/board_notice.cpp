@@ -12,6 +12,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <src/libs/qrcode/qrcodegen.h>
+#include "../services/ota_manager.h"
 
 namespace ui {
     namespace board_notice {
@@ -53,7 +54,7 @@ namespace ui {
             }
 
             void restart_soon() {
-                lv_timer_create([](lv_timer_t*) { ESP.restart(); }, 600, nullptr);
+                lv_timer_create([](lv_timer_t*) { services::ota_manager::restart_requested(); }, 600, nullptr);
             }
 
             void save_board(const char* value) {

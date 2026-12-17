@@ -50,6 +50,7 @@ static_assert(mem_stats::PAGES == ui::PAGE_TOUCH_CAL + 1, "mem_stats::PAGES: one
 #include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
+#include "../services/ota_manager.h"
 
 namespace ui {
 
@@ -137,7 +138,7 @@ namespace ui {
             settings_destroy();
             ui_navigate_local(PAGE_DASHBOARD);
         };
-        scb.on_reboot = []() { ESP.restart(); };
+        scb.on_reboot = []() { services::ota_manager::restart_requested(); };
 
         settings_create(scb);
         if (global_home_btn) lv_obj_move_foreground(global_home_btn);  // Settings is drawn over the shell
