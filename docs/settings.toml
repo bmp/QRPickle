@@ -11,7 +11,7 @@
 # /api/config/save but not stored in config_json, e.g. the admin password), need_one (bits: the CYD refuses none
 # ticked, so the console keeps the saved value then).
 #
-# [[panel]]: things on the Settings page that aren't settings (board choice, touch calibration, logos): id,
+# [[panel]]: things on the Settings page that aren't settings (the board link, logos): id,
 # group, section, label, words, help.
 
 # --- Station ---
@@ -631,18 +631,4 @@ id = "board"
 group = "hardware"
 section = "Board"
 label = "Board"
-words = ["board", "cyd", "model", "detect"]
-
-[[panel]]
-id = "touch"
-group = "hardware"
-section = "Touch"
-label = "Touch calibration"
-words = ["touch", "calibrate", "resistive"]
-
-[[panel]]
-id = "board_report"
-group = "hardware"
-section = "Board report"
-label = "Report this board"
-words = ["report", "github", "untested board"]
+words = ["board", "cyd", "model", "detect", "touch", "calibrate", "report", "check"]

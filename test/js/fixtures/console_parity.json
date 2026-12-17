@@ -80,14 +80,8 @@
         {
             "id": "board",
             "endpoint": "/api/board",
-            "today": "System Info: board model, status, how found, screen ID, sensor; board setting; touch calibration",
+            "today": "System Info: board model, status, how found, screen ID, sensor; the link to the website's Check your board page",
             "new": "system"
-        },
-        {
-            "id": "boards_list",
-            "endpoint": "/boards.json",
-            "today": "System Info: Report this board (board list)",
-            "new": "settings"
         },
         {
             "id": "reboot",
@@ -220,6 +214,18 @@
         {
             "endpoint": "/api/about",
             "why": "Credits is generated from the sources (owner 2026-12-10, '1. Yes')"
+        },
+        {
+            "endpoint": "/boards.json",
+            "why": "the board list is used by the website's Check your board page (owner 2026-12-17)"
+        },
+        {
+            "endpoint": "/api/touch/calibrate",
+            "why": "board setting and touch calibration moved to the website's Check your board page over USB (owner 2026-12-17)"
+        },
+        {
+            "endpoint": "/api/touch/reset",
+            "why": "board setting and touch calibration moved to the website's Check your board page over USB (owner 2026-12-17)"
         }
     ]
 }

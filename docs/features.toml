@@ -459,6 +459,6 @@ short = "System"
 dest = "DEST_SYSTEM"
 screen = "System"
 
-# The web console's Credits page: the first line (the rest comes from THIRD_PARTY_NOTICES.md).
+# The Credits intro: the website's Credits page (scripts/make_pages_site.py; the rest comes from THIRD_PARTY_NOTICES.md).
 [credits]
 intro = "QRPickle, an open-source ham radio dashboard for the ESP32 Cheap Yellow Display, by Bharath M. Palavalli (VU3GLJ), made with LLMs. MIT licence: (c) 2026 Bharath M. Palavalli (VU3GLJ)."

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { buildSettings, chunks, parseReply, runSetup, MAX_DATA, openLinePort, closeLinePort, resultText, settingsError } =
     require("../../web-installer/setup-usb.js");
-const { serialSupport, readBoard, boardTest, couldMatch, checkPins } = require("../../web-installer/setup-usb.js");
+const { serialSupport, readBoard, boardTest, couldMatch, checkPins, touchCalText, touchCalAnswer } = require("../../web-installer/setup-usb.js");
 
 const bytes = s => new TextEncoder().encode(s).length;
 
@@ -184,6 +184,25 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
     out.push("QRPSETUP ERR touch capacitive");
     assert.deepEqual(await boardTest(port, "TOUCH ON", { now: () => clock }), { ok: false, code: "touch capacitive" });
     assert.deepEqual(await boardTest(port, "BL 0", { now: () => clock }), { ok: false, code: "no answer" });  // old firmware
+}
+
+// The touch buttons: answers (TOUCHCAL/TOUCHRESET) and the calibration text
+{
+    let clock = 0;
+    const out = ["QRPSETUP OK TOUCHCAL"], sent = [];
+    const port = { async write(l) { sent.push(l); }, async readLine(t) { if (out.length) return out.shift(); clock += t; return null; } };
+    const r = await boardTest(port, "TOUCHCAL", { now: () => clock });
+    assert.deepEqual(sent, ["QRPSETUP TEST TOUCHCAL"]);
+    assert.match(touchCalAnswer("TOUCHCAL", r), /four crosses/);
+    assert.equal(touchCalAnswer("TOUCHRESET", { ok: true, what: "TOUCHRESET" }), "Back to the board's values.");
+    out.push("QRPSETUP ERR touch");
+    assert.match(touchCalAnswer("TOUCHCAL", await boardTest(port, "TOUCHCAL", { now: () => clock })), /capacitive.*busy/);
+    assert.match(touchCalAnswer("TOUCHCAL", { ok: false, code: "command" }), /update/);
+    assert.equal(touchCalText({ resistive: true, calibrated: true, x_min: 300, x_max: 3800, y_min: 250, y_max: 3700, swap: true }),
+                 "Calibration in use: x 300…3800, y 250…3700, axes exchanged (calibrated)");
+    assert.match(touchCalText({ resistive: true, calibrated: false, x_min: 1, x_max: 2, y_min: 3, y_max: 4, swap: false }), /\(board values\)$/);
+    assert.equal(touchCalText({ resistive: false, calibrated: false }), "");
+    assert.equal(touchCalText(undefined), "");  // firmware before v0.3.3
 }
 
 // couldMatch: the other selectable boards with the same screen size; checkPins: the pins each check tests

@@ -314,71 +314,7 @@ function batterySummary(d, clock) {
     }
     return out;
 }
-// One chart's points from the answer: {ago (seconds, the slot's middle), y}, or null for a slot without a reading.
-function batterySeries(d, key) {
-    if (!d || !Array.isArray(d.slots_mv)) return [];
-    const n = d.slots_mv.length, slot = d.slot_s || 300;
-    return d.slots_mv.map((mv, k) => {
-        const ago = (d.newest_age_s || 0) + (n - 1 - k) * slot + slot / 2;
-        if (!mv) return { ago, y: null };
-        return { ago, y: key === 'v' ? mv / 1000 : (d.slots_ma10[k] || 0) / 10 };
-    });
-}
-// Round ticks covering lo..hi: about `count` of them, at 1, 2 or 5 times a power of ten.
-function niceTicks(lo, hi, count) {
-    if (!(hi > lo)) { hi = lo + 1; lo -= 1; }
-    const raw = (hi - lo) / Math.max(1, count), p = Math.pow(10, Math.floor(Math.log10(raw)));
-    const step = [1, 2, 5, 10].map((m) => m * p).find((x) => x >= raw);
-    const out = [];
-    for (let t = Math.floor(lo / step) * step; t <= hi + step * 1e-9; t += step) out.push(+t.toFixed(6));
-    if (out[out.length - 1] < hi) out.push(+(out[out.length - 1] + step).toFixed(6));
-    return out;
-}
-// A line chart over the last `span` seconds as SVG text (no legend: one series; the title names it). Gaps break
-// the line. `zero` draws the 0 line darker (current: above it the battery is used, below it charges).
-const CHART = { w: 640, h: 160, l: 48, r: 10, t: 10, b: 26 };
-function lineChart(points, span, opts) {
-    const c = CHART, o = opts || {};
-    const ys = points.filter((p) => p.y !== null).map((p) => p.y);
-    let lo = ys.length ? Math.min(...ys) : 0, hi = ys.length ? Math.max(...ys) : 1;
-    if (o.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
-    if (o.minSpan && hi - lo < o.minSpan) { const m = (hi + lo) / 2; lo = m - o.minSpan / 2; hi = m + o.minSpan / 2; }
-    const ticks = niceTicks(lo, hi, 4);
-    lo = ticks[0]; hi = ticks[ticks.length - 1];
-    const x = (ago) => c.l + (1 - Math.min(ago, span) / span) * (c.w - c.l - c.r);
-    const y = (v) => c.t + (1 - (v - lo) / (hi - lo)) * (c.h - c.t - c.b);
-    let svg = `<svg viewBox="0 0 ${c.w} ${c.h}" width="100%" role="img" aria-label="${o.label || ''}">`;
-    for (const t of ys.length ? ticks : []) {  // no readings: no scale to show
-        svg += `<line x1="${c.l}" x2="${c.w - c.r}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="var(--${o.zero && t === 0 ? 'muted' : 'rule'})" stroke-width="1"/>` +
-            `<text x="${c.l - 6}" y="${(y(t) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--muted)">${o.fmt ? o.fmt(t) : t}</text>`;
-    }
-    for (let h = 0; h <= span / 3600; h += 6) {
-        svg += `<text x="${x(h * 3600).toFixed(1)}" y="${c.h - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${h ? '-' + h + ' h' : 'now'}</text>`;
-    }
-    let run = [];
-    const flush = () => {
-        if (run.length === 1) svg += `<circle cx="${run[0][0]}" cy="${run[0][1]}" r="2" fill="var(--accent)"/>`;
-        else if (run.length) svg += `<polyline points="${run.map((q) => q.join(',')).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
-        run = [];
-    };
-    for (const p of points) {
-        if (p.y === null || p.ago > span) { flush(); continue; }
-        run.push([x(p.ago).toFixed(1), y(p.y).toFixed(1)]);
-    }
-    flush();
-    if (!ys.length) svg += `<line x1="${c.l}" x2="${c.w - c.r}" y1="${c.h - c.b}" y2="${c.h - c.b}" stroke="var(--rule)" stroke-width="1"/>` +
-        `<text x="${c.w / 2}" y="${c.h / 2}" text-anchor="middle" font-size="13" fill="var(--muted)">No readings yet: the first comes 5 minutes after the start</text>`;
-    return svg + `<line class="cross" x1="0" x2="0" y1="${c.t}" y2="${c.h - c.b}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/></svg>`;
-}
-// The point nearest a pointer at chart x `px` (viewBox units), or null.
-function chartNearest(points, span, px) {
-    const c = CHART, ago = (1 - (px - c.l) / (c.w - c.l - c.r)) * span;
-    let best = null;
-    for (const p of points) if (p.y !== null && p.ago <= span && (!best || Math.abs(p.ago - ago) < Math.abs(best.ago - ago))) best = p;
-    return best && Math.abs(best.ago - ago) <= 900 ? best : null;  // within 15 minutes: not across a long gap
-}
-function chartX(ago, span) { return CHART.l + (1 - Math.min(ago, span) / span) * (CHART.w - CHART.l - CHART.r); }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText};
 }

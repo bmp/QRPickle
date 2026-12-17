@@ -235,7 +235,8 @@ Boards without touch get the text only. Untested boards also show a "tap to repo
 Resistive (XPT2046) boards only; a capacitive chip reports pixels itself. `src/ui/screens/touch_cal.cpp`
 (page `PAGE_TOUCH_CAL`, full screen), maths in `src/hw/touch_cal.cpp` (host-tested in `test/test_boards`).
 
-- Opened from Settings (Touch → Calibrate), the web console (`POST /api/touch/calibrate`) or, once, the
+- Opened from Settings (Touch → Calibrate), the website's Check your board page (USB: `QRPSETUP TEST TOUCHCAL`;
+  the web console no longer has the button, `POST /api/touch/calibrate` stays) or, once, the
   first start of an untested resistive board. It returns to the page it came from. Opening it closes any
   dialog and the menu (`msg_box::close_all()`): nothing may cover the crosses or the buttons.
 - Four crosses, 20 px inside the UI's corners (on a bigger panel, inside the centred 320 x 240 area). Each
@@ -491,6 +492,11 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
   hand-written in `app.js`. Each setting has one control, in its group (owner 2026-12-14): **Needs you** first (the
   accounts and keys not set yet, settings.toml `account`, each a link), then Station, Location, Screen, Data sources,
   Network, Hardware, Login; every group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
+  Hardware holds one **Board** panel: the detected board's name and a link to the website's Check your board page
+  (board choice, touch calibration and the report live there, over USB; the link carries the board's facts).
+- **Battery and Credits** (owner 2026-12-17, to save LittleFS blocks): Battery shows the readings only, no charts;
+  Credits is two lines and a link to the website's Credits page (`web-installer/pages/credits.html`, built from
+  `THIRD_PARTY_NOTICES.md`), so the console carries no component list.
 - **Footer:** QRPickle (repository) | version (its release) | the author's callsign (author's page).
 - **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
 - **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one

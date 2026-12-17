@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
-    batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText, gpsQuality, powerText } =
+    batterySummary, minutesText, gpsQuality, powerText } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -287,27 +287,6 @@ assert.match(batterySummary({ ...bat, slots_mv: [4000, 4000] }, clock).day, /the
 assert.equal(batterySummary({ fitted: false }, clock).now, "No battery monitor (INA219) found");
 assert.equal(batterySummary(null, clock).left, "--");
 assert.equal(minutesText(45), "45 min");
-// Its series: oldest first, each slot at its middle; an empty slot is a gap.
-const ser = batterySeries({ slot_s: 300, newest_age_s: 10, slots_mv: [4000, 0, 3900], slots_ma10: [1200, 0, -55] }, "ma");
-assert.deepEqual(ser.map((p) => p.ago), [760, 460, 160]);
-assert.deepEqual(ser.map((p) => p.y), [120, null, -5.5]);
-assert.equal(batterySeries({ slot_s: 300, newest_age_s: 0, slots_mv: [3912], slots_ma10: [0] }, "v")[0].y, 3.912);
-assert.deepEqual(batterySeries(null, "v"), []);
-// Ticks: round steps covering the range.
-assert.deepEqual(niceTicks(3.62, 4.17, 4), [3.6, 3.8, 4, 4.2]);
-assert.deepEqual(niceTicks(-620, 180, 4), [-800, -600, -400, -200, 0, 200]);
-assert.deepEqual(niceTicks(5, 5, 4), [4, 4.5, 5, 5.5, 6]);
-// The chart: a gap splits the line; no readings says so; the zero line on the current chart.
-const pts = [{ ago: 900, y: 4 }, { ago: 600, y: 4.1 }, { ago: 300, y: null }, { ago: 0, y: 3.9 }];
-const svg = lineChart(pts, 86400, { label: "x" });
-assert.equal((svg.match(/<polyline/g) || []).length, 1);
-assert.equal((svg.match(/<circle/g) || []).length, 1);
-assert.match(lineChart([], 86400, {}), /No readings yet/);
-assert.doesNotMatch(lineChart([], 86400, { fmt: (v) => "T" + v }), />T/); // no scale without readings
-assert.match(lineChart([{ ago: 0, y: 5 }, { ago: 300, y: 10 }], 86400, { zero: true }), /stroke="var\(--muted\)"/);
-// Hover: the nearest reading, not across a long gap.
-assert.equal(chartNearest(pts, 86400, 630).y, 3.9);
-assert.equal(chartNearest([{ ago: 40000, y: 1 }], 86400, 630), null);
 
 // Power save: shown only when Saver or Max; auto is flagged.
 assert.equal(powerText({ level: "off", auto: false }), null);

@@ -394,8 +394,23 @@ async function restoreBackup(port, file, passphrase, { now = () => Date.now(), s
              restart: !!result.restart, missing: (result.missing || []).filter(m => !skipped.includes(m)), skipped };
 }
 
+// The touch calibration in use, from the BOARD reply's touch_cal (resistive boards only; "" otherwise).
+function touchCalText(tc) {
+    if (!tc || !tc.resistive) return '';
+    return `Calibration in use: x ${tc.x_min}…${tc.x_max}, y ${tc.y_min}…${tc.y_max}${tc.swap ? ', axes exchanged' : ''} ` +
+        `(${tc.calibrated ? 'calibrated' : 'board values'})`;
+}
+
+// The page's sentence for the answer to TEST TOUCHCAL or TEST TOUCHRESET (boardTest's result).
+function touchCalAnswer(command, r) {
+    if (r.ok) {
+        return command === 'TOUCHCAL' ? 'The calibration screen is open on the CYD: tap the four crosses, then check before saving. Connect again to see the new values.' : 'Back to the board\'s values.';
+    }
+    if (r.code === 'touch') return 'This board\'s touch doesn\'t need calibrating (capacitive), or the CYD is busy: try again in a moment.';
+    if (r.code === 'command') return 'This firmware doesn\'t know this: update the CYD to v0.4 or newer.';
+    return r.code === 'no answer' ? 'No answer from the board.' : `The board said: ${r.code}`;
+}
+
 if (typeof module !== "undefined") {
-    module.exports = { MAX_DATA, MAX_JSON, MAX_NETWORKS, settingsError, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins,
-                       openLinePort, closeLinePort, crc32, exportBackup, restoreBackup,
-                       resultText, escapeHtml, serialSupport };
+    module.exports = {MAX_DATA, MAX_JSON, MAX_NETWORKS, settingsError, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins, touchCalText, touchCalAnswer, openLinePort, closeLinePort, crc32, exportBackup, restoreBackup, resultText, escapeHtml, serialSupport};
 }

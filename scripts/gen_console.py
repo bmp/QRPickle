@@ -3,8 +3,7 @@
 
   docs/settings.toml   every setting: group, section, label, search words, control, help (checked against the
                        firmware's field table, src/config/config_json.cpp: every key in one, every key in both)
-  docs/features.toml   [[menu]] (the screens' short names, in the CYD menu's order), [credits] intro
-  THIRD_PARTY_NOTICES  the Credits page's data sources, fonts, images and software
+  docs/features.toml   [[menu]] (the screens' short names, in the CYD menu's order)
   profile_cap.h        how many profiles the CYD keeps (MAX_PROFILES)
 
 It also writes src/ui/menu_gen.h (the CYD menu, from [[menu]]), committed like boards_gen.h.
@@ -21,7 +20,6 @@ import tomllib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import about_credits  # noqa: E402  (THIRD_PARTY_NOTICES.md table reader)
 import gen_features  # noqa: E402  (features.toml loader)
 
 SOURCE = "docs/settings.toml"
@@ -177,33 +175,9 @@ def menu_data(features):
     return [{f: m[f] for f in ("short", "screen", "option") if f in m} for m in features.get("menu", [])]
 
 
-def _kind(name):
-    n = name.lower()
-    if "data" in n or "fetched at run time" in n:
-        return "data"
-    if any(k in n for k in ("font", "icon", "symbol", "logo", "image", "land polygons")):
-        return "fonts_images"
-    return "software"
-
-
-CREDIT_KINDS = ("data", "fonts_images", "software")  # the Credits page's three tables, in this order
-
-
-def credits_data(notices, features):
-    """The Credits page: every row of THIRD_PARTY_NOTICES.md's firmware table as [name, licence, holder], in three
-    lists by kind (all editions: the notices travel with every binary): {"intro": ..., "rows": [data, fonts and
-    images, software]}."""
-    rows = {k: [] for k in CREDIT_KINDS}
-    for name, licence, holder in about_credits.firmware_rows(notices):
-        rows[_kind(name)].append([name, licence, holder])
-    return {"intro": features.get("credits", {}).get("intro", ""), "rows": [rows[k] for k in CREDIT_KINDS]}
-
-
 def build(root=ROOT):
     features = gen_features.load(root)
     data = settings_data(load_settings(root), field_kinds(root))
-    with open(os.path.join(root, "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:
-        data["credits"] = credits_data(f.read(), features)
     data["menu"] = menu_data(features)
     # The Updates page's "Mini has no Satellites, ..." line: each edition's options, and their names.
     opts = features.get("option", [])

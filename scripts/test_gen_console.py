@@ -147,7 +147,6 @@ FEATURES = {
         {"short": "Dashboard", "dest": "DEST_DASHBOARD", "screen": "Dashboard"},
         {"short": "PSK", "dest": "DEST_PSK", "screen": "PSK", "option": "PSK"},
     ],
-    "credits": {"intro": "QRPickle, MIT."},
 }
 
 
@@ -197,27 +196,6 @@ class Menu(unittest.TestCase):
 
     def test_repository_header_is_current(self):
         self.assertEqual([e for e in gen_console.run(check=True) if "menu_gen.h" in e], [])
-
-
-class Credits(unittest.TestCase):
-    NOTICES = """## In the firmware
-
-| Component | Licence | Copyright |
-|---|---|---|
-| **LVGL** 9 | MIT | © LVGL Kft |
-| Solar-terrestrial data (fetched at run time) | Free use | HAMQSL.com |
-| Atkinson Hyperlegible font | SIL OFL 1.1 | © Braille Institute |
-
-## Elsewhere
-"""
-
-    def test_credits_sorted_into_kinds(self):
-        c = gen_console.credits_data(self.NOTICES, {"credits": {"intro": "QRPickle, MIT."}})
-        self.assertEqual(c["intro"], "QRPickle, MIT.")
-        data, fonts_images, software = c["rows"]
-        self.assertEqual([r[0] for r in data], ["Solar-terrestrial data (fetched at run time)"])
-        self.assertEqual([r[0] for r in fonts_images], ["Atkinson Hyperlegible font"])
-        self.assertEqual(software[0], ["LVGL 9", "MIT", "© LVGL Kft"])
 
 
 if __name__ == "__main__":

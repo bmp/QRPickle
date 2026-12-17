@@ -56,25 +56,27 @@ fingertip (capacitive touch).
   4. **Colours**: **Show colour squares**, then **Colours 1-4** until each square matches its name;
      **Looks right** saves it.
   5. **Touch**: **Start touch test** and tap the corners; a dot shows where the CYD reads the touch. On the
-     wrong side: calibrate on the CYD (below) once the picture is right.
+     wrong side: **Calibrate on the CYD** (below the test; the CYD shows four crosses to tap, v0.4) once the
+     picture is right. **Reset to the board's values** undoes it.
   6. **LED** (on the back): each button lights one pin for 3 seconds; say what colour you saw.
   7. A check that fails lists the boards of the same size: **Try this board** (safe: QRPickle never drives
      a pin against a chip of the detected board). Or pick yours under **Board in use** and **Use this board**.
   8. **Report this board**: the answers, the saved orientation and colours are filled in.
-- You can change it later in the web console: **Settings › Hardware › Board**.
+- You can change it later on the same page: the web console's **Settings › Hardware › Board** shows the board and
+  links to it (the board choice needs the USB cable).
 
 **Calibrate the touch screen (R boards, v0.3.3 or newer).** If taps land in the wrong place, open
-**Settings → Touch → Calibrate** on the CYD, or **Settings › Hardware › Touch** in the web
-console when touch is too far off to reach Settings. Tap the centre of each of the four crosses with a
+**Settings → Touch → Calibrate** on the CYD, or **Calibrate on the CYD** in the **Touch** step of the website's
+[Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page (USB, v0.4 or newer). Tap the centre of each of the four crosses with a
 stylus or fingernail, then the circle: the CYD shows how far off the tap was. **Save** keeps the new
 values (when the tap was far off, Save is greyed: **Redo**); nothing changes unless you tap **Save**. An
-untested R board offers this once at its first start, before anything else. **Reset to board values** in
-the web console undoes it.
+untested R board offers this once at its first start, before anything else. **Reset to the board's values** on
+the Check your board page undoes it.
 
-**Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
-board** in the web console (Settings › Hardware › Board report: it opens the website's Check your board page with
+**Report an untested board.** A board marked *untested* asks once for a short report. Use **Check, change or
+report this board** in the web console (Settings › Hardware › Board: it opens the website's Check your board page with
 the board's details filled in), the Board card on the Set up over USB page, or the QR code on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
-tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (from the web console and Set up over USB also the touch calibration); add a photo of the back and submit.
+tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (also the touch calibration); add a photo of the back and submit.
 From the QR code, type the answers on GitHub.
 
 **Or with the setup hotspot:**
@@ -214,7 +216,7 @@ choose the file under **Backup file** and click **Restore** (over USB). A file m
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
 | http://qrpickle.local doesn't open | use the address on the CYD's Network screen; why, and the fix for Flatpak browsers: "Opening the web console by name" above |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
-| Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console Settings › Hardware › Touch); see "Calibrate the touch screen" above |
+| Taps land in the wrong place | calibrate the touch screen (Settings → Touch on the CYD, or **Calibrate on the CYD** on the website's Check your board page); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
 | No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo; Open-Meteo shown although you chose OpenWeather: no key is saved (the System page says so), so Open-Meteo is used until you add one |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |

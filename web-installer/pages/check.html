@@ -64,10 +64,13 @@
     </div>
     <p class="check-q">
       <label><input type="radio" name="ans-touch" value="works"> The dot follows my finger</label>
-      <label><input type="radio" name="ans-touch" value="wrong"> The dot is on the wrong side: calibrate on the
-        CYD (Settings, Touch, Calibrate) once the picture is right; with capacitive touch (no calibration), send the
-        report below</label>
+      <label><input type="radio" name="ans-touch" value="wrong"> The dot is on the wrong side: calibrate it below
+        once the picture is right; with capacitive touch (no calibration), send the report below</label>
       <label><input type="radio" name="ans-touch" value="broken"> Nothing happens</label></p>
+    <p id="touch-cal-val" class="small hidden" role="status"></p>
+    <p><button type="button" id="touch-cal">Calibrate on the CYD</button>
+       <button type="button" id="touch-reset">Reset to the board's values</button>
+       <span id="touch-cal-msg" class="small" role="status">resistive touch only: the CYD shows four crosses to tap with a stylus or fingernail, then asks you to check before saving</span></p>
 
     <h4>5 LED <span id="pins-led" class="small"></span></h4>
     <p class="small">The LED is on the back. Each button lights one pin for 3 seconds: say what colour you saw.</p>
@@ -137,6 +140,14 @@
       m.innerHTML = html;
     }
 
+    // The calibration in use (BOARD reply's touch_cal, resistive boards, v0.3.3+).
+    function showTouchCal(info) {
+      boardInfo = info;
+      const text = touchCalText(info.touch_cal);
+      $("touch-cal-val").textContent = text;
+      $("touch-cal-val").classList.toggle("hidden", !text);
+    }
+
     function showBoard(r) {
       const box = $("board-found");
       box.classList.remove("hidden");
@@ -146,6 +157,7 @@
         return;
       }
       boardInfo = r.info;
+      showTouchCal(r.info);
       $("board-linked").classList.add("hidden");  // the connected board's facts replace the link's
       const b = r.info;
       const untested = b.status !== "tested";
@@ -321,6 +333,21 @@
       $("touch-stop").disabled = true;
     });
     $("touch-stop").addEventListener("click", async () => { touchOn = false; await check("TOUCH OFF"); });
+    // Calibrate on the CYD / back to the board's values (resistive touch; capacitive answers "ERR touch").
+    for (const [id, command] of [["touch-cal", "TOUCHCAL"], ["touch-reset", "TOUCHRESET"]]) {
+      $(id).addEventListener("click", async () => {
+        const msg = $("touch-cal-msg");
+        if (!session) { msg.textContent = "Connect the CYD first."; return; }
+        touchOn = false;
+        msg.textContent = "Waiting for the board...";
+        const r = await boardTest(session.lp, command);
+        msg.textContent = touchCalAnswer(command, r);
+        if (r.ok && command === "TOUCHRESET") {
+          const fresh = await readBoard(session.lp).catch(() => null);
+          if (fresh?.info) showTouchCal(fresh.info);
+        }
+      });
+    }
     document.querySelectorAll('[name="ans-touch"]').forEach(r => r.addEventListener("change", () => {
       answerReport("touch", r.value === "works" ? "works" : "broken");
       if (r.value === "broken") offerBoards();

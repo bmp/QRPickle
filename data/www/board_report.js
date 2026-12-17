@@ -49,7 +49,8 @@ function autoFromBoard(b) {
 const enc = encodeURIComponent;
 // The web console hands the automatic facts to the website's Check your board page in one short parameter:
 // the values in this order, joined by "|" (autoFromBoard's fields only).
-const SITE_CHECK = "https://quixotic.bharathpalavalli.com/QRPickle/check/";
+const SITE_BASE = 'https://quixotic.bharathpalavalli.com/QRPickle/';
+const SITE_CHECK = SITE_BASE + 'check/';
 const AUTO_KEYS = ['fw', 'board', 'ids', 'decision', 'touch', 'cal', 'sensor', 'gps', 'battery', 'rtc', 'sd', 'orient', 'colour'];
 const autoParam = a => AUTO_KEYS.map(k => String(a[k] == null ? '' : a[k])).join('|');
 const checkUrl = a => `${SITE_CHECK}?b=${enc(autoParam(a))}`;
@@ -121,5 +122,5 @@ function missingAnswers(user) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {BASE, MAX_URL, WORKS, ANSWERS, FITTED_ANSWERS, FITTABLE, ADDON_FOUND, TOUCH_TYPES, autoFromBoard, autoParam, autoFromParam, checkUrl, SITE_CHECK, qrUrl, reportUrl, answersHtml, missingAnswers};
+    module.exports = {BASE, MAX_URL, WORKS, ANSWERS, FITTED_ANSWERS, FITTABLE, ADDON_FOUND, TOUCH_TYPES, autoFromBoard, autoParam, autoFromParam, checkUrl, SITE_BASE, SITE_CHECK, qrUrl, reportUrl, answersHtml, missingAnswers};
 }

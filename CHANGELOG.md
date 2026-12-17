@@ -20,6 +20,11 @@ Before you update
   choice carries over.
 - The web console's Board report (Settings › Hardware) now opens the website's Check your board page with the
   board's details filled in; the answers are given there (it needs internet, as GitHub does).
+- The board choice and the touch calibration moved from the web console to the website's Check your board page
+  (USB cable, Chrome or Edge): Settings › Hardware › Board now shows the board and links there, where there are
+  also **Calibrate on the CYD** and **Reset to the board's values**. The Credits page moved to the website too
+  (the console keeps the licence line and a link). The Battery page shows the readings without the 24-hour
+  charts.
 - Screen cycling can now include the GPS screen (Portable). If the firmware rolls back to v0.4.0 and you then
   restore a profile or backup saved with this version, check Screen cycling: the older firmware ticks every
   screen.

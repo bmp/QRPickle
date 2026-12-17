@@ -1,15 +1,14 @@
 // QRPickle web console v0.4 (console phase 1, spec docs/private/specs/2026-12-10-v0.4-web-console-design.md).
 // One page with hash routes (core.js route()). The settings' labels, groups, help and controls come from
-// docs/settings.toml, the menu and credits from docs/features.toml and THIRD_PARTY_NOTICES.md: scripts/gen_console.py
-// builds QRP_CONSOLE and scripts/gzip_data.py bundles it (and boards.json as QRP_BOARDS) with busy_retry.js, logo.js,
+// docs/settings.toml and the menu from docs/features.toml: scripts/gen_console.py
+// builds QRP_CONSOLE and scripts/gzip_data.py bundles it with busy_retry.js, logo.js,
 // board_report.js, core.js and this file into the staged app.js. Nothing of v0.3.9's console is lost:
 // test/js/parity_test.mjs. Every request goes through busy_retry.js (the CYD answers 503 while it downloads).
 "use strict";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
-const C = (typeof QRP_CONSOLE !== "undefined" && QRP_CONSOLE) || { groups: [], settings: [], panels: [], menu: [],
-    credits: {}, editions: [], option_names: {}, profiles_max: 6 };
+const C = (typeof QRP_CONSOLE !== 'undefined' && QRP_CONSOLE) || {groups: [], settings: [], panels: [], menu: [], editions: [], option_names: {}, profiles_max: 6};
 let lsBackend;
 try { lsBackend = window.localStorage; } catch (e) { lsBackend = undefined; }
 const store = makeStorage(lsBackend);
@@ -692,98 +691,29 @@ function filterSettings(q) {
 }
 
 // Panels: things on the Settings page that aren't settings (settings.toml [[panel]]).
-const BOARD_DECISIONS = { detected: "Detected from the screen", chosen: "Your choice", anyway: "Your choice (kept despite the warning)",
-    mismatch: "Your choice (the screen disagrees)", upgrade: "Kept from v0.3.1 (confirm on the CYD)",
-    ambiguous: "Not sure: several boards possible", unknown: "Not recognised" };
-const boardStatus = (s) => (s === "tested" ? "Tested" : s === "reported" ? "Reported working" : "Untested");
 const PANEL = {
-    logos: () => '<div class="logos">' + ["left", "right"].map((side) => `<div><div>${side === "left" ? "Left" : "Right"}: <span id="logo-state-${side}">--</span></div>` +
-        `<input type="file" accept="image/*" data-logo="${side}" aria-label="${side} logo"><div><canvas id="logo-prev-${side}-dark" width="60" height="60" class="prev dark"></canvas>` +
-        `<canvas id="logo-prev-${side}-light" width="60" height="60" class="prev light"></canvas></div>` +
-        `<button data-act="logo-up" data-side="${side}" id="logo-up-${side}" disabled>Upload</button> <button data-act="logo-del" data-side="${side}">Use built-in</button></div>`).join("") +
+    logos: () => '<div class="logos">' + ['left', 'right'].map((side) => `<div><div>${side === 'left' ? 'Left' : 'Right'}: <span id="logo-state-${side}">--</span></div>` +
+                                                                   `<input type="file" accept="image/*" data-logo="${side}" aria-label="${side} logo"><div><canvas id="logo-prev-${side}-dark" width="60" height="60" class="prev dark"></canvas>` +
+                                                                   `<canvas id="logo-prev-${side}-light" width="60" height="60" class="prev light"></canvas></div>` +
+                                                                   `<button data-act="logo-up" data-side="${side}" id="logo-up-${side}" disabled>Upload</button> <button data-act="logo-del" data-side="${side}">Use built-in</button></div>`)
+                                             .join('') +
         '</div><p><button data-act="splash-preview" id="splash-preview-btn">Preview on the device</button> <span id="splash-msg" class="hint" role="status"></span></p>',
-    board: () => '<div id="board-info" class="m">--</div><div id="board-note" class="banner" hidden role="status"></div>' +
-        '<p><select id="board-select" aria-label="Board setting"><option value="auto">Auto-detect (recommended)</option></select> ' +
-        '<button data-act="board-save" id="board-save-btn">Save</button> <span id="board-msg" class="hint" role="status"></span></p>' +
-        '<p class="hint">Check the number printed on the back of the board before choosing. Saving restarts the CYD. ' +
-        '<a href="https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md" target="_blank" rel="noopener">Board list</a></p>',
-    touch: () => '<div id="touch-val" class="m">--</div><p><button data-act="touch-cal">Calibrate on the CYD</button> ' +
-        '<button data-act="touch-reset" id="touch-reset-btn">Reset to board values</button> <span id="touch-msg" class="hint" role="status"></span></p>' +
-        '<p class="hint">If taps land in the wrong place: the CYD shows four crosses to tap with a stylus or fingernail, then asks you to check before saving.</p>',
-    board_report: () => '<p class="hint">Opens the website\'s Check your board page with these details filled in (no settings, WiFi details or keys). There you answer what works, then GitHub opens with the report. Nothing is sent from here.</p>' +
-        '<p><a id="board-report-open" hidden target="_blank" rel="noopener noreferrer">Report this board ›</a></p>',
+    board: () => '<div id="board-info" class="m">--</div>' +
+        '<p><a id="board-check-open" hidden target="_blank" rel="noopener noreferrer">Check, change or report this board ›</a></p>',
 };
 const PANEL_INIT = {
     logos: refreshLogos,
     async board() {
-        await fetchBoard();
-        renderBoard();
+        S.board = await tryJSON('/api/board');
+        const b = S.board, info = $('#board-info'), open = $('#board-check-open');
+        if (!info) return;
+        say(info, b ? b.name || b.model || b.id || '--' : '--');
+        if (open) {  // no board facts (/api/board failed): no link, rather than one to nowhere
+            if (b) open.href = checkUrl(autoFromBoard(b));
+            open.hidden = !b;
+        }
     },
 };
-async function fetchBoard() {
-    const [b, list] = await Promise.all([tryJSON("/api/board"),
-        S.boards || (typeof QRP_BOARDS !== "undefined" ? QRP_BOARDS : tryJSON("/boards.json", { boards: [] }))]);
-    S.board = b;
-    S.boards = list;
-}
-function renderBoard() {
-    const b = S.board;
-    if (!b || !$("#board-info")) return;
-    const sensor = String(b.sensor || "");
-    $("#board-info").innerHTML = kv([["Model", esc(b.name || b.model || "--")], ["Status", esc(boardStatus(b.status))],
-        ["How it was found", esc(BOARD_DECISIONS[b.decision_code] || b.decision || "--")],
-        ["Screen ID", esc(b.readable ? [b.rddid, b.rdid4, b.rdid4_indexed].join(" / ") : "No answer")],
-        ["Sensor", esc(sensor.startsWith("bme280-") ? `BME280 at 0x${sensor.slice(7)}` : sensor === "none" ? "not found" : "--")]]);
-    const sel = $("#board-select");
-    sel.innerHTML = '<option value="auto">Auto-detect (recommended)</option>' + ((S.boards && S.boards.boards) || []).filter((x) => x.selectable !== false)
-        .map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(boardStatus(x.status).toLowerCase())})</option>`).join("");
-    const setting = (b.setting || "auto").replace(/!$/, "");
-    sel.value = [...sel.options].some((o) => o.value === setting) ? setting : "auto";
-    const report = '<a href="#/settings/panel-board_report">Report this board</a>';
-    let h = "";
-    if (b.warn_mismatch) {
-        h = `You chose <b>${esc(b.name)}</b>, but the screen reports a different chip. It may not work: check the number printed on the back of the board.<br>` +
-            `<button data-act="board-post" data-v="${esc(b.id)}!">Use it anyway</button> <button data-act="board-post" data-v="auto">Use the detected board</button>`;
-    } else if (b.decision_code === "ambiguous" || b.decision_code === "unknown") {
-        const maybe = (b.candidates || []).length ? ` It could be: ${b.candidates.map(esc).join(", ")}.` : "";
-        h = `This board wasn't recognised for certain, so touch and the sensor are off.${maybe} Choose it below (check the number on the back), then please report how it works. ${report}`;
-    } else if (b.status !== "tested") h = `This board hasn't been tested yet. Please tell us how it works: it takes a minute. ${report}`;
-    if ((b.unread_try || []).length) h += (h ? "<br>" : "") + `The screen didn't answer its ID read, so QRPickle can't tell some boards apart. If the picture is wrong, try ${b.unread_try.map(esc).join(" or ")}, then please report which one works.`;
-    if (b.setting_unknown) h += (h ? "<br>" : "") + "The saved board setting named a board this firmware doesn't know; it was ignored.";
-    if (b.touch_note) h += (h ? "<br>" : "") + `${esc(b.touch_note)}: use this web console for settings.`;
-    $("#board-note").innerHTML = h;
-    $("#board-note").hidden = !h;
-    const tc = b.touch_cal;
-    const touch = $('[data-set="panel-touch"]');
-    if (touch) touch.hidden = !(tc && tc.resistive);
-    if (tc && tc.resistive) {
-        say($("#touch-val"), `x ${tc.x_min}…${tc.x_max}   y ${tc.y_min}…${tc.y_max}${tc.swap ? ", axes exchanged" : ""}   (${tc.calibrated ? "calibrated" : "board values"})`);
-        $("#touch-reset-btn").disabled = !tc.calibrated;
-    }
-    const open = $("#board-report-open");
-    if (open) {  // no board facts (/api/board failed): no link, rather than one to nowhere
-        open.href = checkUrl(autoFromBoard(b));
-        open.hidden = false;
-    }
-}
-async function postBoard(value) {
-    const msg = $("#board-msg"), btn = $("#board-save-btn");
-    btn.disabled = true;
-    try {
-        const res = await postJSON("/api/board", { board: value });
-        const j = await res.json().catch(() => ({}));
-        if (!res.ok) say(msg, j.status === "unknown_board" ? "The CYD doesn't know that board." : refusedText(res));
-        else if (j.restart) {
-            say(msg, "Saved. The CYD restarts now…");
-            say(msg, (await waitForDevice()) ? "The CYD is back." : COME_BACK);
-            await PANEL_INIT.board();
-        } else say(msg, "Saved (unchanged).");
-    } catch (e) {
-        say(msg, NO_ANSWER);
-    }
-    btn.disabled = false;
-}
-const touchPost = (path, okText) => postSay($("#touch-msg"), path, okText, "This board's touch doesn't need calibrating.");
 
 // Splash logos (logo.js converts in the browser; the CYD checks and stores them).
 async function refreshLogos() {
@@ -1405,15 +1335,10 @@ async function sdClear() {
     say(msg, `Deleted ${gone} screenshots.`);
 }
 
-// Battery (v0.4 Portable): the reading, time left, lowest, the last 24 hours as two charts (/api/battery).
-const BAT_SPAN = 24 * 3600;
-let batData = null;
+// Battery (v0.4 Portable): the reading, time left, lowest and the day's totals (/api/battery).
 PAGE.battery = async (box) => {
     box.innerHTML = '<h2>Battery</h2><dl class="kv" id="bat-kv"><dt>Now</dt><dd>--</dd></dl>' +
-        '<h3>Voltage, last 24 hours</h3><p class="hint">Volts at the battery (INA219).</p><div id="bat-v" style="position:relative"></div>' +
-        '<h3>Current, last 24 hours</h3><p class="hint">mA through the battery\'s + lead: above 0 the station uses the battery, below 0 it charges.</p>' +
-        '<div id="bat-ma" style="position:relative"></div>' +
-        '<p class="hint" id="bat-history-note">--</p><p><a href="#" data-act="bat-csv">Download as CSV</a></p>';
+        '<p class="hint" id="bat-history-note">--</p>';
     box.ready = () => {
         drawBattery();
         every(30000, drawBattery);
@@ -1422,7 +1347,6 @@ PAGE.battery = async (box) => {
 async function drawBattery() {
     let d;
     try { d = await getJSON("/api/battery"); } catch (e) { return say($("#bat-kv dd"), NO_ANSWER); }
-    batData = d;
     const clock = (ago) => new Date(Date.now() - ago * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const t = batterySummary(d, clock);
     const kvEl = $("#bat-kv");
@@ -1433,63 +1357,15 @@ async function drawBattery() {
         `<dt>Last 24 h</dt><dd>${esc(t.day)}</dd>`;
     const historyNote = $("#bat-history-note");
     if (historyNote) {
-        historyNote.textContent = !d.fitted ? NO_MONITOR
-            : historyAvailable ? "Point at a chart for the time and value. The CYD keeps one reading every 5 minutes for 24 hours, since its last restart."
-                               : "Battery history unavailable; current readings are shown when available.";
+        historyNote.textContent = !d.fitted ? NO_MONITOR : historyAvailable ? 'The CYD keeps one reading every 5 minutes for 24 hours, since its last restart.' :
+                                                                              'Battery history unavailable; current readings are shown when available.';
     }
-    const csvLink = $('[data-act="bat-csv"]');
-    if (csvLink) csvLink.hidden = !historyAvailable;
-    if (!d.fitted || !historyAvailable) {
-        const message = d.fitted ? "Battery history unavailable." : NO_MONITOR;
-        say($("#bat-v"), message);
-        say($("#bat-ma"), message);
-        return;
-    }
-    chart($("#bat-v"), batterySeries(d, "v"), { label: "Voltage, last 24 hours", minSpan: 0.2, fmt: (v) => v.toFixed(1), unit: (v) => v.toFixed(3) + " V" });
-    chart($("#bat-ma"), batterySeries(d, "ma"), { label: "Current, last 24 hours", zero: true, minSpan: 100, fmt: (v) => String(Math.round(v)), unit: (v) => Math.round(v) + " mA" });
-}
-// A chart with its hover: a line at the nearest reading and a tip with its time and value.
-function chart(el, points, o) {
-    if (!el) return;
-    el.innerHTML = lineChart(points, BAT_SPAN, o) + '<div class="tip" hidden style="position:absolute;top:0;padding:0 6px;background:var(--panel);border:1px solid var(--rule);pointer-events:none"></div>';
-    const svg = $("svg", el), tip = $(".tip", el), cross = $(".cross", el);
-    const move = (ev) => {
-        const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * CHART.w;
-        const p = chartNearest(points, BAT_SPAN, px);
-        if (!p) { tip.hidden = true; cross.setAttribute("visibility", "hidden"); return; }
-        const x = chartX(p.ago, BAT_SPAN);
-        cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
-        const at = new Date(Date.now() - p.ago * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        tip.textContent = `${at}  ${o.unit(p.y)}`;
-        tip.hidden = false;
-        const left = x / CHART.w * r.width;
-        tip.style.left = Math.min(Math.max(0, left - tip.offsetWidth / 2), r.width - tip.offsetWidth) + "px";
-    };
-    svg.addEventListener("pointermove", move);
-    svg.addEventListener("pointerdown", move);
-    svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
-}
-function batteryCsv() {
-    const d = batData;
-    if (!d || !Array.isArray(d.slots_mv)) return;
-    const rows = batterySeries(d, "v").map((p, k) => {
-        const at = new Date(Date.now() - p.ago * 1000).toISOString().slice(0, 16).replace("T", " ");
-        return p.y === null ? `${at},,` : `${at},${p.y.toFixed(3)},${(d.slots_ma10[k] / 10).toFixed(1)}`;
-    });
-    saveAs(URL.createObjectURL(new Blob(["time (UTC),volts,mA (+ used / - charging)\n" + rows.join("\n") + "\n"], { type: "text/csv" })), "qrpickle-battery.csv");
 }
 
-// Credits: generated from features.toml and THIRD_PARTY_NOTICES.md (scripts/gen_console.py).
+// Credits: the long list of components lives on the website (web-installer/pages/credits.html, from THIRD_PARTY_NOTICES.md).
 PAGE.credits = async (box) => {
-    const c = C.credits || {};
-    const [data, fonts, software] = c.rows || [];
-    const table = (rows) => "<table><tr><th>What</th><th>Licence</th><th>By</th></tr>" + (rows || []).map((r) =>
-        "<tr>" + r.map((x) => `<td>${esc(x)}</td>`).join("") + "</tr>").join("") + "</table>";
-    box.innerHTML = `<h2>Credits</h2><p>${esc(c.intro || "QRPickle")}</p>` +
-        "<h3>Data</h3>" + table(data) + "<h3>Fonts and images</h3>" + table(fonts) + "<h3>Software</h3>" + table(software) +
-        '<p class="hint">The licence texts come with every release and are in the repository\'s ' +
-        '<a href="https://github.com/bmp/QRPickle/tree/main/LICENSES" target="_blank" rel="noopener">LICENSES</a> folder; every part is listed in ' +
-        '<a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>. Thank you to everyone above.</p>';
+    box.innerHTML = '<h2>Credits</h2><p>QRPickle is MIT licensed. Copyright (c) 2026 Bharath M. Palavalli (VU3GLJ).</p>' +
+        `<p><a href="${SITE_BASE}credits/" target="_blank" rel="noopener noreferrer">Every component, its licence and its holder ›</a></p>`;
 };
 
 // ---- The CYD's screens (phase 2): what each shows, from /api/screen (services/web_data.cpp) ----
@@ -1824,25 +1700,6 @@ const ACT = {
         await postSay($("#splash-msg"), "/api/splash/preview", "Showing on the CYD for 10 seconds.", "A preview is already showing.");
         setTimeout(() => { b.disabled = false; say($("#splash-msg"), ""); }, 10000);
     },
-    'board-save': () => {
-        let v = $("#board-select").value;
-        if (S.board && S.board.setting === v + "!") v = S.board.setting; // saving the same board keeps an accepted warning
-        postBoard(v);
-    },
-    'board-post': (b) => postBoard(b.dataset.v),
-    'touch-cal': async () => {
-        const before = JSON.stringify(S.board && S.board.touch_cal);
-        await touchPost("/api/touch/calibrate", "The calibration screen is open on the CYD.");
-        for (let i = 0; i < 24; i++) { // the new values once saved there (the screen gives up without a touch)
-            await sleep(5000);
-            await PANEL_INIT.board();
-            if (JSON.stringify(S.board && S.board.touch_cal) !== before) return say($("#touch-msg"), "Saved on the CYD.");
-        }
-    },
-    'touch-reset': async () => {
-        await touchPost("/api/touch/reset", "Back to the board's values.");
-        setTimeout(PANEL_INIT.board, 500);
-    },
     'prof-apply': async (b) => {
         if (!confirm(`Apply profile "${b.dataset.n}" to the CYD now?`)) return;
         const res = await postOnly(`/api/profiles/load?name=${encodeURIComponent(b.dataset.n)}`);
@@ -1906,7 +1763,6 @@ const ACT = {
         await postOnly("/api/battery/reset_lowest").catch(() => null);
         drawBattery();
     },
-    'bat-csv': batteryCsv,
     focus: (b) => {
         history.replaceState(null, "", `#/settings/${b.dataset.k}`);
         focusSetting(b.dataset.k);

@@ -42,7 +42,7 @@ class Bundle(unittest.TestCase):
     def test_app_js_has_every_part_in_order(self):
         js = self.read("app.js")
         parts = ["function withBusyRetry", "function logoFitBox", "function autoFromBoard", "function search(",
-                 "const QRP_CONSOLE =", "const QRP_BOARDS =", "const PAGE = {}"]
+                 "const QRP_CONSOLE =", "const PAGE = {}"]
         at = [js.index(p) for p in parts]
         self.assertEqual(at, sorted(at))
 

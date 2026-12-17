@@ -53,7 +53,7 @@ Each fact lives in one file; every other place is generated from it or only link
 | Boards: pins, screens, touch, status (tested or not) | `boards/boards.toml` | `gen_boards.py` → `boards_gen.h`, `docs/BOARDS.md`, `boards.json`, README + HARDWARE tables; `check_boards.py` |
 | Flash layout and install addresses | `partitions.csv` | `gen_flash_docs.py` → docs/INSTALL.md partition table and offsets, RELEASING offsets; `check_flash_docs.py` also checks every `0x… file.bin` in the docs; the installer reads the CSV |
 | Downloads, background jobs, refreshes | `src/services/sources.h` | `gen_data_flow.py` → `docs/DATA_FLOW.md`; `check_data_flow.py` |
-| Libraries, versions, licences | `THIRD_PARTY_NOTICES.md` (versions = `platformio.ini` pins) | `check_licenses.py` (names, licences, versions); the web console's Credits page via `about_credits.py` and `gen_console.py`. Other docs link to it, no own lists |
+| Libraries, versions, licences | `THIRD_PARTY_NOTICES.md` (versions = `platformio.ini` pins) | `check_licenses.py` (names, licences, versions); the website's Credits page via `about_credits.py` and `make_pages_site.py` (the web console links to it). Other docs link to it, no own lists |
 | Firmware version | `FW_VERSION` in `src/core/metadata.h` | CI checks the tag and the CHANGELOG section |
 | Features (README section, website home list) | `docs/features.toml` | `gen_features.py` → README section; `make_pages_site.py` builds the home list from it; `check_features.py` |
 | Settings | `config_json` field table | `/api/config` and profiles |
