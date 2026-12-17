@@ -16,7 +16,7 @@ namespace config {
     // One table drives NVS load and save (review 1.9). NVS keys are unchanged so existing
     // devices keep their settings. Add a field here once instead of in two lists.
     // clang-format off
-    enum class Kind : uint8_t { STR, U8, I8, I16, U16, BOOL, F32 };
+    enum class Kind : uint8_t { STR, U8, I8, I16, U16, U32, BOOL, F32 };
     // clang-format on
     struct Field { const char* key; Kind kind; size_t offset; size_t size; };
     #define FIELD(key, kind, member) { key, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
@@ -61,7 +61,7 @@ namespace config {
         FIELD("alt_set",    BOOL, altitude_set),
         FIELD("band_grp",   U8,   band_groups),
         FIELD("cyc_en",     BOOL, cycle_enabled),
-        FIELD("cyc_scr",    U16,  cycle_screens),
+        FIELD("cyc_scr",    U32,  cycle_screens),  // same key: it was always written with putUInt
         FIELD("cyc_s",      U16,  cycle_seconds),
         FIELD("cyc_ord",    STR,  cycle_order),
         FIELD("host_name",  STR,  host_name),
@@ -103,6 +103,7 @@ namespace config {
             case Kind::I8:   *static_cast<int8_t*>(dst)   = p.getChar(f.key, *static_cast<int8_t*>(dst)); break;
             case Kind::I16:  *static_cast<int16_t*>(dst) = p.getShort(f.key, *static_cast<int16_t*>(dst)); break;
             case Kind::U16:  *static_cast<uint16_t*>(dst) = (uint16_t)p.getUInt(f.key, *static_cast<uint16_t*>(dst)); break;
+            case Kind::U32:  *static_cast<uint32_t*>(dst) = p.getUInt(f.key, *static_cast<uint32_t*>(dst)); break;
             case Kind::BOOL: *static_cast<bool*>(dst)     = p.getBool(f.key, *static_cast<bool*>(dst)); break;
             case Kind::F32:  *static_cast<float*>(dst)    = p.getFloat(f.key, *static_cast<float*>(dst)); break;
         }
@@ -116,6 +117,7 @@ namespace config {
             case Kind::I8:   p.putChar(f.key, *static_cast<const int8_t*>(src)); break;
             case Kind::I16:  p.putShort(f.key, *static_cast<const int16_t*>(src)); break;
             case Kind::U16:  p.putUInt(f.key, *static_cast<const uint16_t*>(src)); break;
+            case Kind::U32:  p.putUInt(f.key, *static_cast<const uint32_t*>(src)); break;
             case Kind::BOOL: p.putBool(f.key, *static_cast<const bool*>(src)); break;
             case Kind::F32:  p.putFloat(f.key, *static_cast<const float*>(src)); break;
         }

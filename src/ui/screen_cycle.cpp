@@ -52,6 +52,7 @@ namespace ui {
                 case Target::Aprs:       ui_navigate_local(PAGE_APRS); break;
                 case Target::Satellites: ui_navigate_local(PAGE_SATELLITES); break;
                 case Target::Psk:        ui_navigate_local(PAGE_PSK); break;
+                case Target::Gps:        ui_navigate_local(PAGE_GPS); break;
             }
         }
 

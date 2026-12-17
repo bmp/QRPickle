@@ -108,7 +108,7 @@ namespace config {
             if (!isdigit((unsigned char)*p)) return false;  // also ",0", "1,,2", " 1"
             int id = 0, digits = 0;
             while (isdigit((unsigned char)*p) && digits < 3) id = id * 10 + (*p++ - '0'), digits++;
-            if (isdigit((unsigned char)*p) || id > 15 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
+            if (isdigit((unsigned char)*p) || id > 31 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
                 return false;
             seen |= 1u << id;
             out[n++] = (uint8_t)id;
@@ -123,7 +123,7 @@ namespace config {
         return true;
     }
 
-    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos) {
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint32_t mask, int pos) {
         const int count = (int)cycle_list::COUNT;
         for (int step = 1; step <= count; step++) {
             const int p = ((pos < 0 ? -1 : pos) + step) % count;

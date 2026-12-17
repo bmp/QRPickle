@@ -53,7 +53,7 @@ namespace config {
 
     // The next position in order (after position pos, -1 = start) whose entry is chosen in mask (bit i =
     // id i); -1 when none is chosen.
-    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos);
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint32_t mask, int pos);
 
     struct Config;
     // Validate a candidate config in place before it goes live. Invalid callsign/grid/ports/

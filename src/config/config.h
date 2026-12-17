@@ -12,7 +12,7 @@ namespace config {
     constexpr int16_t ALTITUDE_MIN_M = -500, ALTITUDE_MAX_M = 9000;  // station altitude setting
     // Screen cycling: bit i = the entry with id i in core/cycle_list.h (the one list of what can cycle).
     // A new device cycles the seven screens cycling had before v0.3.3.
-    constexpr uint16_t CYCLE_SCREENS_DEFAULT = 0x7F;
+    constexpr uint32_t CYCLE_SCREENS_DEFAULT = 0x7F;
     constexpr uint16_t CYCLE_SECONDS_MIN = 10, CYCLE_SECONDS_MAX = 600, CYCLE_SECONDS_DEFAULT = 10;
     // The order the cycle visits them: ids, comma-separated (web console); entries not listed follow in
     // the table's order, "" = the table's order (config::parse_cycle_order).
@@ -87,9 +87,9 @@ namespace config {
         bool altitude_set;  // altitude entered by the user; else it is unknown (estimated from pressure)
         uint8_t band_groups;  // groups on the dashboard band tile, bit 0 = 160-60 m ... bit 4 = 6 m
         bool cycle_enabled;  // show the chosen screens one after another (off by default)
-        uint16_t cycle_screens;  // bit i = cycle_list entry id i
+        uint32_t cycle_screens;  // bit i = cycle_list entry id i (NVS kept it 32-bit before v0.4.x too)
         uint16_t cycle_seconds;  // per screen, CYCLE_SECONDS_MIN..MAX
-        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (16 ids) is 38 characters
+        char cycle_order[48];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (17 ids) is 40 characters
 
         // The name on the network (v0.3.7): <host_name>.local (services/mdns_lite) and the DHCP host name the
         // router lists. Lowercase letters, digits and '-', at most 32 (config_validation: normalize_host_name).

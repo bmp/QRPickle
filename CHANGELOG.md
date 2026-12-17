@@ -18,6 +18,9 @@ Before you update
 - Grid square, latitude, longitude and altitude are now in Settings › Location. **Position from** (grid square,
   latitude and longitude, or GPS in the Portable edition) replaces the "Use latitude and longitude" tick box; your
   choice carries over.
+- Screen cycling can now include the GPS screen (Portable). If the firmware rolls back to v0.4.0 and you then
+  restore a profile or backup saved with this version, check Screen cycling: the older firmware ticks every
+  screen.
 - The admin password is now in Settings › Login, and Services is now called Data sources.
 - Portable edition with a GPS: positions for weather, band conditions, satellites and the other lookups can come
   from the GPS. If you choose **Position from** › GPS, the APRS beacon and SD traces only use a good fix and

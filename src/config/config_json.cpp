@@ -9,7 +9,7 @@ namespace config {
 
     namespace {
         // clang-format off
-        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, BOOL, F32, TZ_HOURS, MACROS, WIFI_LIST };
+        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, U32, BOOL, F32, TZ_HOURS, MACROS, WIFI_LIST };
         // clang-format on
         struct Field { const char* key; const char* set_key; Kind kind; size_t offset; size_t size; };
         #define FIELD(key, kind, member)   { key, nullptr, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
@@ -37,7 +37,7 @@ namespace config {
             FIELD("alt_set",      BOOL,     altitude_set),
             FIELD("band_groups",  U8,       band_groups),
             FIELD("cycle_en",     BOOL,     cycle_enabled),
-            FIELD("cycle_screens", U16,     cycle_screens),
+            FIELD("cycle_screens", U32,     cycle_screens),
             FIELD("cycle_s",      U16,      cycle_seconds),
             FIELD("cycle_order",  STR,      cycle_order),
             FIELD("host_name",    STR,      host_name),
@@ -117,6 +117,7 @@ namespace config {
                 case Kind::I8:   out[f.key] = *static_cast<const int8_t*>(src); break;
                 case Kind::I16:       out[f.key] = *static_cast<const int16_t*>(src); break;
                 case Kind::U16:  out[f.key] = *static_cast<const uint16_t*>(src); break;
+                case Kind::U32:       out[f.key] = *static_cast<const uint32_t*>(src); break;
                 case Kind::BOOL: out[f.key] = *static_cast<const bool*>(src); break;
                 case Kind::F32:  out[f.key] = *static_cast<const float*>(src); break;
                 case Kind::TZ_HOURS: out[f.key] = *static_cast<const int8_t*>(src) / 2.0f; break;
@@ -176,6 +177,9 @@ namespace config {
                     }
                     break;
                 case Kind::U16:  if (v.is<long>()) *static_cast<uint16_t*>(dst) = (uint16_t)clamp_int(v, 0, 65535); break;
+                case Kind::U32:
+                    if (v.is<uint32_t>()) *static_cast<uint32_t*>(dst) = v.as<uint32_t>();
+                    break;  // sanitize() masks it
                 case Kind::BOOL: if (v.is<bool>()) *static_cast<bool*>(dst) = v.as<bool>(); break;
                 case Kind::F32:  if (v.is<float>()) *static_cast<float*>(dst) = v.as<float>(); break;
                 case Kind::TZ_HOURS:
