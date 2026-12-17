@@ -23,6 +23,9 @@ void wifi_manager_start_ap();
 
 // Thread-safe queries to pull connection status and IP data for our UI views
 bool wifi_manager_is_connected();
+// RF quiet (Network screen): the radio off until switched on again or a restart (never saved).
+void wifi_manager_set_radio(bool on);
+bool wifi_manager_radio_off();
 bool wifi_manager_setup_hotspot();  // the QRPickle-Setup hotspot is up (AP only or fallback)
 const char * wifi_manager_get_status_text();
 // Several saved networks (v0.3.5): which one is joined or being tried (1 = network 1), and how many are saved.
