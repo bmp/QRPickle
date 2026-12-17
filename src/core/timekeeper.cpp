@@ -121,8 +121,6 @@ namespace {
         clock_valid.store(valid, std::memory_order_release);
         current_epoch.store(valid ? (uint32_t)now : 0, std::memory_order_release);
         if (!valid) {
-            local_time_str[0] = '\0';
-            utc_time_str[0] = '\0';
             strlcpy(local_time_str, "--:--:-- LOC", sizeof(local_time_str));
             strlcpy(utc_time_str, "--:--:-- UTC", sizeof(utc_time_str));
             return;

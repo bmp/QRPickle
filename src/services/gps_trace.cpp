@@ -70,7 +70,11 @@ namespace services {
                 }
                 if (file.size() + (size_t)n > MAX_FILE_BYTES) {
                     file.close();
-                    card.remove(PATH);
+                    if (card.exists(PREVIOUS_PATH)) card.remove(PREVIOUS_PATH);
+                    if (!card.rename(PATH, PREVIOUS_PATH)) {
+                        Serial.println("[GPS] trace rotate failed; restarting trace");
+                        card.remove(PATH);
+                    }
                     file = card.open(PATH, FILE_WRITE);
                     if (!file || file.println("uptime_s,utc,lat,lon,grid,speed_kn,course_deg") == 0) {
                         if (file) file.close();
