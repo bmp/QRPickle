@@ -397,7 +397,7 @@ namespace ui {
                 char age[24];
                 const uint32_t age_s = now > tel.fetched_utc ? now - tel.fetched_utc : 0;
                 as_of_text(age, sizeof(age), age_s);
-                snprintf(buf, sizeof(buf), "%s %s", tel.own_source ? "own src" : "hamqsl", age);
+                snprintf(buf, sizeof(buf), "%s%s", tel.own_source ? "own src " : "", age);  // short: the sunrise/sunset text keeps its room
                 warn = age_s > 6 * 3600;
             } else {
                 snprintf(buf, sizeof(buf), "waiting...");

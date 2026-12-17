@@ -416,7 +416,7 @@ namespace ui {
                 char age[24];
                 const uint32_t age_s = now > v.generated_utc ? now - v.generated_utc : 0;
                 as_of_text(age, sizeof(age), age_s);
-                snprintf(buf, sizeof(buf), "feed %s", age);
+                snprintf(buf, sizeof(buf), "%s", age);  // short: the left text keeps its room
                 warn = age_s > 24 * 3600;  // orbits a day old still give passes within a minute or so
             } else {
                 buf[0] = '\0';
