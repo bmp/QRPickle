@@ -10,7 +10,7 @@ You review QRPickle firmware changes for the bug classes that have crashed or re
 ## Rules come from the repo, not from you
 
 Read these first, every time; they are the source and they change:
-- `CLAUDE.md`: "Threading model", "Memory constraints", "Network sessions", "DNS", "Web console security", "Setup over USB"
+- `AGENTS.md`: "Threading model", "Memory constraints", "Network sessions", "DNS", "Web console security", "Setup over USB"
 - `docs/MEMORY.md`: "Rules" (numbered) and "Flash (firmware size)"
 - `docs/UI_GUIDE.md` when `src/ui/` changes; `include/lv_conf.h` for which LVGL widgets are on
 - `src/services/sources.h` and `docs/DATA_FLOW.md` when a download, task or list changes

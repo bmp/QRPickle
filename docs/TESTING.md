@@ -16,7 +16,7 @@ everything in the first table on every push and pull request.
 | `test/js/busy_retry_test.mjs`, `test/js/busy_reload_test.mjs` | The web console while the CYD refuses requests during a download (503): its requests ask again, and a refused script or stylesheet reloads the page (at most 5 times in a row) | `node test/js/busy_retry_test.mjs`, `node test/js/busy_reload_test.mjs` |
 | `tools/space_feed/test_build_feed.py` | Feed builder: categories, ARISS parsing, the source list (validation, fallbacks, credit, own events) | `python3 -m unittest discover -s tools/space_feed` |
 | Build guards (pre/post-build scripts) | Secrets in sources, licences, LVGL widgets/symbols, static DRAM and image size | `pio run -e cyd` |
-| `pio check`, `ruff`, `scripts/check_format.sh` | cppcheck (high/medium), Python lint, C/C++ format of changed lines | see CLAUDE.md |
+| `pio check`, `ruff`, `scripts/check_format.sh` | cppcheck (high/medium), Python lint, C/C++ format of changed lines | see AGENTS.md |
 
 ## Host: fuzzing and sanitizers
 

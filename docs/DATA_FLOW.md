@@ -6,7 +6,7 @@ runs, what stops it, where its data is kept and which screens use it. The table 
 (`scripts/check_data_flow.py`), so the numbers here are the ones the firmware uses.
 
 Changing a download, a task, a list or how a screen fetches means updating this page in the same
-commit (`CLAUDE.md`, `docs/RELEASING.md` step 1b). Memory budgets and rules: `docs/MEMORY.md`.
+commit (`AGENTS.md`, `docs/RELEASING.md` step 1b). Memory budgets and rules: `docs/MEMORY.md`.
 
 ## Three rules every download follows
 

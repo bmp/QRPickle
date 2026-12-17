@@ -51,7 +51,7 @@ The release build must **not** use the `cyd-debug` environment, `-DQRP_TEST_CRAS
 ### 1b. Features, screenshots and the website
 Nothing here is automatic; tick each one that applies before the version bump.
 
-**Single source of truth** (CLAUDE.md lists the sources):
+**Single source of truth** (AGENTS.md lists the sources):
 - [ ] Changed facts were edited only at their source and regenerated (`gen_boards.py`, `gen_flash_docs.py`, `gen_data_flow.py`, `gen_features.py`); the build's checks pass.
 - [ ] No doc or website page repeats a generated fact by hand (tested boards, versions, addresses, sizes); it links instead.
 

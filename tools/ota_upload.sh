@@ -4,7 +4,7 @@
 # Usage: QRP_ADMIN_PW=<password> tools/ota_upload.sh <device-ip> [env]   (env: cyd, the default, or cyd-screens)
 # Only the firmware: data/ (littlefs) changes go through the web console, which keeps profiles and logos.
 # The trial-boot guard rolls a bad image back (docs/RELEASING.md); the ELF is kept in release/elf/ to
-# decode a crash (CLAUDE.md, "Crashes").
+# decode a crash (AGENTS.md, "Crashes").
 set -euo pipefail
 IP="${1:-${QRP_DEVICE_IP:-}}"
 ENV="${2:-cyd}"

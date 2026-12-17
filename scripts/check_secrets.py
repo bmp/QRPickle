@@ -1,6 +1,6 @@
 # PlatformIO pre-build guard: fail if a credential-looking literal is committed in the
 # sources that end up in the firmware or the LittleFS image. Credentials belong in NVS,
-# entered on the device (see CLAUDE.md "Secrets"). It also checks the committed Claude Code
+# entered on the device (see AGENTS.md "Secrets"). It also checks the committed Claude Code
 # settings (.claude/settings.json): permission rules only, never a password, key or token.
 Import("env")
 import json
