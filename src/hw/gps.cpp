@@ -82,7 +82,12 @@ namespace hw {
                 left -= (int)got;
                 for (size_t i = 0; i < got; i++) {
                     if (!reader.feed((char)chunk[i])) continue;
-                    tracker.line(reader.buf, reader.n, (uint64_t)(esp_timer_get_time() / 1000ULL));
+                    if (tracker.line(reader.buf, reader.n, (uint64_t)(esp_timer_get_time() / 1000ULL))) {
+                        const char* version;
+                        size_t len;
+                        if (nmea::field(reader.buf, reader.n, 4, version, len))
+                            Serial.printf("[GPS] receiver version: %.*s\n", (int)len, version);
+                    }
                     publish_tracker();
                 }
             }

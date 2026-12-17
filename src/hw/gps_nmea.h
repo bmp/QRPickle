@@ -137,15 +137,19 @@ namespace hw {
             bool have_alt = false;
             int32_t alt_dm = 0;  // altitude above mean sea level, tenths of a metre
 
-            void line(const char* s, size_t n, uint64_t now_ms) {
+            bool line(const char* s, size_t n, uint64_t now_ms) {
                 if (!checksum_ok(s, n)) {
                     if (n) bad++;
-                    return;
+                    return false;
                 }
                 good++;
                 last_good_ms = now_ms ? now_ms : 1;
                 const char* f;
                 size_t len;
+                if (is_type(s, n, "TXT") && field(s, n, 4, f, len) &&
+                    ((len >= 3 && f[0] == 'H' && f[1] == 'W' && f[2] == ' ') ||
+                     (len >= 5 && f[0] == 'F' && f[1] == 'W' && f[2] == 'V' && f[3] == 'E' && f[4] == 'R')))
+                    return true;
                 if (is_type(s, n, "RMC") && field(s, n, 2, f, len)) {
                     fix = len == 1 && f[0] == 'A';
                     utc_valid = false;
@@ -162,6 +166,7 @@ namespace hw {
                 }
                 if (is_type(s, n, "GGA")) gga(s, n, now_ms);
                 if (is_type(s, n, "GSV")) gsv(s, n, now_ms);
+                return false;
             }
 
         private:

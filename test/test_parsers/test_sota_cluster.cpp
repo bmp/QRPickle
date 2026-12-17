@@ -341,6 +341,7 @@ int main(int, char**) {
     RUN_TEST(test_web_busy_pages);
     RUN_TEST(test_psk_report_line);
     RUN_TEST(test_nmea_checksum);
+    RUN_TEST(test_nmea_receiver_version_lines);
     RUN_TEST(test_nmea_fix_and_satellites);
     RUN_TEST(test_nmea_state);
     RUN_TEST(test_nmea_line_reader);

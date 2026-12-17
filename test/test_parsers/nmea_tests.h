@@ -29,6 +29,28 @@ static void test_nmea_checksum() {
     TEST_ASSERT_FALSE(checksum_ok(nullptr, 20));
 }
 
+static void test_nmea_receiver_version_lines() {
+    auto sentence = [](const char* body, char* out, size_t cap) {
+        uint8_t sum = 0;
+        for (const char* p = body; *p; ++p) sum ^= (uint8_t)*p;
+        snprintf(out, cap, "$%s*%02X", body, sum);
+    };
+    char line[96];
+    hw::nmea::Tracker t;
+    sentence("GPTXT,01,01,02,HW UBX-M8030 00080000", line, sizeof(line));
+    TEST_ASSERT_TRUE(t.line(line, strlen(line), 1000));
+
+    sentence("GNTXT,01,01,02,ANTENNA OK", line, sizeof(line));
+    TEST_ASSERT_FALSE(t.line(line, strlen(line), 2000));
+
+    sentence("GPTXT,01,02,02,FWVER=SPG 3.01", line, sizeof(line));
+    TEST_ASSERT_TRUE(t.line(line, strlen(line), 3000));
+
+    line[strlen(line) - 1] = line[strlen(line) - 1] == '0' ? '1' : '0';
+    TEST_ASSERT_FALSE(t.line(line, strlen(line), 4000));
+    TEST_ASSERT_EQUAL_UINT32(1, t.bad);
+}
+
 static void test_nmea_fix_and_satellites() {
     hw::nmea::Tracker t;
     feed_line(t, GGA_0, 1000);
