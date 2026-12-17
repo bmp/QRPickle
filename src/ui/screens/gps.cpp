@@ -14,8 +14,8 @@
 #include <string.h>
 #include <time.h>
 
-// Laid out like Satellites (docs/UI_GUIDE.md "GPS screen"): tabs, a muted header line, striped 15 px rows
-// in JetBrains 10 (at most ~50 characters), the footer with the state on the left and the position's age.
+// Laid out like Weather (docs/UI_GUIDE.md "GPS screen"): STATUS in value boxes; SATELLITES and TRACES as a
+// header and striped 20 px rows in JetBrains 14 (at most ~36 characters); the footer: state left, age right.
 namespace ui {
     namespace {
         enum Tab : uint8_t { STATUS,
@@ -24,13 +24,25 @@ namespace ui {
                              TAB_COUNT };
         constexpr int TAB_H = parts::TAB_H, FOOT_H = parts::FOOTER_H;
         constexpr int BODY_Y = TAB_H, BODY_H = CONTENT_H - TAB_H - FOOT_H;
-        constexpr int ROWS = 10, ROW_H = 15, ROW_Y = 15, LINE = 56;
+        constexpr int ROWS = 7, ROW_H = parts::ROW_H, ROW_Y = 18, LINE = 56;
+        enum Box : uint8_t { RECEIVER,
+                             SATS,
+                             POSITION,
+                             GRID,
+                             FROM,
+                             SPEED,
+                             COURSE,
+                             ALTITUDE,
+                             BOXES };
         static Tab active_tab = STATUS;
 
         struct Screen {
             lv_obj_t* root = nullptr;
             lv_obj_t* tabs[TAB_COUNT] = {};
             lv_obj_t* tab_text[TAB_COUNT] = {};
+            lv_obj_t* cards = nullptr;  // STATUS
+            lv_obj_t* box[BOXES] = {};
+            lv_obj_t* list = nullptr;  // SATELLITES, TRACES
             lv_obj_t* hdr = nullptr;
             lv_obj_t* row[ROWS] = {};
             parts::Footer footer{};
@@ -42,37 +54,33 @@ namespace ui {
             if (strcmp(lv_label_get_text(l), t)) lv_label_set_text(l, t);
         }
 
-        static void fill_status(char rows[ROWS][LINE], const hw::gps::Status& gps,
-                                const services::location_source::Location& loc) {
+        static void fill_status(const hw::gps::Status& gps, const services::location_source::Location& loc) {
             const auto& c = config::get();
-            const char* receiver = gps.fix               ? "full fix"
-                                   : gps.position_usable ? "usable fix"
-                                                         : hw::gps::state_name(gps.state);
-            snprintf(rows[0], LINE, "Receiver  %s, %u satellites used", receiver, gps.sats);
+            char v[LINE];
+            set_text(s.box[RECEIVER], gps.fix               ? "Full fix"
+                                      : gps.position_usable ? "Usable fix"
+                                                            : hw::gps::state_name(gps.state));
+            if (gps.hdop10 >= 0) snprintf(v, sizeof(v), "%u used, HDOP %.1f", gps.sats, gps.hdop10 / 10.0);
+            else snprintf(v, sizeof(v), "%u used", gps.sats);
+            set_text(s.box[SATS], v);
             if (gps.have_position)
-                snprintf(rows[1], LINE, "%s  %.5f, %.5f", gps.position_usable ? "Position" : "Last pos",
-                         gps.lat_e6 / 1000000.0, gps.lon_e6 / 1000000.0);
+                snprintf(v, sizeof(v), "%.5f, %.5f%s", gps.lat_e6 / 1000000.0, gps.lon_e6 / 1000000.0,
+                         gps.position_usable ? "" : " (last)");
             else
-                snprintf(rows[1], LINE, "Position  none since the CYD started");
-            snprintf(rows[2], LINE, "Grid      %s", loc.grid);
-            snprintf(rows[3], LINE, "From      %s", services::location_source::kind_name(loc.kind));
-            char speed[16] = "--", alt[16] = "--", hdop[8] = "--", course[12] = "--";
+                snprintf(v, sizeof(v), "None since the CYD started");
+            set_text(s.box[POSITION], v);
+            set_text(s.box[GRID], loc.grid);
+            set_text(s.box[FROM], services::location_source::kind_name(loc.kind));
+            strcpy(v, "--");
             if (gps.position_usable && gps.speed_kn10 >= 0)
-                units::fmt_wind(speed, sizeof(speed), c.unit_wind, gps.speed_kn10 * 0.0514444f, 1);
-            if (gps.position_usable && gps.course10 >= 0) snprintf(course, sizeof(course), "%d deg", (int)((gps.course10 + 5) / 10));
-            if (gps.have_alt) snprintf(alt, sizeof(alt), "%ld m", (long)((gps.alt_dm + (gps.alt_dm < 0 ? -5 : 5)) / 10));
-            if (gps.hdop10 >= 0) snprintf(hdop, sizeof(hdop), "%.1f", gps.hdop10 / 10.0);
-            snprintf(rows[4], LINE, "Speed     %-10s Course %s", speed, course);
-            snprintf(rows[5], LINE, "Altitude  %-10s HDOP %s", alt, hdop);  // m, like the Location setting
-            if (gps.have_utc) {
-                const time_t t = (time_t)gps.utc_epoch;
-                struct tm u;
-                gmtime_r(&t, &u);
-                snprintf(rows[6], LINE, "GPS time  %02d:%02d:%02d UTC%s", u.tm_hour, u.tm_min, u.tm_sec,
-                         gps.utc_valid ? "" : ", not current");
-            } else {
-                snprintf(rows[6], LINE, "GPS time  not received yet");
-            }
+                units::fmt_wind(v, sizeof(v), c.unit_wind, gps.speed_kn10 * 0.0514444f, 1);
+            set_text(s.box[SPEED], v);
+            strcpy(v, "--");
+            if (gps.position_usable && gps.course10 >= 0) snprintf(v, sizeof(v), "%d deg", (int)((gps.course10 + 5) / 10));
+            set_text(s.box[COURSE], v);
+            strcpy(v, "--");
+            if (gps.have_alt) snprintf(v, sizeof(v), "%ld m", (long)((gps.alt_dm + (gps.alt_dm < 0 ? -5 : 5)) / 10));
+            set_text(s.box[ALTITUDE], v);  // m, like the Location setting
         }
 
         static int fill_satellites(char rows[ROWS][LINE], const hw::gps::Status& gps) {
@@ -98,15 +106,15 @@ namespace ui {
                 char el[6] = "--", snr[6] = "--";
                 if (sat.elevation >= 0) snprintf(el, sizeof(el), "%d", (int)sat.elevation);
                 if (sat.has_snr) snprintf(snr, sizeof(snr), "%u", sat.snr);
-                snprintf(rows[i], LINE, "%4u   %4s deg   %4u deg   %4s", sat.id, el, sat.azimuth, snr);
+                snprintf(rows[i], LINE, "%4u  %4s deg  %4u deg  %4s", sat.id, el, sat.azimuth, snr);
             }
             return shown;
         }
 
         static int fill_traces(char rows[ROWS][LINE], const services::gps_trace::Snapshot& trace) {
             if (!trace.recent_count) {
-                snprintf(rows[0], LINE, "No points written since the CYD started.");
-                snprintf(rows[1], LINE, "Points are written while you move.");
+                snprintf(rows[0], LINE, "No points since the CYD started.");
+                snprintf(rows[1], LINE, "Points are written as you move.");
                 return 2;
             }
             const bool h12 = config::get().clock_12h;
@@ -116,10 +124,10 @@ namespace ui {
                 char when[16] = "--", speed[16] = "--";
                 struct tm t;
                 if (p.utc && units::utc_to_local(p.utc, local_time::offset_min(), &t))
-                    units::fmt_clock(when, sizeof(when), h12, t.tm_hour, t.tm_min, t.tm_sec, true);
+                    units::fmt_clock(when, sizeof(when), h12, t.tm_hour, t.tm_min, t.tm_sec, false);
                 if (p.speed_kn10 >= 0)
                     units::fmt_wind(speed, sizeof(speed), config::get().unit_wind, p.speed_kn10 * 0.0514444f, 0);
-                snprintf(rows[n], LINE, "%-11s %9.5f %10.5f  %s", when, p.lat_e6 / 1000000.0, p.lon_e6 / 1000000.0, speed);
+                snprintf(rows[n], LINE, "%-8s %8.4f %9.4f %s", when, p.lat_e6 / 1000000.0, p.lon_e6 / 1000000.0, speed);
             }
             return n;
         }
@@ -133,21 +141,25 @@ namespace ui {
             char left[LINE] = "";
             const char* hdr = "";
             if (active_tab == STATUS) {
-                fill_status(rows, gps, loc);
+                fill_status(gps, loc);
                 const bool fresh = gps.position_usable && gps.have_position &&
                                    gps.position_age_ms <= services::location_source::GPS_FRESH_MS;
                 snprintf(left, sizeof(left), "%s", config::get().gps_ignored ? "GPS ignored in software" : fresh           ? "Usable GPS position"
                                                                                                        : gps.have_position ? "Last GPS position"
                                                                                                                            : "No GPS position");
             } else if (active_tab == SATELLITES) {
-                hdr = " SAT   HEIGHT    DIRECTION  SIGNAL dB";  // columns of fill_satellites()
+                hdr = " SAT  HEIGHT   DIRECTION  SIGNAL";  // columns of fill_satellites()
                 fill_satellites(rows, gps);
                 snprintf(left, sizeof(left), "%u in view, %u used", gps.satellites_in_view, gps.sats);
             } else {
-                hdr = "TIME        LATITUDE  LONGITUDE  SPEED";  // columns of fill_traces()
+                hdr = "TIME     LATITUDE LONGITUDE SPEED";  // columns of fill_traces()
                 fill_traces(rows, trace);
                 snprintf(left, sizeof(left), "SD trace: %s", services::gps_trace::state_name(trace.state));
             }
+            if (active_tab == STATUS) lv_obj_remove_flag(s.cards, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(s.cards, LV_OBJ_FLAG_HIDDEN);
+            if (active_tab == STATUS) lv_obj_add_flag(s.list, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_remove_flag(s.list, LV_OBJ_FLAG_HIDDEN);
             set_text(s.hdr, hdr);
             for (int i = 0; i < ROWS; i++) set_text(s.row[i], rows[i]);
             char age[16] = "";
@@ -164,7 +176,7 @@ namespace ui {
 
         static lv_obj_t* text(lv_obj_t* parent, ThemeToken color, int y) {
             lv_obj_t* l = lv_label_create(parent);
-            lv_obj_set_style_text_font(l, &font_jetbrains_10, 0);
+            lv_obj_set_style_text_font(l, &font_jetbrains_14, 0);
             lv_obj_set_style_text_color(l, theme_color(color), 0);
             lv_obj_set_pos(l, 0, y);
             lv_obj_set_style_pad_left(l, 6, 0);
@@ -207,17 +219,34 @@ namespace ui {
             lv_obj_center(s.tab_text[i]);
         }
 
-        lv_obj_t* body = lv_obj_create(s.root);
-        lv_obj_set_size(body, SCREEN_W, BODY_H);
-        lv_obj_set_pos(body, 0, BODY_Y);
-        lv_obj_set_style_bg_opa(body, 0, 0);
-        lv_obj_set_style_border_width(body, 0, 0);
-        lv_obj_set_style_radius(body, 0, 0);
-        lv_obj_set_style_pad_all(body, 0, 0);
-        lv_obj_set_scrollable(body, false);
-        s.hdr = text(body, COLOR_TEXT_MUTED, 1);
+        const auto panel = [](lv_obj_t* parent) {
+            lv_obj_t* o = lv_obj_create(parent);
+            lv_obj_set_size(o, SCREEN_W, BODY_H);
+            lv_obj_set_pos(o, 0, BODY_Y);
+            lv_obj_set_style_bg_opa(o, 0, 0);
+            lv_obj_set_style_border_width(o, 0, 0);
+            lv_obj_set_style_radius(o, 0, 0);
+            lv_obj_set_style_pad_all(o, 0, 0);
+            lv_obj_set_scrollable(o, false);
+            return o;
+        };
+        // STATUS: four rows of boxes, 168 px, so the last row ends above the corner's band (UI_GUIDE "corner").
+        s.cards = panel(s.root);
+        constexpr int G = 4, X = 4, H = 39, W2 = (SCREEN_W - 2 * X - G) / 2, W3 = (SCREEN_W - 2 * X - 2 * G) / 3;
+        static const char* const titles[BOXES] = {"RECEIVER", "SATELLITES", "POSITION", "GRID",
+                                                  "FROM", "SPEED", "COURSE", "ALTITUDE"};
+        const int y[4] = {G, G + (H + G), G + 2 * (H + G), G + 3 * (H + G)};
+        s.box[RECEIVER] = parts::value_box(s.cards, X, y[0], W2, H, titles[RECEIVER]);
+        s.box[SATS] = parts::value_box(s.cards, X + W2 + G, y[0], W2, H, titles[SATS]);
+        s.box[POSITION] = parts::value_box(s.cards, X, y[1], SCREEN_W - 2 * X, H, titles[POSITION]);
+        s.box[GRID] = parts::value_box(s.cards, X, y[2], W3, H, titles[GRID]);
+        s.box[FROM] = parts::value_box(s.cards, X + W3 + G, y[2], 2 * W3 + G, H, titles[FROM]);
+        for (int i = 0; i < 3; i++) s.box[SPEED + i] = parts::value_box(s.cards, X + i * (W3 + G), y[3], W3, H, titles[SPEED + i]);
+
+        s.list = panel(s.root);
+        s.hdr = text(s.list, COLOR_TEXT_MUTED, 0);
         for (int i = 0; i < ROWS; i++) {
-            s.row[i] = text(body, COLOR_TEXT_MAIN, ROW_Y + i * ROW_H);
+            s.row[i] = text(s.list, COLOR_TEXT_MAIN, ROW_Y + i * ROW_H);
             lv_obj_set_size(s.row[i], SCREEN_W, ROW_H);
             lv_obj_set_style_bg_color(s.row[i], parts::row_bg(i), 0);
             lv_obj_set_style_bg_opa(s.row[i], LV_OPA_COVER, 0);

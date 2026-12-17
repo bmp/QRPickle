@@ -324,14 +324,15 @@ refresh).
 
 ## GPS screen
 
-`src/ui/screens/gps.cpp` (menu: GPS, `PAGE_GPS`; Portable only; cycling entry 16) is laid out like Satellites:
-tabs STATUS / SATELLITES / TRACES, a muted header line, ten striped 15 px rows in JetBrains 10 and the footer
-(the state on the left, the GPS position's age on the right). **STATUS**: receiver (full fix, usable fix or the
-receiver state) and satellites used, position (or the last one), grid, where the position comes from, speed
-(the wind unit setting) and course, altitude (m, like the Location setting) and HDOP, GPS time.
-**SATELLITES**: the ten strongest satellites in view (number, height and direction in degrees, signal in dB);
-the footer counts those in view and used. **TRACES**: the last eight SD trace points, newest first (local
-time, position, speed); the footer says what the SD trace is doing.
+`src/ui/screens/gps.cpp` (menu: GPS, `PAGE_GPS`; Portable only; cycling entry 16) is laid out like Weather
+(owner 2026-12-17: bigger text, there is little to show): tabs STATUS / SATELLITES / TRACES and the footer (the
+state on the left, the GPS position's age on the right). **STATUS**: value boxes (`parts::value_box`, four rows
+ending above the corner's band): receiver (full fix, usable fix or the receiver state) and satellites used with
+HDOP; position (or the last one); grid and where the position comes from; speed (the wind unit setting), course
+and altitude (m, like the Location setting). **SATELLITES**: a header and the seven strongest satellites in
+view as striped 20 px rows in JetBrains 14 (number, height and direction in degrees, signal); the footer counts
+those in view and used. **TRACES**: the last seven SD trace points the same way, newest first (local time,
+position, speed); the footer says what the SD trace is doing.
 The screen polls the published GPS snapshot and trace manager on an LVGL timer; it does no network or
 SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
 `/api/gps/traces` endpoint.
