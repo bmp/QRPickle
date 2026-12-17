@@ -117,6 +117,8 @@ void test_clock_source_and_holdover() {
     TEST_ASSERT_EQUAL_STRING("RTC found, no time", b);
     TEST_ASSERT_TRUE(clock(b, sizeof(b), true, false, true, "GPS", true, "12:34:56 UTC") == Tone::Main);
     TEST_ASSERT_EQUAL_STRING("GPS held 12:34:56", b);
+    clock(b, sizeof(b), true, true, true, "NTP", true, "12:34:56 UTC");
+    TEST_ASSERT_EQUAL_STRING("NTP held 12:34:56", b);
     TEST_ASSERT_TRUE(clock(b, sizeof(b), true, true, true, "NTP", false, "12:34:56 UTC") == Tone::Main);
     TEST_ASSERT_EQUAL_STRING("NTP 12:34:56 UTC", b);
 }

@@ -96,10 +96,14 @@ namespace {
         last_ntp_sync_ms = monotonic_ms();
     }
 
+    uint64_t holdover_since_ms = 0;  // when the clock went into holdover (0: not held)
+    constexpr uint64_t GPS_OVER_NTP_MS = 60000;  // a WiFi blip mustn't flip the source to GPS and back
+
     void accept_gps(uint32_t epoch) {
         const auto current = active_source.load(std::memory_order_acquire);
         // GPS also replaces NTP held over (no WiFi): live satellite time beats a free-running clock (2026-12-17)
-        const bool ntp_held = current == core::time_source::Source::NTP && clock_holdover.load(std::memory_order_acquire);
+        const bool ntp_held = current == core::time_source::Source::NTP && holdover_since_ms &&
+                              monotonic_ms() - holdover_since_ms >= GPS_OVER_NTP_MS;
         const auto promoted = ntp_held ? core::time_source::Source::GPS
                                        : core::time_source::promote(current, core::time_source::Source::GPS);
         if (promoted != core::time_source::Source::GPS || current == promoted) return;
@@ -120,7 +124,6 @@ namespace {
         const bool holdover = core::time_source::holdover(
             source, gps_fresh, config::get().gps_ignored, WiFi.status() == WL_CONNECTED, ntp_age_ms);
         clock_holdover.store(holdover, std::memory_order_release);
-        static uint64_t holdover_since_ms = 0;
         if (!holdover) holdover_since_ms = 0;
         else if (!holdover_since_ms) holdover_since_ms = now_ms;
         uint32_t rtc_epoch = 0;
