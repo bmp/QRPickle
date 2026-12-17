@@ -53,8 +53,7 @@ function menuFor(menu, options, cydPages) {
             {label: 'Updates', page: 'updates'},
         ].filter((i) => pageShown(i.page, options)),
     });
-    groups.push({ title: "About", items: [{ label: "System", page: "system" }, { label: "Battery", page: "battery" },
-        { label: "Credits", page: "credits" }].filter((i) => pageShown(i.page, options)) });
+    groups.push({title: 'About', items: [{label: 'System', page: 'system'}, {label: 'Battery', page: 'battery'}, {label: 'GPS', page: 'gps'}, {label: 'Credits', page: 'credits'}].filter((i) => pageShown(i.page, options))});
     return groups;
 }
 
@@ -213,6 +212,10 @@ function cloudState(d, editionName) {
     if (d.available) return {install: true, text: ''};
     if (d.other_edition) return {install: false, text: `Cloud OTA publishes another edition. ${editionName || 'This edition'} updates from a file: download its firmware.bin from the release and install it below.`};
     return {install: false, text: 'You run the latest version.'};
+}
+// A qrz.com page for a callsign: "/" stays literal (qrz.com breaks on %2F), each part between slashes is encoded.
+function qrzUrl(call) {
+    return 'https://www.qrz.com/db/' + String(call).split('/').map(encodeURIComponent).join('/');
 }
 // The Dashboard's data row (services/freshness.h id) -> its console page, "" when the edition doesn't show it.
 const DATA_PAGES = { solar: "bands", weather: "weather", dx: "spots", pota: "spots", sota: "spots", hamalert: "spots",
@@ -377,5 +380,5 @@ function chartNearest(points, span, px) {
 function chartX(ago, span) { return CHART.l + (1 - Math.min(ago, span) / span) * (CHART.w - CHART.l - CHART.r); }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName, powerText, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
 }

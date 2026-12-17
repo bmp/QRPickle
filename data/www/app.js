@@ -25,7 +25,7 @@ const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings
 const NEEDS = {
     layout: ['Old flash layout: install v0.4 over USB once', '#/updates'],
     wifi: ['WiFi isn\'t connected', '#/settings/wifi_list'],
-    storm: ['Thunderstorm nearby', '#/'],
+    storm: ['Thunderstorm nearby', '#/weather'],
     update: ['Update available', '#/updates'],
     web_files: ['Web files don\'t match the firmware', '#/updates'],
     power: ['Battery low: power save stepped up', '#/system']
@@ -98,6 +98,7 @@ function drawStrip() {
     const att = S.status ? S.status.attention || [] : null;
     $("#strip").innerHTML = !att ? "" : !att.length ? '<span class="chip"><span class="led ok"></span>All well</span>' : att.map((id) => {
         const [text, href] = NEEDS[id] || [id, "#/"];
+        if (href === '#/' + S.page) return `<span class="chip"><span class="led warn"></span>${esc(text)}</span>`;  // already here
         return `<a class="chip" href="${href}"><span class="led warn"></span>${esc(text)} ›</a>`;
     }).join("");
 }
@@ -522,6 +523,11 @@ const DATA = [["solar", "Band conditions", "", "services/Band Conditions"], ["we
     ["dx", "DX Cluster", "", "services/DX Cluster"], ["pota", "POTA", "", "services/DX Cluster"], ["sota", "SOTA", "", "services/DX Cluster"],
     ["hamalert", "HamAlert", "", "hamalert_pass"], ["aprs", "APRS", "", "services/APRS"], ["psk", "PSKReporter", "psk", "services/PSKReporter"],
     ["feed", "Satellites", "satellites", "services/Satellites"], ["ota_check", "Update check", "", "#/updates"]];
+// Where a row goes, in words: a page's title, or "Settings" for a setting.
+function hrefName(href) {
+    const p = route(href).page;
+    return p === 'dashboard' ? 'Settings' : TITLES[p] || 'Settings';
+}
 function dataRow([id, label, option, to], s) {
     const f = (s.fresh || {})[id];
     if (!f || !has(option)) return "";
@@ -536,25 +542,21 @@ function dataRow([id, label, option, to], s) {
     }
     const page = state === "warn" ? "" : dataLink(id, s.options);
     const href = page || (to.startsWith("#") ? to : `#/settings/${to}`);
-    return `<tr class="go" data-href="${href}"><td><a href="${href}">${led(state, esc(label))}</a></td><td class="r m${state === "warn" ? " warn" : ""}">${esc(words)} ›</td></tr>`;
+    return `<tr class="go" data-href="${href}"><td>${led(state, esc(label))}</td><td class="r m${state === 'warn' ? ' warn' : ''}"><a href="${href}">${esc(words)} · ${esc(hrefName(href))} ›</a></td></tr>`;
 }
 function drawDashboard() {
     const box = $("#dash");
     if (!box || !S.status) return;
     const s = S.status, att = s.attention || [];
     const fw = [esc(`${s.fw_version || ''} ${editionName(s.edition)}`), webFilesText(s) ? '<span class="warn">web files don\'t match</span>' : 'web files match', 'up ' + upText(s.uptime || 0), s.rssi ? `WiFi ${s.rssi} dBm` : '', powerText(s.power) ? 'power save ' + powerHtml(s) : '', s.sensor_online ? tempText(s.temp) : ''].filter(Boolean).join(' · ');
-    const hw = [[s.board ? (S.board ? S.board.name : s.board.id) : "", "ok", "Board", "#/system"],
-        has("bme280") ? [s.sensor_online ? `${tempText(s.temp)} · ${Math.round(s.humidity || 0)} % · ${presText(s.pressure)}` : "not found",
-            s.sensor_online ? "ok" : "off", "Sensor (BME280)", "#/system"] : null,
-        has("battery") ? [batteryText(s), s.battery ? "ok" : "off", "Battery (INA219)", "#/system"] : null,
-        has("rtc") && s.clock ? [s.clock, s.clock === "found" ? "ok" : "off", "Clock (DS3231)", "#/system"] : null,
-        has("gps") && s.gps ? [gpsText(s.gps), s.gps.state === "fix" || s.gps.state === "searching" ? "ok" : "off", "GPS", "#/system"] : null,
-        has("sd") && S.sd ? [!S.sd.slot ? "no slot" : !S.sd.present ? "no card" : `${sdSize(S.sd.free_mb)} free`, S.sd.present ? "ok" : "off", "SD card", "#/system"] : null];
-    box.innerHTML = `<p>${led(att.length ? "warn" : "ok", esc(needsText(att)))} ${att.map((a) => `<a class="warn" href="${(NEEDS[a] || [])[1] || "#/"}">${esc((NEEDS[a] || [a])[0])}</a>`).join(", ")}</p>` +
+    const hw = [[s.board ? (S.board ? S.board.name : s.board.id) : '', 'ok', 'Board', '#/system'], has('bme280') ? [s.sensor_online ? `${tempText(s.temp)} · ${Math.round(s.humidity || 0)} % · ${presText(s.pressure)}` : 'not found', s.sensor_online ? 'ok' : 'off', 'Sensor (BME280)', '#/system'] : null, has('battery') ? [batteryText(s), s.battery ? 'ok' : 'off', 'Battery (INA219)', '#/battery'] : null, has('rtc') && s.clock ? [s.clock, s.clock === 'found' ? 'ok' : 'off', 'Clock (DS3231)', '#/system'] : null, has('gps') && s.gps ? [gpsText(s.gps), s.gps.state === 'fix' || s.gps.state === 'searching' ? 'ok' : 'off', 'GPS', '#/gps'] : null, has('sd') && S.sd ? [!S.sd.slot ? 'no slot' : !S.sd.present ? 'no card' :
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  `${sdSize(S.sd.free_mb)} free`,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         S.sd.present ? 'ok' : 'off', 'SD card', '#/system'] :
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        null];
+    box.innerHTML = `<p>${led(att.length ? 'warn' : 'ok', esc(needsText(att)))} ${att.map((a) => `<a class="warn" href="${(NEEDS[a] || [])[1] || '#/'}">${esc((NEEDS[a] || [a])[0])}</a>`).join(', ')}</p>` +
         `<p class="m">${fw}</p>` +
-        "<h3>Data</h3><table>" + DATA.map((d) => dataRow(d, s)).join("") + "</table>" +
-        "<h3>Hardware</h3><table>" + hw.filter(Boolean).map(([v, st, label, href]) =>
-            `<tr class="go" data-href="${href}"><td><a href="${href}">${led(st, esc(label))}</a></td><td class="r m">${esc(v)} ›</td></tr>`).join("") + "</table>";
+        '<h3>Data</h3><table>' + DATA.map((d) => dataRow(d, s)).join('') + '</table>' +
+        '<h3>Hardware</h3><table>' + hw.filter(Boolean).map(([v, st, label, href]) => `<tr class="go" data-href="${href}"><td>${led(st, esc(label))}</td><td class="r m"><a href="${href}">${esc(v)} · ${esc(hrefName(href))} ›</a></td></tr>`).join('') + '</table>';
 }
 PAGE.dashboard = async (box) => {
     const [st, cfg, sd] = await Promise.all([getJSON("/api/status"), S.cfg ? S.cfg : loadCfg(), has("sd") ? getJSON("/api/sd").catch(() => null) : null]);
@@ -1256,7 +1258,7 @@ function drawSystem() {
     const el = $("#sys");
     if (!el || !S.status) return;
     const s = S.status, mem = s.mem || {}, b = S.board || {};
-    el.innerHTML = kv([['Address', esc((s.mdns_name ? `http://${s.mdns_name}.local  ` : '') + `(${s.ip && s.ip !== '0.0.0.0' ? s.ip : location.hostname})`)], ['Up', esc(upText(s.uptime || 0))], ['WiFi', esc((s.rssi || 0) + ' dBm')], ['Memory', esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)], has('bme280') ? ['Sensor', esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : 'not found')] : null, has('battery') ? ['Battery', batteryHtml(s)] : null, powerText(s.power) ? ['Power save', powerHtml(s)] : null, has('rtc') && s.clock ? ['Clock', s.clock === 'found' ? 'DS3231 found' : '<span class="warn">not fitted</span>'] : null, has('gps') && s.gps ? ['GPS', gpsHtml(s.gps, s.position)] : null, ['Board', esc(b.name || (s.board && s.board.id) || '--') + ' <a href="#/settings/panel-board">change ›</a>'], ['Firmware', esc(`${s.fw_version} ${editionName(s.edition)}`)], ['Web files', esc(s.web_files == null ? '--' : s.web_files || 'before v0.3.5')], ['Weather', esc(!s.wx ? '--' : s.wx.source + (s.wx.key_missing ? ' (OpenWeather chosen, no key)' : ''))], ['Software', esc(`LVGL ${s.ver_lvgl || '?'}, ArduinoJson ${s.ver_json || '?'}, Arduino core ${s.ver_core || '?'}, ESP-IDF ${s.ver_idf || '?'}`)]]);
+    el.innerHTML = kv([['Address', esc((s.mdns_name ? `http://${s.mdns_name}.local  ` : '') + `(${s.ip && s.ip !== '0.0.0.0' ? s.ip : location.hostname})`)], ['Up', esc(upText(s.uptime || 0))], ['WiFi', esc((s.rssi || 0) + ' dBm')], ['Memory', esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)], has('bme280') ? ['Sensor', esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : 'not found')] : null, has('battery') ? ['Battery', batteryHtml(s) + ' <a href="#/battery">Battery details ›</a>'] : null, powerText(s.power) ? ['Power save', powerHtml(s)] : null, has('rtc') && s.clock ? ['Clock', s.clock === 'found' ? 'DS3231 found' : '<span class="warn">not fitted</span>'] : null, has('gps') && s.gps ? ['GPS', gpsHtml(s.gps, s.position)] : null, ['Board', esc(b.name || (s.board && s.board.id) || '--') + ' <a href="#/settings/panel-board">change ›</a>'], ['Firmware', esc(`${s.fw_version} ${editionName(s.edition)}`)], ['Web files', esc(s.web_files == null ? '--' : s.web_files || 'before v0.3.5')], ['Weather', esc(!s.wx ? '--' : s.wx.source + (s.wx.key_missing ? ' (OpenWeather chosen, no key)' : ''))], ['Software', esc(`LVGL ${s.ver_lvgl || '?'}, ArduinoJson ${s.ver_json || '?'}, Arduino core ${s.ver_core || '?'}, ESP-IDF ${s.ver_idf || '?'}`)]]);
 }
 
 PAGE.gps = async (box) => {
@@ -1315,6 +1317,7 @@ PAGE.system = async (box) => {
         (has('sd') ? '<h3>SD card</h3><div id="sd-summary" class="m">--</div><p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). ' +
                  'On the CYD, hold the home button (bottom right) for 2 seconds.</p><p><button data-act="sd-shot" id="sd-shot">Take a screenshot to the card</button> ' +
                  '<button data-act="sd-latest" id="sd-latest" disabled>Download the latest</button> <button data-act="sd-list" id="sd-list-btn">List</button> ' +
+                 '<button style="color:var(--warn)" data-act="sd-clear" id="sd-clear" disabled>Delete all screenshots</button> ' +
                  '<span id="sd-msg" class="hint" role="status"></span></p><ul id="sd-list" hidden></ul>' :
                      '') +
         '<h3>Restart</h3><p><button data-act="reboot">Restart the CYD</button> <span id="reboot-msg" class="hint" role="status"></span></p>';
@@ -1340,6 +1343,7 @@ async function fetchSd(refresh) {
         sdLast = s.last_ok ? s.last : "";
         $("#sd-shot").disabled = !ok;
         $("#sd-list-btn").disabled = !ok;
+        $('#sd-clear').disabled = !ok || !(s.files > 0);
         $("#sd-latest").disabled = !ok || !(s.files > 0);
         return s;
     } catch (e) {
@@ -1381,6 +1385,33 @@ async function sdList() {
         : "<li>No screenshots yet</li>") + (d.total > d.files.length ? `<li class="hint">${d.total - d.files.length} older ones are on the card</li>` : "");
     ul.hidden = false;
     say(msg, "");
+}
+
+async function sdClear() {
+    const msg = $('#sd-msg');
+    const r0 = await fetch('/api/sd/list').catch(() => null);
+    if (!r0 || !r0.ok) return say(msg, r0 && r0.status === 503 ? 'The card is busy or memory is short: try again in a minute.' : 'The card couldn\'t be read.');
+    const n = (await r0.json()).total;
+    if (!n) return say(msg, 'No screenshots on the card.');
+    if (!confirm(`Delete all ${n} screenshots on the SD card? This can't be undone.`)) return;
+    let gone = 0;
+    for (;;) {  // up to 50 per call
+        say(msg, `Deleting… ${gone} of ${n}`);
+        const r = await postJSON('/api/sd/clear').catch(() => null);
+        if (!r || !r.ok) {
+            await fetchSd();
+            return say(msg, !r ? 'The CYD didn\'t take the request.' : r.status === 503 ? 'The card is busy or memory is short: try again in a minute.' :
+                           r.status === 409                                             ? 'These screenshots couldn\'t be deleted: is the card write-protected?' :
+                                                                                          'The card couldn\'t be cleared.');
+        }
+        const d = await r.json();
+        gone += d.deleted || 0;
+        if (!(d.left > 0) || !d.deleted) break;
+    }
+    await fetchSd();
+    $('#sd-list').hidden = true;
+    await sdList();
+    say(msg, `Deleted ${gone} screenshots.`);
 }
 
 // Battery (v0.4 Portable): the reading, time left, lowest, the last 24 hours as two charts (/api/battery).
@@ -1538,19 +1569,20 @@ PAGE.spots = async (box) => {
         const opt = (vals, cur, all) => `<option value="">${all}</option>` +
             vals.map((v) => `<option${v === cur ? " selected" : ""}>${esc(v)}</option>`).join("");
         const pota = d.pota.at < 0 ? "not downloaded yet" : d.pota.failed ? "the last download failed" : "updated " + ago(d.pota.at);
-        return '<h2>Spots</h2><div class="filters">Show: ' + Object.entries(SRC).map(([k, l]) =>
-            `<label><input type="checkbox" data-src="${k}"${f.off[k] ? "" : " checked"}> ${l}</label>`).join(" ") +
-            ` <select data-sf="band" aria-label="Band">${opt(spotChoices(d.rows, 9), f.band, "All bands")}</select>` +
-            ` <select data-sf="mode" aria-label="Mode">${opt(spotChoices(d.rows, 4), f.mode, "All modes")}</select></div>` +
+        return '<h2>Spots</h2><div class="filters">Show: ' + Object.entries(SRC).map(([k, l]) => `<label><input type="checkbox" data-src="${k}"${f.off[k] ? '' : ' checked'}> ${l}</label>`).join(' ') +
+            ` <select data-sf="band" aria-label="Band">${opt(spotChoices(d.rows, 9), f.band, 'All bands')}</select>` +
+            ` <select data-sf="mode" aria-label="Mode">${opt(spotChoices(d.rows, 4), f.mode, 'All modes')}</select></div>` +
             (kept.length ? '<table><tr><th>UTC</th><th>Call</th><th class="r">kHz</th><th>Mode</th><th>Where / ref</th><th>Spotter</th><th class="r">Dist.</th><th></th></tr>' +
-                kept.map((r) => `<tr><td>${esc(r[1])}</td><td><a class="n" href="https://www.qrz.com/db/${encodeURIComponent(r[2])}" target="_blank" rel="noopener">${esc(r[2])}</a></td>` +
-                    `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td class="w">${esc([r[5], r[6]].filter(Boolean).join(" · "))}</td><td>${esc(r[7])}</td>` +
-                    `<td class="r">${r[8] >= 0 ? fmtUnit("dist", r[8], u.unit_dist) : ""}</td><td><span class="src">${SRC[r[0]] || ""}</span></td></tr>`).join("") + "</table>"
-                : `<p class="m">${d.rows.length ? "No spot matches these filters." : "No spots yet."}</p>`) +
-            `<p class="hint">Newest first${d.more ? " (the oldest are left out here)" : ""}. A call opens QRZ.com in a new tab.</p>` +
-            `<p class="hint">DX Cluster ${DX_STATE[d.dx] || ""} · POTA ${pota} · SOTA cluster ${d.sota ? "connected" : "not connected"} · ` +
-            `HamAlert ${d.ha ? "connected" : "not connected"}. While this page is open the CYD keeps the DX Cluster connected and ` +
-            "downloads POTA every 2 minutes; SOTA spots come from its xOTA screen. This page asks again every 30 s.</p>";
+                     kept.map((r) => `<tr><td>${esc(r[1])}</td><td><a class="n" href="${qrzUrl(r[2])}" target="_blank" rel="noopener">${esc(r[2])}</a></td>` +
+                                  `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td class="w">${esc([r[5], r[6]].filter(Boolean).join(' · '))}</td><td>${esc(r[7])}</td>` +
+                                  `<td class="r">${r[8] >= 0 ? fmtUnit('dist', r[8], u.unit_dist) : ''}</td><td><span class="src">${SRC[r[0]] || ''}</span></td></tr>`)
+                         .join('') +
+                     '</table>' :
+                           `<p class="m">${d.rows.length ? 'No spot matches these filters.' : 'No spots yet.'}</p>`) +
+            `<p class="hint">Newest first${d.more ? ' (the oldest are left out here)' : ''}. A call opens QRZ.com in a new tab.</p>` +
+            `<p class="hint">DX Cluster ${DX_STATE[d.dx] || ''} · POTA ${pota} · SOTA cluster ${d.sota ? 'connected' : 'not connected'} · ` +
+            `HamAlert ${d.ha ? 'connected' : 'not connected'}. While this page is open the CYD keeps the DX Cluster connected and ` +
+            'downloads POTA every 2 minutes; SOTA spots come from its xOTA screen. This page asks again every 30 s.</p>';
     };
     const again = await dataPage(box, "spots", 30000, draw);
     box.onchange = async (e) => {
@@ -1662,10 +1694,13 @@ PAGE.aprs = async (box) => {
     };
     const draw = (d, u) => {
         const st = d.st;
-        const list = st.length ? '<table><tr><th>Station</th><th class="r">Dist.</th><th class="r">Heard</th></tr>' +
-            st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ""}><td class="n">${s[7] ? "* " : ""}${esc(s[0])}` +
-                `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(" · "))}</div></td><td class="r">${fmtUnit("dist", s[2], u.unit_dist)}</td>` +
-                `<td class="r">${ago(s[6])}</td></tr>`).join("") + "</table>" : '<p class="m">No station heard yet.</p>';
+        const list = st.length ? `<div style="max-height:22em;overflow:auto"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}" style="position:sticky;top:0;background:var(--bg)">${h}</th>`).join('')}</tr>` +
+                st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ''}><td class="n">${s[7] ? '* ' : ''}${esc(s[0])}` +
+                           `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(' · '))}</div></td><td class="r">${fmtUnit('dist', s[2], u.unit_dist)}</td>` +
+                           `<td class="r">${ago(s[6])}</td></tr>`)
+                    .join('') +
+                '</table></div>' :
+                                 '<p class="m">No station heard yet.</p>';
         return `<div class="grid2"><div>${radar(st, u)}</div><div>${list}<p class="hint">${d.on ? "Connected to APRS-IS." : "Not connected to APRS-IS."}` +
             `${st.some((s) => s[7]) ? " * on your watch list." : ""} Click a station, here or on the radar, to mark it in both.</p></div></div>`;
     };
@@ -1874,6 +1909,7 @@ const ACT = {
     },
     'sd-shot': sdShot,
     'sd-list': sdList,
+    'sd-clear': sdClear,
     'sd-latest': async () => {
         if (sdLast) return sdDownload(sdLast);
         const r = await fetch("/api/sd/list").catch(() => null);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName,
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
     batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText, gpsQuality, powerText } =
     require("../../data/www/core.js");
 
@@ -262,8 +262,10 @@ assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), "v1/../x"), "qrpickle-20260
 // The Battery page: a menu entry after System only where the edition has the battery.
 const about = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "About").items.map((i) => i.page);
 assert.deepEqual(about(["battery"]), ["system", "battery", "credits"]);
+assert.deepEqual(about(["battery", "gps"]), ["system", "battery", "gps", "credits"]);
+assert.deepEqual(about(["gps"]), ["system", "gps", "credits"]);
 assert.deepEqual(about([]), ["system", "credits"]);
-assert.deepEqual(about(null), ["system", "battery", "credits"]);
+assert.deepEqual(about(null), ["system", "battery", "gps", "credits"]);
 assert.equal(pageShown("battery", []), false);
 // Its summary: charging, in use and idle by the current's sign; time left; lowest; the day's totals.
 const clock = (ago) => `-${ago}s`;
@@ -313,3 +315,9 @@ assert.equal(powerText(undefined), null);
 assert.deepEqual(powerText({ level: "saver", auto: false }), { text: "Saver", auto: false });
 assert.deepEqual(powerText({ level: "max", auto: true }), { text: "Max", auto: true });
 console.log("console_test: OK");
+
+// qrz.com keeps "/" in a callsign literal (%2F breaks its page).
+assert.equal(qrzUrl("JS6UHQ/6"), "https://www.qrz.com/db/JS6UHQ/6");
+assert.equal(qrzUrl("JA9OJM/9"), "https://www.qrz.com/db/JA9OJM/9");
+assert.equal(qrzUrl("JG3AGB/P"), "https://www.qrz.com/db/JG3AGB/P");
+assert.equal(qrzUrl("VU3GLJ"), "https://www.qrz.com/db/VU3GLJ");
