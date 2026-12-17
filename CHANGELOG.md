@@ -32,8 +32,14 @@ Before you update
 - Portable edition with a GPS: positions for weather, band conditions, satellites and the other lookups can come
   from the GPS. If you choose **Position from** › GPS, the APRS beacon and SD traces only use a good fix and
   otherwise your grid or manual position (GPS fallback); nothing is sent from a poor GPS position.
+- Portable edition with a battery monitor: below 30 % battery the CYD steps up to power save Saver, below 15 % to
+  Max by itself (APRS and HamAlert stop, the status button shows the amber dot). Pick a level in the Status panel
+  to keep your own.
 
 New
+- Power save (Status panel › POWER SAVE, Settings, web console): Off, Saver (backlight up to 50 %, sleep after
+  5 min) or Max (backlight 25 %, sleep after 1 min, no screen cycling, WiFi modem sleep, weather 3x less often,
+  APRS and HamAlert stopped).
 - Web console: a Battery page (Portable): the last 24 hours of charge, the lowest level, the time left and the
   current, from the battery monitor.
 - GPS (Portable): the CYD reads the position, speed and course. A GPS page on the CYD lists satellites in view,

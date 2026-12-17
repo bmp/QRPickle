@@ -66,11 +66,7 @@ static void radio_start() {
     // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
     WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
     WiFi.mode(WIFI_STA);
-#ifdef QRP_TEST_MODEM_SLEEP  // test builds only: does APRS/HamAlert stay up with modem sleep? (power save Max, TASKS)
-    WiFi.setSleep(true);
-#else
-    WiFi.setSleep(false);
-#endif
+    WiFi.setSleep(false);  // power save Max turns it on (power_save::update)
     WiFi.setAutoReconnect(true);  // the ESP-IDF station reconnects by itself
     esp_wifi_set_max_tx_power(60);  // 15 dBm: keeps the CYD from browning out on transmit
 }
@@ -163,6 +159,7 @@ void wifi_manager_init() {
 
 static bool bring_up_ap(wifi_mode_t mode) {
     WiFi.mode(mode);
+    WiFi.setSleep(false);  // the setup AP ignores power save (power_save::update sets it only in STA mode)
     // WPA2 with the device admin password (review 1.2); it is shown on the Network screen.
     if (!WiFi.softAP(AP_SSID, config::get().admin_password)) {
         snprintf(status_msg, sizeof(status_msg), "HOTSPOT INITIALIZATION FAULT");

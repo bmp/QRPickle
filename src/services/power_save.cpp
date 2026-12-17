@@ -6,6 +6,7 @@
 #include "../hw/addons.h"
 #include "../hw/battery_model.h"
 #include <Arduino.h>
+#include <WiFi.h>
 
 namespace services {
     namespace power_save {
@@ -50,6 +51,9 @@ namespace services {
             }
             if (millis() - last_read_ms >= READ_MS) {
                 last_read_ms = millis();
+                // Here, not in apply(): every radio start and the setup AP turn modem sleep off again
+                if (WiFi.getMode() == WIFI_STA && (WiFi.getSleep() != WIFI_PS_NONE) != lim.modem_sleep)
+                    WiFi.setSleep(lim.modem_sleep);
                 float v = 0, ma = 0;
                 uint32_t age_ms = 0;
                 const int pct = hw::addons::ina219_last(v, ma, age_ms) && ma >= 0  // charging: not low

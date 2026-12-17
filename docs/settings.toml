@@ -221,7 +221,7 @@ label = "Power save"
 words = ["battery", "saver", "max", "low power", "modem sleep"]
 type = "choice"
 choices = [{ value = 0, label = "Off" }, { value = 1, label = "Saver" }, { value = 2, label = "Max" }]
-help = "Off: no limits. Saver: backlight up to 50 %, sleep after 5 min. Max: backlight 25 %, sleep 1 min, cycling off; weather 3x less often, no APRS/HamAlert."
+help = "Off: no limits. Saver: backlight up to 50 %, sleep after 5 min. Max: backlight 25 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, no APRS/HamAlert."
 
 [[setting]]
 key = "theme_id"

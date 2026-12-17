@@ -23,6 +23,9 @@ void test_limits_per_level() {
     TEST_ASSERT_FALSE(m.cycling);
     TEST_ASSERT_EQUAL_UINT8(3, m.download_factor);
     TEST_ASSERT_TRUE(m.stop_live);
+    TEST_ASSERT_TRUE(m.modem_sleep);
+    TEST_ASSERT_FALSE(s.modem_sleep);
+    TEST_ASSERT_FALSE(o.modem_sleep);
 }
 
 // LOW_READINGS readings in a row; returns the last result.

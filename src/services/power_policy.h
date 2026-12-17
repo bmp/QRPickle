@@ -15,14 +15,14 @@ namespace services {
             bool cycling;  // screen cycling allowed
             uint8_t download_factor;  // the weather's download interval (and stale age) x this
             bool stop_live;  // APRS and HamAlert stopped
-            // shortcut: no WiFi modem sleep yet; add it to Max after a 30+ min APRS/HamAlert device test (e3be060)
+            bool modem_sleep;  // WiFi modem sleep (device-tested 3.5 h with APRS and HamAlert up, 2026-12-17)
         };
 
         inline Limits limits(Level l) {
             switch (l) {
-                case Saver: return {128, 300, true, 1, false};
-                case Max:   return {64, 60, false, 3, true};
-                default:    return {255, 0, true, 1, false};
+                case Saver: return {128, 300, true, 1, false, false};
+                case Max:   return {64, 60, false, 3, true, true};
+                default:    return {255, 0, true, 1, false, false};
             }
         }
 
@@ -61,7 +61,7 @@ namespace services {
         inline const char* level_text(Level l) {
             switch (l) {
                 case Saver: return "Saver: backlight up to 50 %, sleep after 5 min";
-                case Max:   return "Max: backlight 25 %, sleep 1 min, cycling off\nweather 3x less often, no APRS/HamAlert";
+                case Max:   return "Max: backlight 25 %, sleep 1 min, cycling off\nWiFi sleeps, weather 3x rarer, no APRS/HamAlert";
                 default:    return "Off: no limits";
             }
         }
