@@ -73,6 +73,8 @@ Rules:
 
 Open work, owner checks and known gaps: `docs/TASKS.md` (the single tracker; don't add new TODO files).
 
+Work in progress between agents (Claude Code, GitHub Copilot): `docs/private/plans/HANDOFF.md` (local, gitignored). Read it before starting; update it after each step, and before stopping at a usage limit, so the other agent can continue.
+
 Current gaps (don't assume these work):
 - `test/test_hw_led/` is an optional on-device sketch for checking the LED by eye; the automated LED test is `test/test_led`.
 
