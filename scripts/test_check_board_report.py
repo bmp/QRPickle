@@ -53,6 +53,7 @@ GOOD = {
     c.TOUCH_TYPE: "resistive",
     "Picture": "works", "Colours": "works", "Right way up": "doesn't work", "Touch": "works",
     "Backlight": "works", "LED": "not tried", "Sensor": "not tried",
+    "GPS": "not tried", "Battery": "not tried", "RTC": "not tried", "SD card": "not tried",
     "Notes and photo": "upside down",
     c.FW: "v0.3.3", c.BOARD: "2432S032R", c.IDS: "000000-000000-000000", c.DECISION: "chosen", c.PROBES: "-1.-1.-1",
 }
@@ -122,13 +123,14 @@ class CheckBoardReport(unittest.TestCase):
             self.assertIn("**Touch**", problems[0])
             self.assertIn("works, doesn't work, not tried", problems[0])
 
-    def test_not_fitted_only_for_the_sensor(self):
-        self.assertEqual(c.check(body(dict(GOOD, Sensor="Not fitted"))), (True, []))
+    def test_not_fitted_only_for_the_fittable_parts(self):
+        for label in ["Sensor", "GPS", "Battery", "RTC", "SD card"]:
+            self.assertEqual(c.check(body(dict(GOOD, **{label: "Not fitted"}))), (True, []), label)
+            _, problems = c.check(body(dict(GOOD, **{label: "none"})))
+            self.assertIn("not fitted", problems[0], "the list of answers names not fitted")
         _, problems = c.check(body(dict(GOOD, Touch="not fitted")))
         self.assertEqual(len(problems), 1)
         self.assertIn("**Touch**", problems[0])
-        _, problems = c.check(body(dict(GOOD, Sensor="none")))
-        self.assertIn("not fitted", problems[0], "the sensor's list of answers names not fitted")
 
     def test_touch_type_must_be_exact(self):
         for bad in ["R", "resistive?", "touch", "capacitve"]:
@@ -189,6 +191,15 @@ class CheckBoardReport(unittest.TestCase):
             self.assertEqual(len(problems), 1, bad)
             self.assertIn("don't change", problems[0])
 
+    def test_addon_found_facts(self):
+        good = {c.GPS_FOUND: "fix", c.BATTERY_FOUND: "ina219-40", c.RTC_FOUND: "ds3231-68", c.SD_FOUND: "noslot"}
+        self.assertEqual(c.check(body(dict(GOOD, **good))), (True, []))
+        for label in good:
+            self.assertEqual(c.check(body(dict(GOOD, **{label: ""}))), (True, []), "empty from the QR code")
+            _, problems = c.check(body(dict(GOOD, **{label: "yes"})))
+            self.assertEqual(len(problems), 1, label)
+            self.assertIn("don't change", problems[0])
+
     def test_orientation_fact(self):
         # v0.3.4 board check: 0 = as the board list says, 1-3 = mirrored; empty from QR links and older firmware
         for ok in ["0", "1", "2", "3", ""]:
@@ -229,9 +240,12 @@ class CheckBoardReport(unittest.TestCase):
     def test_link_from_the_pages_passes_unchanged(self):
         user = {"back": "ESP32-2432S032", "touch_type": "resistive", "notes": "fine",
                 "works": {"picture": "works", "colours": "works", "orientation": "broken", "touch": "works",
-                          "backlight": "works", "led": "untried", "sensor": "absent"}}
+                          "backlight": "works", "led": "untried", "sensor": "absent", "gps": "works",
+                          "battery": "broken", "rtc": "absent", "sd": "untried"}}
         b = body_from_link(link_from_page(user))
         self.assertIn("### Sensor\n\nnot fitted", b)
+        self.assertIn("### RTC\n\nnot fitted", b)
+        self.assertIn("### Battery\n\ndoesn't work", b)
         self.assertIn("### Right way up\n\ndoesn't work", b)
         self.assertIn("### Touch probes (filled in)\n\n-1.-1.-1", b)
         self.assertEqual(c.check(b), (True, []))

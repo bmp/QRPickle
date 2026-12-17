@@ -741,6 +741,8 @@ function renderReport() {
         ["Screen ID answers", a.ids], ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
     if (a.cal) rows.push(["Touch calibration", a.cal === "board" ? "board values" : a.cal === "none" ? "not needed" : a.cal]);
     if (a.sensor) rows.push(["Sensor found", a.sensor === "none" ? "none" : a.sensor.replace("bme280-", "BME280 at 0x")]);
+    for (const [k, label, names] of [['gps', 'GPS found', {off: 'not built in', none: 'no data', nmea: 'talking, no fix', fix: 'fix'}], ['battery', 'Battery found', {'ina219-40': 'INA219 at 0x40', none: 'none'}], ['rtc', 'RTC found', {'ds3231-68': 'DS3231 at 0x68', none: 'none'}], ['sd', 'SD card found', {card: 'card', none: 'no card', noslot: 'no slot'}]])
+        if (a[k]) rows.push([label, names[a[k]] || a[k]]);
     auto.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
     const box = $("#board-works");
     if (!$("select", box)) {

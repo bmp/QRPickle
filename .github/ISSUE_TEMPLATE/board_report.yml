@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for reporting! Reports move boards from "mapped" to "reported" in the [board list](https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md).
         **Please attach a photo of the back of the board** (drag it into the notes box) so the number printed there is readable.
-        **Answer every item** below with works, doesn't work or not tried, so we know what was checked.
+        **Answer every item** below with works, doesn't work or not tried (not fitted for a part your board doesn't have), so we know what was checked.
         **Don't paste passwords, API keys or passcodes.** The details below come from the board and never contain them.
   - type: input
     id: back
@@ -73,6 +73,34 @@ body:
       description: "works, doesn't work, not tried or not fitted (no BME280 on the board)"
     validations:
       required: true
+  - type: input
+    id: works_gps
+    attributes:
+      label: "GPS"
+      description: "works, doesn't work, not tried or not fitted (no NEO-M8N on the board)"
+    validations:
+      required: true
+  - type: input
+    id: works_battery
+    attributes:
+      label: "Battery"
+      description: "works (the charge level is right), doesn't work, not tried or not fitted (no INA219 on the board)"
+    validations:
+      required: true
+  - type: input
+    id: works_rtc
+    attributes:
+      label: "RTC"
+      description: "works, doesn't work, not tried or not fitted (no DS3231 on the board)"
+    validations:
+      required: true
+  - type: input
+    id: works_sd
+    attributes:
+      label: "SD card"
+      description: "works, doesn't work, not tried or not fitted (no card in the slot)"
+    validations:
+      required: true
   - type: textarea
     id: notes
     attributes:
@@ -120,3 +148,23 @@ body:
     attributes:
       label: Sensor found (filled in)
       description: bme280-76 or bme280-77 = a BME280 answered at that I2C address; none = no sensor answered. Empty from the QR code.
+  - type: input
+    id: gps_found
+    attributes:
+      label: GPS found (filled in)
+      description: off = this edition or board has no GPS; none = no data from it; nmea = it talks, no fix yet; fix = it has a fix. Empty from the QR code.
+  - type: input
+    id: battery_found
+    attributes:
+      label: Battery found (filled in)
+      description: ina219-40 = an INA219 answered at that I2C address; none = nothing answered. Empty from the QR code.
+  - type: input
+    id: rtc_found
+    attributes:
+      label: RTC found (filled in)
+      description: ds3231-68 = a DS3231 answered at that I2C address; none = nothing answered. Empty from the QR code.
+  - type: input
+    id: sd_found
+    attributes:
+      label: SD card found (filled in)
+      description: card = a card mounted; none = the board has a slot and no card answered; noslot = the board has no SD slot. Empty from the QR code.

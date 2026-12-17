@@ -7,18 +7,19 @@ const BASE = "https://github.com/bmp/QRPickle/issues/new?template=board_report.y
 const MAX_URL = 8000;  // GitHub refuses longer links
 // Each item gets its own required answer (nothing chosen at the start), so a report says what was checked.
 // The keys are the issue form's field ids without the "works_" prefix.
-const WORKS = [["picture", "Picture"], ["colours", "Colours"], ["orientation", "Right way up"], ["touch", "Touch"],
-               ["backlight", "Backlight"], ["led", "LED"], ["sensor", "Sensor"]];
+const WORKS = [['picture', 'Picture'], ['colours', 'Colours'], ['orientation', 'Right way up'], ['touch', 'Touch'], ['backlight', 'Backlight'], ['led', 'LED'], ['sensor', 'Sensor'], ['gps', 'GPS'], ['battery', 'Battery'], ['rtc', 'RTC'], ['sd', 'SD card']];
 const ANSWERS = [["works", "works"], ["broken", "doesn't work"], ["untried", "not tried"]];
-// Many boards come without the BME280: "not fitted" tells that apart from "there but not tried".
-const SENSOR_ANSWERS = [...ANSWERS, ["absent", "not fitted"]];
-const answersFor = k => (k === "sensor" ? SENSOR_ANSWERS : ANSWERS);
+// Many boards come without the BME280 and the v0.4 add-ons (GPS NEO-M8N, battery INA219, RTC DS3231, SD card):
+// "not fitted" tells that apart from "there but not tried".
+const FITTABLE = ['sensor', 'gps', 'battery', 'rtc', 'sd'];
+const FITTED_ANSWERS = [...ANSWERS, ['absent', 'not fitted']];
+const answersFor = k => (FITTABLE.includes(k) ? FITTED_ANSWERS : ANSWERS);
 // R = resistive (reacts to a fingernail), C = capacitive (needs a fingertip); the letter is often not printed.
 const TOUCH_TYPES = [["resistive", "resistive (reacts to a fingernail)"], ["capacitive", "capacitive (needs a fingertip)"],
                      ["unsure", "don't know"]];
 const TOUCH_TEXT = { resistive: "resistive", capacitive: "capacitive", unsure: "don't know" };
 
-// The automatic part, from /api/board (or Set up over USB's BOARD reply). Copies only these nine.
+// The automatic part, from /api/board (or Set up over USB's BOARD reply). Copies only these.
 // cal: touch calibration in use ("board" = the board list's values, "none" = no resistive touch, "" = firmware
 // before v0.3.3); in the full link only, the QR link must stay short.
 function autoFromBoard(b) {
@@ -26,19 +27,27 @@ function autoFromBoard(b) {
     const p = b.probes || {};
     const tc = b.touch_cal;
     return {
-        cal: !tc ? "" : tc.resistive ? String(tc.code || "") : "none",
-        orient: b.orient == null ? "" : String(b.orient),  // v0.3.4 board check: 0 = as listed, 1-3 mirrored
-        colour: b.colour == null ? "" : String(b.colour),  // and colours: 0 as listed, 1 R/B swapped, 2 inverted, 3 both
-        sensor: String(b.sensor || ""),  // what hw/inventory found ("bme280-76", "none"); "" before v0.3.3
-        fw: String(b.fw || ""),
-        board: String(b.id || ""),
-        ids: [b.rddid, b.rdid4, b.rdid4_indexed].map(x => String(x || "------")).join("-"),
-        decision: String(b.decision_code || b.decision || ""),
-        touch: [p.i2c, p.xpt_own, p.xpt_shared].map(x => (x === undefined ? -1 : x)).join("."),
+        cal: !tc ? '' : tc.resistive ? String(tc.code || '') :
+                                       'none',
+        orient: b.orient == null ? '' : String(b.orient),  // v0.3.4 board check: 0 = as listed, 1-3 mirrored
+        colour: b.colour == null ? '' : String(b.colour),  // and colours: 0 as listed, 1 R/B swapped, 2 inverted, 3 both
+        sensor: String(b.sensor || ''),  // what hw/inventory found ("bme280-76", "none"); "" before v0.3.3
+        // What the board found of the v0.4 add-ons: gps off | none | nmea (lines, no fix) | fix; battery ina219-40 | none;
+        // rtc ds3231-68 | none; sd card | none (slot, no card) | noslot. "" = not built in, or not known yet.
+        gps: {off: 'off', 'no data': 'none', searching: 'nmea', fix: 'fix'}[b.gps] || '',
+        battery: String(b.battery || ''),
+        rtc: String(b.rtc || ''),
+        sd: String(b.sd || ''),
+        fw: String(b.fw || ''),
+        board: String(b.id || ''),
+        ids: [b.rddid, b.rdid4, b.rdid4_indexed].map(x => String(x || '------')).join('-'),
+        decision: String(b.decision_code || b.decision || ''),
+        touch: [p.i2c, p.xpt_own, p.xpt_shared].map(x => (x === undefined ? -1 : x)).join('.'),
     };
 }
 
 const enc = encodeURIComponent;
+const ADDON_FOUND = ['gps', 'battery', 'rtc', 'sd'];  // the issue form's <key>_found fields
 
 // The short link (the CYD's QR code): automatic facts only.
 function qrUrl(a) {
@@ -51,11 +60,12 @@ function reportUrl(a, user) {
     user = user || {};
     const works = user.works || {};
     const text = k => (answersFor(k).find(([v]) => v === works[k]) || ["", ""])[1];
-    const head = `${qrUrl(a)}${a.cal ? `&cal=${enc(a.cal)}` : ""}${a.sensor ? `&sensor_found=${enc(a.sensor)}` : ""}` +
-                 `${a.orient ? `&orient=${enc(a.orient)}` : ""}${a.colour ? `&colour=${enc(a.colour)}` : ""}` +
-                 `&labels=board-report&back=${enc(String(user.back || ""))}` +
-                 `&touch_type=${enc(TOUCH_TEXT[user.touch_type] || "")}` +
-                 WORKS.map(([k]) => `&works_${k}=${enc(text(k))}`).join("") + "&notes=";
+    const head = `${qrUrl(a)}${a.cal ? `&cal=${enc(a.cal)}` : ''}${a.sensor ? `&sensor_found=${enc(a.sensor)}` : ''}` +
+        ADDON_FOUND.map(k => (a[k] ? `&${k}_found=${enc(a[k])}` : '')).join('') +
+        `${a.orient ? `&orient=${enc(a.orient)}` : ''}${a.colour ? `&colour=${enc(a.colour)}` : ''}` +
+        `&labels=board-report&back=${enc(String(user.back || ''))}` +
+        `&touch_type=${enc(TOUCH_TEXT[user.touch_type] || '')}` +
+        WORKS.map(([k]) => `&works_${k}=${enc(text(k))}`).join('') + '&notes=';
     let notes = String(user.notes || "");
     let url = head + enc(notes);
     if (url.length > MAX_URL) {
@@ -98,6 +108,5 @@ function missingAnswers(user) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { BASE, MAX_URL, WORKS, ANSWERS, SENSOR_ANSWERS, TOUCH_TYPES, autoFromBoard, qrUrl, reportUrl, answersHtml,
-                       missingAnswers };
+    module.exports = {BASE, MAX_URL, WORKS, ANSWERS, FITTED_ANSWERS, FITTABLE, ADDON_FOUND, TOUCH_TYPES, autoFromBoard, qrUrl, reportUrl, answersHtml, missingAnswers};
 }

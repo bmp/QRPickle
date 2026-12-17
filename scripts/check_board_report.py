@@ -26,7 +26,8 @@ NO_RESPONSE = "_No response_"
 # Labels exactly as in board_report.yml (GitHub writes each answer under "### <label>").
 BACK = "Number printed on the back"
 TOUCH_TYPE = "Touch type"
-WORKS = ["Picture", "Colours", "Right way up", "Touch", "Backlight", "LED", "Sensor"]
+WORKS = ["Picture", "Colours", "Right way up", "Touch", "Backlight", "LED", "Sensor",
+         "GPS", "Battery", "RTC", "SD card"]
 FW = "Firmware version (filled in by the board)"
 BOARD = "Board QRPickle used (filled in)"
 IDS = "Screen ID answers (filled in)"
@@ -36,9 +37,17 @@ CAL = "Touch calibration (filled in)"  # v0.3.3; empty from the QR code and olde
 ORIENT = "Screen orientation (filled in)"  # v0.3.4 board check; empty from the QR code and older firmware
 COLOUR = "Screen colours (filled in)"  # v0.3.4 board check
 SENSOR_FOUND = "Sensor found (filled in)"  # v0.3.3 (hw/inventory); empty from the QR code and older firmware
+GPS_FOUND = "GPS found (filled in)"  # v0.4 add-ons: empty from the QR code and firmware without the part
+BATTERY_FOUND = "Battery found (filled in)"
+RTC_FOUND = "RTC found (filled in)"
+SD_FOUND = "SD card found (filled in)"
+# label -> what hw::board::to_json can say (board.cpp; data/www/board_report.js autoFromBoard)
+ADDON_FOUND = {GPS_FOUND: "off|none|nmea|fix", BATTERY_FOUND: "ina219-40|none", RTC_FOUND: "ds3231-68|none",
+               SD_FOUND: "card|none|noslot"}
 
 ANSWERS = ["works", "doesn't work", "not tried"]
-SENSOR_ANSWERS = ANSWERS + ["not fitted"]  # many boards come without the BME280
+FITTED_ANSWERS = ANSWERS + ["not fitted"]  # many boards come without the BME280 and the v0.4 add-ons
+FITTABLE = ["Sensor", "GPS", "Battery", "RTC", "SD card"]
 TOUCH_TYPES = ["resistive", "capacitive", "don't know"]
 DECISIONS = ["detected", "chosen", "anyway", "mismatch", "upgrade", "ambiguous", "unknown"]  # hw::rules::decision_code
 
@@ -101,7 +110,7 @@ def check(body, ids=None):
 
     for label in WORKS:
         v = answer(label)
-        allowed = SENSOR_ANSWERS if label == "Sensor" else ANSWERS
+        allowed = FITTED_ANSWERS if label in FITTABLE else ANSWERS
         if v is None:
             problems.append(f"**{label}**: missing. Answer one of: {', '.join(allowed)}.")
         elif not one_of(v, allowed):
@@ -139,6 +148,11 @@ def check(body, ids=None):
     if found is not None and not re.fullmatch(r"none|bme280-7[67]", found):
         problems.append(f"**{SENSOR_FOUND}**: {quote(found)} should be none, bme280-76 or bme280-77. "
                         f"Please don't change the filled-in values.")
+    for label, values in ADDON_FOUND.items():
+        v = answer(label)
+        if v is not None and not re.fullmatch(values, v):
+            problems.append(f"**{label}**: {quote(v)} should be {', '.join(values.split('|'))}. "
+                            f"Please don't change the filled-in values.")
     return True, problems
 
 

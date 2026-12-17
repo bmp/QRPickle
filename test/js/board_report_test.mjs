@@ -22,7 +22,7 @@ assert.equal(qrUrl({ ...auto, decision: "anyway", touch: "0.1.-1" }),
 
 // ---- builds the form link: fixed order, issue form field ids ---------------------------------------
 const answered = { picture: "works", colours: "broken", orientation: "works", touch: "works", backlight: "works",
-                   led: "untried", sensor: "untried" };
+                   led: "untried", sensor: "untried", gps: "untried", battery: "untried", rtc: "untried", sd: "untried" };
 const url = reportUrl(auto, { back: "ESP32-2432S028", works: answered, touch_type: "resistive", notes: "ok" });
 assert.ok(url.startsWith(BASE + "&"), url);
 const q = new URL(url).searchParams;
@@ -54,9 +54,11 @@ const html = answersHtml();
 assert.equal((html.match(/<select /g) || []).length, WORKS.length + 1);
 assert.equal((html.match(/<select [^>]*><option value="">/g) || []).length, WORKS.length + 1);
 assert.ok(!html.includes("selected") && !html.includes("checked"), "nothing pre-chosen");
-// "not fitted" (no BME280) is offered for the sensor only
-assert.equal((html.match(/value="absent"/g) || []).length, 1, "one not-fitted choice");
-assert.ok(/data-work="sensor">[^]*?value="absent">not fitted</.test(html), "it belongs to the sensor");
+// "not fitted" is offered for the sensor and the four v0.4 add-ons only
+assert.equal((html.match(/value="absent"/g) || []).length, 5, "one not-fitted choice each");
+for (const k of ["sensor", "gps", "battery", "rtc", "sd"])
+    assert.ok(new RegExp(`data-work="${k}">[^]*?value="absent">not fitted<`).test(html), `${k} offers not fitted`);
+assert.ok(!/data-work="led">[^]*?value="absent">not fitted<[^]*?data-work="sensor"/.test(html), "the others don't");
 assert.equal(new URL(reportUrl(auto, { works: { sensor: "absent" } })).searchParams.get("works_sensor"), "not fitted");
 assert.equal(new URL(reportUrl(auto, { works: { touch: "absent" } })).searchParams.get("works_touch"), "", "not for other items");
 assert.deepEqual(missingAnswers({ works: { ...answered, sensor: "absent" }, touch_type: "resistive" }), []);
@@ -90,7 +92,7 @@ for (const link of [reportUrl(autoFromBoard(status.board), { back: "", works: {}
 }
 // autoFromBoard copies only the board facts it knows, never other keys
 assert.deepEqual(Object.keys(autoFromBoard({ ...board, ssid: "x", password: "y" })).sort(),
-                 ["board", "cal", "colour", "decision", "fw", "ids", "orient", "sensor", "touch"]);
+                 ["battery", "board", "cal", "colour", "decision", "fw", "gps", "ids", "orient", "rtc", "sd", "sensor", "touch"]);
 
 // ---- the sensor the board found (v0.3.3, hw/inventory): full link only, like the calibration ----
 const withSensor = autoFromBoard({ ...board, sensor: "bme280-76" });
@@ -99,6 +101,18 @@ assert.equal(new URL(reportUrl(withSensor, { works: {} })).searchParams.get("sen
 assert.ok(!qrUrl(withSensor).includes("sensor_found="));
 assert.equal(autoFromBoard(board).sensor, "");  // firmware before v0.3.3
 assert.equal(new URL(reportUrl(autoFromBoard(board), { works: {} })).searchParams.has("sensor_found"), false);
+
+// ---- the v0.4 add-ons the board found: full link only; never an answer ----
+const addons = autoFromBoard({ ...board, gps: "searching", battery: "ina219-40", rtc: "none", sd: "noslot" });
+assert.deepEqual([addons.gps, addons.battery, addons.rtc, addons.sd], ["nmea", "ina219-40", "none", "noslot"]);
+const aq = new URL(reportUrl(addons, { works: {} })).searchParams;
+assert.deepEqual(["gps_found", "battery_found", "rtc_found", "sd_found"].map(k => aq.get(k)), ["nmea", "ina219-40", "none", "noslot"]);
+assert.ok(!qrUrl(addons).includes("_found="));
+for (const k of ["gps", "battery", "rtc", "sd"]) assert.equal(aq.get("works_" + k), "", "detection never fills an answer");
+assert.deepEqual(["off", "no data", "searching", "fix", "listening"].map(g => autoFromBoard({ gps: g }).gps),
+                 ["off", "none", "nmea", "fix", ""]);
+const old = new URL(reportUrl(autoFromBoard(board), { works: {} })).searchParams;  // firmware before the add-ons
+assert.equal(["gps", "battery", "rtc", "sd"].some(k => old.has(k + "_found")), false);
 
 // ---- touch calibration (v0.3.3): in the full link, never in the QR link (it must stay <= 170 chars) ----
 const calibrated = autoFromBoard({ ...board, touch_cal: { resistive: true, calibrated: true, code: "3800.300.200.3790.1" } });
