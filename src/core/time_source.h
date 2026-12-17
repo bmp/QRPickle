@@ -54,6 +54,13 @@ namespace core {
                    holdover_ms >= RTC_TAKEOVER_MS;
         }
 
+        // GPS replaces NTP held over once the hold has lasted this long: live satellite time beats a free-running
+        // clock, and a WiFi blip mustn't flip the source to GPS and back (2026-12-17).
+        constexpr uint64_t GPS_OVER_NTP_MS = 60000;
+        inline bool gps_replaces_ntp(Source source, uint64_t held_ms) {
+            return source == Source::NTP && held_ms >= GPS_OVER_NTP_MS;
+        }
+
         inline GpsCorrection gps_correction(bool current_clock_valid, int64_t difference_s) {
             if (!current_clock_valid || difference_s < -SMOOTH_CORRECTION_MAX_S ||
                 difference_s > SMOOTH_CORRECTION_MAX_S)

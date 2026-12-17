@@ -230,6 +230,11 @@ void test_time_source_priority_and_gps_sequence() {
     TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS, false));
     TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, false, RTC_TAKEOVER_MS, true));
     TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::RTC, true, RTC_TAKEOVER_MS, true));
+    using core::time_source::GPS_OVER_NTP_MS;  // GPS replaces held NTP after a minute, not on a WiFi blip
+    TEST_ASSERT_FALSE(core::time_source::gps_replaces_ntp(Source::NTP, 0));
+    TEST_ASSERT_FALSE(core::time_source::gps_replaces_ntp(Source::NTP, GPS_OVER_NTP_MS - 1));
+    TEST_ASSERT_TRUE(core::time_source::gps_replaces_ntp(Source::NTP, GPS_OVER_NTP_MS));
+    TEST_ASSERT_FALSE(core::time_source::gps_replaces_ntp(Source::RTC, GPS_OVER_NTP_MS));
     TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true,
                                                   core::time_source::NTP_HOLDOVER_MS));
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, true,

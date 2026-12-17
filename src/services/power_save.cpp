@@ -53,7 +53,7 @@ namespace services {
                 float v = 0, ma = 0;
                 uint32_t age_ms = 0;
                 const int pct = hw::addons::ina219_last(v, ma, age_ms) && ma >= 0  // charging: not low
-                                    ? hw::battery::percent_from_volts(v)
+                                    ? hw::battery::percent_under_load(v, ma)
                                     : -1;
                 const power::Level l = step.update(pct, chosen());
                 if (l != in_force) apply(l);

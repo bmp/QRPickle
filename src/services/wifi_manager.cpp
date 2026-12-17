@@ -66,7 +66,11 @@ static void radio_start() {
     // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
     WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
     WiFi.mode(WIFI_STA);
+#ifdef QRP_TEST_MODEM_SLEEP  // test builds only: does APRS/HamAlert stay up with modem sleep? (power save Max, TASKS)
+    WiFi.setSleep(true);
+#else
     WiFi.setSleep(false);
+#endif
     WiFi.setAutoReconnect(true);  // the ESP-IDF station reconnects by itself
     esp_wifi_set_max_tx_power(60);  // 15 dBm: keeps the CYD from browning out on transmit
 }

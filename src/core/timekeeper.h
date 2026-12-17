@@ -24,6 +24,8 @@ bool timekeeper_is_synced();
 
 bool timekeeper_has_time();
 bool timekeeper_in_holdover();
+// The DS3231 minus NTP, in whole seconds, at the last NTP sync (the drift check); false before the first one.
+bool timekeeper_rtc_offset(int32_t& offset_s, uint32_t& at_epoch);
 uint32_t timekeeper_utc_epoch();
 core::time_source::Source timekeeper_source();
 const char* timekeeper_source_name();

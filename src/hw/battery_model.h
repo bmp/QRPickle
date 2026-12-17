@@ -61,6 +61,23 @@ namespace hw {
 
         inline int percent_from_volts(float v) { return (int)lroundf(percent_exact(v)); }
 
+        // The curve is for a cell at rest; under load it reads lower by the current times the cell's and the leads'
+        // resistance (2026-12-17 on battery: 3.69 V at 290 mA read 10 %, 3.51 V at 440 mA a minute later read 3 %).
+        // shortcut: one fixed resistance (the design loop's 0.22 ohm + the cell); restart-burst steps measured
+        // 0.9-1.4 ohm near empty (polarisation, not only resistance): refine from the full discharge run.
+        constexpr float LOAD_OHM = 0.25f;
+        inline float rest_volts(float volts, float milliamps) {  // milliamps < 0: charging (reads higher)
+            return volts + milliamps / 1000.0f * LOAD_OHM;
+        }
+        inline int percent_under_load(float volts, float milliamps) { return percent_from_volts(rest_volts(volts, milliamps)); }
+
+        // An INA219 reading worth keeping: the bus register's overflow bit clear and the shunt below its full scale
+        // (+-320 mV = +-32000 counts at PGA /8). 2026-12-17: one reading came as 4.30 V, 3276 mA (the shunt at its top).
+        // A one-cell pack never reads over 4.4 V (4.2 V full, charger overshoot): a higher bus is a bad sample too.
+        inline bool ina219_plausible(uint16_t bus_reg, int16_t shunt_reg) {
+            return !(bus_reg & 0x0001) && (bus_reg >> 3) * 4 <= 4400 && shunt_reg > -31900 && shunt_reg < 31900;
+        }
+
         // The status bar icon: 0 (empty) .. 4 (full), FontAwesome's battery-empty .. battery-full.
         inline int icon_level(int percent) {
             if (percent >= 88) return 4;

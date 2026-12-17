@@ -108,6 +108,7 @@ namespace hw {
             if (!ina_addr) return false;
             uint16_t bus = 0, shunt = 0;
             if (!read16(ina_addr, REG_BUS, bus) || !read16(ina_addr, REG_SHUNT, shunt)) return false;
+            if (!battery::ina219_plausible(bus, (int16_t)shunt)) return false;  // a bad sample: the next one in 2 s
             const float shunt_volts = (float)(int16_t)shunt * 0.00001f;  // signed, 10 uV each
             volts = (float)(bus >> 3) * 0.004f + shunt_volts;  // bus (bits 15-3, 4 mV each) is VIN-: add the shunt
             milliamps = shunt_volts * 1000.0f / SHUNT_OHM;
@@ -170,7 +171,7 @@ namespace hw {
             if (bat_lock && xSemaphoreTake(bat_lock, pdMS_TO_TICKS(20)) == pdTRUE) {
                 const uint32_t now_s = battery_uptime_s();
                 history.add(now_s, v, ma);
-                tracker->add(now_s, v);
+                tracker->add(now_s, battery::rest_volts(v, ma));  // time left and lowest at rest, like the percent
                 xSemaphoreGive(bat_lock);
             }
         }
@@ -180,7 +181,7 @@ namespace hw {
             out.fitted = ina_addr != 0;
             uint32_t age_ms;
             out.now = ina219_last(out.v, out.ma, age_ms);
-            if (out.now) out.percent = battery::percent_from_volts(out.v);
+            if (out.now) out.percent = battery::percent_under_load(out.v, out.ma);
             if (!out.fitted || !bat_lock || !tracker || !history.ready() || !slots) return false;
             if (xSemaphoreTake(bat_lock, pdMS_TO_TICKS(200)) != pdTRUE) return false;
             const uint32_t now_s = battery_uptime_s();

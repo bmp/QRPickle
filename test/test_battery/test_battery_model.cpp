@@ -8,6 +8,21 @@ using namespace hw::battery;
 void setUp() {}
 void tearDown() {}
 
+void test_percent_under_load_and_plausible_readings() {
+    using namespace hw::battery;
+    // 2026-12-17's log: 3.69 V at 290 mA read 10 % from the rest curve; under load it is ~3.76 V at rest
+    TEST_ASSERT_EQUAL_INT(percent_from_volts(3.69f), percent_under_load(3.69f, 0));
+    TEST_ASSERT_TRUE(percent_under_load(3.69f, 290) > percent_from_volts(3.69f) + 10);
+    TEST_ASSERT_TRUE(percent_under_load(3.95f, -200) < percent_from_volts(3.95f));  // charging reads high
+    TEST_ASSERT_TRUE(ina219_plausible(1000 << 3, -2900));  // 4.0 V, 290 mA
+    TEST_ASSERT_FALSE(ina219_plausible((1000 << 3) | 1, -2900));  // overflow bit
+    TEST_ASSERT_FALSE(ina219_plausible(1000 << 3, 32760));  // the shunt at its top: 4.30 V, 3276 mA
+    TEST_ASSERT_FALSE(ina219_plausible(1000 << 3, -32000));
+    TEST_ASSERT_TRUE(ina219_plausible(1000 << 3, 31899));
+    TEST_ASSERT_FALSE(ina219_plausible((1101 << 3), 100));  // 4.404 V on the bus
+    TEST_ASSERT_TRUE(ina219_plausible((1100 << 3), 100));  // 4.400 V
+}
+
 void test_percent_ends_and_clamps() {
     TEST_ASSERT_EQUAL_INT(100, percent_from_volts(4.20f));
     TEST_ASSERT_EQUAL_INT(100, percent_from_volts(4.35f));  // above full (charging): clamps
@@ -267,5 +282,6 @@ int main(int, char**) {
     RUN_TEST(test_history_totals_used_and_charged);
     RUN_TEST(test_history_without_storage_does_nothing);
     RUN_TEST(test_history_clock_going_back_starts_a_new_slot);
+    RUN_TEST(test_percent_under_load_and_plausible_readings);
     return UNITY_END();
 }

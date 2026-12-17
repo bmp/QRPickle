@@ -84,10 +84,23 @@ namespace {
         active_source.store(source, std::memory_order_release);
     }
 
+    std::atomic<int32_t> rtc_off_s{0};  // the DS3231 minus NTP at the last sync, seconds
+    std::atomic<uint32_t> rtc_off_at{0};  // that sync's UTC epoch; 0: none yet
+
     void accept_ntp(uint32_t epoch) {
         const auto current = active_source.load(std::memory_order_acquire);
         const auto promoted = core::time_source::promote(current, core::time_source::Source::NTP);
-        write_rtc(epoch);  // every sync (SNTP's hourly one too): the RTC starts from good time if it takes over
+        // The RTC's offset at each sync (SNTP's hourly one too): /api/status, the drift check. Written again only
+        // when 2 s or more off: a write lands at a fraction of a second, so writing every hour would add up to 1 s
+        // of error each time and hide the drift.
+        uint32_t rtc = 0;
+        if (hw::addons::ds3231_address() && hw::addons::ds3231_read_utc(rtc) && rtc >= DEVICE_EPOCH_MIN) {
+            rtc_off_s.store((int32_t)(rtc - epoch), std::memory_order_relaxed);
+            rtc_off_at.store(epoch, std::memory_order_release);
+            if (promoted != current || (int32_t)(rtc - epoch) >= 2 || (int32_t)(rtc - epoch) <= -2) write_rtc(epoch);
+        } else {
+            write_rtc(epoch);  // unset or unreadable (OSF): set it
+        }
         if (promoted != current) {
             publish_source(promoted);
             hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_SYNC);
@@ -97,13 +110,11 @@ namespace {
     }
 
     uint64_t holdover_since_ms = 0;  // when the clock went into holdover (0: not held)
-    constexpr uint64_t GPS_OVER_NTP_MS = 60000;  // a WiFi blip mustn't flip the source to GPS and back
 
     void accept_gps(uint32_t epoch) {
         const auto current = active_source.load(std::memory_order_acquire);
-        // GPS also replaces NTP held over (no WiFi): live satellite time beats a free-running clock (2026-12-17)
-        const bool ntp_held = current == core::time_source::Source::NTP && holdover_since_ms &&
-                              monotonic_ms() - holdover_since_ms >= GPS_OVER_NTP_MS;
+        const bool ntp_held =
+            core::time_source::gps_replaces_ntp(current, holdover_since_ms ? monotonic_ms() - holdover_since_ms : 0);
         const auto promoted = ntp_held ? core::time_source::Source::GPS
                                        : core::time_source::promote(current, core::time_source::Source::GPS);
         if (promoted != core::time_source::Source::GPS || current == promoted) return;
@@ -230,6 +241,12 @@ bool timekeeper_is_synced() {
 
 bool timekeeper_has_time() {
     return clock_valid.load(std::memory_order_acquire);
+}
+
+bool timekeeper_rtc_offset(int32_t& offset_s, uint32_t& at_epoch) {
+    at_epoch = rtc_off_at.load(std::memory_order_acquire);
+    offset_s = rtc_off_s.load(std::memory_order_relaxed);
+    return at_epoch != 0;
 }
 
 bool timekeeper_in_holdover() {

@@ -523,6 +523,14 @@ void web_server_init() {
         doc["time_source"] = timekeeper_source_name();
         doc["time_valid"] = timekeeper_has_time();
         doc["time_holdover"] = timekeeper_in_holdover();
+        {
+            int32_t off = 0;
+            uint32_t at = 0;
+            if (timekeeper_rtc_offset(off, at)) {  // the RTC's drift check (TASKS, Slice 3)
+                doc["rtc_off_s"] = off;
+                doc["rtc_off_at"] = at;
+            }
+        }
         if (timekeeper_has_time()) doc["utc_epoch"] = timekeeper_utc_epoch();
         {
             char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
