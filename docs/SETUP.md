@@ -32,7 +32,7 @@ the page asks you to check the number printed on the back of the board and shows
 
 **Over USB (quickest, v0.3.1 or newer):** with the CYD still on the USB cable, close the installer's
 dialog and open the website's **[Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/)**
-page in the same Chrome or Edge. Fill in your callsign, grid, UTC offset, units and WiFi (and the
+page in the same Chrome or Edge. Fill in your callsign, grid, UTC offset, units and WiFi (up to three networks, tried in order: home, phone hotspot, a third; and the
 optional keys from section 5), click **Connect and send** and pick the port. The page shows what was
 saved and the admin password; the CYD restarts and joins your WiFi. Its address is then on the
 **Network** screen: open it in your browser, log in as `admin`, and carry on at section 4 for the rest.

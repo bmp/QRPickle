@@ -3,6 +3,8 @@
 // tested by test/js/setup_usb_test.mjs.
 const MAX_DATA = 160;          // bytes of JSON per DATA line (the board's USB buffer holds 256)
 const READY_WAIT_MS = 40000;   // opening the port may restart the board: boot + up to 20 s WiFi wait
+const MAX_JSON = 1024;         // bytes of JSON the board accepts (setup_serial_proto.h)
+const MAX_NETWORKS = 3;        // WiFi networks the page offers (the board keeps 5)
 const BUSY_RETRY_MS = 2000, BUSY_GIVE_UP_MS = 30000;
 
 const utf8Length = s => new TextEncoder().encode(s).length;
@@ -10,9 +12,20 @@ const utf8Length = s => new TextEncoder().encode(s).length;
 // Only filled fields (empty ones keep what the board has); units and the clock always.
 function buildSettings(f) {
     const out = {};
-    for (const k of ["callsign", "grid", "ssid", "password", "apikey", "hamalert_pass", "aprs_pass"]) {
+    for (const k of ["callsign", "grid", "apikey", "hamalert_pass", "aprs_pass"]) {
         const v = (f[k] ?? "").toString().trim();
         if (v) out[k] = v;
+    }
+    // Networks in the order they are tried. One is the plain ssid/password; several are the whole list (it wins on
+    // the board). An empty password is left out: the board keeps the one saved for that name.
+    const nets = (f.networks ?? [{ ssid: f.ssid, password: f.password }])
+        .map(n => ({ ssid: (n?.ssid ?? "").toString().trim(), password: (n?.password ?? "").toString().trim() }))
+        .filter(n => n.ssid).slice(0, MAX_NETWORKS);
+    if (nets.length === 1) {
+        out.ssid = nets[0].ssid;
+        if (nets[0].password) out.password = nets[0].password;
+    } else if (nets.length > 1) {
+        out.wifi_list = nets.map(n => (n.password ? n : { ssid: n.ssid }));
     }
     if (out.apikey) out.wx_src = 1;  // a key means OpenWeather (v0.3.5: Open-Meteo, the default, needs none)
     const lat = parseFloat(f.lat), lon = parseFloat(f.lon);
@@ -24,6 +37,14 @@ function buildSettings(f) {
     const board = (f.board ?? "").toString().trim();  // v0.3.2: "auto" or a board id (boards.json)
     if (board) out.board = board;
     return out;
+}
+
+// The JSON the board gets, or an error text for the page when it is more than the board accepts.
+function settingsError(settings) {
+    if (utf8Length(JSON.stringify(settings)) <= MAX_JSON) return "";
+    return "These settings are too long for the board (over " + MAX_JSON + " bytes). " +
+        ((settings.wifi_list?.length ?? 0) > 1 ? "The WiFi networks don't fit: use shorter names or passwords, or send fewer networks. " : "") +
+        "Send them in two steps, or add the rest in the web console.";
 }
 
 // Splits text into pieces of at most max UTF-8 bytes without cutting a letter.
@@ -141,6 +162,8 @@ function checkPins(board) {
 // { version, saved, kept, admin, restart }; rejects with a message for the page.
 async function runSetup(port, settings, { now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)),
                                           log = () => {} } = {}) {
+    const tooLong = settingsError(settings);
+    if (tooLong) throw new Error(tooLong);
     const ready = await hello(port, now);
     log(`Board answered: QRPickle ${ready.version}`);
 
@@ -372,7 +395,7 @@ async function restoreBackup(port, file, passphrase, { now = () => Date.now(), s
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { MAX_DATA, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins,
+    module.exports = { MAX_DATA, MAX_JSON, MAX_NETWORKS, settingsError, buildSettings, chunks, parseReply, runSetup, readBoard, boardTest, couldMatch, checkPins,
                        openLinePort, closeLinePort, crc32, exportBackup, restoreBackup,
                        resultText, escapeHtml, serialSupport };
 }

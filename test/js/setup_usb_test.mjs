@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { buildSettings, chunks, parseReply, runSetup, MAX_DATA, openLinePort, closeLinePort, resultText } =
+const { buildSettings, chunks, parseReply, runSetup, MAX_DATA, openLinePort, closeLinePort, resultText, settingsError } =
     require("../../web-installer/setup-usb.js");
 const { serialSupport, readBoard, boardTest, couldMatch, checkPins } = require("../../web-installer/setup-usb.js");
 
@@ -317,3 +317,17 @@ assert.equal(parseReply("QRPSETUP TOUCH 1 2"), null);
 }
 
 console.log("setup_usb_test: all passed");
+
+// ---- WiFi list: one network is ssid/password, several are wifi_list in order -------------------
+s = buildSettings({ networks: [{ ssid: " Home ", password: "pw1" }, { ssid: "", password: "x" }, { ssid: "Phone", password: "" },
+                               { ssid: "Third", password: "p3" }, { ssid: "Fourth", password: "p4" }] });
+assert.deepEqual(s.wifi_list, [{ ssid: "Home", password: "pw1" }, { ssid: "Phone" }, { ssid: "Third", password: "p3" }]);
+assert.ok(!("ssid" in s) && !("password" in s));
+s = buildSettings({ networks: [{ ssid: "", password: "" }, { ssid: "Only", password: "pw" }] });
+assert.equal(s.ssid, "Only"); assert.equal(s.password, "pw"); assert.ok(!("wifi_list" in s));
+assert.ok(!("ssid" in buildSettings({ networks: [] })));
+assert.equal(settingsError(s), "");
+const big = buildSettings({ networks: [1, 2, 3].map(i => ({ ssid: "n" + i, password: "p".repeat(63) })), apikey: "k".repeat(900) });
+assert.match(settingsError(big), /WiFi networks don't fit/);
+await assert.rejects(runSetup({ write() { throw new Error("no"); }, readLine: async () => null }, big), /too long/);
+console.log("wifi list ok");
