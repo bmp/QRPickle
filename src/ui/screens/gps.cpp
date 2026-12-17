@@ -59,7 +59,7 @@ namespace ui {
             char speed[16] = "--", alt[16] = "--", hdop[8] = "--", course[12] = "--";
             if (gps.position_usable && gps.speed_kn10 >= 0)
                 units::fmt_wind(speed, sizeof(speed), c.unit_wind, gps.speed_kn10 * 0.0514444f, 1);
-            if (gps.position_usable && gps.course10 >= 0) snprintf(course, sizeof(course), "%d deg", (gps.course10 + 5) / 10);
+            if (gps.position_usable && gps.course10 >= 0) snprintf(course, sizeof(course), "%d deg", (int)((gps.course10 + 5) / 10));
             if (gps.have_alt) snprintf(alt, sizeof(alt), "%ld m", (long)((gps.alt_dm + (gps.alt_dm < 0 ? -5 : 5)) / 10));
             if (gps.hdop10 >= 0) snprintf(hdop, sizeof(hdop), "%.1f", gps.hdop10 / 10.0);
             snprintf(rows[4], LINE, "Speed     %-10s Course %s", speed, course);
