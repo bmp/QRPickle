@@ -2,6 +2,7 @@
 #include "page_built.h"
 #include "board_notice.h"
 #include "ui.h"
+#include "msg_box.h"
 #include "layout.h"
 #include "status_facts.h"
 #include "status_bar.h"
@@ -203,7 +204,12 @@ namespace ui {
 
             global_timer = lv_timer_create(global_ui_timer_cb, 500, nullptr);
 
-            global_home_btn = home_button_create(lv_screen_active(), []() {
+            // On the system layer, above every dialog's dimming (owner 2026-12-17): its tap and 2 s hold (an SD
+            // screenshot, the dialog in it) work over the Status panel too. A tap closes the dialogs, then goes home.
+            global_home_btn = home_button_create(lv_layer_sys(), []() {
+                if (msg_box::answer_pending()) return;  // the board choice: only its buttons close it
+                msg_box::close_all();
+                sidebar_hide();  // the menu is on the top layer too
                 if (active_page == PAGE_DASHBOARD) return;  // already home: don't rebuild the page
                 if (active_page == PAGE_SETTINGS) settings_destroy();
                 ui_navigate_local(PAGE_DASHBOARD);

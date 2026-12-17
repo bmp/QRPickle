@@ -5,6 +5,7 @@ namespace ui {
     namespace msg_box {
         namespace {
             lv_obj_t* open_tops[6];  // the dialogs' overlays and tracked objects (more never open at once)
+            lv_obj_t* answer_top = nullptr;  // must_answer(): one at a time (the board notices come one after another)
 
             void forget(lv_event_t* e) {
                 lv_obj_t* top = (lv_obj_t*)lv_event_get_current_target(e);
@@ -12,6 +13,17 @@ namespace ui {
                     if (t == top) t = nullptr;
             }
         }  // namespace
+
+        void must_answer(lv_obj_t* box) {
+            answer_top = lv_obj_get_parent(box);
+            lv_obj_add_event_cb(
+                answer_top, [](lv_event_t* e) {
+                    if (answer_top == lv_event_get_current_target(e)) answer_top = nullptr;
+                },
+                LV_EVENT_DELETE, nullptr);
+        }
+
+        bool answer_pending() { return answer_top != nullptr; }
 
         void track(lv_obj_t* top) {
             if (!top) return;

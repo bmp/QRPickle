@@ -1,4 +1,5 @@
 #include "power_save.h"
+#include "../core/radio_test.h"
 #include "../core/crashlog.h"
 #include "../hw/addons.h"
 #include "../hw/gps.h"
@@ -1187,6 +1188,16 @@ void web_server_init() {
 
     // Touch calibration (resistive boards): start the calibration screen on the CYD (for when touch is too
     // far off to reach Settings), or go back to the board list's values. Both run on the main loop.
+#ifdef QRP_TEST_RADIO  // test builds only: the RTC/NTP check without hands (core/radio_test.h)
+    server.on("/api/debug/radio_off", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const AsyncWebParameter* s = request->getParam("s");
+        const long n = s ? s->value().toInt() : 0;
+        if (n < 10 || n > 3600) return request->send(400, "application/json", "{\"error\":\"s\"}");
+        radio_test::request((uint32_t)n, request->hasParam("reboot"));
+        request->send(202, "application/json", "{\"status\":\"queued\"}");
+    });
+#endif
     server.on("/api/touch/calibrate", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         if (!touch_resistive()) {

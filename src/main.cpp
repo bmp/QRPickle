@@ -26,6 +26,7 @@
 #include "services/web_server.h"
 #include "services/display_manager.h"
 #include "services/power_save.h"
+#include "core/radio_test.h"
 #include "services/weather_manager.h"
 #include "services/prop_manager.h"
 #include "services/space_manager.h"
@@ -109,6 +110,7 @@ void setup() {
     Serial.println("[Boot Check] Launching Network Stack...");
     Serial.flush();
     wifi_manager_init();
+    radio_test::after_wifi_init();  // test builds only (QRP_TEST_RADIO)
     heap_step("wifi");
 
     fonts_init();
@@ -158,6 +160,7 @@ void loop() {
     mem_stats::update();
     sensor_update();  // a BME280 missing at boot: tried again every 30 s
     hw::addons::update();  // the battery's volts and current every 2 s, for /api/status
+    radio_test::update();  // test builds only (QRP_TEST_RADIO)
     services::power_save::update();  // the power save level in force (setting, low-battery step-up)
     hw::gps::update();  // the GPS's NMEA lines that arrived
     services::gps_trace::update();  // the GPS's NMEA lines that arrived

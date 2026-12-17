@@ -128,6 +128,7 @@ namespace ui {
             // ---- mockup 1, "Choose another": boards with the same screen chip ----
             void show_chooser() {
                 lv_obj_t* m = msg_box::open("Choose your board", nullptr);
+                msg_box::must_answer(m);
                 lv_obj_t* content = lv_msgbox_get_content(m);
                 lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
                 const hw::BoardDef& now = hw::board::active();
@@ -169,6 +170,7 @@ namespace ui {
                 snprintf(text, sizeof(text), "Detected: %s.\nTurn the CYD over: does the number on the back match?",
                          hw::board::active().name);
                 lv_obj_t* m = msg_box::open("Board", text);
+                msg_box::must_answer(m);
                 msg_box::button(m, "Correct", msg_box::Button::Primary, [](lv_event_t* e) {
                     save_board(hw::board::active().id);
                     msg_box::close_cb(e);

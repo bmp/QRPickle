@@ -57,6 +57,8 @@ namespace {
     }
 
     bool set_system_time(uint32_t epoch) {
+        const struct timeval none = {0, 0};
+        adjtime(&none, nullptr);  // a slew still running (SNTP's smooth mode) would carry on past the new time
         const struct timeval value = {.tv_sec = (time_t)epoch, .tv_usec = 0};
         return settimeofday(&value, nullptr) == 0;
     }
@@ -85,9 +87,9 @@ namespace {
     void accept_ntp(uint32_t epoch) {
         const auto current = active_source.load(std::memory_order_acquire);
         const auto promoted = core::time_source::promote(current, core::time_source::Source::NTP);
+        write_rtc(epoch);  // every sync (SNTP's hourly one too): the RTC starts from good time if it takes over
         if (promoted != current) {
             publish_source(promoted);
-            write_rtc(epoch);
             hw::led_rgb::set_state(hw::led_rgb::STATE_BOOT_SYNC);
             Serial.println("[Timekeeper] NTP synchronized; source promoted to NTP");
         }
@@ -115,6 +117,21 @@ namespace {
         const bool holdover = core::time_source::holdover(
             source, gps_fresh, config::get().gps_ignored, WiFi.status() == WL_CONNECTED, ntp_age_ms);
         clock_holdover.store(holdover, std::memory_order_release);
+        static uint64_t holdover_since_ms = 0;
+        if (!holdover) holdover_since_ms = 0;
+        else if (!holdover_since_ms) holdover_since_ms = now_ms;
+        uint32_t rtc_epoch = 0;
+        if (core::time_source::rtc_takes_over(source, holdover, holdover_since_ms ? now_ms - holdover_since_ms : 0,
+                                              hw::addons::ds3231_address() != 0)) {
+            if (hw::addons::ds3231_read_utc(rtc_epoch) && rtc_epoch >= DEVICE_EPOCH_MIN && set_system_time(rtc_epoch)) {
+                publish_source(core::time_source::Source::RTC);
+                clock_holdover.store(false, std::memory_order_release);
+                holdover_since_ms = 0;
+                Serial.println("[Timekeeper] long holdover: clock set from the DS3231; source RTC");
+                return;  // the next pass shows the new time
+            }
+            holdover_since_ms = now_ms;  // unreadable (OSF set): try again after another RTC_TAKEOVER_MS, not every pass
+        }
 
         const time_t now = time(nullptr);
         const bool valid = source != core::time_source::Source::None && device_epoch_valid((uint64_t)now);
@@ -158,7 +175,17 @@ void timekeeper_init() {
 }
 
 void timekeeper_update() {
-    if (WiFi.status() == WL_CONNECTED && !ntp_requested) {
+    static bool was_connected = false;
+    const bool connected = WiFi.status() == WL_CONNECTED;
+    static uint32_t last_ask_ms = 0;
+    if (connected && !was_connected && ntp_requested && millis() - last_ask_ms > 60000 &&
+        active_source.load(std::memory_order_acquire) != core::time_source::Source::NTP) {
+        last_ask_ms = millis();  // a flapping AP mustn't hammer the NTP pool
+        configTime(0, 0, "pool.ntp.org", "time.nist.gov");  // WiFi back (radio on again): ask now, not at SNTP's next hour
+        Serial.println("[Timekeeper] Wi-Fi back; asking NTP again");
+    }
+    was_connected = connected;
+    if (connected && !ntp_requested) {
         Serial.println("[Timekeeper] Wi-Fi link active; starting SNTP");
         sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);
         configTime(0, 0, "pool.ntp.org", "time.nist.gov");

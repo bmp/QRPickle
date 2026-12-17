@@ -15,6 +15,11 @@ namespace core {
         constexpr uint32_t GPS_TIME_MAX_AGE_MS = 5000;
         constexpr uint64_t NTP_HOLDOVER_MS = 12ULL * 60 * 60 * 1000;
         constexpr int64_t SMOOTH_CORRECTION_MAX_S = 35 * 60;
+#ifndef QRP_RTC_TAKEOVER_MS  // test builds shorten it (docs/TESTING.md)
+        constexpr uint64_t RTC_TAKEOVER_MS = 60ULL * 60 * 1000;
+#else
+        constexpr uint64_t RTC_TAKEOVER_MS = QRP_RTC_TAKEOVER_MS;
+#endif
 
         inline const char* name(Source source) {
             switch (source) {
@@ -40,6 +45,13 @@ namespace core {
             if (source == Source::GPS) return !gps_fresh || gps_ignored;
             if (source == Source::NTP) return !wifi_connected || ntp_age_ms > NTP_HOLDOVER_MS;
             return false;
+        }
+
+        // After this long without NTP or GPS the DS3231 (+-2 ppm) keeps better time than the ESP32's own crystal
+        // (owner 2026-12-17): the clock is set from it and the source shows RTC until NTP or GPS is back.
+        inline bool rtc_takes_over(Source source, bool holdover, uint64_t holdover_ms, bool rtc_fitted) {
+            return rtc_fitted && holdover && (source == Source::NTP || source == Source::GPS) &&
+                   holdover_ms >= RTC_TAKEOVER_MS;
         }
 
         inline GpsCorrection gps_correction(bool current_clock_valid, int64_t difference_s) {

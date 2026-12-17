@@ -223,6 +223,13 @@ void test_time_source_priority_and_gps_sequence() {
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::GPS, true, true, true, 0));
     TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true, 1000));
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, false, 1000));
+    using core::time_source::RTC_TAKEOVER_MS;  // the RTC takes over after a long holdover, with a DS3231 only
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS - 1, true));
+    TEST_ASSERT_TRUE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS, true));
+    TEST_ASSERT_TRUE(core::time_source::rtc_takes_over(Source::GPS, true, RTC_TAKEOVER_MS, true));
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS, false));
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, false, RTC_TAKEOVER_MS, true));
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::RTC, true, RTC_TAKEOVER_MS, true));
     TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true,
                                                   core::time_source::NTP_HOLDOVER_MS));
     TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, true,

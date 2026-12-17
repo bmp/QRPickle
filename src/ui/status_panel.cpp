@@ -136,7 +136,10 @@ namespace ui {
         callbacks = cb;
         ui_hide_page(true);  // only the background is redrawn under the dimming (ui.h)
         panel = msg_box::open(nullptr, nullptr);
-        if (status::row_count(f) > 5) lv_obj_set_height(panel, SCREEN_H - 16);
+        if (status::row_count(f) > 5) {  // tall: above the home button's corner (it is above every dialog)
+            lv_obj_set_height(panel, SCREEN_H - 40);
+            lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 6);
+        }
         lv_obj_add_event_cb(
             panel,
             [](lv_event_t*) {

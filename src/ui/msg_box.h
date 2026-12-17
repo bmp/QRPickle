@@ -23,5 +23,8 @@ namespace ui {
         void track(lv_obj_t* top);
         // Closes every open dialog and tracked object.
         void close_all();
+        // A dialog only its own buttons may close (the board choice saves the board): the home button leaves it.
+        void must_answer(lv_obj_t* box);
+        bool answer_pending();
     }  // namespace msg_box
 }  // namespace ui
