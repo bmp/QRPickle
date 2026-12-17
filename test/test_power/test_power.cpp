@@ -2,6 +2,7 @@
 #include <string.h>
 #include <unity.h>
 #include "../../src/services/power_policy.h"
+#include "../../src/hw/battery_model.h"
 
 using namespace services::power;
 
@@ -98,6 +99,15 @@ void test_level_text_short_ascii() {  // each line at most 49 characters (the pi
     }
 }
 
+// The step-up is fed percent_under_load (power_save.cpp): a cell sagging under the CYD's load must not read as empty.
+// 3.65 V at 440 mA is about 28 % at rest (Saver), but 8 % read straight off the curve (Max).
+void test_step_up_from_loaded_readings() {
+    StepUp s;
+    TEST_ASSERT_EQUAL(Saver, feed(s, hw::battery::percent_under_load(3.65f, 440.0f), Off));
+    StepUp raw;
+    TEST_ASSERT_EQUAL(Max, feed(raw, hw::battery::percent_from_volts(3.65f), Off));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_limits_per_level);
@@ -107,5 +117,6 @@ int main(int, char**) {
     RUN_TEST(test_owner_pick_releases_and_choice_is_never_lowered);
     RUN_TEST(test_no_monitor_never_steps_up);
     RUN_TEST(test_level_text_short_ascii);
+    RUN_TEST(test_step_up_from_loaded_readings);
     return UNITY_END();
 }
