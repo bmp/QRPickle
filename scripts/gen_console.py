@@ -186,13 +186,17 @@ def _kind(name):
     return "software"
 
 
+CREDIT_KINDS = ("data", "fonts_images", "software")  # the Credits page's three tables, in this order
+
+
 def credits_data(notices, features):
-    """The Credits page: every row of THIRD_PARTY_NOTICES.md's firmware table, by kind (all editions: the
-    notices travel with every binary)."""
-    out = {"intro": features.get("credits", {}).get("intro", ""), "data": [], "fonts_images": [], "software": []}
+    """The Credits page: every row of THIRD_PARTY_NOTICES.md's firmware table as [name, licence, holder], in three
+    lists by kind (all editions: the notices travel with every binary): {"intro": ..., "rows": [data, fonts and
+    images, software]}."""
+    rows = {k: [] for k in CREDIT_KINDS}
     for name, licence, holder in about_credits.firmware_rows(notices):
-        out[_kind(name)].append({"name": name, "licence": licence, "holder": holder})
-    return out
+        rows[_kind(name)].append([name, licence, holder])
+    return {"intro": features.get("credits", {}).get("intro", ""), "rows": [rows[k] for k in CREDIT_KINDS]}
 
 
 def build(root=ROOT):

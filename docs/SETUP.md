@@ -72,8 +72,8 @@ untested R board offers this once at its first start, before anything else. **Re
 the web console undoes it.
 
 **Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
-board** in the web console (Settings › Hardware › Board report), the Board card on the Set up over USB page, or the QR code
-on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
+board** in the web console (Settings › Hardware › Board report: it opens the website's Check your board page with
+the board's details filled in), the Board card on the Set up over USB page, or the QR code on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
 tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (from the web console and Set up over USB also the touch calibration); add a photo of the back and submit.
 From the QR code, type the answers on GitHub.
 

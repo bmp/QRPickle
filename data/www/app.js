@@ -43,6 +43,7 @@ async function getJSON(url) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
 }
+const tryJSON = (url, none = null) => getJSON(url).catch(() => none);
 function postJSON(url, body) {
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 }
@@ -61,6 +62,31 @@ function every(ms, fn) {
     }, ms));
 }
 function say(el, text) { if (el) el.textContent = text; }
+const postOnly = (url) => fetch(url, { method: "POST" });
+const NO_REQUEST = "The CYD didn't take the request.";
+const NO_ANSWER = "The CYD didn't answer.";
+const COME_BACK = "The CYD hasn't come back yet: reload this page in a minute.";
+const CARD_BUSY = "The card is busy or memory is short: try again in a minute.";
+const NO_MONITOR = "No battery monitor (INA219) found.";
+const KEEP_NOTE = "Your profiles and logos are downloaded as a file; restore it under Profiles.";
+const refusedText = (res) => `The CYD refused (HTTP ${res.status}).`;
+const runsText = (n) => `The CYD runs ${n.fw_version} ${editionName(n.edition)} now.`;
+// A link click that saves href as name.
+function saveAs(href, name) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+// POST url and say how it went (409: conflict text); a failed request says the CYD didn't answer.
+async function postSay(el, url, okText, conflictText) {
+    try {
+        const res = await postOnly(url);
+        say(el, res.ok ? okText : res.status === 409 ? conflictText : refusedText(res));
+    } catch (e) { say(el, NO_ANSWER); }
+}
 
 // ---- Header: theme, menu, status strip, search ----
 
@@ -559,10 +585,10 @@ function drawDashboard() {
         '<h3>Hardware</h3><table>' + hw.filter(Boolean).map(([v, st, label, href]) => `<tr class="go" data-href="${href}"><td>${led(st, esc(label))}</td><td class="r m"><a href="${href}">${esc(v)} · ${esc(hrefName(href))} ›</a></td></tr>`).join('') + '</table>';
 }
 PAGE.dashboard = async (box) => {
-    const [st, cfg, sd] = await Promise.all([getJSON("/api/status"), S.cfg ? S.cfg : loadCfg(), has("sd") ? getJSON("/api/sd").catch(() => null) : null]);
+    const [st, cfg, sd] = await Promise.all([getJSON("/api/status"), S.cfg ? S.cfg : loadCfg(), has("sd") ? tryJSON("/api/sd") : null]);
     S.status = st;
     S.sd = sd;
-    if (!S.board) S.board = await getJSON("/api/board").catch(() => null);
+    if (!S.board) S.board = await tryJSON("/api/board");
     drawStrip();
     box.innerHTML = '<div id="dash"></div>';
     box.ready = () => {
@@ -601,7 +627,7 @@ PAGE.settings = async (box, arg) => {
         await loadCfg();
         startForm(S.cfg);
     }
-    if (!S.cycle) S.cycle = await getJSON("/api/cycle_list").catch(() => []);
+    if (!S.cycle) S.cycle = await tryJSON("/api/cycle_list", []);
     let h = S.editing ? `<div class="banner">Editing profile <b>${esc(S.editing)}</b>: Save writes to the profile, not to the CYD. ` +
         '<button data-act="stop-edit">Stop editing</button></div>' : "";
     h += '<h2>Settings</h2><input type="search" id="sf" placeholder="Show only settings matching…" aria-label="Filter settings"> <span id="sfn" class="hint"></span>';
@@ -684,12 +710,8 @@ const PANEL = {
     touch: () => '<div id="touch-val" class="m">--</div><p><button data-act="touch-cal">Calibrate on the CYD</button> ' +
         '<button data-act="touch-reset" id="touch-reset-btn">Reset to board values</button> <span id="touch-msg" class="hint" role="status"></span></p>' +
         '<p class="hint">If taps land in the wrong place: the CYD shows four crosses to tap with a stylus or fingernail, then asks you to check before saving.</p>',
-    board_report: () => '<p class="hint">Opens GitHub\'s "Board report" form with these details filled in. You sign in, attach a photo of the back of the board and submit. Nothing is sent from here.</p>' +
-        '<dl id="board-report-auto" class="kv"></dl><label for="board-back">Number printed on the back</label>' +
-        '<input type="text" id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028 (an R or C at the end may be missing)">' +
-        '<fieldset id="board-works"><legend>Touch type and what works (answer each one)</legend></fieldset>' +
-        '<label for="board-notes">Notes</label><textarea id="board-notes" rows="3" maxlength="2000" style="width:100%"></textarea>' +
-        '<p><button class="main" data-act="report-open" id="board-report-open" disabled>Open report on GitHub</button> <span id="board-report-missing" class="hint" role="status"></span></p>',
+    board_report: () => '<p class="hint">Opens the website\'s Check your board page with these details filled in (no settings, WiFi details or keys). There you answer what works, then GitHub opens with the report. Nothing is sent from here.</p>' +
+        '<p><a id="board-report-open" hidden target="_blank" rel="noopener noreferrer">Report this board ›</a></p>',
 };
 const PANEL_INIT = {
     logos: refreshLogos,
@@ -699,8 +721,8 @@ const PANEL_INIT = {
     },
 };
 async function fetchBoard() {
-    const [b, list] = await Promise.all([getJSON("/api/board").catch(() => null),
-        S.boards || (typeof QRP_BOARDS !== "undefined" ? QRP_BOARDS : getJSON("/boards.json").catch(() => ({ boards: [] })))]);
+    const [b, list] = await Promise.all([tryJSON("/api/board"),
+        S.boards || (typeof QRP_BOARDS !== "undefined" ? QRP_BOARDS : tryJSON("/boards.json", { boards: [] }))]);
     S.board = b;
     S.boards = list;
 }
@@ -738,30 +760,11 @@ function renderBoard() {
         say($("#touch-val"), `x ${tc.x_min}…${tc.x_max}   y ${tc.y_min}…${tc.y_max}${tc.swap ? ", axes exchanged" : ""}   (${tc.calibrated ? "calibrated" : "board values"})`);
         $("#touch-reset-btn").disabled = !tc.calibrated;
     }
-    renderReport();
-}
-function renderReport() {
-    const b = S.board, auto = $("#board-report-auto");
-    if (!b || !auto) return;
-    const a = autoFromBoard(b);
-    const rows = [["Firmware", a.fw], ["Board QRPickle used", b.name || a.board], ["How it was found", BOARD_DECISIONS[a.decision] || a.decision],
-        ["Screen ID answers", a.ids], ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
-    if (a.cal) rows.push(["Touch calibration", a.cal === "board" ? "board values" : a.cal === "none" ? "not needed" : a.cal]);
-    if (a.sensor) rows.push(["Sensor found", a.sensor === "none" ? "none" : a.sensor.replace("bme280-", "BME280 at 0x")]);
-    for (const [k, label, names] of [['gps', 'GPS found', {off: 'not built in', none: 'no data', nmea: 'talking, no fix', fix: 'fix'}], ['battery', 'Battery found', {'ina219-40': 'INA219 at 0x40', none: 'none'}], ['rtc', 'RTC found', {'ds3231-68': 'DS3231 at 0x68', none: 'none'}], ['sd', 'SD card found', {card: 'card', none: 'no card', noslot: 'no slot'}]])
-        if (a[k]) rows.push([label, names[a[k]] || a[k]]);
-    auto.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
-    const box = $("#board-works");
-    if (!$("select", box)) {
-        box.insertAdjacentHTML("beforeend", answersHtml());
-        box.addEventListener("change", reportButton);
+    const open = $("#board-report-open");
+    if (open) {  // no board facts (/api/board failed): no link, rather than one to nowhere
+        open.href = checkUrl(autoFromBoard(b));
+        open.hidden = false;
     }
-    reportButton();
-}
-function reportButton() {
-    const missing = missingAnswers(readAnswers($('[data-set="panel-board_report"]')));
-    $("#board-report-open").disabled = missing.length > 0;
-    say($("#board-report-missing"), missing.length ? `Still to answer: ${missing.join(", ")}` : "");
 }
 async function postBoard(value) {
     const msg = $("#board-msg"), btn = $("#board-save-btn");
@@ -769,25 +772,18 @@ async function postBoard(value) {
     try {
         const res = await postJSON("/api/board", { board: value });
         const j = await res.json().catch(() => ({}));
-        if (!res.ok) say(msg, j.status === "unknown_board" ? "The CYD doesn't know that board." : `The CYD refused (HTTP ${res.status}).`);
+        if (!res.ok) say(msg, j.status === "unknown_board" ? "The CYD doesn't know that board." : refusedText(res));
         else if (j.restart) {
             say(msg, "Saved. The CYD restarts now…");
-            say(msg, (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet: reload this page in a minute.");
+            say(msg, (await waitForDevice()) ? "The CYD is back." : COME_BACK);
             await PANEL_INIT.board();
         } else say(msg, "Saved (unchanged).");
     } catch (e) {
-        say(msg, "The CYD didn't answer.");
+        say(msg, NO_ANSWER);
     }
     btn.disabled = false;
 }
-async function touchPost(path, okText) {
-    try {
-        const res = await fetch(path, { method: "POST" });
-        say($("#touch-msg"), res.ok ? okText : res.status === 409 ? "This board's touch doesn't need calibrating." : `The CYD refused (HTTP ${res.status}).`);
-    } catch (e) {
-        say($("#touch-msg"), "The CYD didn't answer.");
-    }
-}
+const touchPost = (path, okText) => postSay($("#touch-msg"), path, okText, "This board's touch doesn't need calibrating.");
 
 // Splash logos (logo.js converts in the browser; the CYD checks and stores them).
 async function refreshLogos() {
@@ -845,8 +841,8 @@ PAGE.profiles = async (box) => {
         `<button data-act="prof-save"${list.length >= C.profiles_max ? ' disabled' : ''}>Save</button> <span id="prof-msg" class="hint" role="status"></span></p>` +
         '<h3>Backup and restore</h3><p class="hint">The backup holds the settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the CYD\'s own.</p>' +
         (has('backup') ? '<p><label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label></p>' +
-                 '<p><input type="password" id="backup-pass" maxlength="64" autocomplete="new-password" placeholder="Passphrase (8-64 characters; also asked when restoring)" aria-label="Passphrase" style="width:100%;max-width:24rem"></p>' +
-                 '<p><input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password" placeholder="Repeat the passphrase" aria-label="Repeat the passphrase" style="width:100%;max-width:24rem"></p>' +
+                 '<p><input type="password" class="wide" id="backup-pass" maxlength="64" autocomplete="new-password" placeholder="Passphrase (8-64 characters; also asked when restoring)" aria-label="Passphrase"></p>' +
+                 '<p><input type="password" class="wide" id="backup-pass2" maxlength="64" autocomplete="new-password" placeholder="Repeat the passphrase" aria-label="Repeat the passphrase"></p>' +
                  '<p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>' :
                          '') +
         '<p><button data-act="backup">Download backup</button> <button data-act="restore">Restore from a backup…</button> ' +
@@ -884,7 +880,7 @@ const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // Backups and kept data never carry the secrets' tails (a hint for this page only).
 function stripTails(obj) {
-    if (obj && typeof obj === "object") for (const k of Object.keys(obj)) if (k.endsWith("_tail")) delete obj[k];
+    if (obj && typeof obj === "object") for (const k in obj) if (k.endsWith("_tail")) delete obj[k];
     return obj;
 }
 async function profileNames() {
@@ -916,6 +912,10 @@ async function collectKeep() {
         "Update anyway? They will have to be entered again.")) throw new Error("cancelled");
     return keep;
 }
+// Profiles whose passwords and keys didn't come back (not those the CYD had no room for: refused).
+function addMissing(failed, missing, refused) {
+    for (const m of missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
+}
 // refused: profiles the CYD had no room for (409), not reported again as missing their passwords and keys.
 async function restoreKeep(keep, refused = []) {
     const failed = [];
@@ -932,22 +932,19 @@ async function restoreKeep(keep, refused = []) {
     if (keep.secrets) {
         const res = await postJSON("/api/backup/restore?device=1", { secrets: keep.secrets });
         if (!res.ok) failed.push("the profiles' passwords and keys");
-        else for (const m of (await res.json().catch(() => ({}))).missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
+        else addMissing(failed, (await res.json().catch(() => ({}))).missing, refused);
     }
     return failed;
 }
 function download(obj, name) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
+    saveAs(url, name);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function offerKeepDownload(keep) {
-    const { secrets, ...rest } = keep; // sealed with the CYD's own key: no use in a file
-    void secrets;
-    download({ format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings: null, ...rest },
-        `qrpickle-kept-${new Date().toISOString().slice(0, 10)}.json`);
+    const created = new Date().toISOString();
+    download({ format: "qrpickle-backup", version: 1, created, settings: null, profiles: keep.profiles, logos: keep.logos },
+        `qrpickle-kept-${created.slice(0, 10)}.json`);  // keep.secrets is sealed with the CYD's own key: no use in a file
 }
 async function downloadBackup() {
     const withSecrets = !!($('#backup-secrets') && $('#backup-secrets').checked), pass = withSecrets ? $('#backup-pass').value : '';
@@ -1008,7 +1005,7 @@ async function restoreBackup(input) {
         const res = await postJSON("/api/backup/restore", { passphrase: pass, secrets: backup.secrets, settings: backup.settings || undefined });
         const r = await res.json().catch(() => ({}));
         if (!res.ok) failed.push("device settings, passwords and keys");
-        for (const m of r.missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
+        addMissing(failed, r.missing, refused);
         if (res.ok && (r.admin_changed || r.restart)) {
             alert((failed.length ? "Restore finished with errors: " + failed.join(", ") + ". " : "Backup restored. ") +
                 (r.admin_changed ? "The admin password was restored: log in again with it. " : "") + (r.restart ? "The CYD restarts to join the restored network." : ""));
@@ -1023,6 +1020,10 @@ async function restoreBackup(input) {
     location.reload();
 }
 
+// The status once the CYD is back after a restart, or null.
+async function restartedStatus(maxMs) {
+    return (await waitForDevice(maxMs)) ? tryJSON("/api/status") : null;
+}
 async function waitForDevice(maxMs = 120000) {
     const end = Date.now() + maxMs;
     await sleep(15000); // the CYD restarts after the upload
@@ -1102,6 +1103,12 @@ async function runUpload() {
             }
         }
     }
+    // The button comes back; the profiles and logos it read are offered as a file, in case the file system was hit.
+    const failed = (text) => {
+        say(msg, text);
+        $("#up-go").disabled = false;
+        if (keep) offerKeepDownload(keep);
+    };
     say(msg, "Sending…");
     const form = new FormData();
     form.append("update", file);
@@ -1116,33 +1123,26 @@ async function runUpload() {
         if (xhr.status !== 200) {
             let why = xhr.responseText;
             try { why = JSON.parse(why).error || why; } catch (e) { /* plain text */ }
-            say(msg, "The CYD refused it: " + why);
-            $("#up-go").disabled = false;
-            if (keep) offerKeepDownload(keep);  // the profiles and logos it read, in case the file system was hit
-            return;
+            return failed("The CYD refused it: " + why);
         }
         say(msg, "Installed. Waiting for the CYD to restart…");
         const up = await waitForDevice();
         if (keep) {
-            const failed = up ? await restoreKeep(keep) : ["the CYD didn't come back"];
-            if (failed.length) {
-                alert("Restore incomplete: " + failed.join(", ") + ". Your profiles and logos are downloaded as a file; restore it under Profiles.");
+            const lost = up ? await restoreKeep(keep) : ["the CYD didn't come back"];
+            if (lost.length) {
+                alert("Restore incomplete: " + lost.join(", ") + ". " + KEEP_NOTE);
                 offerKeepDownload(keep);
             }
-            say(msg, failed.length ? "Web files installed; see the message about profiles and logos." : "Web files installed; profiles and logos restored. Reload this page.");
+            say(msg, lost.length ? "Web files installed; see the message about profiles and logos." : "Web files installed; profiles and logos restored. Reload this page.");
             return;
         }
-        const now = up ? await getJSON("/api/status").catch(() => null) : null;
-        if (!now) return say(msg, "The CYD hasn't come back yet: reload this page in a minute.");
+        const now = up ? await tryJSON("/api/status") : null;
+        if (!now) return say(msg, COME_BACK);
         say(msg, now.fw_version === marker.version && now.edition === marker.edition
-            ? `The CYD runs ${now.fw_version} ${editionName(now.edition)} now.`
+            ? runsText(now)
             : `The CYD came back with ${now.fw_version} ${editionName(now.edition)}: the new firmware didn't start, so it went back to the one before.`);
     };
-    xhr.onerror = () => {
-        say(msg, "The upload stopped: the CYD didn't answer." + (keep ? " Your profiles and logos are downloaded as a file; restore it under Profiles." : ""));
-        $("#up-go").disabled = false;
-        if (keep) offerKeepDownload(keep);
-    };
+    xhr.onerror = () => failed("The upload stopped: the CYD didn't answer." + (keep ? " " + KEEP_NOTE : ""));
     xhr.send(form);
 }
 
@@ -1208,12 +1208,7 @@ async function takeShot() {
 }
 function saveShot() {
     if (!SHOT.url) return;
-    const a = document.createElement('a');
-    a.href = SHOT.url;
-    a.download = SHOT.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    saveAs(SHOT.url, SHOT.name);
 }
 function toggleShot(open) {
     const p = $('#shot-panel');
@@ -1268,10 +1263,10 @@ PAGE.gps = async (box) => {
        '<p class="hint">GPS time does not set the device clock yet. GPS ignore is software-only and does not switch off the receiver.</p>';
    const draw = async () => {
        const [s, trace] = await Promise.all([
-           getJSON("/api/status").catch(() => null),
-           getJSON("/api/gps/traces").catch(() => null)
+           tryJSON("/api/status"),
+           tryJSON("/api/gps/traces")
        ]);
-       if (!s) return say($("#gps-summary"), "The CYD didn't answer.");
+       if (!s) return say($("#gps-summary"), NO_ANSWER);
        S.status = s;
        const g = s.gps || {}, p = s.position || {};
        const quality = gpsQuality(g);
@@ -1310,14 +1305,14 @@ PAGE.gps = async (box) => {
 };
 
 PAGE.system = async (box) => {
-    const [st, b] = await Promise.all([getJSON("/api/status"), getJSON("/api/board").catch(() => null), S.cfg ? null : loadCfg()]);
+    const [st, b] = await Promise.all([getJSON("/api/status"), tryJSON("/api/board"), S.cfg ? null : loadCfg()]);
     S.status = st;
     S.board = b;
     box.innerHTML = '<h2>System</h2><div id="sys"></div>' + (has('web_shot') ? '<h3>Screenshot of the CYD</h3>' + shotHtml() : '') +
         (has('sd') ? '<h3>SD card</h3><div id="sd-summary" class="m">--</div><p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). ' +
                  'On the CYD, hold the home button (bottom right) for 2 seconds.</p><p><button data-act="sd-shot" id="sd-shot">Take a screenshot to the card</button> ' +
                  '<button data-act="sd-latest" id="sd-latest" disabled>Download the latest</button> <button data-act="sd-list" id="sd-list-btn">List</button> ' +
-                 '<button style="color:var(--warn)" data-act="sd-clear" id="sd-clear" disabled>Delete all screenshots</button> ' +
+                 '<button class="warn" data-act="sd-clear" id="sd-clear" disabled>Delete all screenshots</button> ' +
                  '<span id="sd-msg" class="hint" role="status"></span></p><ul id="sd-list" hidden></ul>' :
                      '') +
         '<h3>Restart</h3><p><button data-act="reboot">Restart the CYD</button> <span id="reboot-msg" class="hint" role="status"></span></p>';
@@ -1351,19 +1346,12 @@ async function fetchSd(refresh) {
         return null;
     }
 }
-function sdDownload(name) {
-    const a = document.createElement("a");
-    a.href = "/api/sd/file?name=" + encodeURIComponent(name);
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-}
+const sdDownload = (name) => saveAs("/api/sd/file?name=" + encodeURIComponent(name), name);
 async function sdShot() {
     const msg = $("#sd-msg"), before = sdLast;
     say(msg, "Taking a screenshot…");
-    const r = await fetch("/api/sd/screenshot", { method: "POST" }).catch(() => null);
-    if (!r || !r.ok) return say(msg, "The CYD didn't take the request.");
+    const r = await postOnly("/api/sd/screenshot").catch(() => null);
+    if (!r || !r.ok) return say(msg, NO_REQUEST);
     for (let i = 0; i < 10; i++) { // the main loop takes it within a second or two
         await sleep(1000);
         const s = await fetchSd();
@@ -1371,11 +1359,16 @@ async function sdShot() {
     }
     say(msg, "No new screenshot: see the CYD's title bar.");
 }
+// The card's file list, or nothing after saying why.
+async function sdFiles(msg) {
+    const r = await fetch("/api/sd/list").catch(() => null);
+    if (r && r.ok) return r.json();
+    say(msg, r && r.status === 503 ? CARD_BUSY : "The card couldn't be read.");
+}
 async function sdList() {
     const ul = $("#sd-list"), msg = $("#sd-msg");
-    const r = await fetch("/api/sd/list").catch(() => null);
-    if (!r || !r.ok) return say(msg, r && r.status === 503 ? "The card is busy or memory is short: try again in a minute." : "The card couldn't be read.");
-    const d = await r.json();
+    const d = await sdFiles(msg);
+    if (!d) return;
     // Newest first; each link shows the time from the name (qrpickle-20261204T200923-v0.3.6.bmp).
     const label = (f) => {
         const m = /^qrpickle-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(-\d+)?-(.+)\.bmp$/i.exec(f);
@@ -1389,9 +1382,9 @@ async function sdList() {
 
 async function sdClear() {
     const msg = $('#sd-msg');
-    const r0 = await fetch('/api/sd/list').catch(() => null);
-    if (!r0 || !r0.ok) return say(msg, r0 && r0.status === 503 ? 'The card is busy or memory is short: try again in a minute.' : 'The card couldn\'t be read.');
-    const n = (await r0.json()).total;
+    const first = await sdFiles(msg);
+    if (!first) return;
+    const n = first.total;
     if (!n) return say(msg, 'No screenshots on the card.');
     if (!confirm(`Delete all ${n} screenshots on the SD card? This can't be undone.`)) return;
     let gone = 0;
@@ -1400,9 +1393,7 @@ async function sdClear() {
         const r = await postJSON('/api/sd/clear').catch(() => null);
         if (!r || !r.ok) {
             await fetchSd();
-            return say(msg, !r ? 'The CYD didn\'t take the request.' : r.status === 503 ? 'The card is busy or memory is short: try again in a minute.' :
-                           r.status === 409                                             ? 'These screenshots couldn\'t be deleted: is the card write-protected?' :
-                                                                                          'The card couldn\'t be cleared.');
+            return say(msg, !r ? NO_REQUEST : r.status === 503 ? CARD_BUSY : r.status === 409 ? 'These screenshots couldn\'t be deleted: is the card write-protected?' : 'The card couldn\'t be cleared.');
         }
         const d = await r.json();
         gone += d.deleted || 0;
@@ -1430,7 +1421,7 @@ PAGE.battery = async (box) => {
 };
 async function drawBattery() {
     let d;
-    try { d = await getJSON("/api/battery"); } catch (e) { return say($("#bat-kv dd"), "The CYD didn't answer."); }
+    try { d = await getJSON("/api/battery"); } catch (e) { return say($("#bat-kv dd"), NO_ANSWER); }
     batData = d;
     const clock = (ago) => new Date(Date.now() - ago * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const t = batterySummary(d, clock);
@@ -1442,14 +1433,14 @@ async function drawBattery() {
         `<dt>Last 24 h</dt><dd>${esc(t.day)}</dd>`;
     const historyNote = $("#bat-history-note");
     if (historyNote) {
-        historyNote.textContent = !d.fitted ? "No battery monitor (INA219) found."
+        historyNote.textContent = !d.fitted ? NO_MONITOR
             : historyAvailable ? "Point at a chart for the time and value. The CYD keeps one reading every 5 minutes for 24 hours, since its last restart."
                                : "Battery history unavailable; current readings are shown when available.";
     }
     const csvLink = $('[data-act="bat-csv"]');
     if (csvLink) csvLink.hidden = !historyAvailable;
     if (!d.fitted || !historyAvailable) {
-        const message = d.fitted ? "Battery history unavailable." : "No battery monitor (INA219) found.";
+        const message = d.fitted ? "Battery history unavailable." : NO_MONITOR;
         say($("#bat-v"), message);
         say($("#bat-ma"), message);
         return;
@@ -1485,21 +1476,17 @@ function batteryCsv() {
         const at = new Date(Date.now() - p.ago * 1000).toISOString().slice(0, 16).replace("T", " ");
         return p.y === null ? `${at},,` : `${at},${p.y.toFixed(3)},${(d.slots_ma10[k] / 10).toFixed(1)}`;
     });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["time (UTC),volts,mA (+ used / - charging)\n" + rows.join("\n") + "\n"], { type: "text/csv" }));
-    a.download = "qrpickle-battery.csv";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    saveAs(URL.createObjectURL(new Blob(["time (UTC),volts,mA (+ used / - charging)\n" + rows.join("\n") + "\n"], { type: "text/csv" })), "qrpickle-battery.csv");
 }
 
 // Credits: generated from features.toml and THIRD_PARTY_NOTICES.md (scripts/gen_console.py).
 PAGE.credits = async (box) => {
     const c = C.credits || {};
+    const [data, fonts, software] = c.rows || [];
     const table = (rows) => "<table><tr><th>What</th><th>Licence</th><th>By</th></tr>" + (rows || []).map((r) =>
-        `<tr><td>${esc(r.name)}</td><td>${esc(r.licence)}</td><td>${esc(r.holder)}</td></tr>`).join("") + "</table>";
+        "<tr>" + r.map((x) => `<td>${esc(x)}</td>`).join("") + "</tr>").join("") + "</table>";
     box.innerHTML = `<h2>Credits</h2><p>${esc(c.intro || "QRPickle")}</p>` +
-        "<h3>Data</h3>" + table(c.data) + "<h3>Fonts and images</h3>" + table(c.fonts_images) + "<h3>Software</h3>" + table(c.software) +
+        "<h3>Data</h3>" + table(data) + "<h3>Fonts and images</h3>" + table(fonts) + "<h3>Software</h3>" + table(software) +
         '<p class="hint">The licence texts come with every release and are in the repository\'s ' +
         '<a href="https://github.com/bmp/QRPickle/tree/main/LICENSES" target="_blank" rel="noopener">LICENSES</a> folder; every part is listed in ' +
         '<a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>. Thank you to everyone above.</p>';
@@ -1694,7 +1681,7 @@ PAGE.aprs = async (box) => {
     };
     const draw = (d, u) => {
         const st = d.st;
-        const list = st.length ? `<div style="max-height:22em;overflow:auto"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}" style="position:sticky;top:0;background:var(--bg)">${h}</th>`).join('')}</tr>` +
+        const list = st.length ? `<div class="aprs-list"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}">${h}</th>`).join('')}</tr>` +
                 st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ''}><td class="n">${s[7] ? '* ' : ''}${esc(s[0])}` +
                            `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(' · '))}</div></td><td class="r">${fmtUnit('dist', s[2], u.unit_dist)}</td>` +
                            `<td class="r">${ago(s[6])}</td></tr>`)
@@ -1747,7 +1734,7 @@ async function aprsSend() {
             $("#aprs-text").value = "";
         } else say(st, "Not sent: " + (d.error || "the CYD refused it."));
     } catch (e) {
-        say(st, "The CYD didn't answer.");
+        say(st, NO_ANSWER);
     }
 }
 
@@ -1758,7 +1745,7 @@ const ACT = {
     'shot-save': () => saveShot(),
     'shot-close': () => toggleShot(false),
     'gps-copy': async (b) => {
-        const status = await getJSON("/api/status").catch(() => null);
+        const status = await tryJSON("/api/status");
         const g = status && status.gps;
         const msg = b.parentElement.querySelector('[role=status]') || b.parentElement.parentElement.querySelector('[role=status]');
         if (!gpsQuality(g).usable) return say(msg, "No fresh usable GPS position to copy.");
@@ -1829,15 +1816,12 @@ const ACT = {
     },
     'logo-del': async (b) => {
         if (!confirm(`Use the built-in ${b.dataset.side} logo again?`)) return;
-        await fetch(`/api/logos/delete?side=${b.dataset.side}`, { method: "POST" });
+        await postOnly(`/api/logos/delete?side=${b.dataset.side}`);
         refreshLogos();
     },
     'splash-preview': async (b) => {
         b.disabled = true;
-        try {
-            const res = await fetch("/api/splash/preview", { method: "POST" });
-            say($("#splash-msg"), res.ok ? "Showing on the CYD for 10 seconds." : res.status === 409 ? "A preview is already showing." : `The CYD refused (HTTP ${res.status}).`);
-        } catch (e) { say($("#splash-msg"), "The CYD didn't answer."); }
+        await postSay($("#splash-msg"), "/api/splash/preview", "Showing on the CYD for 10 seconds.", "A preview is already showing.");
         setTimeout(() => { b.disabled = false; say($("#splash-msg"), ""); }, 10000);
     },
     'board-save': () => {
@@ -1859,14 +1843,9 @@ const ACT = {
         await touchPost("/api/touch/reset", "Back to the board's values.");
         setTimeout(PANEL_INIT.board, 500);
     },
-    'report-open': () => {
-        const root = $('[data-set="panel-board_report"]'), answers = readAnswers(root);
-        if (missingAnswers(answers).length) return reportButton();
-        window.open(reportUrl(autoFromBoard(S.board), { back: $("#board-back").value.trim(), ...answers, notes: $("#board-notes").value }), "_blank", "noopener");
-    },
     'prof-apply': async (b) => {
         if (!confirm(`Apply profile "${b.dataset.n}" to the CYD now?`)) return;
-        const res = await fetch(`/api/profiles/load?name=${encodeURIComponent(b.dataset.n)}`, { method: "POST" });
+        const res = await postOnly(`/api/profiles/load?name=${encodeURIComponent(b.dataset.n)}`);
         alert(res.ok ? "Profile applied. If it has another WiFi network, the CYD restarts to join it." : "The profile could not be applied.");
         S.cfg = null;
         show();
@@ -1874,7 +1853,7 @@ const ACT = {
     'prof-edit': (b) => editProfile(b.dataset.n),
     'prof-del': async (b) => {
         if (!confirm(`Delete profile "${b.dataset.n}"?`)) return;
-        const res = await fetch(`/api/profiles/delete?name=${encodeURIComponent(b.dataset.n)}`, { method: "POST" });
+        const res = await postOnly(`/api/profiles/delete?name=${encodeURIComponent(b.dataset.n)}`);
         if (!res.ok) alert("The profile could not be deleted.");
         show();
     },
@@ -1898,35 +1877,33 @@ const ACT = {
         if (!confirm("Install the new firmware from the internet now? The CYD stops its other work while it downloads, then restarts.")) return;
         b.hidden = true;
         say($("#cloud"), "Downloading and installing: don't switch the CYD off.");
-        const res = await fetch("/api/cloud_ota/flash", { method: "POST" }).catch(() => null);
+        const res = await postOnly("/api/cloud_ota/flash").catch(() => null);
         if (!res || !res.ok) {
             b.hidden = false;
             return say($("#cloud"), "The CYD didn't start the update" + (res ? ` (${res.status}${res.statusText ? " " + res.statusText : ""}).` : ": it didn't answer."));
         }
-        const up = await waitForDevice(240000);
-        const now = up ? await getJSON("/api/status").catch(() => null) : null;
-        say($("#cloud"), now ? `The CYD runs ${now.fw_version} ${editionName(now.edition)} now.` : "The CYD hasn't come back yet: reload this page in a minute.");
+        const now = await restartedStatus(240000);
+        say($("#cloud"), now ? runsText(now) : COME_BACK);
     },
     'sd-shot': sdShot,
     'sd-list': sdList,
     'sd-clear': sdClear,
     'sd-latest': async () => {
         if (sdLast) return sdDownload(sdLast);
-        const r = await fetch("/api/sd/list").catch(() => null);
-        const d = r && r.ok ? await r.json() : null;
+        const d = await sdFiles();
         if (d && d.files.length) sdDownload(d.files[d.files.length - 1]);
         else say($("#sd-msg"), "No screenshot found.");
     },
     reboot: async () => {
         if (!confirm("Restart the CYD now?")) return;
-        await fetch("/api/system/reboot", { method: "POST" }).catch(() => null);
+        await postOnly("/api/system/reboot").catch(() => null);
         say($("#reboot-msg"), "Restarting…");
         say($("#reboot-msg"), (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet.");
     },
     'aprs-send': aprsSend,
     tab: pickTab,
     'bat-reset': async () => {
-        await fetch("/api/battery/reset_lowest", { method: "POST" }).catch(() => null);
+        await postOnly("/api/battery/reset_lowest").catch(() => null);
         drawBattery();
     },
     'bat-csv': batteryCsv,

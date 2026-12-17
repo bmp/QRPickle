@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { reportUrl, qrUrl, autoFromBoard, missingAnswers, answersHtml, WORKS, BASE, MAX_URL } = require("../../data/www/board_report.js");
+const { autoParam, autoFromParam, checkUrl, SITE_CHECK, reportUrl, qrUrl, autoFromBoard, missingAnswers, answersHtml, WORKS, BASE, MAX_URL } = require("../../data/www/board_report.js");
 
 // What /api/board returns on the owner's board (plus fields a report must never copy).
 const board = {
@@ -137,5 +137,22 @@ const recoloured = autoFromBoard({ ...board, colour: 2 });
 assert.equal(new URL(reportUrl(recoloured, { works: {} })).searchParams.get("colour"), "2");
 assert.ok(!qrUrl(recoloured).includes("colour="));
 assert.equal(autoFromBoard(board).colour, "");
+
+// ---- the console's link to the website: automatic facts in one ?b= parameter ----
+{
+    const full = autoFromBoard({ ...board, sensor: "bme280-76", gps: "fix", battery: "ina219-40", rtc: "none", sd: "card", orient: 1,
+                                 colour: 2, touch_cal: { resistive: true, code: "3800.300.200.3790.1" }, ssid: "x", password: "y", callsign: "VU3GLJ" });
+    const link = new URL(checkUrl(full));
+    assert.equal(link.origin + link.pathname, SITE_CHECK);
+    assert.deepEqual(autoFromParam(link.searchParams.get("b")), full);  // round trip, whatever the values hold
+    assert.ok(link.href.length < 300);
+    for (const secret of ["VU3GLJ", "password", "ssid"]) assert.ok(!link.href.includes(secret));
+    assert.deepEqual(autoFromParam(autoParam(autoFromBoard(board))), autoFromBoard(board));  // an old firmware: empty values stay empty
+    assert.equal(autoFromParam(null), null);
+    assert.equal(autoFromParam("a|b"), null);  // wrong number of values
+    assert.equal(autoFromParam(autoParam(full).replace("v0.3.2", "x".repeat(81))), null);
+    assert.equal(autoFromParam(autoParam(full).replace("v0.3.2", "a\nb")), null);
+    assert.equal(autoFromParam(autoParam({ ...full, fw: "", board: "" })), null);  // an empty link is not a report
+}
 
 console.log("board_report_test: all passed");

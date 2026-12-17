@@ -47,6 +47,19 @@ function autoFromBoard(b) {
 }
 
 const enc = encodeURIComponent;
+// The web console hands the automatic facts to the website's Check your board page in one short parameter:
+// the values in this order, joined by "|" (autoFromBoard's fields only).
+const SITE_CHECK = "https://quixotic.bharathpalavalli.com/QRPickle/check/";
+const AUTO_KEYS = ['fw', 'board', 'ids', 'decision', 'touch', 'cal', 'sensor', 'gps', 'battery', 'rtc', 'sd', 'orient', 'colour'];
+const autoParam = a => AUTO_KEYS.map(k => String(a[k] == null ? '' : a[k])).join('|');
+const checkUrl = a => `${SITE_CHECK}?b=${enc(autoParam(a))}`;
+// Back from the parameter: null unless it has every value and none is long or has control characters.
+function autoFromParam(s) {
+    const v = String(s || '').split('|');
+    if (v.length !== AUTO_KEYS.length || v.some(x => x.length > 80 || /[\x00-\x1f\x7f]/.test(x))) return null;
+    const a = Object.fromEntries(AUTO_KEYS.map((k, i) => [k, v[i]]));
+    return a.fw && a.board ? a : null;  // an empty link isn't a report
+}
 const ADDON_FOUND = ['gps', 'battery', 'rtc', 'sd'];  // the issue form's <key>_found fields
 
 // The short link (the CYD's QR code): automatic facts only.
@@ -108,5 +121,5 @@ function missingAnswers(user) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {BASE, MAX_URL, WORKS, ANSWERS, FITTED_ANSWERS, FITTABLE, ADDON_FOUND, TOUCH_TYPES, autoFromBoard, qrUrl, reportUrl, answersHtml, missingAnswers};
+    module.exports = {BASE, MAX_URL, WORKS, ANSWERS, FITTED_ANSWERS, FITTABLE, ADDON_FOUND, TOUCH_TYPES, autoFromBoard, autoParam, autoFromParam, checkUrl, SITE_CHECK, qrUrl, reportUrl, answersHtml, missingAnswers};
 }

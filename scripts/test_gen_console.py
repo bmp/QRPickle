@@ -214,9 +214,10 @@ class Credits(unittest.TestCase):
     def test_credits_sorted_into_kinds(self):
         c = gen_console.credits_data(self.NOTICES, {"credits": {"intro": "QRPickle, MIT."}})
         self.assertEqual(c["intro"], "QRPickle, MIT.")
-        self.assertEqual([r["name"] for r in c["data"]], ["Solar-terrestrial data (fetched at run time)"])
-        self.assertEqual([r["name"] for r in c["fonts_images"]], ["Atkinson Hyperlegible font"])
-        self.assertEqual(c["software"][0], {"name": "LVGL 9", "licence": "MIT", "holder": "© LVGL Kft"})
+        data, fonts_images, software = c["rows"]
+        self.assertEqual([r[0] for r in data], ["Solar-terrestrial data (fetched at run time)"])
+        self.assertEqual([r[0] for r in fonts_images], ["Atkinson Hyperlegible font"])
+        self.assertEqual(software[0], ["LVGL 9", "MIT", "© LVGL Kft"])
 
 
 if __name__ == "__main__":

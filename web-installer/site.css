@@ -59,7 +59,7 @@ dialog.board-check .board-list { width: 100%; margin: .5rem 0; }
 .board-check-buttons { display: flex; gap: .8rem; justify-content: flex-end; }
 
 /* Set up over USB (pages/setup.html) */
-form.setup fieldset { margin: 0 0 1rem; padding: .5rem .9rem .8rem; }
+form.setup fieldset { border: 1px solid var(--rule); border-radius: 5px; margin: 0 0 1rem; padding: .5rem .9rem .8rem; }
 form.setup legend { color: var(--accent); font-variant: small-caps; letter-spacing: .06em; padding: 0 .3em; }
 form.setup label { display: block; margin: .45rem 0; }
 form.setup label.check { display: flex; gap: .4em; align-items: center; }

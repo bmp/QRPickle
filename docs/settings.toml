@@ -63,7 +63,7 @@ label = "Position from"
 words = ["latitude", "longitude", "grid square", "GPS", "position", "location"]
 type = "choice"
 choices = [{value = 0, label = "Grid square (its centre)"}, {value = 1, label = "Latitude and longitude"}, {value = 2, label = "GPS (live fix)", option = "GPS"}]
-help = "GPS follows a fresh fix while it is available. If GPS is ignored or has no fresh fix, use the fallback below. “Use the GPS position now” copies one fix into the manual fields and switches to Latitude and longitude."
+help = "GPS follows a fresh fix; if GPS is ignored or has no fresh fix, the fallback below. “Use the GPS position now” copies a fix to the manual fields and selects Latitude and longitude."
 
 [[setting]]
 key = "latlon_set"
@@ -292,7 +292,7 @@ words = ["cycling", "interval"]
 type = "number"
 min = 10
 max = 600
-help = "A touch pauses cycling on that screen; it resumes after 2 minutes without a touch. The device's status button (top right) opens a panel that shows it and pauses or resumes it. While cycling, POTA and SOTA show the spots already loaded and refresh every 5 or 10 minutes, and the DX cluster stays connected."
+help = "A touch pauses cycling on that screen; it resumes after 2 minutes without one. The status button (top right) shows it and pauses or resumes. While cycling, POTA and SOTA show loaded spots and refresh every 5 or 10 minutes; the DX cluster stays connected."
 
 # --- Services ---
 
@@ -308,7 +308,7 @@ choices = [
     { value = 0, label = "Open-Meteo, no key needed" },
     { value = 1, label = "OpenWeather (your API key)", option = "OPENWEATHER" },
 ]
-help = "Weather data by Open-Meteo.com (CC BY 4.0). Its free service is for non-commercial use only: on a device sold or used commercially, choose OpenWeather with your own key (OpenWeather's terms apply)."
+help = "Weather data by Open-Meteo.com (CC BY 4.0). Its free service is non-commercial only: on a device sold or used commercially, choose OpenWeather with your own key (its terms apply)."
 
 [[setting]]
 key = "apikey"
@@ -444,7 +444,7 @@ option = "APRS"
 label = "Watch list"
 words = ["aprs", "watch", "follow", "friends"]
 type = "text"
-help = "Up to 10 callsigns you follow. They are listed first on the APRS screen and the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID."
+help = "Up to 10 callsigns you follow: listed first on the APRS screen; the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID."
 
 [[setting]]
 key = "aprs_macros"
@@ -563,7 +563,7 @@ label = "Own satellite feed address"
 words = ["satellites", "feed", "url", "satnogs", "celestrak"]
 type = "text"
 option = "SATELLITES"
-help = "Leave empty for the feed built on GitHub every 6 hours (SatNOGS DB, CelesTrak, ARISS). Your own source must serve the same JSON (tools/space_feed). Passes are computed on the device: your location is never sent."
+help = "Empty: the feed built on GitHub every 6 hours (SatNOGS DB, CelesTrak, ARISS). Your own source must serve the same JSON (tools/space_feed). Passes are computed on the device; your location is never sent."
 
 # --- Network ---
 
@@ -602,7 +602,7 @@ label = "Device name"
 words = ["hostname", "mdns", "qrpickle.local", "name"]
 type = "text"
 device_only = true
-help = "Open the web console at http://<name>.local; your router lists the CYD by it too. Letters, digits and \"-\". Give each CYD on one network its own name (one that finds its name taken adds the end of its hardware address, e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name."
+help = "Web console at http://<name>.local (your router lists the CYD by it too). Letters, digits and \"-\". Give each CYD on a network its own name; a taken name gets the end of the hardware address added (e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name."
 
 [[setting]]
 key = "admin_pw"
@@ -624,7 +624,7 @@ group = "screen"
 section = "Start screen logos"
 label = "Start screen logos"
 words = ["logo", "splash", "club", "badge"]
-help = "Your own logos left and right of the title on the start screen, scaled into 60 x 60. Preview on the device shows the start screen for 10 seconds without a restart."
+help = "Your own logos left and right of the title on the start screen, scaled into 60 x 60. Preview on the device shows the start screen for 10 seconds, no restart."
 
 [[panel]]
 id = "board"

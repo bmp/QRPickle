@@ -18,6 +18,8 @@ Before you update
 - Grid square, latitude, longitude and altitude are now in Settings › Location. **Position from** (grid square,
   latitude and longitude, or GPS in the Portable edition) replaces the "Use latitude and longitude" tick box; your
   choice carries over.
+- The web console's Board report (Settings › Hardware) now opens the website's Check your board page with the
+  board's details filled in; the answers are given there (it needs internet, as GitHub does).
 - Screen cycling can now include the GPS screen (Portable). If the firmware rolls back to v0.4.0 and you then
   restore a profile or backup saved with this version, check Screen cycling: the older firmware ticks every
   screen.

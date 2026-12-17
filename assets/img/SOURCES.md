@@ -8,5 +8,5 @@ Every file in `assets/img/` (and its converted `data/img/*.bin`) must be listed 
 | logo_splash_right_30x60.png | International amateur radio symbol (splash screen); also compiled in as `src/ui/img/logo_splash_right_30x60.c`, alpha only and drawn in the theme's accent colour (`scripts/img_to_c.py`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:International_amateur_radio_symbol.svg), by Denelson83 (2007), scaled to 30x60 | Public domain (released by the author) |
 
 Web console files outside `assets/img/`:
-- `data/www/favicon.svg`: the International amateur radio symbol from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:International_amateur_radio_symbol.svg) by Denelson83 (public domain); editor metadata removed and a square viewBox added, drawing unchanged.
+- `data/www/favicon.svg`: the International amateur radio symbol from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:International_amateur_radio_symbol.svg) by Denelson83 (public domain); editor metadata removed and a square viewBox added, the repeated styles merged into group attributes; the drawing renders pixel for pixel the same.
 
