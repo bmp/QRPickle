@@ -121,9 +121,11 @@ void test_board_check_commands() {
     expect_test(p.line("QRPSETUP TEST LED G", 0), Test::Led, 1);
     expect_test(p.line("QRPSETUP TEST LED B", 0), Test::Led, 2);
     expect_test(p.line("QRPSETUP TEST LED OFF", 0), Test::Led, -1);
+    expect_test(p.line("QRPSETUP TEST TOUCHCAL", 0), Test::TouchCal, 1);
+    expect_test(p.line("QRPSETUP TEST TOUCHRESET", 0), Test::TouchCal, 0);
     const char* bad[] = {"QRPSETUP TEST BL 256", "QRPSETUP TEST BL -1", "QRPSETUP TEST BL", "QRPSETUP TEST BL 9x",
                          "QRPSETUP TEST PATTERN 4", "QRPSETUP TEST PATTERN", "QRPSETUP TEST TOUCH MAYBE",
-                         "QRPSETUP TEST ORIENT 7", "QRPSETUP TEST", "QRPSETUP TEST LED 1", "QRPSETUP TEST LED W",
+                         "QRPSETUP TEST ORIENT 7", "QRPSETUP TEST", "QRPSETUP TEST LED 1", "QRPSETUP TEST LED W", "QRPSETUP TEST TOUCHCAL 1",
                          "QRPSETUP TEST COLOURS 4", "QRPSETUP TEST COLOURFIX", "QRPSETUP TEST COLOURFIX 9"};
     for (const char* b : bad) expect_reply(p.line(b, 0), "QRPSETUP ERR command");
     // not in the middle of a settings transfer

@@ -183,6 +183,9 @@ namespace services {
                 } else if (strcmp(p, "TOUCH ON") == 0 || strcmp(p, "TOUCH OFF") == 0) {
                     r.test = Test::Touch;
                     n = p[7] == 'N' ? 1 : 0;
+                } else if (strcmp(p, "TOUCHCAL") == 0 || strcmp(p, "TOUCHRESET") == 0) {
+                    r.test = Test::TouchCal;
+                    n = p[5] == 'C' ? 1 : 0;
                 } else if (strncmp(p, "ORIENT ", 7) == 0) {
                     p += 7;
                     if (!number(p, n) || *p || n > 3) return reply("ERR command");

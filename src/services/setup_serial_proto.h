@@ -4,6 +4,7 @@
 //   HELLO | BEGIN <bytes> | DATA <seq> <text> | APPLY | INFO
 //   TEST BL <0-255> | TEST PATTERN <0-3>|OFF | TEST TOUCH ON|OFF | TEST ORIENT <0-3>
 //   TEST COLOURS <0-3>|OFF | TEST COLOURFIX <0-3> | TEST LED R|G|B|OFF                 (v0.3.4 board check)
+//   TEST TOUCHCAL | TEST TOUCHRESET     (v0.4: calibrate on the CYD, back to the board's values; was the console's)
 //   EXPORT | PUT SETTINGS <bytes> | PUT PROFILE <name> <bytes> | PUT LOGO left|right <bytes>, DATA
 //   lines, COMMIT                                                                    (v0.3.7 backups over USB)
 // The board answers READY, ACK BEGIN, ACK PUT, ACK <seq> or ERR length|seq|timeout|command|name|busy; a COMMIT also
@@ -42,7 +43,8 @@ namespace services {
                                     SaveOrient,
                                     Colours,
                                     SaveColours,
-                                    Led };
+                                    Led,
+                                    TouchCal };  // 1: start the calibration on the CYD, 0: back to the board's values
         struct Result {
             Act act = Act::None;
             char reply[48] = "";
