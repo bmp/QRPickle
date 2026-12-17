@@ -217,7 +217,7 @@ namespace services {
     // position when only a grid had been entered).
     static void station_position(float& lat, float& lon) {
         const auto& c = config::get();
-        const auto location = location_source::resolve(c);
+        const auto location = location_source::resolve_strict(c);
         lat = location.lat;
         lon = location.lon;
     }

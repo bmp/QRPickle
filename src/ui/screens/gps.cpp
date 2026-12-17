@@ -43,6 +43,7 @@ namespace ui {
             if (gps.have_utc) core::utc_time::format_iso8601(gps.utc_epoch, utc, sizeof(utc));
             if (active_tab == STATUS) {
                 if (location.kind == services::location_source::Kind::GpsLive) {
+                    const char* fix_state = gps.fix ? hw::gps::state_name(gps.state) : "usable; trace gate not met";
                     char speed[20], course[20], hdop[16], altitude[20];
                     if (gps.speed_kn10 < 0) snprintf(speed, sizeof(speed), "--");
                     else snprintf(speed, sizeof(speed), "%.1f kn", gps.speed_kn10 / 10.0);
@@ -54,10 +55,10 @@ namespace ui {
                     else snprintf(altitude, sizeof(altitude), "%.1f m", gps.alt_dm / 10.0);
                     snprintf(text, sizeof(text),
                              "GPS  NEO-M8N\n%s / %u satellites in use\n"
-                             "Live fix: %.6f, %.6f\nGrid: %s\nPosition from: %s\n"
+                             "Usable position: %.6f, %.6f\nGrid: %s\nPosition from: %s\n"
                              "Age: %.1f s\nGPS UTC: %s%s\nSpeed: %s  Course: %s\n"
                              "Quality: %u  HDOP: %s  Altitude: %s",
-                             hw::gps::state_name(gps.state), gps.sats,
+                             fix_state, gps.sats,
                              location.lat, location.lon,
                              location.grid, services::location_source::kind_name(location.kind),
                              gps.position_age_ms / 1000.0,
@@ -129,9 +130,10 @@ namespace ui {
                     snprintf(text + used, sizeof(text) - (size_t)used, "No trace points written this boot.");
             }
             if (strcmp(lv_label_get_text(s.content), text)) lv_label_set_text(s.content, text);
-            const bool fresh = gps.fix && gps.have_position && gps.position_age_ms <= services::location_source::GPS_FRESH_MS;
+            const bool fresh =
+                gps.position_usable && gps.have_position && gps.position_age_ms <= services::location_source::GPS_FRESH_MS;
             const char* state = config::get().gps_ignored ? "GPS ignored in software"
-                                : fresh                   ? "fresh GPS fix"
+                                : fresh                   ? "usable GPS position"
                                 : gps.have_position       ? "last GPS position"
                                                           : "no GPS fix";
             parts::footer_set(s.footer, state, services::gps_trace::motion_name(trace.motion), !fresh || config::get().gps_ignored);

@@ -245,3 +245,20 @@ static void test_nmea_fix_quality_gate() {
     TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 500, sats, 4));
     TEST_ASSERT_FALSE(hw::nmea::fix_quality_ok(true, true, 1000, true, 1000, 1, 6, 20, true, 500, nullptr, 4));
 }
+
+static void test_nmea_position_quality_gate() {
+    using hw::nmea::position_quality_ok;
+    TEST_ASSERT_TRUE(position_quality_ok(true, true, 1000, true, 1000, 1, 4, 50));
+    TEST_ASSERT_TRUE(position_quality_ok(true, true, 5000, true, 5000, 2, 4, 50));
+    TEST_ASSERT_TRUE(position_quality_ok(true, true, 1000, true, 1000, 2, 6, 31));
+    TEST_ASSERT_FALSE(position_quality_ok(false, true, 1000, true, 1000, 1, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, false, 1000, true, 1000, 1, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 5001, true, 1000, 1, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, false, 0, 1, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, true, 5001, 1, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, true, 1000, 0, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, true, 1000, 3, 4, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, true, 1000, 1, 3, 20));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, true, 1000, 1, 4, 51));
+    TEST_ASSERT_FALSE(position_quality_ok(true, true, 1000, true, 1000, 1, 4, -1));
+}

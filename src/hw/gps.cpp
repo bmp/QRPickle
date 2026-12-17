@@ -128,9 +128,14 @@ namespace hw {
                 const uint64_t age = now_ms - gsv_ms;
                 s.gsv_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
             }
+            const bool rmc_fix = s.fix;
+            s.position_usable = stream_state == nmea::State::Fix &&
+                                nmea::position_quality_ok(rmc_fix, s.have_position, s.position_age_ms, s.have_gga,
+                                                          s.gga_age_ms, s.quality, s.sats, s.hdop10);
             s.fix = stream_state == nmea::State::Fix &&
-                    nmea::fix_quality_ok(s.fix, s.have_position, s.position_age_ms, s.have_gga, s.gga_age_ms, s.quality,
-                                         s.sats, s.hdop10, s.have_gsv, s.gsv_age_ms, s.satellite, s.satellite_records);
+                    nmea::fix_quality_ok(rmc_fix, s.have_position, s.position_age_ms, s.have_gga, s.gga_age_ms,
+                                         s.quality, s.sats, s.hdop10, s.have_gsv, s.gsv_age_ms, s.satellite,
+                                         s.satellite_records);
             s.state = stream_state == nmea::State::Fix && !s.fix ? nmea::State::Searching : stream_state;
             return s;
         }

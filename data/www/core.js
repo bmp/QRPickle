@@ -101,6 +101,13 @@ function ago(s) {
     return Math.floor(s / 86400) + " d ago";
 }
 
+function gpsQuality(g) {
+    const age = g && g.position_age_ms;
+    const fresh = !!g && !!g.has_position && typeof age === "number" &&
+        Number.isFinite(age) && age >= 0 && age <= 5000;
+    return {usable: fresh && !!g.position_usable, strict: fresh && !!g.fix};
+}
+
 // The firmware image marker (src/core/image_marker.h) from a file's first bytes: {edition, version, slot}, or null
 // (littlefs.bin, a v0.3 image, another file). The CYD checks it too; this only asks the one question first.
 const MARKER_AT = 0x120;
@@ -364,5 +371,5 @@ function chartNearest(points, span, px) {
 function chartX(ago, span) { return CHART.l + (1 - Math.min(ago, span) / span) * (CHART.w - CHART.l - CHART.r); }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName, batterySummary, batterySeries, niceTicks, lineChart, chartNearest, chartX, minutesText};
 }

@@ -325,19 +325,21 @@ refresh).
 ## GPS screen
 
 `src/ui/screens/gps.cpp` (menu: GPS, `PAGE_GPS`; Portable only, not in cycling) uses three tabs:
-**STATUS** shows the receiver state, fresh-fix coordinates and derived Maidenhead grid, the selected
+**STATUS** shows the receiver state, usable-position coordinates and derived Maidenhead grid, the selected
 position source, and the age/fallback when there is no fresh fix; **SATELLITES** lists bounded GSV
 satellite-view records; **TRACES** shows movement state and the last eight successful SD trace points.
 The screen polls the published GPS snapshot and trace manager on an LVGL timer; it does no network or
 SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
 `/api/gps/traces` endpoint.
 
-The displayed fix is quality-gated: it requires a recent valid RMC position, a valid GGA solution with
-at least four satellites in use and HDOP no greater than 3.0, plus recent GSV data showing at least
-four satellites at 20 dB-Hz or stronger. Otherwise the receiver remains “searching”; its last RMC
-position can still be shown separately as a last-known fallback. Movement requires repeated high-speed
-fixes and real displacement before a trace can start, and trace points are written only while movement
-is confirmed. Stationary readings and weak or incomplete signal data do not create trace points.
+Display and location lookups can use a moderate-quality position: recent valid RMC and GGA data,
+GGA quality 1 or 2, at least four satellites in use, and HDOP no greater than 5.0. This position is
+reported as `position_usable`; the strict `fix` flag remains false until the stricter gate also passes:
+HDOP no greater than 3.0 and recent GSV data showing at least four satellites at 20 dB-Hz or stronger.
+The GPS screen distinguishes a usable position from a strict fix. APRS beacon positions and SD traces
+continue to require the strict fix. Movement requires repeated high-speed fixes and real displacement
+before a trace can start, and trace points are written only while movement is confirmed. Stationary
+readings and weak or incomplete signal data do not create trace points.
 
 Position source/fallback and the one-time “Use the GPS position now” copy action are in the web
 console's Location settings. Software ignore stops consumers and trace logging from using GPS but does

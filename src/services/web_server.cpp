@@ -531,6 +531,7 @@ void web_server_init() {
             gps["lines"] = g.good;
             gps["bad_lines"] = g.bad;
             gps["fix"] = g.fix;
+            gps["position_usable"] = g.position_usable;
             gps["utc_valid"] = g.utc_valid;
             gps["has_utc"] = g.have_utc;
             if (g.have_utc) {
@@ -545,7 +546,7 @@ void web_server_init() {
                 char grid[7] = "";
                 if (services::sun::latlon_to_grid(g.lat_e6 / 1000000.0f, g.lon_e6 / 1000000.0f, grid))
                     gps["grid"] = grid;
-                if (g.fix) {
+                if (g.position_usable) {
                     if (g.speed_kn10 >= 0) gps["speed_knots"] = g.speed_kn10 / 10.0f;
                     if (g.course10 >= 0) gps["course_deg"] = g.course10 / 10.0f;
                 }

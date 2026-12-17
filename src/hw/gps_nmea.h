@@ -260,6 +260,18 @@ namespace hw {
         constexpr uint8_t FIX_MIN_CNO_DBHZ = 20;
         constexpr uint8_t FIX_MIN_CNO_SATELLITES = 4;
         constexpr int32_t FIX_MAX_HDOP10 = 30;
+        constexpr uint8_t POSITION_MIN_SATELLITES = 4;
+        constexpr int32_t POSITION_MAX_HDOP10 = 50;
+
+        // A usable field position is enough for display and location lookups; trace/transmit consumers use
+        // the stricter fix_quality_ok() gate below.
+        inline bool position_quality_ok(bool rmc_valid, bool have_position, uint32_t position_age_ms, bool have_gga,
+                                        uint32_t gga_age_ms, uint8_t quality, uint8_t satellites_used, int32_t hdop10) {
+            if (!rmc_valid || !have_position || position_age_ms > QUIET_MS || !have_gga || gga_age_ms > QUIET_MS)
+                return false;
+            return (quality == 1 || quality == 2) && satellites_used >= POSITION_MIN_SATELLITES && hdop10 >= 0 &&
+                   hdop10 <= POSITION_MAX_HDOP10;
+        }
 
         // A valid RMC alone can still describe a noisy indoor position. Publish a fix only when
         // the position and supporting GGA/GSV measurements are recent and coherent.

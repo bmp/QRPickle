@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName,
-    batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText } =
+    batterySummary, batterySeries, niceTicks, lineChart, chartNearest, minutesText, gpsQuality } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -81,6 +81,18 @@ assert.equal(ago(5), "just now");
 assert.equal(ago(125), "2 min ago");
 assert.equal(ago(7300), "2 h ago");
 assert.equal(ago(200000), "2 d ago");
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: false, position_age_ms: 5000 }),
+    { usable: true, strict: false });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: 5000 }),
+    { usable: true, strict: true });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: 5001 }),
+    { usable: false, strict: false });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: -1 }),
+    { usable: false, strict: false });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: null }),
+    { usable: false, strict: false });
+assert.deepEqual(gpsQuality({ has_position: false, position_usable: true, fix: true, position_age_ms: 0 }),
+    { usable: false, strict: false });
 // The firmware image marker (src/core/image_marker.h), read in the browser before an upload.
 function image(edition, version, slot = 0x1e0000, first = 0xe9) {
     const b = new Uint8Array(0x200);

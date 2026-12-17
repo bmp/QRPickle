@@ -74,7 +74,8 @@ void test_position_source_resolution() {
     c.lon = 77.60f;
     hw::gps::Status g{};
     c.position_source = config::POSITION_GPS;
-    g.fix = true;
+    c.gps_fallback = config::GPS_FALLBACK_CONFIGURED;
+    g.position_usable = true;
     g.have_position = true;
     g.lat_e6 = 12921370;
     g.lon_e6 = 77598720;
@@ -86,8 +87,17 @@ void test_position_source_resolution() {
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, p.lat);
     TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
 
+    p = services::location_source::resolve_strict(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+
+    g.fix = true;
+    p = services::location_source::resolve_strict(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLive);
+
+    g.position_usable = false;
     g.fix = false;
-    c.gps_fallback = config::GPS_FALLBACK_CONFIGURED;
     p = services::location_source::resolve(c, g);
     TEST_ASSERT_TRUE(p.valid);
     TEST_ASSERT_FALSE(p.fresh);
@@ -101,6 +111,9 @@ void test_position_source_resolution() {
     TEST_ASSERT_FALSE(p.fresh);
     TEST_ASSERT_TRUE(p.kind == Kind::GpsLast);
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, p.lat);
+
+    p = services::location_source::resolve_strict(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
 
     c.gps_ignored = true;
     g.fix = true;
@@ -350,6 +363,7 @@ int main(int, char**) {
     RUN_TEST(test_nmea_utc_does_not_require_position);
     RUN_TEST(test_nmea_gsv_satellites);
     RUN_TEST(test_nmea_fix_quality_gate);
+    RUN_TEST(test_nmea_position_quality_gate);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_psk_countries);

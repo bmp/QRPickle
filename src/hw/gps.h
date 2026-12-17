@@ -13,7 +13,8 @@ namespace hw {
 
         struct Status {
             nmea::State state = nmea::State::Off;  // Off when this edition or board has none
-            bool fix = false;  // recent valid RMC plus GGA/GSV measurements passing the quality gate
+            bool fix = false;  // strict fresh RMC/GGA/GSV fix; required for APRS beacons and SD traces
+            bool position_usable = false;  // moderate fresh RMC/GGA fix; used by displays and location lookups
             uint8_t sats = 0;  // satellites in use (the last GGA); 0 before one
             bool have_gga = false;
             uint32_t gga_age_ms = 0;

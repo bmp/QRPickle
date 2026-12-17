@@ -1229,6 +1229,9 @@ function batteryText(s) {
 }
 function batteryHtml(s) { return s.battery ? esc(batteryText(s)) : `<span class="warn">${esc(batteryText(s))}</span>`; }
 function gpsText(g) {
+    const quality = gpsQuality(g);
+    if (quality.strict) return `fix, ${g.sats} satellites`;
+    if (quality.usable) return `usable position; trace gate not met, ${g.sats} satellites`;
     return g.state === "fix" || g.state === "searching" ? `${g.state}, ${g.sats} satellites` : g.state === "off" ? "not on this board" : g.state;
 }
 function gpsHtml(g, p) {
@@ -1268,11 +1271,13 @@ PAGE.gps = async (box) => {
        if (!s) return say($("#gps-summary"), "The CYD didn't answer.");
        S.status = s;
        const g = s.gps || {}, p = s.position || {};
+       const quality = gpsQuality(g);
+       const qualityLabel = quality.strict ? "strict fix" : quality.usable ? "usable; trace gate not met"
+           : g.has_position ? "stale / no usable fix" : "no current fix";
        const raw = g.has_position ? `${Number(g.lat).toFixed(6)}, ${Number(g.lon).toFixed(6)} · ${ago(Math.floor((g.position_age_ms || 0) / 1000))}` : "No GPS position received this boot.";
-       const fresh = !!g.fix && !!g.has_position && Number(g.position_age_ms) <= 5000;
        $("#gps-summary").innerHTML = kv([
-           ["Receiver", esc(g.state || "off")],
-           ["Position fix", esc(fresh ? "fresh" : g.has_position ? "stale / no current fix" : "no current fix")],
+           ["Receiver", esc(gpsText(g))],
+           ["Position quality", esc(qualityLabel)],
            ["Satellites in use / view", esc(`${g.sats || 0} / ${g.satellites_in_view || 0}`)],
            ["Last GPS position", esc(raw)],
            ["Selected position", esc(p.source || "unavailable")],
@@ -1720,7 +1725,7 @@ const ACT = {
         const status = await getJSON("/api/status").catch(() => null);
         const g = status && status.gps;
         const msg = b.parentElement.querySelector('[role=status]') || b.parentElement.parentElement.querySelector('[role=status]');
-        if (!g || !g.fix || !g.has_position || g.position_age_ms > 5000) return say(msg, "No fresh GPS fix to copy.");
+        if (!gpsQuality(g).usable) return say(msg, "No fresh usable GPS position to copy.");
         const lat = Number(g.lat), lon = Number(g.lon), grid = g.grid;
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || !/^[A-R]{2}[0-9]{2}[a-x]{2}$/i.test(grid || ""))
             return say(msg, "The current GPS position is invalid.");

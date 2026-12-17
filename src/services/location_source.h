@@ -51,7 +51,7 @@ namespace services {
             return grid(c, grid_kind);
         }
 
-        inline Location resolve(const config::Config& c, const hw::gps::Status& gps) {
+        inline Location resolve_with_fix(const config::Config& c, const hw::gps::Status& gps, bool strict) {
             if (c.position_source == config::POSITION_GRID)
                 return grid(c, Kind::Grid);
             if (c.position_source == config::POSITION_LATLON) {
@@ -60,7 +60,8 @@ namespace services {
                 return out;
             }
 
-            if (!c.gps_ignored && gps.fix && gps.have_position && gps.position_age_ms <= GPS_FRESH_MS) {
+            const bool accepted = strict ? gps.fix : gps.position_usable;
+            if (!c.gps_ignored && accepted && gps.have_position && gps.position_age_ms <= GPS_FRESH_MS) {
                 Location out;
                 out.lat = gps.lat_e6 / 1000000.0f;
                 out.lon = gps.lon_e6 / 1000000.0f;
@@ -70,7 +71,7 @@ namespace services {
                 sun::latlon_to_grid(out.lat, out.lon, out.grid);
                 return out;
             }
-            if (!c.gps_ignored && c.gps_fallback == config::GPS_FALLBACK_LAST && gps.have_position) {
+            if (!strict && !c.gps_ignored && c.gps_fallback == config::GPS_FALLBACK_LAST && gps.have_position) {
                 Location out;
                 out.lat = gps.lat_e6 / 1000000.0f;
                 out.lon = gps.lon_e6 / 1000000.0f;
@@ -87,7 +88,15 @@ namespace services {
             return configured(c, grid_kind, latlon_kind);
         }
 
+        // The default is suitable for display and lookups; automated position transmitters use resolve_strict().
+        inline Location resolve(const config::Config& c, const hw::gps::Status& gps) {
+            return resolve_with_fix(c, gps, false);
+        }
+        inline Location resolve_strict(const config::Config& c, const hw::gps::Status& gps) {
+            return resolve_with_fix(c, gps, true);
+        }
         inline Location resolve(const config::Config& c) { return resolve(c, hw::gps::status()); }
+        inline Location resolve_strict(const config::Config& c) { return resolve_strict(c, hw::gps::status()); }
 
         inline const char* kind_name(Kind kind) {
             switch (kind) {
