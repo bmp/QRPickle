@@ -120,6 +120,7 @@
       $("board-linked").classList.remove("hidden");
       $("board-linked-facts").textContent = `QRPickle ${linked.fw}, board ${linked.board}`;
       $("board-report").classList.remove("hidden");
+      $("board-linked").scrollIntoView({block: "center"});  // the linked details sit at the end, below the USB checks
     }
     const statusText = s => (s === "tested" ? "tested" : s === "reported" ? "reported working" : "untested");
     fetch("../boards.json").then(r => r.json()).then(list => {
