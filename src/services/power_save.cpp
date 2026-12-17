@@ -1,6 +1,7 @@
 #include "power_save.h"
 #include "aprs_manager.h"
 #include "hamalert_manager.h"
+#include "display_manager.h"
 #include "../config/config.h"
 #include "../hw/addons.h"
 #include "../hw/battery_model.h"
@@ -22,6 +23,7 @@ namespace services {
             const bool was_stopped = lim.stop_live;
             in_force = l;
             lim = power::limits(l);
+            display_manager::force_ldr_sample();  // auto brightness: the new cap now, not after 15 s
             Serial.printf("[Power] %s%s\n", power::level_text(l), step.automatic(chosen()) ? " (battery low)" : "");
             if (lim.stop_live && !was_stopped) {
                 AprsManager::stop();
@@ -32,8 +34,15 @@ namespace services {
             }
         }
 
+        static uint8_t seen = 0;  // the setting last seen: a change from any path (CYD, console, profile, USB) is the owner's pick
+
+        void init() {
+            seen = config::get().power_level;
+            in_force = chosen();
+            lim = power::limits(in_force);  // before the UI starts APRS and HamAlert, and before the backlight comes on
+        }
+
         void update() {
-            static uint8_t seen = 0;  // the setting last seen: a change from any path (CYD, console, profile, USB) is the owner's pick
             if (config::get().power_level != seen) {
                 seen = config::get().power_level;
                 owner_picked();

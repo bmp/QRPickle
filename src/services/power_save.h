@@ -6,6 +6,7 @@
 namespace services {
     namespace power_save {
 
+        void init();  // after config::load(), before the UI and the backlight
         void update();  // main loop: reads the battery every few seconds, starts/stops APRS and HamAlert
         power::Level level();  // in force: the owner's level or the battery's step-up, whichever is higher
         bool automatic();  // the battery stepped it up above the owner's level (the status button's amber dot)

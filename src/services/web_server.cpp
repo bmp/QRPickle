@@ -1338,6 +1338,10 @@ void web_server_init() {
             delete ctx;
             return sd_web_refuse(request, o);
         }
+        if (ctx->n == 0 && ctx->total > 0) {  // none could go (write-protected card, too long names): don't call again
+            delete ctx;
+            return request->send(409, "application/json", "{\"error\":\"not deleted\"}");
+        }
         char out[48];
         snprintf(out, sizeof(out), "{\"deleted\":%d,\"left\":%d}", ctx->n, (int)ctx->total - ctx->n);
         delete ctx;

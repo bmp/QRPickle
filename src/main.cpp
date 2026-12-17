@@ -70,6 +70,7 @@ void setup() {
 
     config::load();
     config::log_summary();
+    services::power_save::init();  // the saved level, before the UI starts APRS and HamAlert
     Serial.flush();
     // Before any board pin is driven (the LED's early pins are safe on every board: check_boards.py).
     hw::board::select_at_boot();

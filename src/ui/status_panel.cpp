@@ -104,8 +104,11 @@ namespace ui {
     }
 
     // The power save picker: each level's settings, one button per level (owner 2026-12-17: no estimated saving).
+    static bool power_closing = false;  // a second tap before LVGL deletes the box would delete it twice
     static void power_pick(lv_event_t* e) {
         using services::power::Level;
+        if (power_closing) return;
+        power_closing = true;
         const Level l = static_cast<Level>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)) - 1);  // 0 = the box
         config::mutable_get().power_level = l;
         config::save();
@@ -119,6 +122,7 @@ namespace ui {
         static char text[160];
         snprintf(text, sizeof(text), "%s\n%s\n%s", level_text(Off), level_text(Saver), level_text(Max));
         lv_obj_t* box = msg_box::open("Power save", text);
+        power_closing = false;
         static const char* const NAMES[] = {"Off", "Saver", "Max"};
         for (uintptr_t l = Off; l <= Max; l++) {
             msg_box::button(box, NAMES[l], l == config::get().power_level ? msg_box::Button::Primary : msg_box::Button::Neutral,
