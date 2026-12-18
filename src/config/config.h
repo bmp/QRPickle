@@ -61,6 +61,7 @@ namespace config {
         int8_t tz_offset_hh;  // UTC offset in HALF-hours (e.g. 11 = +5:30); no DST
         uint8_t screen_timeout_min;  // backlight sleep after N minutes idle; 0 = manual sleep only
         uint8_t power_level;  // services::power::Level: 0 off, 1 saver, 2 max (services/power_policy.h)
+        bool power_stepup;  // a low battery raises the power save level by itself (services/power_save)
         uint8_t forecast_slots;  // bitmask of forecast slots shown (set in the web UI; default 0x0F)
         uint8_t unit_temp;  // TEMP_*; set in the web console only
         uint8_t unit_pres;  // PRES_*

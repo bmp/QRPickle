@@ -110,6 +110,23 @@ void test_json_round_trip_with_secrets() {
     TEST_ASSERT_EQUAL_UINT8(POSITION_GRID, dst.position_source);
 }
 
+// The low-battery step-up switch travels in /api/config and profiles; an old profile without it leaves it as is.
+void test_power_stepup_json() {
+    Config c = full();
+    c.power_stepup = false;
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Include);
+    TEST_ASSERT_FALSE(doc["power_stepup"].as<bool>());
+    Config d = full();
+    d.power_stepup = true;
+    from_json(d, doc.as<JsonObjectConst>());
+    TEST_ASSERT_FALSE(d.power_stepup);
+    JsonDocument old;
+    old["callsign"] = "VU3GLJ";
+    from_json(d, old.as<JsonObjectConst>());
+    TEST_ASSERT_FALSE(d.power_stepup);
+}
+
 void test_position_source_json_compatibility() {
     Config c = full();
     JsonDocument doc;
@@ -1092,6 +1109,7 @@ int main(int, char**) {
     RUN_TEST(test_profile_names);
     RUN_TEST(test_json_round_trip_with_secrets);
     RUN_TEST(test_position_source_json_compatibility);
+    RUN_TEST(test_power_stepup_json);
     RUN_TEST(test_json_masked_secrets_are_kept_on_input);
     RUN_TEST(test_json_missing_wrong_type_and_range);
     RUN_TEST(test_clear_secrets);

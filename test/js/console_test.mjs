@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
     batterySummary, minutesText, gpsQuality, powerText } =
     require("../../data/www/core.js");
 
@@ -300,3 +300,8 @@ assert.equal(qrzUrl("JS6UHQ/6"), "https://www.qrz.com/db/JS6UHQ/6");
 assert.equal(qrzUrl("JA9OJM/9"), "https://www.qrz.com/db/JA9OJM/9");
 assert.equal(qrzUrl("JG3AGB/P"), "https://www.qrz.com/db/JG3AGB/P");
 assert.equal(qrzUrl("VU3GLJ"), "https://www.qrz.com/db/VU3GLJ");
+
+// APRS radar labels: nearest first, 14 px apart, the selected one always.
+const pts = [{ id: "A", x: 0, y: 5 }, { id: "B", x: 4, y: 5 }, { id: "C", x: 40, y: 0 }, { id: "D", x: 42, y: 2 }];
+assert.deepEqual(radarLabels(pts, "", 14), ["A", "C"]);
+assert.deepEqual(radarLabels(pts, "B", 14), ["B", "C"]);

@@ -265,6 +265,14 @@ function radarXY(km, bearing, range, r) {
     const d = Math.min(1, km / range) * r, a = (bearing * Math.PI) / 180;
     return [d * Math.sin(a), -d * Math.cos(a)];
 }
+// Radar labels to draw: nearest the centre first, each only when `gap` px from every label so far; `sel` always.
+function radarLabels(pts, sel, gap) {
+    const out = [], near = (p) => out.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= gap);
+    const first = pts.filter((p) => p.id === sel);
+    first.forEach((p) => out.push(p));
+    pts.filter((p) => p.id !== sel).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)).forEach((p) => { if (near(p)) out.push(p); });
+    return out.map((p) => p.id);
+}
 
 // The web console's screenshot file: named like the SD card's (qrpickle-<local time>-<version>), as a PNG.
 function shotName(d, version) {
@@ -316,5 +324,5 @@ function batterySummary(d, clock) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText};
 }

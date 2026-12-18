@@ -52,6 +52,7 @@ namespace config {
             FIELD("theme_id",     U8,       theme_id),
             FIELD("timeout",      U8,       screen_timeout_min),
             FIELD("power_level",  U8,       power_level),
+            FIELD("power_stepup", BOOL,     power_stepup),
             FIELD("fc_slots",     U8,       forecast_slots),
             FIELD("unit_temp",    U8,       unit_temp),
             FIELD("unit_pres",    U8,       unit_pres),

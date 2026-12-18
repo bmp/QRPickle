@@ -224,6 +224,15 @@ choices = [{ value = 0, label = "Off" }, { value = 1, label = "Saver" }, { value
 help = "Off: no limits. Saver: backlight up to 50 %, sleep after 5 min. Max: backlight 25 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, no APRS/HamAlert."
 
 [[setting]]
+key = "power_stepup"
+group = "screen"
+section = "Display"
+label = "Raise power save on a low battery"
+words = ["battery", "low", "step-up", "automatic"]
+type = "bool"
+help = "Below 30 % at least Saver, below 15 % Max, until you pick a level. Needs the battery monitor."
+
+[[setting]]
 key = "theme_id"
 group = "screen"
 section = "Display"

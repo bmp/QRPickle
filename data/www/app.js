@@ -1540,45 +1540,64 @@ PAGE.sats = async (box) => {
     });
 };
 
-// APRS: the radar and the list (click a station in either to mark it in both), messages where the edition has them.
+// APRS: tabs Radar | Stations | Messages (where the edition has them); a station marked in one tab stays marked in the others.
 PAGE.aprs = async (box) => {
     const msgs = has("aprs_msg");
     const radar = (st, u) => {
         const R = 100, far = Math.max(1, ...st.map((s) => s[2]));
         const step = [1, 2.5, 5].map((m) => m * 10 ** Math.floor(Math.log10(far))).concat(10 ** Math.ceil(Math.log10(far))).find((v) => v >= far);
-        const dots = st.map((s) => {
-            const [x, y] = radarXY(s[2], s[3], step, R), on = s[0] === S.aprsSel;
-            return `<g data-call="${esc(s[0])}" class="st${on ? " on" : ""}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 6 : 4}"/>` +
-                `<text x="${(x + 7).toFixed(1)}" y="${(y + 4).toFixed(1)}">${esc(s[0])}</text></g>`;
+        const pts = st.map((s) => { const [x, y] = radarXY(s[2], s[3], step, R); return { id: s[0], x, y }; });
+        const shown = new Set(radarLabels(pts, S.aprsSel, 14));
+        const dots = pts.map((p) => {
+            const on = p.id === S.aprsSel;
+            return `<g data-call="${esc(p.id)}" class="st${on ? " on" : ""}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 6 : 4}"/>` +
+                (shown.has(p.id) ? `<text x="${(p.x + 7).toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${esc(p.id)}</text>` : "") + "</g>";
         }).join("");
         return `<svg class="radar" viewBox="-115 -115 230 230" role="img" aria-label="Stations by distance and bearing">` +
             '<circle r="100"/><circle r="66.7"/><circle r="33.3"/><line x1="-100" x2="100"/><line y1="-100" y2="100"/>' +
             `<text x="3" y="-103">N</text><text x="60" y="-4">${fmtUnit("dist", step, u.unit_dist)}</text><circle class="me" r="3"/>${dots}</svg>`;
     };
-    const draw = (d, u) => {
-        const st = d.st;
-        const list = st.length ? `<div class="aprs-list"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}">${h}</th>`).join('')}</tr>` +
-                st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ''}><td class="n">${s[7] ? '* ' : ''}${esc(s[0])}` +
-                           `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(' · '))}</div></td><td class="r">${fmtUnit('dist', s[2], u.unit_dist)}</td>` +
-                           `<td class="r">${ago(s[6])}</td></tr>`)
-                    .join('') +
-                '</table></div>' :
-                                 '<p class="m">No station heard yet.</p>';
-        return `<div class="grid2"><div>${radar(st, u)}</div><div>${list}<p class="hint">${d.on ? "Connected to APRS-IS." : "Not connected to APRS-IS."}` +
-            `${st.some((s) => s[7]) ? " * on your watch list." : ""} Click a station, here or on the radar, to mark it in both.</p></div></div>`;
+    const list = (st, u) => st.length ? `<div class="aprs-list"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}">${h}</th>`).join('')}</tr>` +
+        st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ''}><td class="n">${s[7] ? '* ' : ''}${esc(s[0])}` +
+            `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(' · '))}</div></td><td class="r">${fmtUnit('dist', s[2], u.unit_dist)}</td>` +
+            `<td class="r">${ago(s[6])}</td></tr>`).join('') + '</table></div>' : '<p class="m">No station heard yet.</p>';
+    // The selected station: one line under the radar and under the list.
+    const info = (st, u) => {
+        const s = st.find((r) => r[0] === S.aprsSel);
+        if (!s) return '<p class="hint">Tap a station to see its details.</p>';
+        return `<p class="hint"><b class="n">${esc(s[0])}</b> ${esc([s[1], fmtUnit('dist', s[2], u.unit_dist) + ' ' + compass(s[3]), 'heard ' + ago(s[6]) + ' ago', s[4], s[5]].filter(Boolean).join(' · '))} ` +
+            `<a href="${qrzUrl(s[0])}" target="_blank" rel="noopener">QRZ</a>${msgs ? ` <a href="#" data-msg="${esc(s[0])}">Message</a>` : ''}</p>`;
     };
-    box.innerHTML = '<h2>APRS</h2><div id="aprs-st"><p class="m">Loading…</p></div>' + (msgs ? '<h3>Messages</h3><div id="aprs-inbox" class="inbox m">Loading…</div>' +
+    const names = ['Radar', 'Stations', 'Messages'];
+    const panes = ['<div id="aprs-radar"></div><div class="aprs-d"></div>', '<div id="aprs-list"></div><div class="aprs-d"></div><p class="hint" id="aprs-conn"></p>'];
+    if (msgs) panes.push('<div id="aprs-inbox" class="inbox m">Loading…</div>' +
         '<p class="row"><select id="aprs-quick" aria-label="Quick target"><option value="">Custom</option>' +
         '<option value="APSPOT">POTA (APSPOT)</option><option value="SOTA">SOTA</option><option value="SMSGTE">SMS gateway (SMSGTE)</option></select>' +
         '<input type="text" id="aprs-to" maxlength="9" placeholder="To, e.g. VU3GLJ-7" aria-label="To"></p>' +
         '<p class="row"><input type="text" id="aprs-text" maxlength="63" placeholder="Your message or spot" aria-label="Message"> <button class="main" data-act="aprs-send">Send</button></p>' +
-        '<p id="aprs-status" class="m" role="status"></p>' : '<p class="m">This edition has no APRS messaging.</p>') +
-        '<p class="hint"><a href="#/settings/services/APRS">APRS settings ›</a></p>';
+        '<p id="aprs-status" class="m" role="status"></p>');
+    else names.pop();
+    box.innerHTML = '<h2>APRS</h2>' + tabs('aprs', names, panes) + '<p class="hint"><a href="#/settings/services/APRS">APRS settings ›</a></p>';
     const u = await units();
     let d = await screen("aprs");
-    const paint = () => { const el = $("#aprs-st", box); if (el) el.innerHTML = wide(draw(d, u)); };
+    const label = (i, t) => { const b = $$(".tabs button", box)[i]; if (b) b.textContent = t; };
+    const paint = () => {
+        const st = d.st;
+        $("#aprs-radar", box).innerHTML = radar(st, u);
+        $("#aprs-list", box).innerHTML = wide(list(st, u));
+        $$(".aprs-d", box).forEach((el) => { el.innerHTML = info(st, u); });
+        $("#aprs-conn", box).textContent = `${d.on ? "Connected to APRS-IS." : "Not connected to APRS-IS."}${st.some((s) => s[7]) ? " * on your watch list." : ""}`;
+        label(1, `Stations (${st.length})`);
+    };
     paint();
     box.onclick = (e) => {
+        const m = e.target.closest("[data-msg]");
+        if (m) {
+            e.preventDefault();
+            $("#aprs-to").value = m.dataset.msg;
+            pickTab($$(".tabs button", box)[2]);
+            return;
+        }
         const g = e.target.closest("[data-call]");
         if (!g) return;
         S.aprsSel = S.aprsSel === g.dataset.call ? "" : g.dataset.call;
@@ -1596,7 +1615,11 @@ PAGE.aprs = async (box) => {
 async function aprsInbox() {
     try {
         const d = await getJSON("/api/aprs/messages");
-        $("#aprs-inbox").innerHTML = d.length ? d.map((m) => `<div><b class="n">${esc(m.from)}</b>: ${esc(m.text)}</div>`).join("") : "Empty: listening for messages…";
+        const box = $("#aprs-inbox");
+        if (!box) return;  // left the APRS page while asking
+        const b = $$(".tabs button", box.parentNode.parentNode)[2];
+        if (b) b.textContent = `Messages (${d.length})`;
+        box.innerHTML = d.length ? d.map((m) => `<div><b class="n">${esc(m.from)}</b>: ${esc(m.text)}</div>`).join("") : "Empty: listening for messages…";
     } catch (e) { /* the next tick asks again */ }
 }
 async function aprsSend() {

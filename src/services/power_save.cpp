@@ -59,7 +59,8 @@ namespace services {
                 const int pct = hw::addons::ina219_last(v, ma, age_ms) && ma >= 0  // charging: not low
                                     ? hw::battery::percent_under_load(v, ma)
                                     : -1;
-                const power::Level l = step.update(pct, chosen());
+                if (!config::get().power_stepup) step.owner_picked();  // switched off: back to the owner's level, no count
+                const power::Level l = step.update(config::get().power_stepup ? pct : -1, chosen());
                 if (l != in_force) apply(l);
             }
         }

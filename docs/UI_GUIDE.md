@@ -501,7 +501,9 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
 - **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
 - **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one
   table, filtered by source, band and mode), Weather, Band conditions, PSK (a table only: the map stays on the
-  CYD), Satellites, APRS (radar and list, a click marks a station in both; messages where the edition has them).
+  CYD), Satellites, APRS (tabs Radar | Stations (n) | Messages (n, where the edition has them); a click marks a station in
+  every tab, a details line under the radar and the list shows it with QRZ and Message links; radar labels
+  keep 14 px apart, nearest first, the marked one always).
   GPS is a separate status view backed by `/api/status` and `/api/gps/traces`. The data pages are read-only,
   from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
   row layouts are in its comments). Readings come metric and the console shows them in the CYD's units; times
