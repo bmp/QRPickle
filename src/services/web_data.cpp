@@ -35,7 +35,7 @@ namespace web_data {
         constexpr uint32_t WANT_MS = 75000, DROP_MS = 60000, REBUILD_MS = 2000;
         constexpr size_t MEM_MARGIN = 16384;  // left in the largest block after a page's buffer (TLS needs it)
         // The most a page's answer takes (rows that don't fit are left out and the page says "more").
-        constexpr size_t CAP[N] = {12288, 3584, 2560, 3072, 4096, 6144};  // Weather: + 24 h of the sensor (worst case ~3 KB in all)
+        constexpr size_t CAP[N] = {12288, 3584, 2560, 3072, 4096, 6144};  // Weather: + 12 h of the sensor
 
         volatile uint32_t asked_ms[N];  // 0 = never; written by the web task, read on the main loop
         std::shared_ptr<const Snap> slot[N];
@@ -127,7 +127,7 @@ namespace web_data {
             } else {
                 jb_raw(j, "null");
             }
-            // hist: the sensor's last 24 h, oldest first, one row per 15 min: [°C x 10, % x 10, station hPa x 10],
+            // hist: the sensor's last 12 h, oldest first, one row per 15 min: [°C x 10, % x 10, station hPa x 10],
             // [null] for a missed step; hist_age: seconds since the newest row.
             const auto& hs = sensor_get_history();
             jb_raw(j, ",\"hist_age\":");

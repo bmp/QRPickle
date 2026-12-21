@@ -294,10 +294,10 @@ function histRows(hist, age) {
     return hist.map((r, i) => (Array.isArray(r) && r.length === 3 && r.every(Number.isFinite) ?
         { ago: age + (n - 1 - i) * 900, t: r[0] / 10, h: r[1] / 10, p: r[2] / 10 } : null));
 }
-// Sea-level pressure change over about a day (the tropics' twice-daily swing cancels out): null until 23 h are kept.
-function pressureDay(rows, alt) {
+// Sea-level pressure change over 12 h (the tropics' twice-daily swing cancels out): null until 11 h are kept.
+function pressureChange(rows, alt) {
     const ok = rows.filter(Boolean);
-    if (ok.length < 2 || ok[0].ago - ok[ok.length - 1].ago < 23 * 3600) return null;
+    if (ok.length < 2 || ok[0].ago - ok[ok.length - 1].ago < 11 * 3600) return null;
     const a = ok[0], b = ok[ok.length - 1], d = seaLevel(b.p, alt, b.t) - seaLevel(a.p, alt, a.t);
     return { change: d, trend: Math.abs(d) < 1 ? "steady" : d > 0 ? "rising" : "falling" };
 }
@@ -367,5 +367,5 @@ function batterySummary(d, clock) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureDay};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange};
 }

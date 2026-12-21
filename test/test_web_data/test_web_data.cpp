@@ -8,7 +8,7 @@
 
 using namespace web_data;
 
-// The Weather page's 24 h of sensor readings (src/hw/sensor_history.h).
+// The Weather page's 12 h of sensor readings (src/hw/sensor_history.h).
 void test_sensor_history_ring() {
     using namespace sensor_history;
     static Ring r;
@@ -30,7 +30,7 @@ void test_sensor_history_ring() {
     TEST_ASSERT_EQUAL_INT16(NONE, r.at(2).t10);
     TEST_ASSERT_EQUAL_INT16(NONE, r.at(3).t10);
     TEST_ASSERT_EQUAL_INT16(200, r.at(4).t10);
-    // A full day and more: the oldest drop out, the newest is last.
+    // A full ring and more: the oldest drop out, the newest is last.
     for (int i = 0; i < N + 10; i++) r.add(1000 + (5 + i) * STEP_MS, (float)i / 10.0f, 40.0f, 910.0f);
     TEST_ASSERT_EQUAL(N, r.count);
     TEST_ASSERT_EQUAL_INT16(10, r.at(0).t10);

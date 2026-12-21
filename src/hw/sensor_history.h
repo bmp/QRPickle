@@ -1,12 +1,12 @@
 #pragma once
-// The BME280's last 24 hours for the web console's Weather page (owner 2026-12-21): one reading every 15 minutes in
-// a ring of 96, 6 bytes each, kept since boot. A gap (sensor missing) is stored as empty slots, so the chart's time
+// The BME280's last 12 hours for the web console's Weather page (owner 2026-12-21): one reading every 15 minutes in
+// a ring of 48, 6 bytes each, kept since boot. A gap (sensor missing) is stored as empty slots, so the chart's time
 // axis stays true. Main loop only. Host-safe (test/test_web_data).
 #include <stdint.h>
 
 namespace sensor_history {
 
-    constexpr int N = 96;
+    constexpr int N = 48;
     constexpr uint32_t STEP_MS = 15UL * 60UL * 1000UL;
     constexpr int16_t NONE = INT16_MIN;  // an empty slot's t10
 

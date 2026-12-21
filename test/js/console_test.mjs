@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
-    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureDay } =
+    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -328,9 +328,9 @@ assert.equal(hr[1], null);
 assert.equal(hr[2].ago, 120);
 assert.deepEqual(histRows(null, 5), []);
 assert.deepEqual(histRows([[1, 2]], 5), [null]);
-assert.equal(pressureDay(hr, 880), null);  // under 23 h
-const day = histRows(Array.from({ length: 96 }, (_, i) => [250, 570, 9100 + i]), 0);
-const pd = pressureDay(day, null);
-close(pd.change, 9.5, 0.01);
+assert.equal(pressureChange(hr, 880), null);  // under 11 h
+const day = histRows(Array.from({ length: 48 }, (_, i) => [250, 570, 9100 + i]), 0);
+const pd = pressureChange(day, null);
+close(pd.change, 4.7, 0.01);
 assert.equal(pd.trend, "rising");
 console.log("console_test (weather): OK");

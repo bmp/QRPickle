@@ -44,7 +44,7 @@ static std::atomic<bool> sensor_online{false};
 static std::atomic<uint8_t> sensor_addr{0};  // the address that answered (hw/inventory)
 static std::atomic<float> cached_t{0}, cached_h{0}, cached_p{0};  // degC, %, hPa
 #if QRP_HAS(WEB_WEATHER) && QRP_HAS(WEATHER)  // as web_data.cpp WEB_PAGE_WEATHER
-static sensor_history::Ring history;  // 24 h for the web console (main loop only; ~0.6 KB static)
+static sensor_history::Ring history;  // 12 h for the web console (main loop only; ~0.3 KB static)
 #endif
 static bool bus_on = false;
 static char note[32] = "not tried";  // why it isn't online, for /api/board (main loop writes; the last byte stays

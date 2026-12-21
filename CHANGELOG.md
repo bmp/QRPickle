@@ -40,7 +40,7 @@ Before you update
 
 New
 - Web console, Weather › Local: the sensor's dew point, feels-like, a condensation warning (gear brought in from the
-  cold), sea-level pressure and its change since the same time yesterday, and charts of the last 24 hours
+  cold), sea-level pressure and its change over 12 hours, and charts of the last 12 hours
   (temperature with dew point, humidity, pressure; one reading every 15 minutes, kept since the last restart).
 - Power save (Status panel › POWER SAVE, Settings, web console): Off, Saver (backlight up to 50 %, sleep after
   5 min) or Max (backlight 25 %, sleep after 1 min, no screen cycling, WiFi modem sleep, weather 3x less often,
