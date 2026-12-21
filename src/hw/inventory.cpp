@@ -60,6 +60,7 @@ namespace hw {
             float ma;
             uint32_t age_ms;
             i.battery_read = addons::ina219_last(i.battery_v, ma, age_ms);
+            i.battery_open = addons::battery_open();
             const sdcard::Info sd = sdcard::info();
             i.sd_slot = sd.slot;
             i.sd_present = sd.present;

@@ -21,14 +21,16 @@ namespace ui {
         // A part this edition leaves out (docs/features.toml): muted, nothing to fix.
         constexpr const char* NOT_IN_EDITION = "not in this edition";
 
-        // The battery box from the INA219 (hw/addons): "3.92 V  -210 mA"; amber when not fitted or unreadable.
-        inline Tone battery(char* buf, size_t len, bool fitted, bool read_ok, float volts, float milliamps) {
+        // The battery box from the INA219 (hw/addons): "3.92 V  -210 mA"; amber when not fitted, unreadable or
+        // with no battery on its terminal (`open`).
+        inline Tone battery(char* buf, size_t len, bool fitted, bool read_ok, float volts, float milliamps,
+                            bool open = false) {
             if (!fitted) {
                 snprintf(buf, len, "%s", NOT_FITTED);
                 return Tone::Warn;
             }
             if (!read_ok) {
-                snprintf(buf, len, "%s", "no reading");
+                snprintf(buf, len, "%s", open ? "not connected" : "no reading");
                 return Tone::Warn;
             }
             snprintf(buf, len, "%.2f V  %.0f mA", volts, milliamps);

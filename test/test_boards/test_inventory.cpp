@@ -93,6 +93,10 @@ static void test_inventory_optional_parts() {
     n = cells(i, c);
     TEST_ASSERT_EQUAL_STRING("INA219 40", find(c, n, "BATTERY").value);
     TEST_ASSERT_FALSE(find(c, n, "BATTERY").missing);
+    i.battery_open = true;  // answers, but nothing on its terminal
+    n = cells(i, c);
+    TEST_ASSERT_EQUAL_STRING("not connected", find(c, n, "BATTERY").value);
+    i.battery_open = false;
     TEST_ASSERT_EQUAL_STRING("not fitted", find(c, n, "CLOCK").value);
     TEST_ASSERT_TRUE(find(c, n, "CLOCK").missing);
     TEST_ASSERT_EQUAL_STRING("no data", find(c, n, "GPS").value);

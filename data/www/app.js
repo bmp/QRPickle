@@ -1157,7 +1157,7 @@ function toggleShot(open) {
 // v0.4 add-ons (/api/status): the battery's reading (+ mA = the battery feeds the station, - = it charges) and the GPS.
 function batteryText(s) {
     const b = s.battery;
-    if (!b) return s.battery_fitted ? "no reading" : "not fitted";
+    if (!b) return !s.battery_fitted ? "not fitted" : s.battery_open ? "not connected" : "no reading";
     const ma = Number(b.ma);
     return `${Number(b.v).toFixed(2)} V, ${Math.abs(ma).toFixed(0)} mA ${ma < 0 ? "charging" : "in use"}`;
 }

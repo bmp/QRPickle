@@ -29,6 +29,9 @@ namespace hw {
         // when it is older than STALE_MS (the INA219 stopped answering).
         constexpr uint32_t STALE_MS = 6000;
         bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms);
+        // True while the INA219 answers but reads no battery (under battery::MIN_REAL_VOLTS): ina219_last() then has
+        // no reading, so nothing counts it as an empty battery.
+        bool battery_open();
 
         // The web console's Battery page (any task; history copied under a lock). `fitted` means the INA219 was
         // detected; the current reading remains available if history allocation or copying is unavailable.

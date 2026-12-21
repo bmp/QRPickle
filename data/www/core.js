@@ -299,6 +299,7 @@ function minutesText(m) {
 function batterySummary(d, clock) {
     const out = { now: 'No reading', left: '--', lowest: '--', day: '--', charging: false };
     if (!d || !d.fitted) return Object.assign(out, { now: 'No battery monitor (INA219) found' });
+    if (d.open) out.now = 'No battery connected to the INA219';
     const historyAvailable = typeof d.history_available === 'boolean' ? d.history_available : Array.isArray(d.slots_mv);
     if (typeof d.mv === 'number') {
         const ma = d.ma10 / 10, abs = Math.round(Math.abs(ma));

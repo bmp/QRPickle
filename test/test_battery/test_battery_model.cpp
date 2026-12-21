@@ -21,6 +21,15 @@ void test_percent_under_load_and_plausible_readings() {
     TEST_ASSERT_TRUE(ina219_plausible(1000 << 3, 31899));
     TEST_ASSERT_FALSE(ina219_plausible((1101 << 3), 100));  // 4.404 V on the bus
     TEST_ASSERT_TRUE(ina219_plausible((1100 << 3), 100));  // 4.400 V
+    // 2026-12-21, battery side open: 0.168 V and 1638 mA passed as plausible; it is no battery, not an empty one
+    TEST_ASSERT_TRUE(ina219_plausible(42 << 3, 16383));
+    TEST_ASSERT_FALSE(reads_battery(0.168f));
+    TEST_ASSERT_FALSE(reads_battery(2.49f));
+    TEST_ASSERT_TRUE(reads_battery(2.5f));
+    TEST_ASSERT_TRUE(reads_battery(3.69f));
+    Tracker t;
+    t.add(0, 0.168f);
+    TEST_ASSERT_FALSE(t.has_reading());  // no lowest, no trend from the noise
 }
 
 void test_percent_ends_and_clamps() {

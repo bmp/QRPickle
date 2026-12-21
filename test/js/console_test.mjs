@@ -285,6 +285,7 @@ assert.equal(batterySummary({ ...bat, ma10: -341, minutes_left: 125 }, clock).le
 assert.equal(batterySummary({ ...bat, ma10: 30 }, clock).now, "4.12 V, about 88 %, idle, 3 mA");
 assert.match(batterySummary({ ...bat, slots_mv: [4000, 4000] }, clock).day, /the last <1 h/);
 assert.equal(batterySummary({ fitted: false }, clock).now, "No battery monitor (INA219) found");
+assert.equal(batterySummary({ fitted: true, open: true, history_available: true }, clock).now, "No battery connected to the INA219");
 assert.equal(batterySummary(null, clock).left, "--");
 assert.equal(minutesText(45), "45 min");
 

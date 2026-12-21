@@ -55,7 +55,10 @@ namespace ui {
     static uint8_t pending_power = 0;
     static uint8_t power_at_open = 0;  // the Status panel's picker may change the level while this page is open:
     static bool stepup_at_open = true;  // Save writes these two only when changed here
-    static const char* power_name(uint8_t l) { return l == 2 ? "Max" : l == 1 ? "Saver" : "Off"; }
+    static const char* power_name(uint8_t l) {
+        static const char* const NAMES[] = {"Off", "Saver", "Max"};
+        return l < 3 ? NAMES[l] : "Off";
+    }
     static bool pending_auto_brightness = false;
     
     // Layout bindings for timeout modifier row

@@ -45,6 +45,9 @@ namespace hw {
         // Below this the INA219 isn't reading a battery (the battery unplugged from its adapter); the pack's protection
         // board cuts off around 2.5-3.0 V, so nothing real reads lower.
         constexpr float MIN_REAL_VOLTS = 2.5f;
+        // False: nothing on the INA219's terminal (bench test, battery unplugged). Its open inputs then read noise
+        // (2026-12-21: 0.17 V and 1638 mA), which must not count as an empty battery.
+        inline bool reads_battery(float volts) { return volts >= MIN_REAL_VOLTS; }
 
         inline float percent_exact(float v) {
             if (v <= CURVE[0].volts) return 0.0f;
@@ -113,7 +116,7 @@ namespace hw {
             static constexpr float MIN_FALL_PCT_PER_H = 1.0f;  // slower than this: no estimate (noise, idle)
 
             void add(uint32_t now_s, float volts) {
-                if (volts < MIN_REAL_VOLTS) return;
+                if (!reads_battery(volts)) return;
                 last_v = volts;
                 if (!have) {
                     have = true;

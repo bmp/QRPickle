@@ -607,6 +607,7 @@ void web_server_init() {
         }
         if (QRP_HAS(RTC)) doc["clock"] = hw::addons::ds3231_address() ? "found" : "not fitted";  // v0.4 DS3231
         if (QRP_HAS(BATTERY)) doc["battery_fitted"] = hw::addons::ina219_address() != 0;  // battery: the reading
+        if (QRP_HAS(BATTERY) && hw::addons::battery_open()) doc["battery_open"] = true;  // no battery on the INA219
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {
             doc["temp"] = sensor_get_temp();
@@ -723,6 +724,7 @@ void web_server_init() {
         AsyncResponseStream* r = request->beginResponseStream("application/json", hw::battery::History::SLOTS * 13 + 256);
         r->printf("{\"fitted\":%s,\"history_available\":%s", b.fitted ? "true" : "false",
                   history_available ? "true" : "false");
+        if (hw::addons::battery_open()) r->print(",\"open\":true");  // no battery on the INA219's terminal
         if (b.now) r->printf(",\"mv\":%ld,\"ma10\":%ld,\"percent\":%d", lroundf(b.v * 1000), lroundf(b.ma * 10), b.percent);
         if (history_available) {
             r->printf(",\"minutes_left\":%d", b.minutes_left);

@@ -64,7 +64,7 @@ namespace ui {
         uint32_t age_ms;
         const bool battery_read = hw::addons::ina219_last(volts, ma, age_ms);  // the main loop's 2 s reading
         if (!QRP_HAS(BATTERY)) show(BATTERY, system_text::NOT_IN_EDITION, Tone::Muted);
-        else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma));
+        else show(BATTERY, buf, system_text::battery(buf, sizeof(buf), hw::addons::ina219_address() != 0, battery_read, volts, ma, hw::addons::battery_open()));
 
         const hw::gps::Status g = hw::gps::status();  // listened to since boot: its state changes while open
         const Tone clock_tone = system_text::clock(

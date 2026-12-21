@@ -32,6 +32,7 @@ namespace hw {
             // The optional parts this edition has (docs/features.toml): only these are listed.
             bool has_bme280, has_battery, has_rtc, has_gps, has_sd;
             bool battery_read;  // the INA219 has a reading (hw::addons::ina219_last)
+            bool battery_open;  // it answers but reads no battery (hw::addons::battery_open)
             float battery_v;
             bool sd_slot, sd_present;  // hw::sdcard::info()
             uint32_t sd_total_mb;
@@ -101,6 +102,7 @@ namespace hw {
             if (i.has_battery) {
                 if (!i.ina219_addr) add("BATTERY", true, "%s", "not fitted");
                 else if (i.battery_read) add("BATTERY", false, "%.2f V", i.battery_v);
+                else if (i.battery_open) add("BATTERY", false, "%s", "not connected");
                 else add("BATTERY", false, "INA219 %02X", i.ina219_addr);  // found; its first reading comes in 2 s
             }
             if (i.has_rtc) {

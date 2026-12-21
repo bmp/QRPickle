@@ -156,13 +156,23 @@ namespace hw {
         // (+-320 mV over 0.1 ohm at PGA /8 = +-3200 mA). Not a 64-bit atomic: not lock-free on the ESP32.
         static std::atomic<uint32_t> last_packed{0};
         static std::atomic<uint32_t> last_at_ms{0};  // when it was read; 0: no reading yet
+        static std::atomic<bool> open_input{false};  // the last sample read no battery
 
         void update() {
             static uint32_t next_ms = 0;
             if (!ina_addr || (int32_t)(millis() - next_ms) < 0) return;
             next_ms = millis() + 2000;
             float v, ma;
-            if (!ina219_read(v, ma)) return;
+            if (!ina219_read(v, ma)) {  // not answering (or a bad sample): "no reading", not "not connected"
+                open_input.store(false, std::memory_order_relaxed);
+                return;
+            }
+            const bool open = !battery::reads_battery(v);
+            open_input.store(open, std::memory_order_relaxed);
+            if (open) {  // noise from the open terminal: no reading, no history, no low-battery step-up
+                last_at_ms.store(0, std::memory_order_release);
+                return;
+            }
             const long mv = constrain(lroundf(v * 1000.0f), 0L, 65535L);
             const long ma10 = constrain(lroundf(ma * 10.0f), -32768L, 32767L);
             last_packed.store(((uint32_t)mv << 16) | (uint16_t)(int16_t)ma10, std::memory_order_relaxed);
@@ -203,6 +213,8 @@ namespace hw {
             tracker->reset_lowest(battery_uptime_s());
             xSemaphoreGive(bat_lock);
         }
+
+        bool battery_open() { return ina_addr && open_input.load(std::memory_order_relaxed); }
 
         bool ina219_last(float& volts, float& milliamps, uint32_t& age_ms) {
             const uint32_t at = last_at_ms.load(std::memory_order_acquire);
