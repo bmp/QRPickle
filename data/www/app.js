@@ -1547,15 +1547,15 @@ PAGE.aprs = async (box) => {
         const R = 100, far = Math.max(1, ...st.map((s) => s[2]));
         const step = [1, 2.5, 5].map((m) => m * 10 ** Math.floor(Math.log10(far))).concat(10 ** Math.ceil(Math.log10(far))).find((v) => v >= far);
         const pts = st.map((s) => { const [x, y] = radarXY(s[2], s[3], step, R); return { id: s[0], x, y }; });
-        const shown = new Set(radarLabels(pts, S.aprsSel, 14));
+        const shown = new Set(radarLabels(pts, S.aprsSel, 10));
         const dots = pts.map((p) => {
             const on = p.id === S.aprsSel;
-            return `<g data-call="${esc(p.id)}" class="st${on ? " on" : ""}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 6 : 4}"/>` +
-                (shown.has(p.id) ? `<text x="${(p.x + 7).toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${esc(p.id)}</text>` : "") + "</g>";
+            return `<g data-call="${esc(p.id)}" class="st${on ? " on" : ""}"><circle class="hit" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 4.5 : 3}"/>` +
+                (shown.has(p.id) ? `<text x="${(p.x + 5).toFixed(1)}" y="${(p.y + 2.5).toFixed(1)}">${esc(p.id)}</text>` : "") + "</g>";
         }).join("");
         return `<svg class="radar" viewBox="-115 -115 230 230" role="img" aria-label="Stations by distance and bearing">` +
             '<circle r="100"/><circle r="66.7"/><circle r="33.3"/><line x1="-100" x2="100"/><line y1="-100" y2="100"/>' +
-            `<text x="3" y="-103">N</text><text x="60" y="-4">${fmtUnit("dist", step, u.unit_dist)}</text><circle class="me" r="3"/>${dots}</svg>`;
+            `<text x="3" y="-103">N</text><text x="60" y="-4">${fmtUnit("dist", step, u.unit_dist)}</text><circle class="me" r="2.5"/>${dots}</svg>`;
     };
     const list = (st, u) => st.length ? `<div class="aprs-list"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}">${h}</th>`).join('')}</tr>` +
         st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ''}><td class="n">${s[7] ? '* ' : ''}${esc(s[0])}` +

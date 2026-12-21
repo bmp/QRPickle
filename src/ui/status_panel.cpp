@@ -103,32 +103,111 @@ namespace ui {
         return v;
     }
 
-    // The power save picker: each level's settings, one button per level (owner 2026-12-17: no estimated saving).
+    // The power save picker (owner 2026-12-21): a table, one row per limit and one column per level; a column's head
+    // picks it. Every cell comes from power_policy.h. 316 px wide, above the home corner.
     static bool power_closing = false;  // a second tap before LVGL deletes the box would delete it twice
+    static lv_obj_t* power_box = nullptr;
     static void power_pick(lv_event_t* e) {
         using services::power::Level;
-        if (power_closing) return;
+        if (power_closing || !power_box) return;
         power_closing = true;
-        const Level l = static_cast<Level>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)) - 1);  // 0 = the box
+        const Level l = static_cast<Level>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)));
         config::mutable_get().power_level = l;
         config::save();
         services::power_save::owner_picked();  // also when it's the same level: the owner overrides the step-up
-        lv_obj_t* footer = lv_obj_get_parent(static_cast<lv_obj_t*>(lv_event_get_target(e)));
-        lv_msgbox_close_async(lv_obj_get_parent(footer));
+        lv_msgbox_close_async(power_box);
+    }
+
+    static void power_close(lv_event_t*) {  // guarded like power_pick: a pick's close may already be on its way
+        if (power_closing || !power_box) return;
+        power_closing = true;
+        lv_msgbox_close_async(power_box);
+    }
+
+    static lv_obj_t* power_head(lv_obj_t* parent, const char* text, int x, int w, msg_box::Button kind, lv_event_cb_t cb,
+                                void* data) {
+        lv_obj_t* b = lv_button_create(parent);
+        lv_obj_set_size(b, w, 24);
+        lv_obj_set_pos(b, x, 0);
+        lv_obj_set_style_pad_all(b, 0, 0);
+        lv_obj_set_style_radius(b, 4, 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+        msg_box::style_button(b, kind);
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data);
+        lv_obj_t* t = lv_label_create(b);
+        lv_obj_set_style_text_font(t, &font_atkinson_14, 0);
+        lv_label_set_text(t, text);
+        lv_obj_center(t);
+        return b;
+    }
+
+    // One label per column, its cells one per line: a label each would be ~57 objects, enough to run LVGL's pool
+    // out over Weather or Settings (review 2026-12-21).
+    static void power_column(lv_obj_t* parent, const char* text, int x, int y, int w, int row_h, ThemeToken colour) {
+        lv_obj_t* c = lv_label_create(parent);
+        lv_obj_set_style_text_font(c, &font_atkinson_14, 0);
+        lv_obj_set_style_text_line_space(c, row_h - lv_font_get_line_height(&font_atkinson_14), 0);
+        lv_obj_set_style_text_color(c, theme_color(colour), 0);
+        lv_label_set_long_mode(c, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(c, w);
+        lv_label_set_text(c, text);
+        lv_obj_set_pos(c, x, y);
     }
 
     static void power_picker() {
         using namespace services::power;
-        static char text[320];
-        snprintf(text, sizeof(text), "%s\n%s\n%s\n%s", level_text(Off), level_text(Saver), level_text(Rover), level_text(Max));
-        lv_obj_t* box = msg_box::open("Power save", text);
-        power_closing = false;
+        // The box's inside is SCREEN_W - 4 - 2 x 4 padding - 2 x 1 border = 306 px; the content's own padding is 0.
+        constexpr int LABEL_W = 66, COL_W = 60, HEAD_H = 28, ROW_H = 16;
+        static_assert(LABEL_W + 4 * COL_W <= SCREEN_W - 14, "the table fits the box");
         static const char* const NAMES[] = {"Off", "Saver", "Max", "Rover"};  // by stored value
-        for (const Level l : PICKER) {
-            msg_box::button(box, NAMES[l], l == config::get().power_level ? msg_box::Button::Primary : msg_box::Button::Neutral,
-                            power_pick, reinterpret_cast<void*>(static_cast<uintptr_t>(l) + 1));
+        const auto& cfg = config::get();
+        ui_hide_page(true);  // the Status panel showed it again on closing: no page redraw under the dimming (ui.h)
+        power_box = msg_box::open(nullptr, nullptr);
+        power_closing = false;
+        lv_obj_set_width(power_box, SCREEN_W - 4);
+        lv_obj_set_style_pad_all(power_box, 4, 0);
+        lv_obj_align(power_box, LV_ALIGN_TOP_MID, 0, 2);
+        lv_obj_add_event_cb(
+            power_box,
+            [](lv_event_t*) {
+                power_box = nullptr;
+                ui_hide_page(false);
+            },
+            LV_EVENT_DELETE, nullptr);
+        lv_obj_t* content = lv_msgbox_get_content(power_box);
+        lv_obj_set_style_pad_all(content, 0, 0);
+        lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t* t = lv_obj_create(content);
+        lv_obj_remove_style_all(t);
+        lv_obj_set_size(t, LABEL_W + 4 * COL_W, HEAD_H + ROWS * ROW_H + 14);
+
+        power_head(t, "Close", 0, LABEL_W - 6, msg_box::Button::Neutral, power_close, nullptr);
+        char col[ROWS * 12];
+        size_t at = 0;
+        for (int r = 0; r < ROWS; r++)
+            at += snprintf(col + at, sizeof(col) - at, "%s%s", r ? "\n" : "", row_label(static_cast<Row>(r)));
+        power_column(t, col, 0, HEAD_H, LABEL_W, ROW_H, COLOR_TEXT_MUTED);
+        for (int c = 0; c < 4; c++) {
+            const Level l = PICKER[c];
+            power_head(t, NAMES[l], LABEL_W + c * COL_W, COL_W - 2,
+                       l == cfg.power_level ? msg_box::Button::Primary : msg_box::Button::Neutral, power_pick,
+                       reinterpret_cast<void*>(static_cast<uintptr_t>(l)));
+            char cell[12];
+            at = 0;
+            for (int r = 0; r < ROWS; r++) {
+                cell_text(l, static_cast<Row>(r), cfg.power_stepup, cell, sizeof(cell));
+                at += snprintf(col + at, sizeof(col) - at, "%s%s", r ? "\n" : "", cell);
+            }
+            power_column(t, col, LABEL_W + c * COL_W + 4, HEAD_H, COL_W - 4, ROW_H, COLOR_TEXT_MAIN);
         }
-        msg_box::button(box, "Close", msg_box::Button::Neutral, msg_box::close_cb);
+        char note[64];
+        static_assert(SAVER_BELOW == 30, "the note says 30 %");
+        snprintf(note, sizeof(note), "* while moving%s", cfg.power_stepup ? "     Off: Saver under 30 %" : "");
+        lv_obj_t* n = lv_label_create(t);
+        lv_obj_set_style_text_font(n, &font_atkinson_10, 0);
+        lv_obj_set_style_text_color(n, theme_color(COLOR_TEXT_MUTED), 0);
+        lv_label_set_text(n, note);
+        lv_obj_set_pos(n, 0, HEAD_H + ROWS * ROW_H + 1);
     }
 
     void status_panel_open(const status::Facts& f, const StatusBarCallbacks& cb) {
@@ -145,7 +224,7 @@ namespace ui {
             [](lv_event_t*) {
                 panel = cycle_value = cycle_action = nullptr;
                 closing = false;
-                ui_hide_page(false);
+                if (!power_box) ui_hide_page(false);  // the power table opened over it keeps the page hidden
             },
             LV_EVENT_DELETE, nullptr);
         lv_obj_t* content = lv_msgbox_get_content(panel);

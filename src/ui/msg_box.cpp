@@ -59,6 +59,12 @@ namespace ui {
 
         lv_obj_t* button(lv_obj_t* box, const char* text, Button kind, lv_event_cb_t cb, void* data) {
             lv_obj_t* b = lv_msgbox_add_footer_button(box, text);
+            style_button(b, kind);
+            lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data ? data : box);
+            return b;
+        }
+
+        void style_button(lv_obj_t* b, Button kind) {
             // Neutral: the guide's neutral-button token with a 1 px border (UI_GUIDE "Themes"). It was the border
             // colour, which E-Ink uses for text too: blank buttons there (found in the v0.4 theme mockups, 2026-12-08).
             const ThemeToken bg = kind == Button::Primary ? COLOR_ACCENT_PRIMARY : kind == Button::Alert ? COLOR_BAND_POOR
@@ -72,8 +78,6 @@ namespace ui {
                 lv_obj_set_style_border_color(b, theme_color(COLOR_BORDER), 0);
                 lv_obj_set_style_border_width(b, 1, 0);
             }
-            lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, data ? data : box);
-            return b;
         }
 
         void close_cb(lv_event_t* e) { lv_msgbox_close((lv_obj_t*)lv_event_get_user_data(e)); }

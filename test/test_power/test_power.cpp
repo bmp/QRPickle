@@ -85,7 +85,7 @@ void test_no_monitor_never_steps_up() {
     TEST_ASSERT_FALSE(s.automatic(Off));
 }
 
-void test_level_text_short_ascii() {  // each line at most 49 characters (the picker's width)
+void test_level_text_short_ascii() {  // each line at most 49 characters (the serial log)
     for (int l = Off; l <= GpsOnly; l++) {
         size_t line = 0;
         for (const char* t = level_text((Level)l); *t; t++) {
@@ -101,6 +101,36 @@ void test_level_text_short_ascii() {  // each line at most 49 characters (the pi
 
 // The step-up is fed percent_under_load (power_save.cpp): a cell sagging under the CYD's load must not read as empty.
 // 3.65 V at 440 mA is about 28 % at rest (Saver), but 8 % read straight off the curve (Max).
+static const char* cell(Level l, Row r, bool stepup = true) {
+    static char b[16];
+    cell_text(l, r, stepup, b, sizeof(b));
+    return b;
+}
+
+void test_picker_table() {
+    TEST_ASSERT_EQUAL_STRING("full", cell(Off, Row::Backlight));
+    TEST_ASSERT_EQUAL_STRING("50 %", cell(Saver, Row::Backlight));
+    TEST_ASSERT_EQUAL_STRING("25 %", cell(Max, Row::Backlight));
+    TEST_ASSERT_EQUAL_STRING("-", cell(Off, Row::Sleep));
+    TEST_ASSERT_EQUAL_STRING("5 min", cell(Saver, Row::Sleep));
+    TEST_ASSERT_EQUAL_STRING("1 min", cell(Rover, Row::Sleep));
+    TEST_ASSERT_EQUAL_STRING("sleeps", cell(Rover, Row::Wifi));
+    TEST_ASSERT_EQUAL_STRING("on", cell(Saver, Row::Wifi));
+    TEST_ASSERT_EQUAL_STRING("1 in 3", cell(Max, Row::Weather));
+    TEST_ASSERT_EQUAL_STRING("on", cell(Rover, Row::Aprs));
+    TEST_ASSERT_EQUAL_STRING("off", cell(Max, Row::HamAlert));
+    TEST_ASSERT_EQUAL_STRING("5 min*", cell(Rover, Row::Beacon));
+    TEST_ASSERT_EQUAL_STRING("30 min", cell(Off, Row::Beacon));
+    TEST_ASSERT_EQUAL_STRING("-", cell(Max, Row::Beacon));
+    TEST_ASSERT_EQUAL_STRING("Max", cell(Off, Row::Low));
+    TEST_ASSERT_EQUAL_STRING("Max", cell(Saver, Row::Low));
+    TEST_ASSERT_EQUAL_STRING("GPS only", cell(Rover, Row::Low));
+    TEST_ASSERT_EQUAL_STRING("-", cell(Max, Row::Low));
+    TEST_ASSERT_EQUAL_STRING("-", cell(Rover, Row::Low, false));
+    for (const Level l : PICKER)  // the column is 8 characters wide
+        for (int r = 0; r < ROWS; r++) TEST_ASSERT_LESS_OR_EQUAL(8, (int)strlen(cell(l, (Row)r)));
+}
+
 void test_step_up_from_loaded_readings() {
     StepUp s;
     TEST_ASSERT_EQUAL(Saver, feed(s, hw::battery::percent_under_load(3.65f, 440.0f), Off));
@@ -159,6 +189,7 @@ int main(int, char**) {
     RUN_TEST(test_no_monitor_never_steps_up);
     RUN_TEST(test_level_text_short_ascii);
     RUN_TEST(test_step_up_from_loaded_readings);
+    RUN_TEST(test_picker_table);
     RUN_TEST(test_rover_and_gps_only_limits);
     RUN_TEST(test_rover_steps_up_to_gps_only_under_15);
     RUN_TEST(test_beacon_interval);

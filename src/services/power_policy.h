@@ -1,6 +1,7 @@
 #pragma once
 // Power save policy: level -> limits, and the low-battery step-up. Host-safe (test/test_power).
 #include <stdint.h>
+#include <stdio.h>
 
 namespace services {
     namespace power {
@@ -71,7 +72,7 @@ namespace services {
             }
         };
 
-        // The picker's text: the settings, not an estimated saving; lines of at most 49 characters.
+        // The serial log's text for the level in force (the picker shows the table below).
         inline const char* level_text(Level l) {
             switch (l) {
                 case Saver:   return "Saver: backlight up to 50 %, sleep after 5 min";
@@ -85,6 +86,67 @@ namespace services {
         // The APRS position beacon: in Rover every 5 min while the GPS says moving, else every 30 min (APRS-IS
         // etiquette for mobiles; owner 2026-12-21).
         inline uint32_t beacon_interval_s(Level in_force, bool moving) { return in_force == Rover && moving ? 300 : 1800; }
+
+        // The picker's comparison table (owner 2026-12-21): one row per limit, one column per PICKER level, every
+        // cell worked out from limits(), the beacon and the step-up above. "-" = no limit / not running.
+        enum class Row : uint8_t { Backlight,
+                                   Sleep,
+                                   Cycling,
+                                   Wifi,
+                                   Weather,
+                                   Aprs,
+                                   HamAlert,
+                                   Beacon,
+                                   Low,
+                                   COUNT };
+        constexpr int ROWS = static_cast<int>(Row::COUNT);
+        static_assert(MAX_BELOW == 15, "row_label() says Under 15 %");
+        inline const char* row_label(Row r) {
+            static const char* const L[ROWS] = {"Backlight", "Sleep", "Cycling", "WiFi", "Weather",
+                                                "APRS", "HamAlert", "Beacon", "Under 15 %"};
+            return r < Row::COUNT ? L[static_cast<int>(r)] : "";
+        }
+        // A cell: at most 8 characters (the column's width). stepup: the low-battery step-up setting.
+        inline void cell_text(Level l, Row r, bool stepup, char* out, size_t n) {
+            const Limits m = limits(l);
+            switch (r) {
+                case Row::Backlight:
+                    if (m.backlight_max == 255) snprintf(out, n, "full");
+                    else snprintf(out, n, "%d %%", (m.backlight_max * 100 + 127) / 255);
+                    break;
+                case Row::Sleep:
+                    if (!m.sleep_max_s) snprintf(out, n, "-");
+                    else snprintf(out, n, "%u min", (unsigned)(m.sleep_max_s / 60));
+                    break;
+                case Row::Cycling: snprintf(out, n, "%s", m.cycling ? "on" : "off"); break;
+                case Row::Wifi:
+                    snprintf(out, n, "%s", m.wifi_off ? "off" : m.modem_sleep ? "sleeps"
+                                                                              : "on");
+                    break;
+                case Row::Weather:
+                    if (m.download_factor == 1) snprintf(out, n, "normal");
+                    else snprintf(out, n, "1 in %u", (unsigned)m.download_factor);
+                    break;
+                case Row::Aprs:
+                case Row::HamAlert: snprintf(out, n, "%s", m.stop_live ? "off" : "on"); break;
+                case Row::Beacon:
+                    if (m.stop_live) snprintf(out, n, "-");
+                    else if (beacon_interval_s(l, true) != beacon_interval_s(l, false))
+                        snprintf(out, n, "%u min*", (unsigned)(beacon_interval_s(l, true) / 60));
+                    else snprintf(out, n, "%u min", (unsigned)(beacon_interval_s(l, false) / 60));
+                    break;
+                case Row::Low: {
+                    StepUp s;
+                    s.latched = Max;  // what the step-up does under MAX_BELOW
+                    const Level e = s.effective(l);
+                    if (!stepup || e == l) snprintf(out, n, "-");
+                    else snprintf(out, n, "%s", e == GpsOnly ? "GPS only" : e == Max ? "Max"
+                                                                                     : "Saver");
+                    break;
+                }
+                default: snprintf(out, n, "-");
+            }
+        }
 
     }  // namespace power
 }  // namespace services
