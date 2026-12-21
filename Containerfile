@@ -13,7 +13,7 @@ ARG PILLOW_VERSION=13.0.0
 ENV DEBIAN_FRONTEND=noninteractive PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-venv git curl ca-certificates xz-utils g++ \
-      pandoc imagemagick poppler-utils \
+      pandoc imagemagick poppler-utils fonts-noto-color-emoji \
       # v0.4 hardware validation (hardware/): ngspice simulates; rsvg-convert makes PNG previews;
       # clang + WASI build the Wokwi chip models (hardware/v0.4/wokwi/chips)
       ngspice librsvg2-bin clang lld wasi-libc libclang-rt-dev-wasm32 \

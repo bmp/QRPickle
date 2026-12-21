@@ -156,10 +156,8 @@ namespace ui {
                 fill_traces(rows, trace);
                 snprintf(left, sizeof(left), "SD trace: %s", services::gps_trace::state_name(trace.state));
             }
-            if (active_tab == STATUS) lv_obj_remove_flag(s.cards, LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_add_flag(s.cards, LV_OBJ_FLAG_HIDDEN);
-            if (active_tab == STATUS) lv_obj_add_flag(s.list, LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_remove_flag(s.list, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s.cards, active_tab != STATUS);
+            lv_obj_set_hidden(s.list, active_tab == STATUS);
             set_text(s.hdr, hdr);
             for (int i = 0; i < ROWS; i++) set_text(s.row[i], rows[i]);
             char age[16] = "";

@@ -176,7 +176,7 @@ namespace ui {
             LV_EVENT_DELETE, nullptr);
         lv_obj_t* content = lv_msgbox_get_content(power_box);
         lv_obj_set_style_pad_all(content, 0, 0);
-        lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scrollable(content, false);
         lv_obj_t* t = lv_obj_create(content);
         lv_obj_remove_style_all(t);
         lv_obj_set_size(t, LABEL_W + 4 * COL_W, HEAD_H + ROWS * ROW_H + 26);  // + the note, 2 lines

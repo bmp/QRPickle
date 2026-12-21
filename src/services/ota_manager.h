@@ -35,7 +35,7 @@ namespace services {
             const char* why() const { return why_; }
 
         private:
-            image_marker::Head head_;
+            image_marker::Head head_{};
             bool asked_;
             bool passed_ = false;
             const char* why_ = "";
