@@ -478,6 +478,17 @@ void web_server_init() {
         failed["last_size"] = m.alloc_failed_size;
         failed["last_caps"] = m.alloc_failed_caps;
         failed["last_at_s"] = m.alloc_failed_at_s;
+        {
+            uint32_t pcs[mem_stats::FAIL_PCS];
+            const int n = mem_stats::alloc_failed_trace(pcs);
+            JsonArray trace;
+            if (n) trace = failed["trace"].to<JsonArray>();  // only after a failure
+            char hex[12];
+            for (int i = 0; i < n; i++) {
+                snprintf(hex, sizeof(hex), "0x%08lx", (unsigned long)pcs[i]);
+                trace.add(hex);
+            }
+        }
         JsonObject low = mem["low"].to<JsonObject>();  // when heap_min_free happened (v0.3.5)
         low["at_s"] = m.low_at_s;
         low["page"] = m.low_page;

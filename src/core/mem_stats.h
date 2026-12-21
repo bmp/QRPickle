@@ -32,6 +32,9 @@ namespace mem_stats {
     };
 
     void begin();  // setup(), first: counts failed allocations from then on
+    // The last failed allocation's call stack (addr2line with this build's ELF): fills out, returns the depth.
+    constexpr int FAIL_PCS = 10;
+    int alloc_failed_trace(uint32_t* out);
     void update();  // main loop; samples every 5 s (the lowest free heap on every pass)
     const Stats& get();
 
