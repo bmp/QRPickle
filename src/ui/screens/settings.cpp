@@ -17,7 +17,8 @@
 #include "../../hw/board.h"
 #include "../../hw/addons.h"
 #include "touch_cal.h"
-#include "../../services/display_manager.h" 
+#include "../../services/display_manager.h"
+#include "../../services/power_policy.h"
 #include "../../services/profile_manager.h"
 #include "../../core/edition_gen.h"
 #include <Arduino.h>
@@ -56,8 +57,8 @@ namespace ui {
     static uint8_t power_at_open = 0;  // the Status panel's picker may change the level while this page is open:
     static bool stepup_at_open = true;  // Save writes these two only when changed here
     static const char* power_name(uint8_t l) {
-        static const char* const NAMES[] = {"Off", "Saver", "Max"};
-        return l < 3 ? NAMES[l] : "Off";
+        static const char* const NAMES[] = {"Off", "Saver", "Max", "Rover"};  // services::power::Level
+        return l <= services::power::STORED_MAX ? NAMES[l] : "Off";
     }
     static bool pending_auto_brightness = false;
     
@@ -409,7 +410,13 @@ namespace ui {
     }
 
     static void power_clicked(lv_event_t*) {
-        pending_power = (pending_power + 1) % 3;  // services::power::Level
+        {  // the next level in the picker's order: Off, Saver, Rover, Max
+            using services::power::PICKER;
+            const size_t n = sizeof(PICKER) / sizeof(PICKER[0]);
+            size_t i = 0;
+            while (i < n && PICKER[i] != pending_power) i++;
+            pending_power = PICKER[(i + 1) % n];
+        }
         lv_label_set_text(lbl_power, power_name(pending_power));
     }
 

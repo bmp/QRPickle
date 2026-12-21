@@ -35,11 +35,19 @@ Before you update
 - Portable edition with a battery monitor: below 30 % battery the CYD steps up to power save Saver, below 15 % to
   Max by itself (APRS and HamAlert stop, the status button shows the amber dot). Pick a level in the Status panel
   to keep your own, or turn it off: Settings › Raise it on a low battery.
+- Power save Rover (Portable): if you pick Rover, below 15 % battery the CYD switches to **GPS only** by itself:
+  WiFi off, so the web console can't be reached until you pick a level on the CYD's own screen.
 
 New
 - Power save (Status panel › POWER SAVE, Settings, web console): Off, Saver (backlight up to 50 %, sleep after
   5 min) or Max (backlight 25 %, sleep after 1 min, no screen cycling, WiFi modem sleep, weather 3x less often,
   APRS and HamAlert stopped).
+- Power save Rover, for the road: backlight up to 50 %, sleep after 1 min, no screen cycling, WiFi modem sleep,
+  weather 3x less often; APRS, HamAlert and the GPS stay on, and the APRS beacon goes every 5 min while the GPS
+  says you are moving (30 min when parked). Below 15 % battery it becomes GPS only: WiFi off, the GPS keeps the
+  clock and the trace.
+- A battery monitor with no battery on it now shows "not connected" instead of a reading, and no longer steps
+  power save up by itself.
 - Web console: the APRS page has tabs, Radar, Stations and Messages, with one line of details for the station
   you pick (QRZ, Message); names on the radar no longer overlap.
 - Web console: a Battery page (Portable): the last 24 hours of charge, the lowest level, the time left and the

@@ -636,9 +636,10 @@ void web_server_init() {
             for (size_t i = 0; i < n; i++) need.add(ids[i]);
         }
         {  // power save in force (services/power_save.h); auto: the battery stepped it up
-            static const char* const LEVEL[] = {"off", "saver", "max"};
+            static const char* const LEVEL[] = {"off", "saver", "max", "rover", "gps_only"};
             JsonObject p = doc["power"].to<JsonObject>();
-            p["level"] = LEVEL[services::power_save::level()];
+            const unsigned lv = services::power_save::level();
+            p["level"] = lv < sizeof(LEVEL) / sizeof(LEVEL[0]) ? LEVEL[lv] : "off";
             p["auto"] = services::power_save::automatic();
         }
         {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)

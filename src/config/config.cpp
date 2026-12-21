@@ -238,6 +238,7 @@ namespace config {
         cfg.brightness   = clamp_brightness((int)cfg.brightness);
         cfg.theme_id     = clamp_theme_id((int)cfg.theme_id);
         cfg.tz_offset_hh = clamp_tz_hh((int)cfg.tz_offset_hh);
+        if (cfg.power_level > 3) cfg.power_level = 0;  // power_policy.h STORED_MAX: a newer image's level
         cfg.board[sizeof(cfg.board) - 1] = '\0';
         if (!is_valid_board_setting(cfg.board)) strncpy(cfg.board, "auto", sizeof(cfg.board));
         // The old default fallback DX server is gone (2026-12-02): use the new one from now on.

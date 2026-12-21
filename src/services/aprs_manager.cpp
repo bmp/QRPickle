@@ -1,4 +1,5 @@
 #include "power_save.h"
+#include "gps_trace.h"
 #include "sources.h"
 #include "../core/utf8_trim.h"
 #include "link_watch.h"
@@ -58,7 +59,7 @@ namespace services {
     static const size_t TX_LEN = 160;
 
     void AprsManager::start() {
-        if (running || !config::get().aprs_enabled || power_save::limits().stop_live) return;  // Max power save: off
+        if (running || !config::get().aprs_enabled || power_save::limits().stop_live) return;  // Max power save and GPS only: off
 
         if (!stations) stations = (AprsStation*)calloc(30, sizeof(AprsStation));
         if (!messages) messages = (AprsMessage*)calloc(MSG_MAX, sizeof(AprsMessage));
@@ -466,7 +467,11 @@ namespace services {
                     }
                 }
 
-                if (millis() - loop_last_beacon_millis > (30 * 60 * 1000) || loop_last_beacon_millis == 0) {
+                // Rover: every 5 min while the GPS says moving and gives the position sent, else 30 min (power_policy.h)
+                const bool moving = gps_trace::motion() == gps_motion::State::Moving &&
+                                    location_source::resolve_strict(cfg).kind == location_source::Kind::GpsLive;
+                const uint32_t beacon_ms = power::beacon_interval_s(power_save::level(), moving) * 1000UL;
+                if (millis() - loop_last_beacon_millis > beacon_ms || loop_last_beacon_millis == 0) {
                     char coord_str[24];
                     char table_c;
                     char symbol_c;

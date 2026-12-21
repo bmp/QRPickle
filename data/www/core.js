@@ -284,9 +284,10 @@ function shotName(d, version) {
 
 
 // Power save level from /api/status "power" ({level, auto}); null when Off or absent.
+const POWER_NAMES = {saver: 'Saver', rover: 'Rover', max: 'Max', gps_only: 'GPS only'};
 function powerText(p) {
-    if (!p || (p.level !== 'saver' && p.level !== 'max')) return null;
-    return {text: p.level === 'max' ? 'Max' : 'Saver', auto: !!p.auto};
+    if (!p || !Object.hasOwn(POWER_NAMES, p.level)) return null;
+    return {text: POWER_NAMES[p.level], auto: !!p.auto};
 }
 
 // ---- The Battery page (/api/battery, v0.4 Portable) ----

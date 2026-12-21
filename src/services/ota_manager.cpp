@@ -242,6 +242,8 @@ namespace services {
             Serial.println("[OTA Guard] New image healthy (60 s with WiFi); rollback disarmed.");
         }
 
+        bool trial_pending() { return guard_active; }
+
         void restart_requested() {
             if (guard_active) requested_magic = REQUESTED;  // only a new image on trial gets the trial back
             ESP.restart();

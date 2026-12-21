@@ -17,7 +17,7 @@ namespace ui {
             bool old_layout;  // this v0.4 image runs on layout A's table: one USB install (image_marker::wrong_layout)
             const char* time_source;  // NTP, GPS, RTC or none (timekeeper); stable string literal
             bool time_holdover;  // the last trusted source is being held without fresh input
-            uint8_t power;  // services::power::Level in force: 0 off, 1 saver, 2 max
+            uint8_t power;  // services::power::Level in force: 0 off, 1 saver, 2 max, 3 rover, 4 GPS only
             bool power_auto;  // the battery stepped it up above the owner's level
         };
 

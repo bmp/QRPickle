@@ -119,14 +119,14 @@ namespace ui {
 
     static void power_picker() {
         using namespace services::power;
-        static char text[160];
-        snprintf(text, sizeof(text), "%s\n%s\n%s", level_text(Off), level_text(Saver), level_text(Max));
+        static char text[320];
+        snprintf(text, sizeof(text), "%s\n%s\n%s\n%s", level_text(Off), level_text(Saver), level_text(Rover), level_text(Max));
         lv_obj_t* box = msg_box::open("Power save", text);
         power_closing = false;
-        static const char* const NAMES[] = {"Off", "Saver", "Max"};
-        for (uintptr_t l = Off; l <= Max; l++) {
+        static const char* const NAMES[] = {"Off", "Saver", "Max", "Rover"};  // by stored value
+        for (const Level l : PICKER) {
             msg_box::button(box, NAMES[l], l == config::get().power_level ? msg_box::Button::Primary : msg_box::Button::Neutral,
-                            power_pick, reinterpret_cast<void*>(l + 1));
+                            power_pick, reinterpret_cast<void*>(static_cast<uintptr_t>(l) + 1));
         }
         msg_box::button(box, "Close", msg_box::Button::Neutral, msg_box::close_cb);
     }
@@ -171,8 +171,8 @@ namespace ui {
         add_row(content, "", COLOR_TEXT_MAIN, "TIME SOURCE", buf, COLOR_TEXT_MAIN, nullptr, nullptr);
 
         {  // always, also without a battery monitor (owner 2026-12-17); amber when the battery stepped it up
-            static const char* const LEVEL[] = {"off", "Saver", "Max"};
-            snprintf(buf, sizeof(buf), "%s%s", LEVEL[f.power < 3 ? f.power : 0], f.power_auto ? " (battery low)" : "");
+            static const char* const LEVEL[] = {"off", "Saver", "Max", "Rover", "GPS only"};
+            snprintf(buf, sizeof(buf), "%s%s", LEVEL[f.power < 5 ? f.power : 0], f.power_auto ? " (battery low)" : "");
             add_row(content, "", COLOR_TEXT_MAIN, "POWER SAVE", buf, f.power_auto ? COLOR_STATUS_WARN : COLOR_TEXT_MAIN,
                     "Change >", [](lv_event_t*) { close_then(power_picker); });
         }

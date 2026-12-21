@@ -45,6 +45,7 @@ namespace services {
     namespace gps_trace {
         void update();  // main loop; movement and write-rate limits are in gps_motion.h
         Snapshot snapshot();
+        gps_motion::State motion();  // any task: moving or still, without the snapshot's ~300 B copy
         const char* state_name(State state);
         const char* motion_name(gps_motion::State state);
     }  // namespace gps_trace
@@ -54,6 +55,7 @@ namespace services {
     namespace gps_trace {
         inline void update() {}
         inline Snapshot snapshot() { return {}; }
+        inline gps_motion::State motion() { return gps_motion::State::Unknown; }
         inline const char* state_name(State) { return "not in this edition"; }
         inline const char* motion_name(gps_motion::State) { return "unknown"; }
     }

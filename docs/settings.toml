@@ -220,8 +220,8 @@ section = "Display"
 label = "Power save"
 words = ["battery", "saver", "max", "low power", "modem sleep"]
 type = "choice"
-choices = [{ value = 0, label = "Off" }, { value = 1, label = "Saver" }, { value = 2, label = "Max" }]
-help = "Off: no limits. Saver: backlight up to 50 %, sleep after 5 min. Max: backlight 25 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, no APRS/HamAlert."
+choices = [{ value = 0, label = "Off" }, { value = 1, label = "Saver" }, { value = 3, label = "Rover" }, { value = 2, label = "Max" }]
+help = "Off: no limits. Saver: backlight up to 50 %, sleep after 5 min. Rover (on the move): backlight up to 50 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, APRS and HamAlert stay on, APRS beacon every 5 min while moving (30 min parked). Max: backlight 25 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, no APRS/HamAlert."
 
 [[setting]]
 key = "power_stepup"
@@ -230,7 +230,7 @@ section = "Display"
 label = "Raise power save on a low battery"
 words = ["battery", "low", "step-up", "automatic"]
 type = "bool"
-help = "Below 30 % at least Saver, below 15 % Max, until you pick a level. Needs the battery monitor."
+help = "Below 30 % at least Saver, below 15 % Max, until you pick a level. In Rover, below 15 % GPS only: WiFi off (no web console until you pick a level on the CYD), the GPS keeps the clock and the trace. Needs the battery monitor."
 
 [[setting]]
 key = "theme_id"

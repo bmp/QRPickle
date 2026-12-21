@@ -47,6 +47,7 @@ namespace services {
         void arm_rollback_guard();     // call right before restarting into a new image
         void rollback_boot_check();    // call early in setup()
         void mark_healthy_if_ready(bool wifi_connected);  // call from loop()
+        bool trial_pending();  // a new image not yet marked healthy (it needs WiFi for that)
         // A restart the user asked for (web files upload, settings, Reboot): it doesn't spend a trial boot.
         [[noreturn]] void restart_requested();
     }

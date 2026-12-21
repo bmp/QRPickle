@@ -86,7 +86,7 @@ void test_no_monitor_never_steps_up() {
 }
 
 void test_level_text_short_ascii() {  // each line at most 49 characters (the picker's width)
-    for (int l = Off; l <= Max; l++) {
+    for (int l = Off; l <= GpsOnly; l++) {
         size_t line = 0;
         for (const char* t = level_text((Level)l); *t; t++) {
             if (*t == '\n') {
@@ -108,6 +108,47 @@ void test_step_up_from_loaded_readings() {
     TEST_ASSERT_EQUAL(Max, feed(raw, hw::battery::percent_from_volts(3.65f), Off));
 }
 
+// Rover (owner 2026-12-21): APRS and HamAlert stay on, WiFi sleeps; GPS only turns the radio off.
+void test_rover_and_gps_only_limits() {
+    const Limits r = limits(Rover), g = limits(GpsOnly);
+    TEST_ASSERT_EQUAL_UINT8(128, r.backlight_max);
+    TEST_ASSERT_EQUAL_UINT16(60, r.sleep_max_s);
+    TEST_ASSERT_FALSE(r.cycling);
+    TEST_ASSERT_EQUAL_UINT8(3, r.download_factor);
+    TEST_ASSERT_FALSE(r.stop_live);
+    TEST_ASSERT_TRUE(r.modem_sleep);
+    TEST_ASSERT_FALSE(r.wifi_off);
+    TEST_ASSERT_EQUAL_UINT8(64, g.backlight_max);
+    TEST_ASSERT_TRUE(g.stop_live);
+    TEST_ASSERT_TRUE(g.wifi_off);
+    for (int l = Off; l <= Max; l++) TEST_ASSERT_FALSE(limits((Level)l).wifi_off);
+    TEST_ASSERT_EQUAL_UINT8(3, STORED_MAX);  // GPS only is never stored
+}
+
+void test_rover_steps_up_to_gps_only_under_15() {
+    StepUp a;
+    TEST_ASSERT_EQUAL(Rover, feed(a, 20, Rover));  // Saver's threshold doesn't touch Rover
+    TEST_ASSERT_FALSE(a.automatic(Rover));
+    TEST_ASSERT_EQUAL(Rover, feed(a, 15, Rover));
+    TEST_ASSERT_EQUAL(GpsOnly, feed(a, 14, Rover));
+    TEST_ASSERT_TRUE(a.automatic(Rover));
+    TEST_ASSERT_EQUAL(GpsOnly, feed(a, 90, Rover));  // latched until the owner picks
+    a.owner_picked();
+    TEST_ASSERT_EQUAL(Rover, feed(a, 90, Rover));
+    StepUp b;
+    TEST_ASSERT_EQUAL(Rover, feed(b, -1, Rover));  // no battery monitor
+    StepUp c;
+    TEST_ASSERT_EQUAL(Max, feed(c, 10, Off));  // the other levels as before
+    TEST_ASSERT_EQUAL(Max, feed(c, 10, Saver));
+}
+
+void test_beacon_interval() {
+    TEST_ASSERT_EQUAL_UINT32(300, beacon_interval_s(Rover, true));
+    TEST_ASSERT_EQUAL_UINT32(1800, beacon_interval_s(Rover, false));
+    TEST_ASSERT_EQUAL_UINT32(1800, beacon_interval_s(Off, true));
+    TEST_ASSERT_EQUAL_UINT32(1800, beacon_interval_s(Max, true));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_limits_per_level);
@@ -118,5 +159,8 @@ int main(int, char**) {
     RUN_TEST(test_no_monitor_never_steps_up);
     RUN_TEST(test_level_text_short_ascii);
     RUN_TEST(test_step_up_from_loaded_readings);
+    RUN_TEST(test_rover_and_gps_only_limits);
+    RUN_TEST(test_rover_steps_up_to_gps_only_under_15);
+    RUN_TEST(test_beacon_interval);
     return UNITY_END();
 }

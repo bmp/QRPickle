@@ -113,7 +113,7 @@ text = "7 themes in LVGL 9, including Tactical Field Red, Terminal Green and two
 
 [[group.item]]
 name = "Display"
-text = "sleep timeout, manual or automatic brightness (light sensor); power save levels Off, Saver and Max, stepped up automatically when the battery runs low."
+text = "sleep timeout, manual or automatic brightness (light sensor); power save levels Off, Saver, Rover (APRS, HamAlert and GPS stay on; faster beacons while moving) and Max, stepped up automatically when the battery runs low (from Rover to GPS only: WiFi off, GPS trace on)."
 
 [[group.item]]
 name = "Boards"

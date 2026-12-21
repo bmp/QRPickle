@@ -294,6 +294,9 @@ assert.equal(powerText({ level: "off", auto: false }), null);
 assert.equal(powerText(undefined), null);
 assert.deepEqual(powerText({ level: "saver", auto: false }), { text: "Saver", auto: false });
 assert.deepEqual(powerText({ level: "max", auto: true }), { text: "Max", auto: true });
+assert.deepEqual(powerText({ level: "rover", auto: false }), { text: "Rover", auto: false });
+assert.deepEqual(powerText({ level: "gps_only", auto: true }), { text: "GPS only", auto: true });
+assert.equal(powerText({ level: "nonsense" }), null);
 console.log("console_test: OK");
 
 // qrz.com keeps "/" in a callsign literal (%2F breaks its page).

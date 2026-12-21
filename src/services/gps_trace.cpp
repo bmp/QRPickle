@@ -182,6 +182,13 @@ namespace services {
             publish(state, motion, &point, true);
         }
 
+        gps_motion::State motion() {
+            portENTER_CRITICAL(&mux);
+            const gps_motion::State m = published.motion;
+            portEXIT_CRITICAL(&mux);
+            return m;
+        }
+
         Snapshot snapshot() {
             portENTER_CRITICAL(&mux);
             Snapshot out = published;
