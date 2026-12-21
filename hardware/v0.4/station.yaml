@@ -331,10 +331,10 @@ modules:
 
   BUSP:
     title: "Power bus"
-    role: "5 V and GND rows (on the bench: the breadboard's top rails)"
+    role: "5 V and GND rows of the junction strip (on the bench: the breadboard's top rails)"
     part: PERF
     uses: {BERG: 1}
-    note: "Power bus board: 5V row and GND row, 4 pins each, soldered together underneath"
+    note: "Junction strip, built 2026-12-21: one 14 x 17 perfboard for both buses, 20 berg pins, bare row wires underneath, 4 wires soldered straight on (P5 VIN r4c8, P5 GND r6c8, J2 - r6c2 bent to the c4 joint, P3 IO35 r2c5). GND is one row shared with BUSI"
     pins:
       5V.1: {type: passive}
       5V.2: {type: passive}
@@ -353,7 +353,7 @@ modules:
     role: "3.3 V, SDA, SCL, GND rows (on the bench: bottom rails and columns 40, 46)"
     part: PERF
     shared_part: true   # the same perfboard as BUSP
-    note: "I2C bus board (same perfboard as BUSP): 3V3, SDA, SCL, GND rows, 4 pins each"
+    note: "I2C rows of the junction strip (BUSP): 3V3, SDA, SCL pins; GND is the strip's one GND row. R3 sits in row 2 (GPS TX to IO35)"
     pins:
       3V3.1: {type: passive}
       3V3.2: {type: passive}
@@ -601,7 +601,7 @@ cables:
   GPSP:
     part: JFF
     count: 2
-    kind: "2 F-F jumpers, bus to GPS power"
+    kind: "2 F-F jumpers onto the strip's pins: 5V r4c14, GND r6c14"
     awg: 28
     length_mm: 200
     rating_a: 1.0
@@ -613,21 +613,31 @@ cables:
     wires:
       - [BUSP.5V.3, GPS.VCC]
       - [BUSP.GND.3, GPS.GND]
+  GPST:
+    part: JFF
+    count: 1
+    kind: "F-F jumper, GPS TX onto the strip's pin r2c13 (R3's end of row 2)"
+    awg: 28
+    length_mm: 200
+    rating_a: 1.0
+    rating_source: "assumed: Dupont contact ~1-3 A"
+    arrival: ["Dupont plugs grip the pins firmly (no wobble); Kapton over them once tested"]
+    wires:
+      - [GPS.TX, R3.1]
   P3C:
     part: PICO
     count: 1
-    kind: "1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered), R3 in line in its IO35 wire (on the bench: R3's legs in the breadboard between the GPS TX strip and the IO35 strip)"
+    kind: "1.25 mm 4-pin cable to CYD P3 (only IO35 used, soldered to the strip at r2c5 after R3; IO21, IO22, GND ends covered)"
     awg: 28
     length_mm: 300
     rating_a: 1.0
     rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
     wires:
-      - [GPS.TX, R3.1]
       - [R3.2, CYD.P3.IO35]
   CN1C:
     part: CYD_CABLE
     count: 1
-    kind: "the CYD's own 1.25 mm cable, CN1 to the I2C bus board"
+    kind: "the CYD's own 1.25 mm cable, CN1 to the junction strip's I2C pins"
     awg: 28
     length_mm: 200
     rating_a: 1.0
@@ -692,7 +702,7 @@ diagrams:
     cables: [J1, INAB, WL1, WC1, WC2, J2, WSW, WD1, P5C, GPSP]
   signals:
     title: "v0.4 signals: I2C bus (RTC, BME280, INA219), GPS data"
-    cables: [CN1C, RTCW, BMEW, INAW, P3C]
+    cables: [CN1C, RTCW, BMEW, INAW, GPST, P3C]
 
 # Parts used outside the wiring (counted by the parts check).
 other_use:

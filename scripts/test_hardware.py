@@ -201,8 +201,9 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn("<svg", svg)
         self.assertEqual(drawn, set(draw_blocks.links(d)))
         cables = {c for _, _, c in drawn}
-        # Ground-only links and wires inside one box (the filter's capacitors) add no line; every other cable does.
-        self.assertEqual(set(d.cables) - cables, {"WC1", "WC2"})
+        # Ground-only links and wires inside one box (the filter's capacitors, GPS TX to R3) add no line;
+        # every other cable does.
+        self.assertEqual(set(d.cables) - cables, {"WC1", "WC2", "GPST"})
         self.assertIn(("BAT", "INA", "J1"), drawn)
         self.assertIn(("INA", "CHG", "INAB"), drawn)
         self.assertNotIn(("BAT", "CHG", "J1"), drawn)  # J1's − is ground: not drawn

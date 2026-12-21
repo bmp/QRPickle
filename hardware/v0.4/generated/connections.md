@@ -17,14 +17,14 @@
 | WD1 | half of a jumper soldered to D1's cathode (owner's: a pin end, straight into the board) | D1.K | BUSP.5V.1 | BUS5V |
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.5V.2 | CYD.P5.VIN | BUS5V |
 | P5C | 1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered) | BUSP.GND.2 | CYD.P5.GND | GND |
-| GPSP | 2 F-F jumpers, bus to GPS power | BUSP.5V.3 | GPS.VCC | BUS5V |
-| GPSP | 2 F-F jumpers, bus to GPS power | BUSP.GND.3 | GPS.GND | GND |
-| P3C | 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered), R3 in line in its IO35 wire (on the bench: R3's legs in the breadboard between the GPS TX strip and the IO35 strip) | GPS.TX | R3.1 | GPS.TX |
-| P3C | 1.25 mm 4-pin cable to CYD P3 (only IO35 used; IO21, IO22, GND ends covered), R3 in line in its IO35 wire (on the bench: R3's legs in the breadboard between the GPS TX strip and the IO35 strip) | R3.2 | CYD.P3.IO35 | CYD.P3.IO35 |
-| CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.3V3 | BUSI.3V3.1 | V3V3 |
-| CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.IO27 | BUSI.SDA.1 | BME.SDA |
-| CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.IO22 | BUSI.SCL.1 | BME.SCL |
-| CN1C | the CYD's own 1.25 mm cable, CN1 to the I2C bus board | CYD.CN1.GND | BUSI.GND.1 | GND |
+| GPSP | 2 F-F jumpers onto the strip's pins: 5V r4c14, GND r6c14 | BUSP.5V.3 | GPS.VCC | BUS5V |
+| GPSP | 2 F-F jumpers onto the strip's pins: 5V r4c14, GND r6c14 | BUSP.GND.3 | GPS.GND | GND |
+| GPST | F-F jumper, GPS TX onto the strip's pin r2c13 (R3's end of row 2) | GPS.TX | R3.1 | GPS.TX |
+| P3C | 1.25 mm 4-pin cable to CYD P3 (only IO35 used, soldered to the strip at r2c5 after R3; IO21, IO22, GND ends covered) | R3.2 | CYD.P3.IO35 | CYD.P3.IO35 |
+| CN1C | the CYD's own 1.25 mm cable, CN1 to the junction strip's I2C pins | CYD.CN1.3V3 | BUSI.3V3.1 | V3V3 |
+| CN1C | the CYD's own 1.25 mm cable, CN1 to the junction strip's I2C pins | CYD.CN1.IO27 | BUSI.SDA.1 | BME.SDA |
+| CN1C | the CYD's own 1.25 mm cable, CN1 to the junction strip's I2C pins | CYD.CN1.IO22 | BUSI.SCL.1 | BME.SCL |
+| CN1C | the CYD's own 1.25 mm cable, CN1 to the junction strip's I2C pins | CYD.CN1.GND | BUSI.GND.1 | GND |
 | RTCW | 4 F-F jumpers, I2C bus to the RTC's 6-pin side | BUSI.3V3.2 | RTC.VCC | V3V3 |
 | RTCW | 4 F-F jumpers, I2C bus to the RTC's 6-pin side | BUSI.SDA.2 | RTC.SDA | BME.SDA |
 | RTCW | 4 F-F jumpers, I2C bus to the RTC's 6-pin side | BUSI.SCL.2 | RTC.SCL | BME.SCL |

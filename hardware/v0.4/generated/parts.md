@@ -23,7 +23,7 @@ Planned: designed in and simulated, not ordered yet.
 | DIODE | [1N5819 Schottky diode (pack of 10)](https://makerbazar.in/products/1n5819-schottky-diode-1a-40v-do-41) | MakerBazar | 19 | 10 | - | 1 | 9 |
 | RES1K | [1 kOhm 1/4 W carbon film resistor (pack of 20)](https://makerbazar.in/products/carbon-film-resistor-dip-1-4-watt-resistance-through-hole-1k-to-99kohm) | MakerBazar | 15 | 20 | - | 1 | 19 |
 | JMF | [Dupont jumpers M-F 20 cm (40)](https://makerbazar.in/products/jumper-cable-male-female) | MakerBazar | 55 | 40 | - | 12 | 28 |
-| JFF | [Dupont jumpers F-F 20 cm (40)](https://makerbazar.in/products/jumper-cable-male-female) | MakerBazar | 55 | 40 | - | 15 | 25 |
+| JFF | [Dupont jumpers F-F 20 cm (40)](https://makerbazar.in/products/jumper-cable-male-female) | MakerBazar | 55 | 40 | - | 16 | 24 |
 | BERG | [2.54 mm male berg strip 1x40 straight (pack of 5)](https://makerbazar.in/products/berg-strip-40-pins) | MakerBazar | 25 | 5 | - | 2 | 3 |
 | BB | Breadboard (owner's) | owned | - | 1 | - | 1 | 0 |
 | INA | [CJMCU-219 INA219 I2C current/voltage module](https://makerbazar.in/products/cjmcu-219-ina219-i2c-interface-no-drift-bi-directional-current-power-supply-monitoring-module) | MakerBazar | 125 | 2 | - | 1 | 1 |

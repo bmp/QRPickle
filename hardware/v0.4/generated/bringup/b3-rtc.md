@@ -51,7 +51,7 @@ Schematic, signals: [b3-rtc-signals.svg](b3-rtc-signals.svg)
 | 27 | `GPS.VCC` | hole **TP20** (5 V rail, left half) | GPSP: M-F jumper, female end on the module | 5 V bus |  |
 | 28 | `GPS.GND` | hole **TN19** (GND rail, left half) | GPSP: M-F jumper, female end on the module | GND |  |
 | 29 | `GPS.TX` | hole **C47** (column 47, row C) | bench only: TX into an empty strip, so it is measured alone; R3 links it to the IO35 strip in 2.4 | GPS data (GPS TX to R3) |  |
-| 30 | `R3.1` | hole **D47** (column 47, row D) | P3C: R3's leg, straight into the board (the GPS TX strip) | GPS data (GPS TX to R3) |  |
+| 30 | `R3.1` | hole **D47** (column 47, row D) | GPST: R3's leg, straight into the board (the GPS TX strip) | GPS data (GPS TX to R3) |  |
 | 31 | `R3.2` | hole **D51** (column 51, row D) | P3C: R3's leg, straight into the board (the IO35 strip) | GPS data (R3 to IO35) |  |
 | 32 | `CYD.P3.IO35` | hole **A51** (column 51, row A) | P3C: 1.25 mm cable, berg pin on the end | GPS data (R3 to IO35) |  |
 | 33 | `RTC.SCL` | hole **F50** (column 50, row F) | RTCW: the clock's header pin, straight into the board | SCL (I2C clock) | **new** |

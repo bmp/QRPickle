@@ -152,7 +152,7 @@ steps:
     adds:
       modules: [R3]
       wires:
-        - {from: R3.1, to: D47, cable: P3C, kind: "R3's leg, straight into the board (the GPS TX strip)"}
+        - {from: R3.1, to: D47, cable: GPST, kind: "R3's leg, straight into the board (the GPS TX strip)"}
         - {from: R3.2, to: D51, cable: P3C, kind: "R3's leg, straight into the board (the IO35 strip)"}
         - {from: CYD.P3.IO35, to: A51, cable: P3C}
       probes: [B51]
