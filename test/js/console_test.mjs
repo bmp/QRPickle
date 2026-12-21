@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
-    batterySummary, minutesText, gpsQuality, powerText } =
+    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureDay } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -309,3 +309,28 @@ assert.equal(qrzUrl("VU3GLJ"), "https://www.qrz.com/db/VU3GLJ");
 const pts = [{ id: "A", x: 0, y: 5 }, { id: "B", x: 4, y: 5 }, { id: "C", x: 40, y: 0 }, { id: "D", x: 42, y: 2 }];
 assert.deepEqual(radarLabels(pts, "", 14), ["A", "C"]);
 assert.deepEqual(radarLabels(pts, "B", 14), ["B", "C"]);
+
+// Weather, Local: the shack's air.
+const close = (a, b, d = 0.1) => assert.ok(Math.abs(a - b) <= d, `${a} vs ${b}`);
+close(dewPoint(25, 57), 15.98);
+close(dewPoint(30, 80), 26.17);
+assert.equal(dewPoint(25, 0), null);
+close(seaLevel(913.2, 880, 25), 1009.14, 0.01);  // as src/core/units.cpp
+assert.equal(seaLevel(913.2, null, 25), 913.2);
+assert.equal(feelsLike(25, 57), 25);  // under 80 °F: the air temperature
+close(feelsLike(35, 60), 45.1, 0.6);  // NWS table: 95 °F, 60 % -> 113 °F
+assert.equal(condensation(25, 24).level, "likely");
+assert.equal(condensation(25, 21).level, "close");
+assert.equal(condensation(25, 16).level, "dry");
+let hr = histRows([[253, 571, 9132], [null], [250, 560, 9130]], 120);
+assert.deepEqual(hr[0], { ago: 1920, t: 25.3, h: 57.1, p: 913.2 });
+assert.equal(hr[1], null);
+assert.equal(hr[2].ago, 120);
+assert.deepEqual(histRows(null, 5), []);
+assert.deepEqual(histRows([[1, 2]], 5), [null]);
+assert.equal(pressureDay(hr, 880), null);  // under 23 h
+const day = histRows(Array.from({ length: 96 }, (_, i) => [250, 570, 9100 + i]), 0);
+const pd = pressureDay(day, null);
+close(pd.change, 9.5, 0.01);
+assert.equal(pd.trend, "rising");
+console.log("console_test (weather): OK");

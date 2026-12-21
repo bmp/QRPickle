@@ -260,6 +260,47 @@ function pskSorted(rows, by) {
         far: (a, b) => km(b, -1) - km(a, -1) }[by] || (() => 0);
     return rows.slice().sort(cmp);
 }
+// The shack's air from the BME280 (Weather, Local). Dew point: Magnus (Sonntag 1990). Sea level: as the CYD
+// (src/core/units.cpp). Feels like: the US NWS heat index (its simple formula, Rothfusz from 80 °F).
+function dewPoint(t, rh) {
+    if (!(rh > 0) || !Number.isFinite(t)) return null;
+    const g = Math.log(rh / 100) + 17.62 * t / (243.12 + t);
+    return 243.12 * g / (17.62 - g);
+}
+function seaLevel(p, alt, t) {
+    if (alt == null || !Number.isFinite(alt)) return p;
+    const l = 0.0065 * alt;
+    return p * Math.pow(1 - l / (t + l + 273.15), -5.257);
+}
+function feelsLike(t, rh) {
+    const f = t * 9 / 5 + 32, simple = 0.5 * (f + 61 + (f - 68) * 1.2 + rh * 0.094);
+    if ((simple + f) / 2 < 80) return t;  // the NWS shows the air temperature there
+    let hi = -42.379 + 2.04901523 * f + 10.14333127 * rh - 0.22475541 * f * rh - 0.00683783 * f * f -
+        0.05481717 * rh * rh + 0.00122874 * f * f * rh + 0.00085282 * f * rh * rh - 0.00000199 * f * f * rh * rh;
+    if (rh < 13 && f >= 80 && f <= 112) hi -= ((13 - rh) / 4) * Math.sqrt((17 - Math.abs(f - 95)) / 17);
+    else if (rh > 85 && f >= 80 && f <= 87) hi += ((rh - 85) / 10) * ((87 - f) / 5);
+    return (hi - 32) * 5 / 9;
+}
+// Degrees above the dew point: "likely" under 2 (condensation on gear brought in cold), "close" under 5, else "dry".
+function condensation(t, td) {
+    const m = t - td;
+    return { margin: m, level: m < 2 ? "likely" : m < 5 ? "close" : "dry" };
+}
+// The page's hist rows ([°C x 10, % x 10, hPa x 10] or [null], oldest first, 15 min apart; age: s since the newest)
+// as {ago: s, t, h, p} or null.
+function histRows(hist, age) {
+    if (!Array.isArray(hist) || !hist.length || !(age >= 0)) return [];
+    const n = hist.length;
+    return hist.map((r, i) => (Array.isArray(r) && r.length === 3 && r.every(Number.isFinite) ?
+        { ago: age + (n - 1 - i) * 900, t: r[0] / 10, h: r[1] / 10, p: r[2] / 10 } : null));
+}
+// Sea-level pressure change over about a day (the tropics' twice-daily swing cancels out): null until 23 h are kept.
+function pressureDay(rows, alt) {
+    const ok = rows.filter(Boolean);
+    if (ok.length < 2 || ok[0].ago - ok[ok.length - 1].ago < 23 * 3600) return null;
+    const a = ok[0], b = ok[ok.length - 1], d = seaLevel(b.p, alt, b.t) - seaLevel(a.p, alt, a.t);
+    return { change: d, trend: Math.abs(d) < 1 ? "steady" : d > 0 ? "rising" : "falling" };
+}
 // A station on the APRS radar: north up, east right, r pixels for `range` km; beyond it, on the edge.
 function radarXY(km, bearing, range, r) {
     const d = Math.min(1, km / range) * r, a = (bearing * Math.PI) / 180;
@@ -326,5 +367,5 @@ function batterySummary(d, clock) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureDay};
 }

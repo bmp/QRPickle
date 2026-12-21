@@ -1457,13 +1457,66 @@ PAGE.spots = async (box) => {
     };
 };
 
+// Weather, Local: the BME280, values worked out from it, and its last 24 h kept on the CYD (owner 2026-12-21).
+// A line chart over 24 h: vals (and a dashed second line) by seconds ago; null leaves a gap.
+function wxChart(rows, val, val2, label) {
+    const pts = rows.filter(Boolean), all = pts.map(val).concat(val2 ? pts.map(val2) : []).filter(Number.isFinite);
+    if (pts.length < 2 || !all.length) return '<p class="m">Not enough readings yet (one every 15 minutes).</p>';
+    const lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.12 || 1, span = 86400;
+    const y = (v) => (100 - ((v - lo + pad) / (hi - lo + 2 * pad)) * 100).toFixed(1);
+    const x = (r) => ((1 - Math.min(r.ago, span) / span) * 1000).toFixed(1);
+    const path = (f) => rows.reduce((acc, r) => {  // a new piece after each gap
+        if (!r || !Number.isFinite(f(r))) return acc.concat([[]]);
+        acc[acc.length - 1].push(`${x(r)},${y(f(r))}`);
+        return acc;
+    }, [[]]).filter((s) => s.length > 1).map((s) => `<polyline points="${s.join(" ")}"/>`).join("");
+    const now = Date.now();
+    const ticks = [24, 18, 12, 6].map((hrs) => {
+        const at = new Date(now - hrs * 3600e3);
+        return `<text x="${(1 - hrs / 24) * 100}%" y="108" text-anchor="${hrs === 24 ? "start" : "middle"}">` +
+            `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}</text>`;
+    }).join("") + '<text x="100%" y="108" text-anchor="end">now</text>';
+    return '<svg class="line" role="img" aria-label="last 24 hours"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="100%" height="94">' +
+        `<line class="grid" x1="0" x2="1000" y1="${y(hi)}" y2="${y(hi)}"/><line class="grid" x1="0" x2="1000" y1="${y(lo)}" y2="${y(lo)}"/>` +
+        [250, 500, 750].map((v) => `<line class="grid" x1="${v}" x2="${v}" y1="0" y2="100"/>`).join("") +
+        (val2 ? `<g class="v2">${path(val2)}</g>` : "") + `<g class="v">${path(val)}</g></svg>` +
+        `<text x="2" y="${Math.max(11, y(hi) * 0.94 - 2)}">${esc(label(hi))}</text>${hi === lo ? "" : `<text x="2" y="${y(lo) * 0.94 - 4}">${esc(label(lo))}</text>`}${ticks}</svg>`;
+}
+function localWeather(d, l, u) {
+    const F = Number(u.unit_temp) === 1, IN = Number(u.unit_pres) === 1;
+    const tv = (c) => (F ? c * 9 / 5 + 32 : c), pv = (h) => (IN ? h * 0.02953 : h);
+    const tt = (c) => `${tv(c).toFixed(1)} ${F ? "°F" : "°C"}`, dt = (c) => `${(F ? c * 9 / 5 : c).toFixed(1)} ${F ? "°F" : "°C"}`;
+    const pt = (h) => `${pv(h).toFixed(IN ? 2 : 1)} ${IN ? "inHg" : "hPa"}`;
+    const alt = d.alt != null ? d.alt : null, td = dewPoint(l.t, l.h), rows = histRows(d.hist, d.hist_age);
+    const c = td == null ? null : condensation(l.t, td);
+    const cond = !c ? "--" : c.level === "likely" ? `<span class="warn">${dt(c.margin)}: condensation likely on cold gear</span>` :
+        c.level === "close" ? `<span class="warn">${dt(c.margin)}: close, watch gear brought in from the cold</span>` :
+        `${dt(c.margin)} above the dew point: dry`;
+    const day = pressureDay(rows, alt), ok = rows.filter(Boolean), temps = ok.map((r) => r.t);
+    const dewOf = (r) => { const v = dewPoint(r.t, r.h); return v == null ? NaN : tv(v); };
+    const tChart = wxChart(rows, (r) => tv(r.t), dewOf, (v) => `${v.toFixed(1)} ${F ? "°F" : "°C"}`);
+    const hChart = wxChart(rows, (r) => r.h, null, (v) => `${Math.round(v)} %`);
+    const pChart = wxChart(rows, (r) => pv(seaLevel(r.p, alt, r.t)), null, (v) => `${v.toFixed(IN ? 2 : 1)} ${IN ? "inHg" : "hPa"}`);
+    const pres = alt != null ? `${pt(seaLevel(l.p, alt, l.t))} at sea level <span class="hint">(${pt(l.p)} here)</span>` : pt(l.p);
+    return `<p class="big">${tt(l.t)}</p><div class="wx-grid">` +
+        kv([["Humidity", `${Math.round(l.h)} %`], ["Dew point", td == null ? "--" : tt(td)], ["Feels like", tt(feelsLike(l.t, l.h))],
+            ["Condensation", cond]]) +
+        kv([["Pressure", pres], ["Since yesterday", day ? `${day.change >= 0 ? "+" : "−"}${pt(Math.abs(day.change))}, ${day.trend}` :
+            '<span class="hint">after 24 h of readings</span>'], alt != null ? ["Altitude", `${Math.round(alt)} m`] : null,
+            temps.length > 1 ? ["Since " + (ok[0].ago >= 23 * 3600 ? "yesterday" : "restart"),
+                `${tt(Math.min(...temps))} to ${tt(Math.max(...temps))}`] : null]) + "</div>" +
+        `<div class="chart"><h3>Temperature <small>and dew point (dashed), last 24 h</small></h3>${tChart}</div>` +
+        `<div class="chart"><h3>Humidity <small>last 24 h</small></h3>${hChart}</div>` +
+        `<div class="chart"><h3>Pressure <small>${alt != null ? "at sea level, " : ""}last 24 h; ` +
+        `the twice-daily swing is normal near the equator</small></h3>${pChart}</div>` +
+        '<p class="hint">One reading every 15 minutes, kept on the CYD since its last restart. The BME280 is in the shack, not outdoors.</p>';
+}
 PAGE.weather = async (box) => {
     await dataPage(box, "weather", 60000, (d, u) => {
         const t = (v) => fmtUnit("temp", v, u.unit_temp), p = (v) => fmtUnit("pres", v, u.unit_pres);
         const w = (v) => fmtUnit("wind", v, u.unit_wind);
         const l = d.local, n = d.now;
-        const local = l ? `<p class="big">${t(l.t)}</p>` + kv([["Humidity", `${Math.round(l.h)} %`], ["Pressure", p(l.p)],
-            d.alt != null ? ["Altitude", `${Math.round(d.alt)} m`] : null]) : '<p class="m">No BME280 sensor answered at start.</p>';
+        const local = l ? localWeather(d, l, u) : '<p class="m">No BME280 sensor answered at start.</p>';
         const online = n ? `<p class="big">${t(n.t)}</p>` + kv([["Sky", esc(n.d)], ["Humidity", `${n.h} %`], ["Pressure", p(n.p)],
             ["Wind", `${w(n.ws)} from ${compass(n.wd)}`], ["Clouds", `${n.cl} %`], ["Sunrise / sunset", `${hm(n.rise)} / ${hm(n.set)}`],
             n.loc ? ["Place", esc(n.loc)] : null, ["Report", sinceUtc(n.at)]]) : '<p class="m">No weather report yet.</p>';

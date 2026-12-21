@@ -43,6 +43,9 @@ static BoundedBme280 bme;
 static std::atomic<bool> sensor_online{false};
 static std::atomic<uint8_t> sensor_addr{0};  // the address that answered (hw/inventory)
 static std::atomic<float> cached_t{0}, cached_h{0}, cached_p{0};  // degC, %, hPa
+#if QRP_HAS(WEB_WEATHER) && QRP_HAS(WEATHER)  // as web_data.cpp WEB_PAGE_WEATHER
+static sensor_history::Ring history;  // 24 h for the web console (main loop only; ~0.6 KB static)
+#endif
 static bool bus_on = false;
 static char note[32] = "not tried";  // why it isn't online, for /api/board (main loop writes; the last byte stays
     // NUL, so another task reading during a write still finds the end)
@@ -129,6 +132,9 @@ void sensor_update() {
         if (read8(sensor_addr, 0xD0, id) && id == 0x60) {
             misses = 0;
             read_now();
+#if QRP_HAS(WEB_WEATHER) && QRP_HAS(WEATHER)  // as web_data.cpp WEB_PAGE_WEATHER
+            if (history.due(millis())) history.add(millis(), cached_t.load(), cached_h.load(), cached_p.load());
+#endif
         } else if (++misses >= 3) {
             misses = 0;
             sensor_online = false;
@@ -152,6 +158,9 @@ void sensor_update() {
 }
 
 const char* sensor_note() { return note; }
+#if QRP_HAS(WEB_WEATHER) && QRP_HAS(WEATHER)  // as web_data.cpp WEB_PAGE_WEATHER
+const sensor_history::Ring& sensor_get_history() { return history; }
+#endif
 
 bool sensor_is_online() { return sensor_online; }
 uint8_t sensor_address() { return sensor_addr; }

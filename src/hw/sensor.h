@@ -20,4 +20,8 @@ float sensor_get_temp();
 float sensor_get_humidity();
 float sensor_get_pressure();
 
+#include "sensor_history.h"
+// Main loop: the last 24 h, one reading every 15 min since boot (the web console's Weather page; editions with it).
+const sensor_history::Ring& sensor_get_history();
+
 #endif // SENSOR_H

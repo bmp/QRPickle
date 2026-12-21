@@ -35,7 +35,7 @@ namespace web_data {
         constexpr uint32_t WANT_MS = 75000, DROP_MS = 60000, REBUILD_MS = 2000;
         constexpr size_t MEM_MARGIN = 16384;  // left in the largest block after a page's buffer (TLS needs it)
         // The most a page's answer takes (rows that don't fit are left out and the page says "more").
-        constexpr size_t CAP[N] = {12288, 2048, 2560, 3072, 4096, 6144};
+        constexpr size_t CAP[N] = {12288, 3584, 2560, 3072, 4096, 6144};  // Weather: + 24 h of the sensor (worst case ~3 KB in all)
 
         volatile uint32_t asked_ms[N];  // 0 = never; written by the web task, read on the main loop
         std::shared_ptr<const Snap> slot[N];
@@ -127,6 +127,21 @@ namespace web_data {
             } else {
                 jb_raw(j, "null");
             }
+            // hist: the sensor's last 24 h, oldest first, one row per 15 min: [°C x 10, % x 10, station hPa x 10],
+            // [null] for a missed step; hist_age: seconds since the newest row.
+            const auto& hs = sensor_get_history();
+            jb_raw(j, ",\"hist_age\":");
+            jb_int(j, hs.count ? (long)((millis() - hs.last_ms) / 1000) : -1);
+            jb_raw(j, ",\"hist\":");
+            JsonRows hr{j};
+            for (int i = 0; i < hs.count; i++) {
+                const auto& x = hs.at(i);
+                if (x.t10 == sensor_history::NONE) hr.end(hr.begin() && jb_raw(j, "null"));
+                else
+                    hr.end(hr.begin() && jb_int(j, x.t10) && jb_raw(j, ",") && jb_int(j, x.h10) && jb_raw(j, ",") &&
+                           jb_int(j, x.p10));
+            }
+            hr.close();
             float alt;
             jb_raw(j, ",\"alt\":");
             if (services::weather_manager::station_altitude_m(alt)) jb_num(j, alt, 0);
