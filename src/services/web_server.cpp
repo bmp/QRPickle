@@ -652,6 +652,7 @@ void web_server_init() {
             const unsigned lv = services::power_save::level();
             p["level"] = lv < sizeof(LEVEL) / sizeof(LEVEL[0]) ? LEVEL[lv] : "off";
             p["auto"] = services::power_save::automatic();
+            p["wifi_sleep"] = WiFi.getSleep() != WIFI_PS_NONE;  // the radio's modem sleep as set now
         }
         {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
             JsonObject tz = doc["tz"].to<JsonObject>();

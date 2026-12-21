@@ -100,10 +100,10 @@ namespace services {
                                    Low,
                                    COUNT };
         constexpr int ROWS = static_cast<int>(Row::COUNT);
-        static_assert(MAX_BELOW == 15, "row_label() says Under 15 %");
+        static_assert(MAX_BELOW == 15, "the picker's note says under 15 %");
         inline const char* row_label(Row r) {
             static const char* const L[ROWS] = {"Backlight", "Sleep", "Cycling", "WiFi", "Weather",
-                                                "APRS", "HamAlert", "Beacon", "Under 15 %"};
+                                                "APRS", "HamAlert", "Beacon", "Low batt."};
             return r < Row::COUNT ? L[static_cast<int>(r)] : "";
         }
         // A cell: at most 8 characters (the column's width). stepup: the low-battery step-up setting.

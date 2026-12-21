@@ -179,7 +179,7 @@ namespace ui {
         lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_t* t = lv_obj_create(content);
         lv_obj_remove_style_all(t);
-        lv_obj_set_size(t, LABEL_W + 4 * COL_W, HEAD_H + ROWS * ROW_H + 14);
+        lv_obj_set_size(t, LABEL_W + 4 * COL_W, HEAD_H + ROWS * ROW_H + 26);  // + the note, 2 lines
 
         power_head(t, "Close", 0, LABEL_W - 6, msg_box::Button::Neutral, power_close, nullptr);
         char col[ROWS * 12];
@@ -200,9 +200,9 @@ namespace ui {
             }
             power_column(t, col, LABEL_W + c * COL_W + 4, HEAD_H, COL_W - 4, ROW_H, COLOR_TEXT_MAIN);
         }
-        char note[64];
-        static_assert(SAVER_BELOW == 30, "the note says 30 %");
-        snprintf(note, sizeof(note), "* while moving%s", cfg.power_stepup ? "     Off: Saver under 30 %" : "");
+        char note[80];
+        static_assert(SAVER_BELOW == 30 && MAX_BELOW == 15, "the note says 30 % and 15 %");
+        snprintf(note, sizeof(note), "* while moving%s", cfg.power_stepup ? "\nLow batt.: under 15 % (Off goes to Saver under 30 %)" : "");
         lv_obj_t* n = lv_label_create(t);
         lv_obj_set_style_text_font(n, &font_atkinson_10, 0);
         lv_obj_set_style_text_color(n, theme_color(COLOR_TEXT_MUTED), 0);
@@ -239,7 +239,9 @@ namespace ui {
             add_row(content, LV_SYMBOL_UPLOAD, COLOR_STATUS_WARN, "FLASH LAYOUT", "old (v0.3): install over USB once",
                     COLOR_STATUS_WARN, nullptr, nullptr);
         }
-        if (f.wifi) snprintf(buf, sizeof(buf), "%s   %d dBm", privacy::ssid(WiFi.SSID().c_str()), (int)WiFi.RSSI());
+        if (f.wifi)  // "sleeps": modem sleep, from Rover or Max (power save)
+            snprintf(buf, sizeof(buf), "%s   %d dBm%s", privacy::ssid(WiFi.SSID().c_str()), (int)WiFi.RSSI(),
+                     WiFi.getSleep() != WIFI_PS_NONE ? "   sleeps" : "");
         else snprintf(buf, sizeof(buf), "%s", "not connected");
         add_row(content, LV_SYMBOL_WIFI, f.wifi ? COLOR_STATUS_OK : COLOR_STATUS_WARN, "WI-FI", buf,
                 f.wifi ? COLOR_TEXT_MAIN : COLOR_STATUS_WARN, "Network >",

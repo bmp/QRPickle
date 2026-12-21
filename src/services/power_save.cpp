@@ -23,11 +23,18 @@ namespace services {
 
         static power::Level chosen() { return static_cast<power::Level>(config::get().power_level); }
 
+        // Modem sleep as the level says, in station mode only (the setup AP ignores power save).
+        static void sync_sleep() {
+            if ((WiFi.getSleep() != WIFI_PS_NONE) != lim.modem_sleep && WiFi.getMode() == WIFI_STA)
+                WiFi.setSleep(lim.modem_sleep);
+        }
+
         static void apply(power::Level l) {
             const bool was_stopped = lim.stop_live, was_off = lim.wifi_off;
             in_force = l;
             lim = power::limits(l);
             display_manager::force_ldr_sample();  // auto brightness: the new cap now, not after 15 s
+            sync_sleep();  // at once, not at the next 10 s reading (review 2026-12-21)
             Serial.printf("[Power] %s%s\n", power::level_text(l), step.automatic(chosen()) ? " (battery low)" : "");
             if (lim.stop_live && !was_stopped) {
                 AprsManager::stop();
@@ -62,9 +69,7 @@ namespace services {
             }
             if (millis() - last_read_ms >= READ_MS) {
                 last_read_ms = millis();
-                // Here, not in apply(): every radio start and the setup AP turn modem sleep off again
-                if (WiFi.getMode() == WIFI_STA && (WiFi.getSleep() != WIFI_PS_NONE) != lim.modem_sleep)
-                    WiFi.setSleep(lim.modem_sleep);
+                sync_sleep();  // also here: every radio start and the setup AP turn modem sleep off again
                 float v = 0, ma = 0;
                 uint32_t age_ms = 0;
                 const int pct = hw::addons::ina219_last(v, ma, age_ms) && ma >= 0  // charging: not low
@@ -83,6 +88,7 @@ namespace services {
         const power::Limits& limits() { return lim; }
 
         void owner_picked() {
+            seen = config::get().power_level;  // a pick on the CYD: update() needn't take it as a new one
             step.owner_picked();
             if (in_force != chosen()) apply(chosen());
             last_read_ms = millis();  // the next reading starts the count again
