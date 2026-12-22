@@ -17,11 +17,12 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
                                              └──────────────────────────────┘
 ```
 
-Figures: core 3's `memory.ld` and the Portable build's ELF, 2026-12-22. The build guard still budgets with
-`DRAM_SEG_BYTES` in `scripts/check_size.py`, core 2's smaller segment: its headroom is the stricter figure.
+Figures: core 3's `memory.ld` and the Portable build's ELF, 2026-12-22. Every build prints the current ones.
 
-- **Static DRAM** holds globals. `scripts/check_size.py` fails the build if less than 4 KB stays
-  free. Anything added here is taken from the heap region next to it, where LVGL's pool lives.
+- **Static DRAM** holds globals. Anything added here is taken from the heap region next to it, where
+  LVGL's pool lives. `scripts/check_size.py` reads `dram0_0_seg`'s length from the framework's
+  `memory.ld` and fails the build when less than `DRAM_MIN_HEAP` of it is left for the heap (the
+  limit core 2's guard gave, kept when core 3's segment grew).
 - **The heap** is split into regions; a block can't span two. The big one (~111 KB) starts empty
   and is shared by everything allocated at run time.
 - **8-bit vs 32-bit heap.** Part of the internal RAM (IRAM) is heap that only allows 32-bit access.
@@ -187,7 +188,7 @@ source file; string literals are merged into one block filed under the first obj
 
 ## Flash (firmware size)
 
-The app slot is 1,835,008 B; `check_size.py` warns above 85 % and fails above 95 %. The partition
+The app slot's size is in `partitions.csv`; `check_size.py` warns above `FLASH_WARN` of it and fails above `FLASH_FAIL`. The partition
 layout can't grow without breaking OTA for deployed devices, so size is managed in the code. v0.2.4
 went from 85.5 % to 81.9 % (66 KB):
 

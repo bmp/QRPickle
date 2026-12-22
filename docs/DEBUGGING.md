@@ -23,7 +23,7 @@ Two kinds of serial output exist:
 | `cyd` (default) | `pio run -t upload` | 1 | Normal use and **all releases** |
 | `cyd-debug` | `pio run -e cyd-debug -t upload` | 4 | Chasing network, WiFi or HTTP problems |
 
-`cyd-debug` is about 14KB larger (84.0% vs 83.3% of the OTA slot). The size guard still applies.
+`cyd-debug` is larger than `cyd` (each build prints its share of the OTA slot). The size guard still applies.
 
 > **Do not share level-4 logs publicly.** At level 4, HTTPClient prints full request URLs, which included the **OpenWeather API key** (review 3.5b). Mask the key before pasting a log anywhere, or reproduce the problem with the `cyd` build. Never release a `cyd-debug` build.
 
@@ -84,7 +84,7 @@ The device's IP is printed at boot (`[Wi-Fi] Network Link Stable! ... IP:`); it 
 
 ## Memory
 
-- **Static RAM** (globals) and **heap** are separate. PlatformIO's "RAM %" does not show the static-RAM limit. The build guard (`scripts/check_size.py`) prints both and fails under 4KB of static headroom.
+- **Static RAM** (globals) and **heap** are separate. PlatformIO's "RAM %" does not show the static-RAM limit. The build guard (`scripts/check_size.py`) prints both and fails when less than `DRAM_MIN_HEAP` of the segment is left for the heap.
 - For the biggest static users:
   ```bash
   PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run
