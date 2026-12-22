@@ -81,8 +81,8 @@ Current gaps (don't assume these work):
 ## Device checks and memory budgets
 
 - `python3 -I tools/device_check.py --cycles 5` (run with PlatformIO's Python: `~/.platformio/penv/bin/python`) resets the CYD over USB N times and reports per boot: WiFi, NTP, watchdog resets and panics. It exits 0 on PASS. Expected result: 0 watchdog resets (30/30 boots after the 3.14 fix).
-- Firmware over WiFi (no USB, e.g. while the CYD runs on the battery): `QRP_ADMIN_PW=... tools/ota_upload.sh <ip> [env]` builds, uploads through `/api/system/update`, keeps the ELF in `release/elf/` and waits for the restart. Firmware only; `data/` goes through the web console.
-- Screenshots: `pio run -e cyd-screens -t upload`, then `QRP_ADMIN_PW=... python3 -I tools/device_screens.py --ip <ip> --out <dir> [--themes 0] [--pages 9] [--shots band_solar,...]` (tabs, menu, keyboard, splash via debug taps). Capture only new or changed screens (docs/UI_GUIDE.md). The `cyd-screens` build is short of heap: judge network behaviour on `cyd`.
+- Firmware over WiFi (no USB, e.g. while the CYD runs on the battery): `QRP_ADMIN_PW=... tools/ota_upload.sh [host] [env]` (host: `qrpickle.local` unless given) builds, uploads through `/api/system/update`, keeps the ELF in `release/elf/` and waits for the restart. Firmware only; `data/` goes through the web console.
+- Screenshots: `pio run -e cyd-screens -t upload`, then `QRP_ADMIN_PW=... python3 -I tools/device_screens.py [--ip <host>] --out <dir> [--themes 0] [--pages 9] [--shots band_solar,...]` (tabs, menu, keyboard, splash via debug taps). Capture only new or changed screens (docs/UI_GUIDE.md). The `cyd-screens` build is short of heap: judge network behaviour on `cyd`.
 - Opening the serial port can reset the board, and **DTR drives IO0 (BOOT): held 5 s at start it is the factory reset** (it erased the owner's settings once, 2026-12-04). In pyserial set `dtr = False` and `rts = False` *before* `open()` (`tools/serial_soak.py`), then pulse `rts` for a boot log; release both before closing. For a running board, `stty -F <port> -hupcl raw` then `cat`. The port may be `/dev/ttyUSB0` or `ttyUSB1`. Back up NVS first (`esptool read_flash 0x9000 0x5000`).
 - **Crashes:** after a panic, `/api/status` has `crash.backtrace` (and `crash_steps`, the tasks' last breadcrumbs), recorded through Arduino's panic hook (`src/core/crashlog.cpp`; the `-Wl,--wrap=esp_panic_handler` flag in `platformio.ini` turns the hook on). Decode with `~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-addr2line -pfiaC -e <elf>` of that exact build, so copy `firmware.elf` of every build you flash to the gitignored `release/elf/`. The `cyd-screens` build has `POST /api/debug/panic` to check the record.
 - `tools/dram_report.py <map>` lists the largest static DRAM users. Static DRAM (`dram0_0_seg`, 124,580 B) is separate from heap; PlatformIO's "RAM %" does not show it. Build a map with `PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`.
@@ -135,7 +135,7 @@ Out-of-memory panics during HTTPS fetches and OTA are a recurring bug class (see
 - Parse JSON strings with `copy_str`/`copy_secret` (`src/services/json_copy.h`).
 - Validate with `config::sanitize()`.
 - Apply config changes on the main loop via `pending_config`.
-- Test with `QRP_ADMIN_PW=… tools/web_security_check.sh <ip>`.
+- Test with `QRP_ADMIN_PW=… tools/web_security_check.sh` (`qrpickle.local`, or give the IP).
 
 **Setup over USB.** The website's Set up over USB page (`web-installer/pages/setup.html`, `setup-usb.js`) sends settings as `QRPSETUP` lines over Web Serial; `services/setup_serial` reads them on the main loop and applies them through the web console's queue (`web_server_stage_config`). Protocol: `services/setup_serial_proto.h`. Never log the values.
 

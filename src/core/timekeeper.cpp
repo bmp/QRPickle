@@ -90,8 +90,8 @@ namespace {
     void accept_ntp(uint32_t epoch) {
         const auto current = active_source.load(std::memory_order_acquire);
         const auto promoted = core::time_source::promote(current, core::time_source::Source::NTP);
-        // The RTC's offset at each sync (SNTP's hourly one too): /api/status, the drift check. Written again only
-        // when 2 s or more off: a write lands at a fraction of a second, so writing every hour would add up to 1 s
+        // The RTC's offset at each sync (SNTP's own every 3 h too, CONFIG_LWIP_SNTP_UPDATE_DELAY): /api/status, the drift check. Written again only
+        // when 2 s or more off: a write lands at a fraction of a second, so writing at every sync would add up to 1 s
         // of error each time and hide the drift.
         uint32_t rtc = 0;
         if (hw::addons::ds3231_address() && hw::addons::ds3231_read_utc(rtc) && rtc >= DEVICE_EPOCH_MIN) {

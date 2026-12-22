@@ -11,6 +11,7 @@ drop it). The device renders a screenshot in 12 bands of 20 rows (src/core/scree
 tool requests and downloads each band and stitches them together.
 """
 import argparse
+import socket
 import hashlib
 import html
 import http.client
@@ -245,9 +246,18 @@ def capture_splash(dev, theme):
     return px
 
 
+
+def resolve(host):
+    """The CYD's IPv4 address, looked up once: a lookup per request can stall for seconds (no AAAA)."""
+    try:
+        return socket.gethostbyname(host)
+    except OSError:
+        raise SystemExit(f"{host} doesn't resolve; give the CYD's IP with --ip") from None
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ip", required=True)
+    ap.add_argument("--ip", default="qrpickle.local", help="the CYD (default: its mDNS name)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--compare", help="directory of an earlier capture to diff against")
     ap.add_argument("--themes", default=",".join(str(i) for i in range(len(THEMES))))
@@ -262,6 +272,7 @@ def main():
     password = os.environ.get("QRP_ADMIN_PW") or sys.exit("set QRP_ADMIN_PW")
     os.makedirs(a.out, exist_ok=True)
 
+    a.ip = resolve(a.ip)
     dev = Device(a.ip, password, max_requests=a.max_requests)
 
     results = []

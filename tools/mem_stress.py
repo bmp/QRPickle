@@ -16,6 +16,7 @@ several times per build and compare the medians.
 The admin password comes from the environment only; it is never printed or written.
 """
 import argparse
+import socket
 import json
 import os
 import re
@@ -93,19 +94,29 @@ def wait_up(dev, seconds=90):
     raise SystemExit("the CYD didn't answer after the restart")
 
 
+
+def resolve(host):
+    """The CYD's IPv4 address, looked up once: a lookup per request can stall for seconds (no AAAA)."""
+    try:
+        return socket.gethostbyname(host)
+    except OSError:
+        raise SystemExit(f"{host} doesn't resolve; give the CYD's IP with --ip") from None
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ip", required=True)
+    ap.add_argument("--ip", default="qrpickle.local", help="the CYD (default: its mDNS name)")
     ap.add_argument("--port", required=True)
     ap.add_argument("--minutes", type=float, default=5)
     ap.add_argument("--json")
     ap.add_argument("--log", help="the whole serial log")
-    ap.add_argument("--mask", type=lambda v: int(v, 0), default=0xFFFF,
-                    help="cycle_screens for the run (bit i = cycle_list id i; default every screen and tab)")
+    ap.add_argument("--mask", type=lambda v: int(v, 0), default=0xFFFFFFFF,
+                    help="cycle_screens for the run (bit i = cycle_list id i; default: every one the CYD has)")
     a = ap.parse_args()
     pw = os.environ.get("QRP_ADMIN_PW")
     if not pw:
         raise SystemExit("set QRP_ADMIN_PW")
+    a.ip = resolve(a.ip)
     dev = Device(a.ip, pw)
     saved = {k: v for k, v in dev.get("/api/config").items() if k in CYCLE_KEYS}
 

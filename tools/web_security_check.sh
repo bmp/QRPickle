@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Black-box security checks against a running QRPickle web console (review area 1).
-# Usage: QRP_ADMIN_PW=<password> tools/web_security_check.sh <device-ip>   (or set QRP_DEVICE_IP)
-# The password is on the device's Network screen and in the boot log. The IP comes from DHCP and
-# changes, so it is required rather than defaulted (boot log: "[Wi-Fi] Network Link Stable! ... IP:").
+# Usage: QRP_ADMIN_PW=<password> tools/web_security_check.sh [host]   (or set QRP_DEVICE_IP)
+# The password is on the device's Network screen and in the boot log. The host defaults to qrpickle.local (the
+# CYD's mDNS name): its DHCP address changes; give the IP only when mDNS doesn't resolve.
 set -u
-IP="${1:-${QRP_DEVICE_IP:-}}"
-[ -n "$IP" ] || { echo "usage: QRP_ADMIN_PW=... $0 <device-ip>   (or set QRP_DEVICE_IP)" >&2; exit 2; }
+IP="${1:-${QRP_DEVICE_IP:-qrpickle.local}}"
+# qrpickle.local (or the given host) looked up once, IPv4: a lookup per request can stall for seconds (no AAAA).
+IP=$(getent ahostsv4 "$IP" | awk 'NR==1{print $1}') || true
+[ -n "$IP" ] || { echo "$0: the CYD's name doesn't resolve; give its IP" >&2; exit 2; }
 B="http://$IP"; PW="${QRP_ADMIN_PW:?set QRP_ADMIN_PW}"
 pass=0; fail=0
 check() { if [ "$2" = "$3" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1 (got $2, want $3)"; fail=$((fail+1)); fi; }
