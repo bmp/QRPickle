@@ -356,7 +356,7 @@ namespace ui {
 
         lv_obj_t* lbl = lv_obj_get_child(btn_save, 0);
         // New WiFi details take effect only after a restart (as config::wifi_changed() for the web
-        // console); compared here without a 1 KB Config copy on the stack.
+        // console); compared here without a sizeof(config::Config) copy on the stack.
         const bool wifi_new =
             profile_wifi || strcmp(c.wifi_ssid, new_ssid) != 0 || strcmp(c.wifi_password, new_pass) != 0;
 

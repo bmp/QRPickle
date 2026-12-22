@@ -99,7 +99,7 @@ namespace web_data {
                 const auto& s = so[i];
                 spot_row(r, "sota", s.time, s.activator, s.freq * 1000.0, s.mode, s.summit, s.comment, "", -1);
             }
-            // HamAlert: copied under its lock, without clearing the CYD screen's dirty flag. 10 x 108 B on the heap.
+            // HamAlert: copied under its lock, without clearing the CYD screen's dirty flag. 10 x sizeof(HamAlertMessage) on the heap.
             constexpr size_t HA_MAX = 10;
             auto* ha = (services::HamAlertMessage*)malloc(HA_MAX * sizeof(services::HamAlertMessage));
             const size_t nha = ha ? services::HamAlertManager::copy_messages(ha, HA_MAX, false) : 0;

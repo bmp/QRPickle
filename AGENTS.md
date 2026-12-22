@@ -61,6 +61,7 @@ Each fact lives in one file; every other place is generated from it or only link
 Rules:
 - Prose names no generated fact (which board is tested, versions, addresses, sizes): link to the source or its generated doc.
 - A new fact that more than one doc needs gets a source and a generator with a `--check` (pre-build + CI) before it is used twice.
+- Comments and docs name the constant or config option (`STA_RETRY_FAST_MS`, `CONFIG_LWIP_SNTP_UPDATE_DELAY`), not its value. A value the user must read (screen text, manual) is generated from the constant or pinned to it with a `static_assert` or a test; counts of things that grow (screens, checks, boards) are never written down. Before writing any number, read it from the code or measure it.
 
 ## Licensing (owner 2026-12-08)
 
@@ -85,7 +86,7 @@ Current gaps (don't assume these work):
 - Screenshots: `pio run -e cyd-screens -t upload`, then `QRP_ADMIN_PW=... python3 -I tools/device_screens.py [--ip <host>] --out <dir> [--themes 0] [--pages 9] [--shots band_solar,...]` (tabs, menu, keyboard, splash via debug taps). Capture only new or changed screens (docs/UI_GUIDE.md). The `cyd-screens` build is short of heap: judge network behaviour on `cyd`.
 - Opening the serial port can reset the board, and **DTR drives IO0 (BOOT): held 5 s at start it is the factory reset** (it erased the owner's settings once, 2026-12-04). In pyserial set `dtr = False` and `rts = False` *before* `open()` (`tools/serial_soak.py`), then pulse `rts` for a boot log; release both before closing. For a running board, `stty -F <port> -hupcl raw` then `cat`. The port may be `/dev/ttyUSB0` or `ttyUSB1`. Back up NVS first (`esptool read_flash 0x9000 0x5000`).
 - **Crashes:** after a panic, `/api/status` has `crash.backtrace` (and `crash_steps`, the tasks' last breadcrumbs), recorded through Arduino's panic hook (`src/core/crashlog.cpp`; the `-Wl,--wrap=esp_panic_handler` flag in `platformio.ini` turns the hook on). Decode with `~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-addr2line -pfiaC -e <elf>` of that exact build, so copy `firmware.elf` of every build you flash to the gitignored `release/elf/`. The `cyd-screens` build has `POST /api/debug/panic` to check the record.
-- `tools/dram_report.py <map>` lists the largest static DRAM users. Static DRAM (`dram0_0_seg`, 124,580 B) is separate from heap; PlatformIO's "RAM %" does not show it. Build a map with `PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`.
+- `tools/dram_report.py <map>` lists the largest static DRAM users. Static DRAM (`dram0_0_seg`; the build's budget is `DRAM_SEG_BYTES` in `check_size.py`, core 2's segment, smaller than core 3's: docs/MEMORY.md) is separate from heap; PlatformIO's "RAM %" does not show it. Build a map with `PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run`.
 - **Changes to `include/lv_conf.h` need `pio run -t clean`.** The `LV_CONF_PATH` include isn't dependency-tracked, so LVGL won't rebuild otherwise.
 - LVGL's 48KB pool is heap-allocated at `lv_init()` (`LV_MEM_POOL_ALLOC`). Don't add large static buffers; allocate them at init.
 

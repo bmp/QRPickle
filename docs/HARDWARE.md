@@ -61,18 +61,14 @@ The reference CYD (checked with `esptool flash_id` and the boot log):
 
 ## Pins QRPickle uses
 
-These come from `src/hw/User_Setup.h`, `src/hw/touch.cpp`, `src/hw/sensor.cpp`, `src/hw/led_rgb.cpp` and `src/services/display_manager.cpp`.
+Every board's pins (screen, touch, backlight, RGB LED, light sensor, CN1 for the BME280, SD card, GPS on P3) are in
+[BOARDS.md](BOARDS.md), generated from `boards/boards.toml`, which the firmware reads them from. On the CYD:
 
-| Function | GPIO | Notes |
-|---|---|---|
-| Display SPI | MISO 12, MOSI 13, SCLK 14, CS 15, DC 2 | Reset is wired to 3.3V on the board |
-| Display backlight | 21 | PWM; also appears on connector P3, so don't use it there |
-| Touch SPI | MOSI 32, MISO 39, CLK 25, CS 33 | Separate SPI bus |
-| Light sensor (LDR) | 34 (ADC1 channel 6) | Auto-brightness |
-| RGB status LED | R 4, G 16, B 17 | Active low; colours: [LEDColours.md](LEDColours.md) |
-| **BME280 (I2C)** | **SDA 27, SCL 22** | Optional, on connector **CN1** |
-
-The micro-SD slot and the speaker connector are not used.
+- The screen's reset is wired to 3.3 V on the board.
+- The backlight pin also appears on connector P3, so don't use it there.
+- Touch has its own SPI bus, apart from the screen's.
+- The RGB LED is active low; colours: [LEDColours.md](LEDColours.md).
+- The speaker connector is not used.
 
 ## Auto-brightness (light sensor)
 

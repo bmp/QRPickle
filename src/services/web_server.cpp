@@ -1624,8 +1624,8 @@ void web_server_update() {
         flag_trigger_ota_flash = false;
         
         Serial.println("[SYSTEM-LOCKDOWN] Main loop intercepted! Securing network state...");
-        
-        // 1. Destroy the background task stacks (recovers ~15KB RAM)
+
+        // 1. Stop the DX, HamAlert and APRS tasks (their stacks: services/sources.h)
         services::DxManager::stop();
         services::HamAlertManager::stop();
         services::AprsManager::stop();

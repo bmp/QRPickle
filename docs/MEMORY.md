@@ -7,15 +7,18 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 ## Where the memory is
 
 ```
- static DRAM (dram0_0_seg, 124,580 B)        heap (what's left, in regions)
+ static DRAM (dram0_0_seg, 180,736 B)        heap (what's left, in regions)
  ┌──────────────────────────┬─────────────┐  ┌──────────────────────────────┐
- │ .data/.bss: ~60 KB       │ heap region │  │ 0x3FFE4350: ~111 KB, empty   │
- │ (globals, static buffers,│ ~80 KB:     │  │ at boot; WiFi, lwIP, tasks,  │
+ │ .data/.bss: ~69 KB       │ heap region │  │ 0x3FFE4350: ~111 KB, empty   │
+ │ (globals, static buffers,│ ~112 KB:    │  │ at boot; WiFi, lwIP, tasks,  │
  │  display draw buffer)    │ LVGL's 48KB │  │ TLS, web server live here    │
  │                          │ pool + rest │  ├──────────────────────────────┤
  └──────────────────────────┴─────────────┘  │ smaller regions (5-25 KB)    │
                                              └──────────────────────────────┘
 ```
+
+Figures: core 3's `memory.ld` and the Portable build's ELF, 2026-12-22. The build guard still budgets with
+`DRAM_SEG_BYTES` in `scripts/check_size.py`, core 2's smaller segment: its headroom is the stricter figure.
 
 - **Static DRAM** holds globals. `scripts/check_size.py` fails the build if less than 4 KB stays
   free. Anything added here is taken from the heap region next to it, where LVGL's pool lives.
