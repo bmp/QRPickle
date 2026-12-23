@@ -343,19 +343,16 @@ editions = ["portable"]
 id = "GPS"
 name = "GPS (position, time and movement trace on the SD card)"
 editions = ["portable"]
-planned = true  # Live location, fallback, software ignore, GPS view and SD traces exist; GPS time integration and hardware power control remain open (docs/TASKS.md).
 
 [[option]]
 id = "RTC"
 name = "Clock module (DS3231)"
 editions = ["portable"]
-planned = true  # RTC read/write, NTP > GPS > RTC source ordering, and drift handling remain open (docs/TASKS.md).
 
 [[option]]
 id = "BATTERY"
 name = "Battery monitor (INA219)"
 editions = ["portable"]
-planned = true  # Battery milestone work, low-memory fallback and rollover edge cases, and load/charger validation remain open (docs/TASKS.md).
 
 [[option]]
 id = "ACCEL"

@@ -79,9 +79,9 @@ Three editions, by use; each builds in only what it needs, and settings are the 
 | Web console: APRS page (radar and stations heard) | ✓ | ✓ | – |
 | Web console: screenshot of the CYD's screen | ✓ | ✓ | ✓ |
 | SD card (screenshots and GPS movement traces; backups planned) | – | ✓ | – |
-| GPS (position, time and movement trace on the SD card) | – | planned | – |
-| Clock module (DS3231) | – | planned | – |
-| Battery monitor (INA219) | – | planned | – |
+| GPS (position, time and movement trace on the SD card) | – | ✓ | – |
+| Clock module (DS3231) | – | ✓ | – |
+| Battery monitor (INA219) | – | ✓ | – |
 | Motion sensor | – | planned | – |
 | Offline cache on the SD card | – | planned | – |
 <!-- END generated: editions -->

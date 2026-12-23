@@ -4,11 +4,13 @@ User-facing changes per release, newest first. Each section is also the release 
 
 ## [Unreleased]
 
+## v0.4.1 (2026-12-24)
+
 Settings sorted into groups, a Battery page, GPS position, GPS page and GPS time (Portable), battery time-left fix
 
 Before you update
-- Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then
-  `littlefs.bin`. The firmware and the web files go together: the new Battery page and the new Settings need
+- Update both parts, firmware first: the firmware (Cloud OTA or the web console's firmware upload), then, once
+  it has run a minute with WiFi, `littlefs.bin`. The firmware and the web files go together: the new Battery page and the new Settings need
   both.
 - Install the web files through the web console's filesystem upload: it keeps profiles and logos. A USB
   install erases saved profiles and uploaded logos: back up first.
