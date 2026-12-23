@@ -240,8 +240,8 @@ class GeneratorTest(unittest.TestCase):
 class SimTest(unittest.TestCase):
     def test_wire_resistance(self):
         d = hwlib.load(STATION)
-        # 300 mm of 28 AWG, there and back: 2 x 0.3 m x 0.2129 Ohm/m
-        self.assertAlmostEqual(sim_hardware.loop_ohm(d, "P5C"), 0.1277, places=3)
+        # 70 mm of 28 AWG as built (2026-12-23), there and back: 2 x 0.07 m x 0.2129 Ohm/m
+        self.assertAlmostEqual(sim_hardware.loop_ohm(d, "P5C"), 0.0298, places=3)
 
     def test_parse_ngspice_print(self):
         out = "Index   v(vin)\n0\t4.712000e+00\n"
@@ -291,9 +291,10 @@ class SimTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_rf_filter_with_lossy_inductor_fails(self):
-        # Robu's 6x8 mm 1 A choke (~0.2 Ohm) left 11 mV; 0.3 Ohm takes the CYD below 4.5 V at the sag.
+        # Robu's 6x8 mm 1 A choke (~0.2 Ohm) left 11 mV; 0.4 Ohm takes the CYD below 4.5 V at the sag
+        # (0.3 Ohm did with the 300 mm P5 cable; the 70 mm one as built leaves more margin).
         data = raw()
-        data["modules"]["L1"]["rating"]["ohm"] = 0.3
+        data["modules"]["L1"]["rating"]["ohm"] = 0.4
         results = sim_hardware.run_all(hwlib.build(data), only=["rf_filter", "power_path"])
         self.assertTrue(any(not r.ok for r in results))
 

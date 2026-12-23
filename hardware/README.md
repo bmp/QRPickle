@@ -1,24 +1,17 @@
 # Hardware
 
 Designs for add-on hardware around the CYD. Today: the **v0.4 portable station** (battery, GPS,
-real-time clock, battery-level sensor, microSD card), now in bench validation rather than design-only.
+real-time clock, battery-level sensor, microSD card), built as a prototype box.
 
 ## Current v0.4 status
 
-The battery/charger, GPS, RTC and INA219 have been ordered and brought onto the bench. Tests so far
-include the power path, INA219 readings against a meter, indoor GPS reception and RTC detection.
-The bench battery is a 2.5 Ah test pack; the 10 Ah field pack is still planned, as are the L1/C1/C2
-filter parts and microSD integration.
-
-Firmware support is partial: the Portable edition reports battery readings, GPS NMEA position/fix
-data is available to status and the System screen, and the RTC is detected but not yet used for
-timekeeping. Remaining physical checks include the GPS outdoor fix and signal-level verification,
-battery-only power/runtime and charge-end measurements, and RTC holdover/drift. See
+A prototype station is built in a clear two-part box and runs from its battery (2026-12-23): the CYD,
+charger/boost module with its power switch, the 2.5 Ah test pack through the INA219, GPS, DS3231 clock
+and microSD card inside, the BME280 outside on its cable. The Portable edition finds every part at boot,
+shows the battery level and time left, takes position and time from the GPS, and keeps the time from
+the clock when NTP is lost. Still open: the 10 Ah field pack, the L1/C1/C2 filter parts, the outdoor GPS
+fix, battery runtime and charge-end measurements, and the clock's drift over days. See
 [`docs/TASKS.md`](../docs/TASKS.md) for the open firmware and validation work.
-
-The GPS TX check in the generated arrival checklist has a one-slice manual clarification for the
-recorded meter reading; `station.yaml` remains unchanged and authoritative for generation. Reconcile
-that source criterion and regenerate the checklist in a later hardware-design change.
 
 ## v0.4: how it fits together
 

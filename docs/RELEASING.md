@@ -42,6 +42,13 @@ pio run && pio run -t buildfs      # check_size / check_secrets / check_licenses
 pio run -t upload && pio run -t uploadfs
 ~/.platformio/penv/bin/python -I tools/device_check.py --cycles 10   # expect PASS, wdt=0
 ```
+No cable (the CYD in its box, on the battery or its own supply), all over WiFi:
+```bash
+QRP_ADMIN_PW=... tools/ota_upload.sh qrpickle.local <env>    # the firmware; <env>: the CYD's edition (cyd, qrpickle-portable, ...)
+# then the web files: the web console's filesystem upload (keeps profiles and logos), after the firmware has
+# run a minute with WiFi (the trial-boot guard)
+QRP_ADMIN_PW=... python3 -I tools/device_check.py --wifi --cycles 10 --secs 120   # expect PASS, wdt=0
+```
 If the web console changed, also run `QRP_ADMIN_PW=<pw> tools/web_security_check.sh <device-ip>` (expect `fail=0`) and the browser end-to-end test `tools/webui_e2e/device_test.mjs` (expect `fail=0`; see its README).
 
 If the web console's look changed, regenerate the screenshots in `docs/screenshots/` (see `tools/webui_screenshots/README.md`) after the version bump, so they show the new version.

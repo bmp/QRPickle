@@ -39,10 +39,10 @@ A new parser of outside input gets a `test/fuzz/fuzz_<name>.cpp` (copy one; `fuz
 |---|---|
 | `tools/web_security_check.sh` | Digest auth on every route (incl. logos), secrets never returned, tails at most 2 characters, bad JSON and path traversal |
 | `tools/webui_e2e/device_test.mjs` | The web console in Chromium: admin password, profiles (and their cap), backup/restore (no secrets, no tails, logos section) |
-| `tools/device_check.py` | Repeated resets: WiFi, NTP, watchdog resets, panics |
+| `tools/device_check.py` | Repeated resets: WiFi, NTP, watchdog resets, panics (over USB, or `--wifi` through the web API) |
 | `tools/device_screens.py` | Screenshots of every page, tab and theme (screenshot build); the corner rule (docs/UI_GUIDE.md) |
 | `tools/serial_soak.py`, `/api/status` `mem` | Long runs, heap and LVGL pool, crash backtraces |
-| `tools/cycle_run.sh <minutes>` | Every screen and tab cycling can show every 10 s with `/api/status` every 2 s (the xOTA crash's trigger), serial logged; restarts, aborts, download results (`[Mem] job` lines). The workload for judging memory changes (docs/MEMORY.md rule 13) |
+| `tools/cycle_run.sh <minutes>` | Every screen and tab cycling can show every 10 s with `/api/status` every 2 s (the xOTA crash's trigger), serial logged when a USB port is there (otherwise the crash record from `/api/status`); restarts, aborts, download results (`[Mem] job` lines). The workload for judging memory changes (docs/MEMORY.md rule 13) |
 | `-DQRP_TEST_NETLOCK_HOLD` build (`-DQRP_TEST_NETLOCK_HOLD_S=200` for the lock watch) | A task holds NetLock for 45 s at 2 minutes while weather is due: the main loop must not wait (30 s loop watchdog). Before the fix: reset reason 6; after: "Network busy", weather retries 30 s later. With 200 s: a warning at 60 s, a restart at 181 s, `mem.netlock_restart` names the task. **Never release it** |
 | Stress build (`PLATFORMIO_BUILD_FLAGS=-DQRP_STRESS`) + `cycle_run.sh 60` | Downloads 10-20x as often: weather every 3 min, satellite feed every 15, solar and the update check every 10, an APRS-IS reconnect every 10 (`main.cpp`). Crashes and heap splitting show within an hour. **Never release it**; finish with an hour on the real build |
 

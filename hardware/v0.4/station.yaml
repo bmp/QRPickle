@@ -334,7 +334,7 @@ modules:
     role: "5 V and GND rows of the junction strip (on the bench: the breadboard's top rails)"
     part: PERF
     uses: {BERG: 1}
-    note: "Junction strip, built 2026-12-21: one 14 x 17 perfboard for both buses, 20 berg pins, bare row wires underneath, 4 wires soldered straight on (P5 VIN r4c8, P5 GND r6c8, J2 - r6c2 bent to the c4 joint, P3 IO35 r2c5). GND is one row shared with BUSI"
+    note: "Junction strip, built 2026-12-21: one 14 x 17 perfboard for both buses, 20 berg pins, bare row wires underneath, 5 wires soldered straight on (P5 VIN r4c8, P5 GND r6c8, J2 - r6c2 bent to the c4 joint, P3 IO35 r2c5, WD1 r4c3; r4c2's pin stays as a 5 V test point). Powered up from the battery 2026-12-23. GND is one row shared with BUSI"
     pins:
       5V.1: {type: passive}
       5V.2: {type: passive}
@@ -576,7 +576,7 @@ cables:
   WD1:
     part: JFF
     count: 1
-    kind: "half of a jumper soldered to D1's cathode (owner's: a pin end, straight into the board)"
+    kind: "half of a jumper soldered to D1's cathode (the white wire); its male pin cut off and the end soldered into the strip's r4c3 on the 5 V row wire (2026-12-23)"
     awg: 28
     length_mm: 100
     rating_a: 1.0
@@ -590,7 +590,8 @@ cables:
     count: 1
     kind: "1.25 mm 4-pin cable to CYD P5 (TX and RX wires left unconnected, ends covered)"
     awg: 28
-    length_mm: 300
+    length_mm: 70
+    length_source: "dry fit 2026-12-23: the 300 mm cable cut about 230 mm short, soldered into the strip"
     rating_a: 1.0
     rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
     feeds: [CYD]
@@ -629,7 +630,8 @@ cables:
     count: 1
     kind: "1.25 mm 4-pin cable to CYD P3 (only IO35 used, soldered to the strip at r2c5 after R3; IO21, IO22, GND ends covered)"
     awg: 28
-    length_mm: 300
+    length_mm: 180
+    length_source: "dry fit 2026-12-23: the 300 mm cable cut about 120 mm short, IO35 soldered into the strip"
     rating_a: 1.0
     rating_source: "DLL MH1.25 series datasheet: 1 A per contact"
     wires:

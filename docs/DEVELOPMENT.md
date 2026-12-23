@@ -28,8 +28,9 @@ Notes:
   `podman volume rm qrpickle-workspace3-26.04 qrpickle-core3-26.04`.
 - The source is mounted with `:z` (SELinux shared label). With `:Z` every run gets a private
   label and files copied into the cache volume become unreadable to the next run.
-- Flashing and device tests run on the host (USB): `pio run -t upload`, `tools/device_check.py`,
-  `tools/web_security_check.sh`, `tools/webui_e2e/`.
+- Flashing and device tests run on the host, over USB or WiFi: `pio run -t upload` or
+  `tools/ota_upload.sh`, `tools/device_check.py` (`--wifi` without a cable), `tools/web_security_check.sh`,
+  `tools/webui_e2e/`.
 - Verified on 2026-10-10: `all` passes on Ubuntu 24.04 and 26.04 and both produce the same
   firmware SHA-256 as each other.
 - CI moved to the `ubuntu-26.04` runner in v0.2.3 (GitHub's `ubuntu-latest` switches from 19 October 2026).

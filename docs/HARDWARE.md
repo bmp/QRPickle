@@ -12,7 +12,7 @@ pressure; the separate v0.4 portable-station add-ons may require soldering.
 | USB **data** cable | yes | some cables only charge; on some two-port boards the USB-C port needs a USB-A to USB-C cable |
 | BME280 sensor module (3.3 V, I2C, 4 pins) | optional | indoor temperature, humidity and pressure on connector CN1 ([wiring](#optional-bme280-sensor)); **not a BMP280** (no humidity) |
 | 4-pin JST 1.25 mm cable | with the BME280 | often in the box with the CYD |
-| v0.4 portable station (battery, charger, GPS, RTC, INA219, microSD) | in progress | Core bench hardware has been ordered and partly tested; firmware support is partial, not complete. The test pack is 2.5 Ah; the 10 Ah field pack, some power/fix/holdover measurements and microSD integration remain open. See the [hardware status and bring-up notes](../hardware/README.md) and [open tasks](TASKS.md). |
+| v0.4 portable station (battery, charger, GPS, RTC, INA219, microSD) | prototype | A prototype box runs from its 2.5 Ah test pack with every part found by the Portable edition; the 10 Ah field pack, the outdoor GPS fix and runtime measurements remain open. See the [hardware status and bring-up notes](../hardware/README.md) and [open tasks](TASKS.md). |
 
 Electronics shops that sell ESP32 boards carry these parts. Go by the number on the back of the board, not the shop's title.
 
