@@ -73,6 +73,32 @@ namespace ui {
         network_timer_cb(nullptr);
     }
 
+    static lv_obj_t* btn_recon = nullptr;
+    static lv_obj_t* btn_scan = nullptr;
+    static lv_obj_t* lbl_radio = nullptr;
+
+    // RF quiet (owner 2026-11-12, mockup approved): Reconnect and Scan are greyed out while the radio is off.
+    static void radio_buttons_show() {
+        const bool off = wifi_manager_radio_off();
+        if (lbl_radio) {
+            lv_label_set_text(lbl_radio, off ? "Wi-Fi on" : "Wi-Fi off");
+            lv_obj_t* b = lv_obj_get_parent(lbl_radio);  // the first-setup hotspot (nothing saved) stays on
+            if (!off && wifi_manager_saved_networks() == 0) lv_obj_add_state(b, LV_STATE_DISABLED);
+        }
+        for (lv_obj_t* b : {btn_recon, btn_scan}) {
+            if (!b) continue;
+            if (off) lv_obj_add_state(b, LV_STATE_DISABLED);
+            else lv_obj_remove_state(b, LV_STATE_DISABLED);
+            lv_obj_set_style_opa(b, off ? LV_OPA_40 : LV_OPA_COVER, 0);
+        }
+    }
+
+    static void btn_radio_cb(lv_event_t*) {
+        wifi_manager_set_radio(wifi_manager_radio_off());
+        radio_buttons_show();
+        network_timer_cb(nullptr);
+    }
+
     static void btn_reconnect_cb(lv_event_t* e) {
         WiFi.disconnect();
         WiFi.reconnect();
@@ -258,9 +284,9 @@ namespace ui {
         // Untested boards only: a "Board" line with [Report] (a tested board's screen stays as before).
         board_notice::add_network_line(page, 2);  // the free band above the stats
 
-        // Reconnect Button
-        lv_obj_t* btn_recon = lv_btn_create(page);
-        lv_obj_align(btn_recon, LV_ALIGN_BOTTOM_LEFT, 20, -(parts::FOOTER_H + 6));
+        // Reconnect, Wi-Fi off, Scan (short labels: three fit in 320 px)
+        btn_recon = lv_btn_create(page);
+        lv_obj_align(btn_recon, LV_ALIGN_BOTTOM_LEFT, 8, -(parts::FOOTER_H + 6));
         lv_obj_set_style_bg_color(btn_recon, theme_color(COLOR_BG_BAR), 0); // THEMED
         lv_obj_set_style_border_color(btn_recon, theme_color(COLOR_BORDER), 0); // THEMED
         lv_obj_set_style_border_width(btn_recon, 1, 0);
@@ -271,19 +297,29 @@ namespace ui {
         lv_obj_set_style_text_color(lbl_recon, theme_color(COLOR_TEXT_MAIN), 0); // THEMED
         lv_obj_add_event_cb(btn_recon, btn_reconnect_cb, LV_EVENT_CLICKED, nullptr);
 
-        // Scan Button
-        lv_obj_t* btn_scan = lv_btn_create(page);
-        lv_obj_align(btn_scan, LV_ALIGN_BOTTOM_RIGHT, -20, -(parts::FOOTER_H + 6));
+        lv_obj_t* btn_radio = lv_btn_create(page);
+        lv_obj_align(btn_radio, LV_ALIGN_BOTTOM_MID, 0, -(parts::FOOTER_H + 6));
+        lv_obj_set_style_bg_color(btn_radio, theme_color(COLOR_BG_BAR), 0);
+        lv_obj_set_style_border_color(btn_radio, theme_color(COLOR_BORDER), 0);
+        lv_obj_set_style_border_width(btn_radio, 1, 0);
+        lbl_radio = lv_label_create(btn_radio);
+        lv_obj_set_style_text_font(lbl_radio, &font_atkinson_14, 0);
+        lv_obj_set_style_text_color(lbl_radio, theme_color(COLOR_TEXT_MAIN), 0);
+        lv_obj_add_event_cb(btn_radio, btn_radio_cb, LV_EVENT_CLICKED, nullptr);
+
+        btn_scan = lv_btn_create(page);
+        lv_obj_align(btn_scan, LV_ALIGN_BOTTOM_RIGHT, -8, -(parts::FOOTER_H + 6));
         lv_obj_set_style_bg_color(btn_scan, theme_color(COLOR_BG_BAR), 0); // THEMED
         lv_obj_set_style_border_color(btn_scan, theme_color(COLOR_BORDER), 0); // THEMED
         lv_obj_set_style_border_width(btn_scan, 1, 0);
 
         lv_obj_t* lbl_scan = lv_label_create(btn_scan);
-        lv_label_set_text(lbl_scan, LV_SYMBOL_WIFI " Scan networks");
+        lv_label_set_text(lbl_scan, LV_SYMBOL_WIFI " Scan");
         lv_obj_set_style_text_font(lbl_scan, &font_atkinson_14, 0);
         lv_obj_set_style_text_color(lbl_scan, theme_color(COLOR_TEXT_MAIN), 0); // THEMED
         lv_obj_add_event_cb(btn_scan, btn_scan_cb, LV_EVENT_CLICKED, nullptr);
 
+        radio_buttons_show();
         lv_timer_t* n_timer = lv_timer_create(network_timer_cb, 1000, page);  // 1 s: the reveal times out
         lv_obj_add_event_cb(page, [](lv_event_t* e) {
             lv_timer_t* t = (lv_timer_t*)lv_event_get_user_data(e);
@@ -292,6 +328,7 @@ namespace ui {
             footer = {};
             lbl_login = lbl_login_title = nullptr;
             lbl_eye = nullptr;
+            btn_recon = btn_scan = lbl_radio = nullptr;
             reveal_until_ms = 0;
         }, LV_EVENT_DELETE, n_timer);
     }

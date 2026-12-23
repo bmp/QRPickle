@@ -15,6 +15,8 @@ namespace ui {
         lv_obj_t* open(const char* title, const char* text);
         // A footer button; its callback gets `data`, or the dialog when data is null (see close_cb).
         lv_obj_t* button(lv_obj_t* box, const char* text, Button kind, lv_event_cb_t cb, void* data = nullptr);
+        // A dialog button's colours on any button (a dialog laid out by hand: the power table's column heads).
+        void style_button(lv_obj_t* b, Button kind);
         // A button callback that closes the dialog it belongs to.
         void close_cb(lv_event_t* e);
         // Closes the dialog after ms (a board without touch can't tap a button); closing it sooner cancels.
@@ -23,5 +25,8 @@ namespace ui {
         void track(lv_obj_t* top);
         // Closes every open dialog and tracked object.
         void close_all();
+        // A dialog only its own buttons may close (the board choice saves the board): the home button leaves it.
+        void must_answer(lv_obj_t* box);
+        bool answer_pending();
     }  // namespace msg_box
 }  // namespace ui

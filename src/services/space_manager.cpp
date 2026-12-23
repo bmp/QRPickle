@@ -9,6 +9,7 @@
 #include "net_lock.h"
 #include "safe_client.h"
 #include "sun_calc.h"
+#include "location_source.h"
 #include "wifi_manager.h"
 #include "../config/config.h"
 #include "../core/mem_stats.h"
@@ -278,8 +279,8 @@ namespace services {
         mem_stats::job_begin("passes");
         const uint32_t t0 = millis();
         const auto& cfg = config::get();
-        float lat, lon;
-        sun::station_location(cfg.latlon_set, cfg.lat, cfg.lon, cfg.grid, lat, lon);
+        const auto location = location_source::resolve(cfg);
+        const float lat = location.lat, lon = location.lon;
         const uint8_t cats = cfg.sat_categories, min_el = cfg.sat_min_el;
         const uint32_t now = (uint32_t)time(nullptr);
 
@@ -426,10 +427,16 @@ namespace services {
         auto mix = [&](const void* p, size_t n) {
             for (size_t i = 0; i < n; i++) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 16777619u;
         };
-        mix(&c.lat, sizeof(c.lat));
-        mix(&c.lon, sizeof(c.lon));
-        mix(&c.latlon_set, sizeof(c.latlon_set));
-        mix(c.grid, sizeof(c.grid));
+        const auto location = location_source::resolve(c);
+        mix(&c.position_source, sizeof(c.position_source));
+        mix(&c.gps_fallback, sizeof(c.gps_fallback));
+        mix(&c.gps_ignored, sizeof(c.gps_ignored));
+        if (c.position_source == config::POSITION_GPS && !c.gps_ignored) {
+            mix(location.grid, sizeof(location.grid));  // don't restart pass prediction for every 1 Hz GPS fix
+        } else {
+            mix(&location.lat, sizeof(location.lat));
+            mix(&location.lon, sizeof(location.lon));
+        }
         mix(&c.sat_categories, sizeof(c.sat_categories));
         mix(&c.sat_min_el, sizeof(c.sat_min_el));
         return h;
@@ -549,8 +556,8 @@ namespace services {
     bool SpaceManager::range_rates(const char* sat_name, const char* tle1, const char* tle2, const uint32_t* t, size_t n,
                                    float* out) {
         const auto& c = config::get();
-        float lat, lon;
-        sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+        const auto location = location_source::resolve(c);
+        const float lat = location.lat, lon = location.lon;
         // nothrow: with exceptions on, a failed plain new ends in terminate() and a restart (review 2026-12-03)
         Sgp4* sgp = new (std::nothrow) Sgp4();
         if (!sgp) return false;

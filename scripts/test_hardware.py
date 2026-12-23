@@ -34,7 +34,8 @@ class LoaderTest(unittest.TestCase):
     def test_real_design_loads(self):
         d = hwlib.load(STATION)
         self.assertIn("GPS", d.modules)
-        self.assertEqual(d.net_of("GPS.TX"), d.net_of("CYD.P3.IO35"))
+        self.assertIn("CYD.P3.IO35", d.signal_pins("GPS.TX"))  # through R3
+        self.assertNotEqual(d.net_of("GPS.TX"), d.net_of("CYD.P3.IO35"))
 
     def test_grounds_are_one_net(self):
         d = hwlib.load(STATION)
@@ -189,7 +190,23 @@ class GeneratorTest(unittest.TestCase):
             self.assertIn("<svg", svg)
             all_drawn |= drawn
         self.assertEqual({c for _, _, c in all_drawn}, set(d.cables))
-        self.assertIn(("INA.VIN+", "INA.VIN-", "INAJ"), all_drawn)
+        # The INA219 sits in the battery's + lead: J1's + goes to VIN+, the adapter's to the charger.
+        self.assertIn(("BAT.+", "INA.VIN+", "J1"), all_drawn)
+        self.assertIn(("INA.VIN-", "CHG.BAT+", "INAB"), all_drawn)
+
+    def test_block_diagram_draws_every_cable_between_parts(self):
+        import draw_blocks  # noqa: E402
+        d = hwlib.load(STATION)
+        svg, drawn = draw_blocks.draw(d)
+        self.assertIn("<svg", svg)
+        self.assertEqual(drawn, set(draw_blocks.links(d)))
+        cables = {c for _, _, c in drawn}
+        # Ground-only links and wires inside one box (the filter's capacitors, GPS TX to R3) add no line;
+        # every other cable does.
+        self.assertEqual(set(d.cables) - cables, {"WC1", "WC2", "GPST"})
+        self.assertIn(("BAT", "INA", "J1"), drawn)
+        self.assertIn(("INA", "CHG", "INAB"), drawn)
+        self.assertNotIn(("BAT", "CHG", "J1"), drawn)  # J1's − is ground: not drawn
 
     def test_wokwi_diagram_follows_the_nets(self):
         import gen_wokwi  # noqa: E402
@@ -199,10 +216,18 @@ class GeneratorTest(unittest.TestCase):
             self.assertIn(want, conns)
         self.assertFalse(any(b == "GPS:RX" for _, b in conns))  # the GPS's RX stays open
 
+    def test_tx_reaches_io35_only_through_r3(self):
+        # R3 (series) passes the GPS's TX on to IO35; without the flag, TX goes nowhere and IO35 floats.
+        self.assertEqual(errors_for(raw(), "rule3_uart"), [])
+        data = raw()
+        del data["modules"]["R3"]["series"]
+        self.assertTrue(any("GPS.TX" in e for e in errors_for(data, "rule3_uart")))
+        self.assertTrue(any("IO35" in e and "floating" in e for e in errors_for(data, "rule2_pins")))
+
     def test_rule8_cable_in_no_diagram(self):
         data = raw()
-        data["diagrams"]["signals"]["cables"].remove("INAJ")
-        self.assertTrue(any("INAJ" in e for e in errors_for(data, "rule8_diagrams")))
+        data["diagrams"]["power"]["cables"].remove("INAB")
+        self.assertTrue(any("INAB" in e for e in errors_for(data, "rule8_diagrams")))
 
     def test_check_mode_reports_stale_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -215,12 +240,38 @@ class GeneratorTest(unittest.TestCase):
 class SimTest(unittest.TestCase):
     def test_wire_resistance(self):
         d = hwlib.load(STATION)
-        # 300 mm of 28 AWG, there and back: 2 x 0.3 m x 0.2129 Ohm/m
-        self.assertAlmostEqual(sim_hardware.loop_ohm(d, "P5C"), 0.1277, places=3)
+        # 70 mm of 28 AWG as built (2026-12-23), there and back: 2 x 0.07 m x 0.2129 Ohm/m
+        self.assertAlmostEqual(sim_hardware.loop_ohm(d, "P5C"), 0.0298, places=3)
 
     def test_parse_ngspice_print(self):
         out = "Index   v(vin)\n0\t4.712000e+00\n"
         self.assertAlmostEqual(sim_hardware.parse_values(out)["v(vin)"], 4.712)
+
+    def test_ina_shunt_passes_as_designed(self):
+        results = sim_hardware.run_all(hwlib.load(STATION), only=["ina_shunt"])
+        self.assertEqual(len(results), 4)
+        self.assertTrue(all(r.ok for r in results), [r.detail for r in results])
+
+    def test_ina_shunt_out_of_range_fails(self):
+        # The firmware's old PGA /4 (+-160 mV = 1.6 A) can't read a flat cell charging at the 1.1 A input limit.
+        data = raw()
+        data["modules"]["INA"]["rating"]["range_a"] = 1.6
+        results = sim_hardware.run_all(hwlib.build(data), only=["ina_shunt"])
+        self.assertFalse(next(r for r in results if "range" in r.name).ok)
+
+    def test_ina_shunt_lossy_lead_fails(self):
+        # A 0.5 Ohm lead (a thin or long adapter) leaves usable charge in the cell when the charger stops.
+        data = raw()
+        data["modules"]["INA"]["rating"]["ohm"] = 0.5
+        results = sim_hardware.run_all(hwlib.build(data), only=["ina_shunt"])
+        self.assertFalse(next(r for r in results if "cut-off" in r.name).ok)
+
+    def test_ina_on_the_battery_lead(self):
+        d = hwlib.load(STATION)
+        # VIN+ and VIN- are one net through the shunt, on the battery's +: BAT.+ to CHG.BAT+.
+        self.assertEqual(d.net_of("INA.VIN+"), "VBAT")
+        self.assertEqual(d.net_of("CHG.BAT+"), "VBAT")
+        self.assertNotIn("R2", d.modules)
 
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_rtc_resistor_left_in_fails(self):
@@ -240,9 +291,10 @@ class SimTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed (use scripts/dev.sh hw)")
     def test_rf_filter_with_lossy_inductor_fails(self):
-        # Robu's 6x8 mm 1 A choke (~0.2 Ohm) left 11 mV; 0.3 Ohm takes the CYD below 4.5 V at the sag.
+        # Robu's 6x8 mm 1 A choke (~0.2 Ohm) left 11 mV; 0.4 Ohm takes the CYD below 4.5 V at the sag
+        # (0.3 Ohm did with the 300 mm P5 cable; the 70 mm one as built leaves more margin).
         data = raw()
-        data["modules"]["L1"]["rating"]["ohm"] = 0.3
+        data["modules"]["L1"]["rating"]["ohm"] = 0.4
         results = sim_hardware.run_all(hwlib.build(data), only=["rf_filter", "power_path"])
         self.assertTrue(any(not r.ok for r in results))
 

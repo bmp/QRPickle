@@ -108,7 +108,7 @@ namespace config {
             if (!isdigit((unsigned char)*p)) return false;  // also ",0", "1,,2", " 1"
             int id = 0, digits = 0;
             while (isdigit((unsigned char)*p) && digits < 3) id = id * 10 + (*p++ - '0'), digits++;
-            if (isdigit((unsigned char)*p) || id > 15 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
+            if (isdigit((unsigned char)*p) || id > 31 || !cycle_list::find((uint8_t)id) || (seen & (1u << id)))
                 return false;
             seen |= 1u << id;
             out[n++] = (uint8_t)id;
@@ -123,7 +123,7 @@ namespace config {
         return true;
     }
 
-    int cycle_next(const uint8_t order[cycle_list::COUNT], uint16_t mask, int pos) {
+    int cycle_next(const uint8_t order[cycle_list::COUNT], uint32_t mask, int pos) {
         const int count = (int)cycle_list::COUNT;
         for (int step = 1; step <= count; step++) {
             const int p = ((pos < 0 ? -1 : pos) + step) % count;
@@ -256,6 +256,7 @@ namespace config {
         c.theme_id = clamp_theme_id((int)c.theme_id);
         c.tz_offset_hh = clamp_tz_hh((int)c.tz_offset_hh);
         if (c.screen_timeout_min > 60) c.screen_timeout_min = 60;
+        if (c.power_level > 3) c.power_level = 0;  // services::power::Level: 0-3 stored (power::STORED_MAX)
         if (c.unit_temp >= TEMP_UNITS) c.unit_temp = TEMP_C;  // unknown unit -> metric
         if (c.unit_pres >= PRES_UNITS) c.unit_pres = PRES_HPA;
         if (c.unit_wind >= WIND_UNITS) c.unit_wind = WIND_MPS;
@@ -263,6 +264,10 @@ namespace config {
         if (c.aprs_ssid < 0 || c.aprs_ssid > 15) c.aprs_ssid = prev.aprs_ssid;
         if (!(c.lat >= -90.0f && c.lat <= 90.0f)) c.lat = prev.lat;  // also rejects NaN
         if (!(c.lon >= -180.0f && c.lon <= 180.0f)) c.lon = prev.lon;
+        if (c.position_source >= POSITION_SOURCES)
+            c.position_source = prev.position_source < POSITION_SOURCES ? prev.position_source : (uint8_t)POSITION_GRID;
+        if (c.gps_fallback >= GPS_FALLBACKS)
+            c.gps_fallback = prev.gps_fallback < GPS_FALLBACKS ? prev.gps_fallback : (uint8_t)GPS_FALLBACK_CONFIGURED;
         // WiFi networks: terminated, and no gaps (network 1 is the one the CYD's Settings and USB setup show).
         // In place: this runs on the web server's small task stack too.
         {

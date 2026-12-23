@@ -18,6 +18,7 @@
 #include "../services/pota_manager.h"
 #include "../services/sota_manager.h"
 #include "../services/web_data.h"
+#include "../services/power_save.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <lvgl.h>
@@ -52,12 +53,13 @@ namespace ui {
                 case Target::Aprs:       ui_navigate_local(PAGE_APRS); break;
                 case Target::Satellites: ui_navigate_local(PAGE_SATELLITES); break;
                 case Target::Psk:        ui_navigate_local(PAGE_PSK); break;
+                case Target::Gps:        ui_navigate_local(PAGE_GPS); break;
             }
         }
 
         static State compute() {
             const auto& cfg = config::get();
-            if (!cfg.cycle_enabled) return State::OFF;
+            if (!cfg.cycle_enabled || !services::power_save::limits().cycling) return State::OFF;
             if (user_paused) return State::PAUSED_USER;
             // Resume (the Status panel) runs at once, until the next touch (a touch pause would otherwise win:
             // the Resume tap itself is a touch). A touch after it starts the usual 2-minute pause again.

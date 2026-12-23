@@ -16,7 +16,7 @@ namespace config {
     // One table drives NVS load and save (review 1.9). NVS keys are unchanged so existing
     // devices keep their settings. Add a field here once instead of in two lists.
     // clang-format off
-    enum class Kind : uint8_t { STR, U8, I8, I16, U16, BOOL, F32 };
+    enum class Kind : uint8_t { STR, U8, I8, I16, U16, U32, BOOL, F32 };
     // clang-format on
     struct Field { const char* key; Kind kind; size_t offset; size_t size; };
     #define FIELD(key, kind, member) { key, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
@@ -30,6 +30,8 @@ namespace config {
         FIELD("theme_id",   U8,   theme_id),
         FIELD("tz_hh",      I8,   tz_offset_hh),
         FIELD("scr_to",     U8,   screen_timeout_min),
+        FIELD("pwr_lvl",    U8,   power_level),
+        FIELD("pwr_step",   BOOL, power_stepup),
         FIELD("fc_slots",   U8,   forecast_slots),
         FIELD("u_temp",     U8,   unit_temp),
         FIELD("u_pres",     U8,   unit_pres),
@@ -54,11 +56,14 @@ namespace config {
         FIELD("lat",        F32,  lat),
         FIELD("lon",        F32,  lon),
         FIELD("ll_set",     BOOL, latlon_set),
+        FIELD("pos_src",    U8,   position_source),
+        FIELD("gps_fb",     U8,   gps_fallback),
+        FIELD("gps_ign",    BOOL, gps_ignored),
         FIELD("alt_m",      I16,  altitude_m),
         FIELD("alt_set",    BOOL, altitude_set),
         FIELD("band_grp",   U8,   band_groups),
         FIELD("cyc_en",     BOOL, cycle_enabled),
-        FIELD("cyc_scr",    U16,  cycle_screens),
+        FIELD("cyc_scr",    U32,  cycle_screens),  // same key: it was always written with putUInt
         FIELD("cyc_s",      U16,  cycle_seconds),
         FIELD("cyc_ord",    STR,  cycle_order),
         FIELD("host_name",  STR,  host_name),
@@ -100,6 +105,7 @@ namespace config {
             case Kind::I8:   *static_cast<int8_t*>(dst)   = p.getChar(f.key, *static_cast<int8_t*>(dst)); break;
             case Kind::I16:  *static_cast<int16_t*>(dst) = p.getShort(f.key, *static_cast<int16_t*>(dst)); break;
             case Kind::U16:  *static_cast<uint16_t*>(dst) = (uint16_t)p.getUInt(f.key, *static_cast<uint16_t*>(dst)); break;
+            case Kind::U32:  *static_cast<uint32_t*>(dst) = p.getUInt(f.key, *static_cast<uint32_t*>(dst)); break;
             case Kind::BOOL: *static_cast<bool*>(dst)     = p.getBool(f.key, *static_cast<bool*>(dst)); break;
             case Kind::F32:  *static_cast<float*>(dst)    = p.getFloat(f.key, *static_cast<float*>(dst)); break;
         }
@@ -113,6 +119,7 @@ namespace config {
             case Kind::I8:   p.putChar(f.key, *static_cast<const int8_t*>(src)); break;
             case Kind::I16:  p.putShort(f.key, *static_cast<const int16_t*>(src)); break;
             case Kind::U16:  p.putUInt(f.key, *static_cast<const uint16_t*>(src)); break;
+            case Kind::U32:  p.putUInt(f.key, *static_cast<const uint32_t*>(src)); break;
             case Kind::BOOL: p.putBool(f.key, *static_cast<const bool*>(src)); break;
             case Kind::F32:  p.putFloat(f.key, *static_cast<const float*>(src)); break;
         }
@@ -139,6 +146,8 @@ namespace config {
         cfg.theme_id     = 0;
         cfg.tz_offset_hh = 11; 
         cfg.screen_timeout_min = 5;
+        cfg.power_level = 0;
+        cfg.power_stepup = true;
         cfg.forecast_slots = 0x0F;
         cfg.unit_temp = TEMP_C;
         cfg.unit_pres = PRES_HPA;
@@ -157,6 +166,9 @@ namespace config {
         cfg.lat = DEFAULT_LAT;
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;
+        cfg.position_source = POSITION_GRID;
+        cfg.gps_fallback = GPS_FALLBACK_CONFIGURED;
+        cfg.gps_ignored = false;
         cfg.altitude_m = 0;
         cfg.altitude_set = false;
         cfg.band_groups = BAND_GROUPS_ALL;
@@ -207,6 +219,8 @@ namespace config {
         }
         // Upgrade from v0.2.3 (no marker yet): lat/lon other than the factory values were entered.
         if (has_settings && !p.isKey("ll_set")) cfg.latlon_set = cfg.lat != DEFAULT_LAT || cfg.lon != DEFAULT_LON;
+        if (has_settings && !p.isKey("pos_src"))
+            cfg.position_source = cfg.latlon_set ? POSITION_LATLON : POSITION_GRID;
         apply_update_defaults(cfg, has_settings, p.isKey("wx_src"), p.isKey("tz_auto"));
         p.end();
 
@@ -224,6 +238,7 @@ namespace config {
         cfg.brightness   = clamp_brightness((int)cfg.brightness);
         cfg.theme_id     = clamp_theme_id((int)cfg.theme_id);
         cfg.tz_offset_hh = clamp_tz_hh((int)cfg.tz_offset_hh);
+        if (cfg.power_level > 3) cfg.power_level = 0;  // power_policy.h STORED_MAX: a newer image's level
         cfg.board[sizeof(cfg.board) - 1] = '\0';
         if (!is_valid_board_setting(cfg.board)) strncpy(cfg.board, "auto", sizeof(cfg.board));
         // The old default fallback DX server is gone (2026-12-02): use the new one from now on.

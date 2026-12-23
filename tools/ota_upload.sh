@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Build the firmware and install it over WiFi through the web console's update endpoint: no USB cable,
 # so it works while the CYD runs on the battery (USB and the battery switch must never be on together).
-# Usage: QRP_ADMIN_PW=<password> tools/ota_upload.sh <device-ip> [env]   (env: cyd, the default, or cyd-screens)
+# Usage: QRP_ADMIN_PW=<password> tools/ota_upload.sh [host] [env]   (host: qrpickle.local by default)   (env: cyd, the default, or cyd-screens)
 # Only the firmware: data/ (littlefs) changes go through the web console, which keeps profiles and logos.
 # The trial-boot guard rolls a bad image back (docs/RELEASING.md); the ELF is kept in release/elf/ to
-# decode a crash (CLAUDE.md, "Crashes").
+# decode a crash (AGENTS.md, "Crashes").
 set -euo pipefail
-IP="${1:-${QRP_DEVICE_IP:-}}"
+IP="${1:-${QRP_DEVICE_IP:-qrpickle.local}}"
 ENV="${2:-cyd}"
-[ -n "$IP" ] || { echo "usage: QRP_ADMIN_PW=... $0 <device-ip> [env]   (or set QRP_DEVICE_IP)" >&2; exit 2; }
+# qrpickle.local (or the given host) looked up once, IPv4: a lookup per request can stall for seconds (no AAAA).
+IP=$(getent ahostsv4 "$IP" | awk 'NR==1{print $1}') || true
+[ -n "$IP" ] || { echo "$0: the CYD's name doesn't resolve; give its IP" >&2; exit 2; }
 PW="${QRP_ADMIN_PW:?set QRP_ADMIN_PW}"
 auth=(--digest -u "admin:$PW")
 status() { curl -s -m 8 "${auth[@]}" "http://$IP/api/status"; }

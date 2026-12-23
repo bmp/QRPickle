@@ -80,7 +80,7 @@ tr.go a { text-decoration: none; }
 /* settings */
 .set { padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .set > label, .set > .lbl { display: block; }
-.set input[type=text], .set input[type=password], .set input[type=number], .set select, .set textarea { width: 100%; max-width: 24rem; }
+.set input[type=text], .set input[type=password], .set input[type=number], .set select { width: 100%; max-width: 24rem; }
 .set .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 3px 0; }
 .set .row input[type=text], .set .row input[type=password] { flex: 1 1 10rem; width: auto; }
 .bits label { margin-right: 14px; white-space: nowrap; }
@@ -114,7 +114,8 @@ canvas.prev.dark { background: #000; } canvas.prev.light { background: #fff; }
 dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 6px 0; }
 dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .inbox { max-height: 20rem; overflow: auto; }
-fieldset { border: 1px solid var(--rule); border-radius: 5px; }
+.aprs-list { max-height: 22em; overflow: auto; }
+.aprs-list th { position: sticky; top: 0; background: var(--bg); }
 
 footer { border-top: 1px solid var(--rule); text-align: center; color: var(--muted); font-family: serif; font-size: 14px; padding: 8px; }
 

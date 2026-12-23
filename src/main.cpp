@@ -11,6 +11,7 @@
 #include "hw/touch.h"
 #include "hw/sensor.h"
 #include "hw/addons.h"
+#include "hw/gps.h"
 #include "hw/led_rgb.h"
 #include "ui/factory_reset.h"
 #include "config/config.h"
@@ -24,10 +25,13 @@
 #include "services/mdns_lite.h"
 #include "services/web_server.h"
 #include "services/display_manager.h"
+#include "services/power_save.h"
+#include "core/radio_test.h"
 #include "services/weather_manager.h"
 #include "services/prop_manager.h"
 #include "services/space_manager.h"
 #include "services/cloud_ota.h"
+#include "services/gps_trace.h"
 #include "services/net_lock.h"
 #include "services/aprs_manager.h"
 #include "services/storm_alert.h"
@@ -67,6 +71,7 @@ void setup() {
 
     config::load();
     config::log_summary();
+    services::power_save::init();  // the saved level, before the UI starts APRS and HamAlert
     Serial.flush();
     // Before any board pin is driven (the LED's early pins are safe on every board: check_boards.py).
     hw::board::select_at_boot();
@@ -77,6 +82,8 @@ void setup() {
     Serial.flush();
     sensor_init();
     hw::addons::probe();  // INA219, DS3231 on the same bus (v0.4)
+    timekeeper_init();  // seed from a valid RTC before GPS samples or SNTP are available
+    hw::gps::begin();  // v0.4 GPS: listens on the board's gps.rx (receive only)
     heap_step("sensor");
     Serial.println("[Boot Check] Sensors OK.");
     Serial.flush();
@@ -103,6 +110,7 @@ void setup() {
     Serial.println("[Boot Check] Launching Network Stack...");
     Serial.flush();
     wifi_manager_init();
+    radio_test::after_wifi_init();  // test builds only (QRP_TEST_RADIO)
     heap_step("wifi");
 
     fonts_init();
@@ -150,6 +158,12 @@ void loop() {
     services::PropagationManager::update();
     services::SpaceManager::update();
     mem_stats::update();
+    sensor_update();  // a BME280 missing at boot: tried again every 30 s
+    hw::addons::update();  // the battery's volts and current every 2 s, for /api/status
+    radio_test::update();  // test builds only (QRP_TEST_RADIO)
+    services::power_save::update();  // the power save level in force (setting, low-battery step-up)
+    hw::gps::update();  // the GPS's NMEA lines that arrived
+    services::gps_trace::update();  // the GPS's NMEA lines that arrived
 #ifdef QRP_TEST_NETLOCK_HOLD  // test builds only (docs/TESTING.md): a task holds NetLock for 45 s (or
     // QRP_TEST_NETLOCK_HOLD_S) at
     // 2 min while weather is due; the main loop must not wait for it (30 s loop watchdog). Never release.

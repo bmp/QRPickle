@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Automated on-device health check for QRPickle (CYD over USB serial).
+"""Automated on-device health check for QRPickle: N restarts, each checked for boot, WiFi, NTP, watchdog, panic.
 
-Resets the board N times (RTS -> EN, DTR high = normal boot), captures the serial log
-for each boot, and reports per boot: boot completed, WiFi up, NTP synced, watchdog
-resets, panics. Secrets in the log are masked. Survives USB re-enumeration.
+USB (default): resets the board through the serial port (RTS -> EN, DTR high = normal boot), captures the
+serial log for each boot (secrets masked; survives USB re-enumeration). Needs pyserial (bundled with
+PlatformIO: ~/.platformio/penv/bin/python).
+WiFi (--wifi, no cable, e.g. a CYD in its box on the battery): restarts it with POST /api/system/reboot and
+reads /api/status after each boot: answered = WiFi up, time_source NTP, reset_reason (software expected;
+watchdog, panic or brownout fail), no crash record. QRP_ADMIN_PW in the environment.
 
 Usage: python3 -I tools/device_check.py [--port /dev/ttyUSB0] [--cycles 5] [--secs 40]
                                         [--log out.log] [--max-wdt N]
+       QRP_ADMIN_PW=... python3 -I tools/device_check.py --wifi [--host qrpickle.local] [--cycles 5] [--secs 90]
 Exit code 0 = pass (no panics, WDT resets <= --max-wdt, every boot reached WiFi).
-Requires pyserial (bundled with PlatformIO: ~/.platformio/penv/bin/python).
 """
 import argparse
+import json
+import os
 import re
+import socket
 import sys
 import time
-import serial
+import urllib.request
 
 MASK = re.compile(r'(appid=|pass(?:word|code)?\s*[:=]\s*)(?!\*\*\*\*)[^ &\s]+', re.I)
 CHECKS = {
@@ -27,6 +33,7 @@ CHECKS = {
 }
 
 def open_port(port):
+    import serial  # only the USB mode needs pyserial
     for _ in range(40):
         try:
             # DTR/RTS low BEFORE opening: on the CYD they drive EN and IO0 (BOOT), and BOOT held 5 s at start
@@ -41,8 +48,59 @@ def open_port(port):
             time.sleep(0.5)
     sys.exit(f'port {port} unavailable')
 
+# esp_reset_reason_t (ESP-IDF esp_system.h)
+RST_SW, RST_PANIC, RST_WDT, RST_BROWNOUT = 3, 4, (5, 6, 7), 9
+
+
+def wifi_check(a):
+    pw = os.environ.get('QRP_ADMIN_PW') or sys.exit('set QRP_ADMIN_PW')
+    try:
+        ip = socket.getaddrinfo(a.host, 80, socket.AF_INET)[0][4][0]  # resolved once: per-request lookups stall
+    except OSError:
+        sys.exit(f"{a.host} doesn't resolve; give --host <ip>")
+    mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+    mgr.add_password(None, f'http://{ip}/', 'admin', pw)
+    op = urllib.request.build_opener(urllib.request.HTTPDigestAuthHandler(mgr))
+
+    def status():
+        try:
+            with op.open(f'http://{ip}/api/status', timeout=8) as r:
+                return json.load(r)
+        except (OSError, ValueError):
+            return None
+
+    rows = []
+    for c in range(1, a.cycles + 1):
+        asked = time.time()
+        try:
+            op.open(urllib.request.Request(f'http://{ip}/api/system/reboot', method='POST', data=b''), timeout=8)
+        except OSError:
+            pass  # it may drop the connection while restarting
+        time.sleep(8)
+        r = {'boot': 0, 'wifi': 0, 'ntp': 0, 'wdt': 0, 'panic': 0, 'brownout': 0}
+        end = time.time() + a.secs
+        while time.time() < end:
+            d = status()
+            # a new boot only: up for less time than since the request (an ignored request must not pass)
+            if d and d.get('uptime', 1e9) <= time.time() - asked + 2:
+                r['boot'] = r['wifi'] = 1
+                rr = d.get('reset_reason')
+                r['wdt'] = int(rr in RST_WDT)
+                r['panic'] = int(rr == RST_PANIC or bool(d.get('crash')))
+                r['brownout'] = int(rr == RST_BROWNOUT)
+                if d.get('time_source') == 'NTP' and d.get('time_valid'):
+                    r['ntp'] = 1
+                    break
+            time.sleep(3)
+        rows.append(r)
+        print(f'cycle {c}: {r}', flush=True)
+    return rows, 0
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--wifi', action='store_true', help='restart and check over WiFi instead of USB')
+    ap.add_argument('--host', default='qrpickle.local')
     ap.add_argument('--port', default='/dev/ttyUSB0')
     ap.add_argument('--cycles', type=int, default=5)
     ap.add_argument('--secs', type=float, default=40)
@@ -50,7 +108,9 @@ def main():
     ap.add_argument('--max-wdt', type=int, default=None, help='default: cycles // 3')
     a = ap.parse_args()
     max_wdt = a.cycles // 3 if a.max_wdt is None else a.max_wdt
-
+    if a.wifi:
+        results, glitches = wifi_check(a)
+        report(results, glitches, max_wdt)
     s = open_port(a.port)
     results, glitches, t0 = [], 0, time.time()
     with open(a.log, 'w', buffering=1) as f:  # line-buffered: readable while running
@@ -77,7 +137,10 @@ def main():
             f.flush()
             results.append(counts)
     s.close()
+    report(results, glitches, max_wdt)
 
+
+def report(results, glitches, max_wdt):
     print(f'{"boot":>4} {"ok":>3} {"wifi":>4} {"ntp":>3} {"wdt":>3} {"panic":>5}')
     for i, r in enumerate(results, 1):
         print(f'{i:>4} {r["boot"]:>3} {r["wifi"]:>4} {r["ntp"]:>3} {r["wdt"]:>3} {r["panic"]:>5}')

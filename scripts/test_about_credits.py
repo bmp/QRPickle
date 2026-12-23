@@ -28,6 +28,16 @@ class AboutCredits(unittest.TestCase):
         self.assertEqual(rows[0], ("Foo lib 1.0", "MIT", "© Bar, bar/foo"))
         self.assertEqual([r[0] for r in rows], ["Foo lib 1.0", "A font"])
 
+    def test_sorted_into_kinds(self):
+        notices = ("## In the firmware\n\n| Component | Licence | Copyright |\n|---|---|---|\n"
+                   "| **LVGL** 9 | MIT | © LVGL Kft |\n"
+                   "| Solar-terrestrial data (fetched at run time) | Free use | HAMQSL.com |\n"
+                   "| Atkinson Hyperlegible font | SIL OFL 1.1 | © Braille Institute |\n\n## Elsewhere\n")
+        data, fonts_images, software = about_credits.rows_by_kind(notices)
+        self.assertEqual([r[0] for r in data], ["Solar-terrestrial data (fetched at run time)"])
+        self.assertEqual([r[0] for r in fonts_images], ["Atkinson Hyperlegible font"])
+        self.assertEqual(software[0], ("LVGL 9", "MIT", "© LVGL Kft"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,8 @@
+#include "power_save.h"
+#include "../core/radio_test.h"
 #include "../core/crashlog.h"
+#include "../hw/addons.h"
+#include "../hw/gps.h"
 #include "../hw/board.h"
 #include "web_server.h"
 #include "mdns_lite.h"
@@ -28,8 +32,6 @@
 #endif
 #include "json_copy.h"
 #include <atomic>
-#include "../hw/touch.h"
-#include "../ui/screens/touch_cal.h"
 #include "storm_alert.h"
 #include "web_data.h"
 #include "../core/edition_gen.h"
@@ -47,7 +49,10 @@
 #include "../core/logo_file.h"
 #include "../core/cycle_list.h"
 #include "weather_manager.h"
+#include "location_source.h"
+#include "gps_trace.h"
 #include "../core/local_time.h"
+#include "../core/timekeeper.h"
 #include "../core/web_files.h"
 #include "../ui/status_facts.h"
 #include "../hw/sdcard.h"
@@ -80,8 +85,6 @@ static unsigned long reboot_timer_mark = 0;
 static std::atomic<config::Config*> pending_config{nullptr};
 static char pending_profile[25];
 static std::atomic<bool> pending_profile_flag{false};
-static std::atomic<bool> pending_touch_cal{false};  // POST /api/touch/calibrate -> main loop
-static std::atomic<bool> pending_touch_reset{false};  // POST /api/touch/reset -> main loop
 #ifdef QRP_SCREEN_TOOLS
 static std::atomic<int> storm_force{-1};  // POST /api/debug/storm -> main loop
 static std::atomic<int> reset_countdown{-1};
@@ -261,6 +264,20 @@ namespace {
     }
 
     void sd_list_scan(fs::FS& card, void* p) { hw::sdcard::each_screenshot(card, sd_list_add, p); }
+
+    // Deletes the screenshots sd_list_scan found (up to SD_LIST_MAX a call: async_tcp mustn't wait long); after the
+    // scan, not during it (FatFs directory reads and removes don't mix). n becomes how many were removed.
+    void sd_clear_scan(fs::FS& card, void* p) {
+        SdList& c = *static_cast<SdList*>(p);
+        sd_list_scan(card, p);
+        int removed = 0;
+        char path[96];
+        for (int i = 0; i < c.n; i++) {
+            snprintf(path, sizeof(path), "%s/%s", hw::sdcard::SHOTS_DIR, c.names[i]);
+            if (card.remove(path)) removed++;
+        }
+        c.n = removed;
+    }
 
     // A file from the SD card. Holds the card session (hw::sdcard::begin(), already taken) and closes the file,
     // then ends the session, when the library deletes the response: sent, or the client went away.
@@ -461,6 +478,17 @@ void web_server_init() {
         failed["last_size"] = m.alloc_failed_size;
         failed["last_caps"] = m.alloc_failed_caps;
         failed["last_at_s"] = m.alloc_failed_at_s;
+        {
+            uint32_t pcs[mem_stats::FAIL_PCS];
+            const int n = mem_stats::alloc_failed_trace(pcs);
+            JsonArray trace;
+            if (n) trace = failed["trace"].to<JsonArray>();  // only after a failure
+            char hex[12];
+            for (int i = 0; i < n; i++) {
+                snprintf(hex, sizeof(hex), "0x%08lx", (unsigned long)pcs[i]);
+                trace.add(hex);
+            }
+        }
         JsonObject low = mem["low"].to<JsonObject>();  // when heap_min_free happened (v0.3.5)
         low["at_s"] = m.low_at_s;
         low["page"] = m.low_page;
@@ -499,11 +527,98 @@ void web_server_init() {
         }
         doc["rssi"] = WiFi.isConnected() ? WiFi.RSSI() : 0;
         doc["ip"] = WiFi.localIP().toString();
+        doc["time_source"] = timekeeper_source_name();
+        doc["time_valid"] = timekeeper_has_time();
+        doc["time_holdover"] = timekeeper_in_holdover();
+        {
+            int32_t off = 0;
+            uint32_t at = 0;
+            if (timekeeper_rtc_offset(off, at)) {  // the RTC's drift check (TASKS, Slice 3)
+                doc["rtc_off_s"] = off;
+                doc["rtc_off_at"] = at;
+            }
+        }
+        if (timekeeper_has_time()) doc["utc_epoch"] = timekeeper_utc_epoch();
         {
             char name[40];  // <name>.local in use (the Device name, or name-2 when another device had it)
             services::mdns_lite::name(name, sizeof(name));
             doc["mdns_name"] = name;
         }
+        {
+            float volts, ma;
+            uint32_t age_ms;
+            if (hw::addons::ina219_last(volts, ma, age_ms)) {  // v0.4 Portable: the INA219 in the battery's + lead
+                JsonObject bat = doc["battery"].to<JsonObject>();
+                bat["v"] = serialized(String(volts, 3));
+                bat["ma"] = serialized(String(ma, 1));  // + discharging, - charging
+                bat["age_ms"] = age_ms;
+            }
+        }
+        {
+            const hw::gps::Status g = hw::gps::status();  // v0.4: the GPS on the board's gps.rx (hw/gps.h)
+            JsonObject gps = doc["gps"].to<JsonObject>();
+            gps["state"] = hw::gps::state_name(g.state);
+            gps["sats"] = g.sats;
+            gps["lines"] = g.good;
+            gps["bad_lines"] = g.bad;
+            gps["fix"] = g.fix;
+            gps["position_usable"] = g.position_usable;
+            gps["utc_valid"] = g.utc_valid;
+            gps["has_utc"] = g.have_utc;
+            if (g.have_utc) {
+                gps["utc_epoch"] = g.utc_epoch;
+                gps["utc_age_ms"] = g.utc_age_ms;
+            }
+            gps["has_position"] = g.have_position;
+            if (g.have_position) {
+                gps["lat"] = g.lat_e6 / 1000000.0f;
+                gps["lon"] = g.lon_e6 / 1000000.0f;
+                gps["position_age_ms"] = g.position_age_ms;
+                char grid[7] = "";
+                if (services::sun::latlon_to_grid(g.lat_e6 / 1000000.0f, g.lon_e6 / 1000000.0f, grid))
+                    gps["grid"] = grid;
+                if (g.position_usable) {
+                    if (g.speed_kn10 >= 0) gps["speed_knots"] = g.speed_kn10 / 10.0f;
+                    if (g.course10 >= 0) gps["course_deg"] = g.course10 / 10.0f;
+                }
+            }
+            gps["satellites_in_view"] = g.satellites_in_view;
+            gps["gga_age_ms"] = g.have_gga ? g.gga_age_ms : 0;
+            gps["gsv_age_ms"] = g.have_gsv ? g.gsv_age_ms : 0;
+            if (g.have_gsv) {
+                JsonArray sats = gps["satellites"].to<JsonArray>();
+                for (uint8_t i = 0; i < g.satellite_records; i++) {
+                    JsonObject sat = sats.add<JsonObject>();
+                    sat["id"] = g.satellite[i].id;
+                    if (g.satellite[i].elevation >= 0) sat["elevation"] = g.satellite[i].elevation;
+                    sat["azimuth"] = g.satellite[i].azimuth;
+                    if (g.satellite[i].has_snr) sat["snr"] = g.satellite[i].snr;
+                }
+            }
+            gps["quality"] = g.quality;
+            if (g.hdop10 >= 0) gps["hdop"] = g.hdop10 / 10.0f;
+            if (g.have_alt) gps["altitude_m"] = g.alt_dm / 10.0f;
+
+            auto location = services::location_source::resolve(config::get(), g);
+            JsonObject pos = doc["position"].to<JsonObject>();
+            pos["source"] = services::location_source::kind_name(location.kind);
+            pos["valid"] = location.valid;
+            pos["fresh"] = location.fresh;
+            pos["grid"] = location.grid;
+            if (location.valid) {
+                pos["lat"] = location.lat;
+                pos["lon"] = location.lon;
+            }
+            if (location.kind == services::location_source::Kind::GpsLive ||
+                location.kind == services::location_source::Kind::GpsLast)
+                pos["age_ms"] = location.age_ms;
+            const auto trace = services::gps_trace::snapshot();
+            pos["motion"] = services::gps_trace::motion_name(trace.motion);
+            pos["trace_state"] = services::gps_trace::state_name(trace.state);
+        }
+        if (QRP_HAS(RTC)) doc["clock"] = hw::addons::ds3231_address() ? "found" : "not fitted";  // v0.4 DS3231
+        if (QRP_HAS(BATTERY)) doc["battery_fitted"] = hw::addons::ina219_address() != 0;  // battery: the reading
+        if (QRP_HAS(BATTERY) && hw::addons::battery_open()) doc["battery_open"] = true;  // no battery on the INA219
         doc["sensor_online"] = sensor_is_online();  // review 5.1: null instead of a fake 0
         if (sensor_is_online()) {
             doc["temp"] = sensor_get_temp();
@@ -531,6 +646,14 @@ void web_server_init() {
             const size_t n = ui::status::needs(ui::status::device_facts(), ids, ui::status::MAX_NEEDS);
             for (size_t i = 0; i < n; i++) need.add(ids[i]);
         }
+        {  // power save in force (services/power_save.h); auto: the battery stepped it up
+            static const char* const LEVEL[] = {"off", "saver", "max", "rover", "gps_only"};
+            JsonObject p = doc["power"].to<JsonObject>();
+            const unsigned lv = services::power_save::level();
+            p["level"] = lv < sizeof(LEVEL) / sizeof(LEVEL[0]) ? LEVEL[lv] : "off";
+            p["auto"] = services::power_save::automatic();
+            p["wifi_sleep"] = WiFi.getSleep() != WIFI_PS_NONE;  // the radio's modem sleep as set now
+        }
         {  // the station's time zone and ground elevation as the weather service reported them (v0.3.5)
             JsonObject tz = doc["tz"].to<JsonObject>();
             tz["known"] = local_time::auto_known();
@@ -556,6 +679,32 @@ void web_server_init() {
         request->send(response);
     });
 
+#if QRP_HAS(GPS)
+    server.on("/api/gps/traces", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        const auto trace = services::gps_trace::snapshot();
+        JsonDocument doc;
+        doc["state"] = services::gps_trace::state_name(trace.state);
+        doc["motion"] = services::gps_trace::motion_name(trace.motion);
+        doc["writes"] = trace.writes;
+        doc["failures"] = trace.failures;
+        doc["path"] = services::gps_trace::PATH;
+        JsonArray rows = doc["recent"].to<JsonArray>();
+        for (uint8_t i = 0; i < trace.recent_count; i++) {
+            const auto& p = trace.recent[i];
+            JsonObject row = rows.add<JsonObject>();
+            row["elapsed_s"] = p.elapsed_s;
+            if (p.utc) row["utc"] = p.utc;
+            row["lat"] = p.lat_e6 / 1000000.0f;
+            row["lon"] = p.lon_e6 / 1000000.0f;
+            if (p.speed_kn10 >= 0) row["speed_knots"] = p.speed_kn10 / 10.0f;
+        }
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        serializeJson(doc, *response);
+        request->send(response);
+    });
+#endif
+
     // The board (v0.3.2): what was detected and the "board" setting. Not part of /api/config, profiles
     // or backups (it describes the hardware); changing it restarts the board.
     server.on("/api/board", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -567,29 +716,44 @@ void web_server_init() {
         request->send(response);
     });
 
-    server.on("/api/board", HTTP_POST, auth_gate, nullptr,
-              [](AsyncWebServerRequest* request, uint8_t* data, size_t len, size_t index, size_t total) {
-                  if (!authorized(request)) return;
-                  const char* body = collect_body(request, data, len, index, total);
-                  if (!body) return;
-                  JsonDocument doc;
-                  char board[sizeof(config::Config::board)] = "";
-                  if (deserializeJson(doc, body, total) || !doc["board"].is<const char*>()) {
-                      request->send(400, "application/json", "{\"status\":\"malformed\"}");
-                      return;
-                  }
-                  services::copy_str(board, doc["board"]);
-                  if (!config::is_valid_board_setting(board)) {
-                      request->send(400, "application/json", "{\"status\":\"unknown_board\"}");
-                      return;
-                  }
-                  auto* c = new config::Config(config::get());
-                  strlcpy(c->board, board, sizeof(c->board));
-                  const bool restart = config::board_changed(config::get(), *c);
-                  queue_config(c);
-                  request->send(200, "application/json",
-                                restart ? "{\"status\":\"success\",\"restart\":true}" : "{\"status\":\"success\"}");
-              });
+#if QRP_HAS(BATTERY)
+    // The web console's Battery page (v0.4 Portable): the reading, the trend and the last 24 h as 5-minute averages
+    // (millivolts and tenths of a mA, oldest first; 0 mV: no reading in that slot).
+    server.on("/api/battery/reset_lowest", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        hw::addons::battery_reset_lowest();
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+    // After /api/battery/reset_lowest: the library also matches "/api/battery/<anything>" to "/api/battery".
+    server.on("/api/battery", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        using Slot = hw::battery::History::Slot;
+        auto* slots = static_cast<Slot*>(malloc(hw::battery::History::BYTES));
+        hw::addons::BatteryView b;
+        // History is optional: still return monitor presence and a fresh current reading if it cannot be copied.
+        const bool history_available = hw::addons::battery_view(b, slots);
+        // Sized once (each slot at most "65535," and "-32768,"): growing it a few bytes at a time copied the whole
+        // answer ~300 times. Integers only: no float formatting on async_tcp's small stack.
+        AsyncResponseStream* r = request->beginResponseStream("application/json", hw::battery::History::SLOTS * 13 + 256);
+        r->printf("{\"fitted\":%s,\"history_available\":%s", b.fitted ? "true" : "false",
+                  history_available ? "true" : "false");
+        if (hw::addons::battery_open()) r->print(",\"open\":true");  // no battery on the INA219's terminal
+        if (b.now) r->printf(",\"mv\":%ld,\"ma10\":%ld,\"percent\":%d", lroundf(b.v * 1000), lroundf(b.ma * 10), b.percent);
+        if (history_available) {
+            r->printf(",\"minutes_left\":%d", b.minutes_left);
+            if (b.have_lowest) r->printf(",\"lowest_mv\":%ld,\"lowest_ago_s\":%lu", lroundf(b.lowest_v * 1000), (unsigned long)b.lowest_ago_s);
+            r->printf(",\"used_mah\":%ld,\"charged_mah\":%ld,\"slot_s\":%lu,\"newest_age_s\":%lu,\"slots_mv\":[", lroundf(b.used_mah),
+                      lroundf(b.charged_mah), (unsigned long)hw::battery::History::SLOT_S, (unsigned long)b.newest_age_s);
+            for (uint16_t k = 0; k < b.count; k++) r->printf(k ? ",%u" : "%u", (unsigned)slots[k].mv);
+            r->print("],\"slots_ma10\":[");
+            for (uint16_t k = 0; k < b.count; k++) r->printf(k ? ",%d" : "%d", (int)slots[k].ma10);
+            r->print("]");
+        }
+        r->print("}");
+        free(slots);
+        request->send(r);
+    });
+#endif  // QRP_HAS(BATTERY)
 
     server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
@@ -865,7 +1029,7 @@ void web_server_init() {
         }
         int page = request->getParam("page")->value().toInt();
         int theme = request->hasParam("theme") ? request->getParam("theme")->value().toInt() : -1;
-        if (page < 0 || page > ui::PAGE_SYSTEM || theme > config::THEME_ID_MAX) {
+        if (page < 0 || page > ui::PAGE_GPS || theme > config::THEME_ID_MAX) {
             request->send(400);
             return;
         }
@@ -1017,23 +1181,16 @@ void web_server_init() {
         reboot_timer_mark = millis();
     });
 
-    // Touch calibration (resistive boards): start the calibration screen on the CYD (for when touch is too
-    // far off to reach Settings), or go back to the board list's values. Both run on the main loop.
-    server.on("/api/touch/calibrate", HTTP_POST, [](AsyncWebServerRequest* request) {
+#ifdef QRP_TEST_RADIO  // test builds only: the RTC/NTP check without hands (core/radio_test.h)
+    server.on("/api/debug/radio_off", HTTP_POST, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
-        if (!touch_resistive()) {
-            request->send(409, "application/json", "{\"status\":\"not_resistive\"}");
-            return;
-        }
-        pending_touch_cal = true;
-        request->send(200, "application/json", "{\"status\":\"started\"}");
+        const AsyncWebParameter* s = request->getParam("s");
+        const long n = s ? s->value().toInt() : 0;
+        if (n < 10 || n > 3600) return request->send(400, "application/json", "{\"error\":\"s\"}");
+        radio_test::request((uint32_t)n, request->hasParam("reboot"));
+        request->send(202, "application/json", "{\"status\":\"queued\"}");
     });
-    server.on("/api/touch/reset", HTTP_POST, [](AsyncWebServerRequest* request) {
-        REQUIRE_AUTH(request);
-        pending_touch_reset = true;
-        request->send(200, "application/json", "{\"status\":\"reset\"}");
-    });
-
+#endif
     server.on("/api/system/reboot", HTTP_POST, [](AsyncWebServerRequest *request) {
         REQUIRE_AUTH(request);
         request->send(200, "application/json", "{\"status\":\"rebooting\"}");
@@ -1153,6 +1310,31 @@ void web_server_init() {
         delete ctx;
         String out;
         serializeJson(doc, out);
+        request->send(200, "application/json", out);
+    });
+#endif  // QRP_HAS(SD)
+
+#if QRP_HAS(SD)
+    // Clear the screenshots (v0.4, the web console asks first): up to SD_LIST_MAX a call; "left" says how many
+    // remain, so the console calls again until 0.
+    server.on("/api/sd/clear", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        SdList* ctx = new (std::nothrow) SdList;  // off async_tcp's stack, as /api/sd/list
+        if (!ctx) return request->send(503, "application/json", "{\"error\":\"memory\"}");
+        hw::sdcard::Open o = hw::sdcard::Open::Busy;
+        if (sd_web_open()) o = hw::sdcard::with_card(sd_clear_scan, ctx);
+        if (o != hw::sdcard::Open::Ok) {
+            delete ctx;
+            return sd_web_refuse(request, o);
+        }
+        if (ctx->n == 0 && ctx->total > 0) {  // none could go (write-protected card, too long names): don't call again
+            delete ctx;
+            return request->send(409, "application/json", "{\"error\":\"not deleted\"}");
+        }
+        char out[48];
+        snprintf(out, sizeof(out), "{\"deleted\":%d,\"left\":%d}", ctx->n, (int)ctx->total - ctx->n);
+        delete ctx;
+        hw::sdcard::request_refresh();  // /api/sd's count
         request->send(200, "application/json", out);
     });
 #endif  // QRP_HAS(SD)
@@ -1364,16 +1546,6 @@ void web_server_update() {
         *(volatile uint32_t*)nullptr = 0;
     }
 #endif
-    if (pending_touch_reset.exchange(false)) {
-        config::mutable_get().touch_cal[0] = '\0';
-        config::save();
-        touch_reload_cal();
-        Serial.println("[Touch] back to the board's values");
-    }
-    if (pending_touch_cal.exchange(false) && touch_resistive() && ui::ui_active_page() != ui::PAGE_TOUCH_CAL) {
-        if (services::display_manager::is_sleeping()) services::display_manager::wake();
-        ui::touch_cal_open(ui::ui_active_page());
-    }
     // APRS-IS on/off from the web console or a profile applies at once, as on the device's Settings
     // screen (it used to wait for a restart).
     const bool aprs_was = config::get().aprs_enabled;
@@ -1385,7 +1557,7 @@ void web_server_update() {
     if (config::Config* staged = pending_config.exchange(nullptr)) {
         wifi_new = config::wifi_changed(config::get(), *staged);
         board_new = config::board_changed(config::get(), *staged);  // pins are fixed at boot
-        // Touch calibration is set on its own (device screen, /api/touch/*), never by a staged config: keep
+        // Touch calibration is set on its own (device screen), never by a staged config: keep
         // the live value (review 2026-12-03: a reset or Save in the same pass was undone).
         memcpy(staged->touch_cal, config::get().touch_cal, sizeof(staged->touch_cal));
         config::mutable_get() = *staged;
@@ -1424,7 +1596,7 @@ void web_server_update() {
     }
     
     if (flag_trigger_reboot && (millis() - reboot_timer_mark > 1500)) {
-        ESP.restart();
+        services::ota_manager::restart_requested();
     }
     if (flag_splash_preview.exchange(false)) {
         // The splash takes ~SPLASH_LVGL_NEED of the LVGL pool on top of the page in view; a heavy page
@@ -1452,8 +1624,8 @@ void web_server_update() {
         flag_trigger_ota_flash = false;
         
         Serial.println("[SYSTEM-LOCKDOWN] Main loop intercepted! Securing network state...");
-        
-        // 1. Destroy the background task stacks (recovers ~15KB RAM)
+
+        // 1. Stop the DX, HamAlert and APRS tasks (their stacks: services/sources.h)
         services::DxManager::stop();
         services::HamAlertManager::stop();
         services::AprsManager::stop();

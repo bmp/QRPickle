@@ -6,8 +6,8 @@
   <out>/install/index.html + versions.json       -> browser installer (ESP Web Tools) with a version list
   <out>/install/<version>/manifest.json + *.bin  -> full-flash images at their flash addresses
   <out>/install/manifest.json + *.bin            -> the latest version (stable links)
-  <out>/index.html, manual/, space/              -> the microsite: home with a screen tour, the manual
-                                                     as one page, the satellite feed
+  <out>/index.html, manual/, space/, credits/    -> the microsite: home with a screen tour, the manual
+                                                     as one page, the satellite feed, every component's licence
 
 The build dir also holds firmware-<id>.bin for each edition but the default one (--other-editions lists them).
 Usage: python3 scripts/make_pages_site.py --build-dir .pio/build/cyd --out site \
@@ -20,6 +20,7 @@ The notes are read from files (never shell arguments) so commit messages can't i
 import argparse
 import glob
 import hashlib
+import html
 import json
 import os
 import re
@@ -30,6 +31,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_features  # noqa: E402  (the feature list: docs/features.toml)
+import about_credits  # noqa: E402  (THIRD_PARTY_NOTICES.md's firmware table)
 import image_marker  # noqa: E402  (the marker every v0.4 image carries: core/image_marker.h)
 from pathlib import Path
 
@@ -195,10 +197,11 @@ REPO_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # The microsite's pages: (fragment in web-installer/pages, output folder, the name where you are and in the menu).
 PAGES = [("home.html", "", "Home"), ("install.html", "install", "Install on a CYD"),
          ("setup.html", "setup", "Set up over USB"), ("check.html", "check", "Check your board"),
-         ("manual.html", "manual", "Manual"), ("space.html", "space", "Space feed")]
+         ("manual.html", "manual", "Manual"), ("space.html", "space", "Space feed"),
+         ("credits.html", "credits", "Credits")]
 # The ☰ menu, grouped as in the web console (owner 2026-12-11: website layout A, the console's twin):
 # page folders, "#..." anchors on Home, or full addresses (EXTERNAL_NAV).
-MENU = [("Start", ["", "install", "setup", "check"]), ("Read", ["manual", "#editions", "space"])]
+MENU = [("Start", ["", "install", "setup", "check"]), ("Read", ["manual", "#editions", "space", "credits"])]
 ANCHORS = {"#editions": "Editions"}
 # Files next to the pages (web-installer/), copied as they are; pages load them as "../<name>".
 SITE_FILES = ("site.css", "site.js", "install-plan.js", "setup-usb.js", "backup-crypto.js")
@@ -251,6 +254,15 @@ def menu_html(root, here):
     return "\n".join(out)
 
 
+def credits_tables(notices):
+    """The Credits page's three tables (data; fonts and images; software) from THIRD_PARTY_NOTICES.md's firmware
+    table, as HTML."""
+    def table(rows):
+        body = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows)
+        return f"<table><tr><th>What</th><th>Licence</th><th>By</th></tr>{body}</table>"
+    return [table(rows) for rows in about_credits.rows_by_kind(notices)]
+
+
 def render_pages(out, ref, version):
     """Every page = web-installer/layout.html around a fragment from web-installer/pages."""
     layout = Path(os.path.join(SITE, "layout.html")).read_text(encoding="utf-8").replace("{{VERSION}}", version)
@@ -272,6 +284,12 @@ def render_pages(out, ref, version):
             body = body.replace("{{FEATURES}}", listing)
         if "{{MANUAL}}" in body:
             body = body.replace("{{MANUAL}}", manual_html(ref))
+        if "{{CREDITS_INTRO}}" in body:  # intro: docs/features.toml [credits]; rows: THIRD_PARTY_NOTICES.md
+            feats = gen_features.load(REPO_ROOT)
+            notices = Path(os.path.join(REPO_ROOT, "THIRD_PARTY_NOTICES.md")).read_text(encoding="utf-8")
+            body = body.replace("{{CREDITS_INTRO}}", html.escape(feats.get("credits", {}).get("intro", "")))
+            for key, table in zip(("DATA", "FONTS", "SOFTWARE"), credits_tables(notices), strict=True):
+                body = body.replace("{{CREDITS_%s}}" % key, table)
         body = body.replace("{{SUBTITLE}}", subtitle)
         root = "../" if folder else ""
         crumb = label if not folder else f'<a href="{root}">Home</a> / {label}'

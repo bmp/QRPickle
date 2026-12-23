@@ -19,6 +19,7 @@
 #endif
 #include "../../services/space_manager.h"
 #include "../../services/sun_calc.h"
+#include "../../services/location_source.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -294,9 +295,9 @@ namespace ui {
                 }
             }
             const config::Config& cfg = config::get();
-            float lat = 0, lon = 0;
-            services::sun::station_location(cfg.latlon_set, cfg.lat, cfg.lon, cfg.grid, lat, lon);
-            m.has_home = cfg.latlon_set || cfg.grid[0];
+            const auto location = services::location_source::resolve(cfg);
+            const float lat = location.lat, lon = location.lon;
+            m.has_home = location.valid;
             m.home_x = (int16_t)map_x(lon);
             m.home_y = (int16_t)map_y(lat);
 

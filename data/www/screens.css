@@ -6,12 +6,12 @@
 .src { font-size: 11px; border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; color: var(--muted); white-space: nowrap; }
 .big { font-size: 28px; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-svg.radar { width: 100%; max-width: 320px; display: block; margin: 0 auto; }
+svg.radar { width: 100%; max-width: 640px; display: block; margin: 0 auto; }
 svg.radar circle, svg.radar line { fill: none; stroke: var(--rule); }
-svg.radar text { fill: var(--muted); font-size: 9px; }
+svg.radar text { fill: var(--muted); font-size: 6.5px; }
 svg.radar .me { fill: var(--accent); stroke: none; }
 svg.radar .st { cursor: pointer; } svg.radar .st circle { fill: var(--ok); stroke: none; }
-svg.radar .st.on circle { fill: var(--warn); } svg.radar .st.on text { fill: var(--text); font-weight: bold; }
+svg.radar .st.on circle { fill: var(--warn); } svg.radar .st circle.hit { fill: transparent; } svg.radar .st.on text { fill: var(--text); font-weight: bold; }
 /* Tables scroll sideways on a narrow screen instead of breaking calls and numbers; descriptions (.w) wrap. */
 .wide { overflow-x: auto; }
 .wide td, .wide th { white-space: nowrap; overflow-wrap: normal; }
@@ -22,3 +22,10 @@ tr[data-call] { cursor: pointer; } tr.sel { background: var(--panel); }
 @media (max-width: 600px) {
   .grid2 { grid-template-columns: minmax(0, 1fr); }
 }
+/* Weather, Local: two columns of values and the 24 h charts (owner 2026-12-21). */
+.wx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; }
+.chart { margin: 10px 0 2px; } .chart h3 { margin: 0 0 2px; font-size: 14px; } .chart h3 small { color: var(--muted); font-weight: normal; }
+svg.line { width: 100%; height: 110px; display: block; } svg.line .grid { stroke: var(--rule); stroke-width: 1; }
+svg.line text { fill: var(--muted); font-size: 11px; }
+svg.line .v polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+svg.line .v2 polyline { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

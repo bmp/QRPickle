@@ -11,7 +11,7 @@ The procedure is `docs/RELEASING.md`. Read it now, in full: it changes between r
 over anything here. This skill only makes sure every step is walked and reported.
 
 **Never** merge, push, tag or create a GitHub release here. Those are the owner's steps and need
-explicit confirmation each time (CLAUDE.md "Release process").
+explicit confirmation each time (AGENTS.md "Release process").
 
 ## 0. Where we are
 

@@ -41,3 +41,7 @@ docs/reviews/
 # Claude Code: personal settings and permissions (may hold local paths or secrets); never committed
 .claude/settings.local.json
 tools/minify/node_modules/
+
+# graphify knowledge graph: local, rebuilt with `graphify update .`
+graphify-out/
+.claude/skills/graphify/

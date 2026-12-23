@@ -12,7 +12,7 @@ namespace config {
     constexpr int16_t ALTITUDE_MIN_M = -500, ALTITUDE_MAX_M = 9000;  // station altitude setting
     // Screen cycling: bit i = the entry with id i in core/cycle_list.h (the one list of what can cycle).
     // A new device cycles the seven screens cycling had before v0.3.3.
-    constexpr uint16_t CYCLE_SCREENS_DEFAULT = 0x7F;
+    constexpr uint32_t CYCLE_SCREENS_DEFAULT = 0x7F;
     constexpr uint16_t CYCLE_SECONDS_MIN = 10, CYCLE_SECONDS_MAX = 600, CYCLE_SECONDS_DEFAULT = 10;
     // The order the cycle visits them: ids, comma-separated (web console); entries not listed follow in
     // the table's order, "" = the table's order (config::parse_cycle_order).
@@ -44,6 +44,13 @@ namespace config {
     enum : uint8_t { WX_OPEN_METEO = 0,
                      WX_OPENWEATHER = 1,
                      WX_SOURCES };
+    enum : uint8_t { POSITION_GRID = 0,
+                     POSITION_LATLON = 1,
+                     POSITION_GPS = 2,
+                     POSITION_SOURCES };
+    enum : uint8_t { GPS_FALLBACK_CONFIGURED = 0,
+                     GPS_FALLBACK_LAST = 1,
+                     GPS_FALLBACKS };
 
     struct Config {
         char callsign[12];
@@ -53,6 +60,8 @@ namespace config {
         uint8_t theme_id;
         int8_t tz_offset_hh;  // UTC offset in HALF-hours (e.g. 11 = +5:30); no DST
         uint8_t screen_timeout_min;  // backlight sleep after N minutes idle; 0 = manual sleep only
+        uint8_t power_level;  // services::power::Level: 0 off, 1 saver, 2 max, 3 rover (services/power_policy.h)
+        bool power_stepup;  // a low battery raises the power save level by itself (services/power_save)
         uint8_t forecast_slots;  // bitmask of forecast slots shown (set in the web UI; default 0x0F)
         uint8_t unit_temp;  // TEMP_*; set in the web console only
         uint8_t unit_pres;  // PRES_*
@@ -72,14 +81,17 @@ namespace config {
         uint8_t psk_window;  // minutes: 15, 30 or 60
         float lat;
         float lon;
-        bool latlon_set;  // lat/lon entered by the user; else band conditions use the grid square
+        bool latlon_set;  // legacy manual-position preference; kept for old profiles and Setup over USB
+        uint8_t position_source;  // POSITION_*; GPS is live only with a fresh fix
+        uint8_t gps_fallback;  // GPS_FALLBACK_*; LAST uses this boot's RAM snapshot, never NVS per fix
+        bool gps_ignored;  // software use only; the receiver remains powered and parsed (no power savings)
         int16_t altitude_m;  // station altitude above sea level, ALTITUDE_MIN_M..MAX_M
         bool altitude_set;  // altitude entered by the user; else it is unknown (estimated from pressure)
         uint8_t band_groups;  // groups on the dashboard band tile, bit 0 = 160-60 m ... bit 4 = 6 m
         bool cycle_enabled;  // show the chosen screens one after another (off by default)
-        uint16_t cycle_screens;  // bit i = cycle_list entry id i
+        uint32_t cycle_screens;  // bit i = cycle_list entry id i (NVS kept it 32-bit before v0.4.x too)
         uint16_t cycle_seconds;  // per screen, CYCLE_SECONDS_MIN..MAX
-        char cycle_order[40];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (16 ids) is 38 characters
+        char cycle_order[48];  // ids, e.g. "0,1,2,3,4,5,6"; the longest (17 ids) is 40 characters
 
         // The name on the network (v0.3.7): <host_name>.local (services/mdns_lite) and the DHCP host name the
         // router lists. Lowercase letters, digits and '-', at most 32 (config_validation: normalize_host_name).
@@ -175,6 +187,9 @@ namespace config {
         k.mix(&c.lat, sizeof(c.lat));
         k.mix(&c.lon, sizeof(c.lon));
         k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        k.mix(&c.position_source, sizeof(c.position_source));
+        k.mix(&c.gps_fallback, sizeof(c.gps_fallback));
+        k.mix(&c.gps_ignored, sizeof(c.gps_ignored));
         return k.h;
     }
 
@@ -196,6 +211,9 @@ namespace config {
         k.mix(&c.lat, sizeof(c.lat));
         k.mix(&c.lon, sizeof(c.lon));
         k.mix(&c.latlon_set, sizeof(c.latlon_set));
+        k.mix(&c.position_source, sizeof(c.position_source));
+        k.mix(&c.gps_fallback, sizeof(c.gps_fallback));
+        k.mix(&c.gps_ignored, sizeof(c.gps_ignored));
         return k.h;
     }
 

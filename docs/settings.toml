@@ -1,17 +1,17 @@
 # Every setting of the web console (v0.4): where it is shown, what it is called, the words search finds it by, its
-# kind of control and its help. The one source for the console's Settings and Accounts pages and its search;
+# kind of control and its help. The one source for the console's Settings page (and its Needs you list) and its search;
 # scripts/gen_console.py checks it against src/config/config_json.cpp (every key there needs an entry here, and
 # every entry a key there) and builds the console's data from it. Stored values are untouched by this file.
 #
-# Fields: key (config_json key), group (station | screen | services | hardware | network), section (a heading
+# Fields: key (config_json key), group (station | location | screen | services | network | hardware | login), section (a heading
 # inside the group), label, words (extra search words), type (text | secret | number | bool | choice | bits |
 # widget), choices ({value, label[, option]}), min, max, help, option (a features.toml [[option]] id: shown only
-# in editions that have it), account (order on Accounts and keys), device_only (not part of profiles), widget (a
+# in editions that have it), account (order in Settings' Needs you list: an account or key worth setting up), device_only (not part of profiles), widget (a
 # control the console draws itself), part_of (a key shown inside another key's widget), api_only (sent to
 # /api/config/save but not stored in config_json, e.g. the admin password), need_one (bits: the CYD refuses none
 # ticked, so the console keeps the saved value then).
 #
-# [[panel]]: things on the Settings page that aren't settings (board choice, touch calibration, logos): id,
+# [[panel]]: things on the Settings page that aren't settings (the board link, logos): id,
 # group, section, label, words, help.
 
 # --- Station ---
@@ -28,8 +28,8 @@ help = "Your callsign: APRS, HamAlert and PSKReporter use it."
 
 [[setting]]
 key = "grid"
-group = "station"
-section = "Station"
+group = "location"
+section = "Position"
 label = "Grid square"
 words = ["locator", "maidenhead", "qth"]
 type = "text"
@@ -37,8 +37,8 @@ account = 2
 
 [[setting]]
 key = "lat"
-group = "station"
-section = "Location"
+group = "location"
+section = "Position"
 label = "Latitude"
 words = ["position", "location"]
 type = "number"
@@ -47,8 +47,8 @@ max = 90
 
 [[setting]]
 key = "lon"
-group = "station"
-section = "Location"
+group = "location"
+section = "Position"
 label = "Longitude"
 words = ["position", "location"]
 type = "number"
@@ -56,17 +56,48 @@ min = -180
 max = 180
 
 [[setting]]
+key = "position_source"
+group = "location"
+section = "Position"
+label = "Position from"
+words = ["latitude", "longitude", "grid square", "GPS", "position", "location"]
+type = "choice"
+choices = [{value = 0, label = "Grid square (its centre)"}, {value = 1, label = "Latitude and longitude"}, {value = 2, label = "GPS (live fix)", option = "GPS"}]
+help = "GPS follows a fresh fix; if GPS is ignored or has no fresh fix, the fallback below. “Use the GPS position now” copies a fix to the manual fields and selects Latitude and longitude."
+
+[[setting]]
 key = "latlon_set"
-group = "station"
-section = "Location"
-label = "Use latitude and longitude for band conditions (day/night)"
+group = "location"
+section = "Position"
+label = "Legacy manual-position preference"
 type = "bool"
-help = "Unticked: the centre of the grid square is used. Typing a latitude or longitude ticks this."
+part_of = "position_source"
+
+[[setting]]
+key = "gps_fallback"
+group = "location"
+section = "Position"
+label = "GPS fallback"
+words = ["last known", "manual", "configured", "position"]
+type = "choice"
+choices = [{value = 0, label = "Configured grid / manual position"}, {value = 1, label = "Latest GPS position"}]
+help = "Latest GPS position is held in RAM for this boot only; it is not written to internal flash."
+option = "GPS"
+
+[[setting]]
+key = "gps_ignored"
+group = "location"
+section = "Position"
+label = "Ignore GPS in software"
+words = ["disable GPS", "power", "battery"]
+type = "bool"
+help = "GPS data is ignored by position consumers. This does not switch off receiver power or save power; hardware power control remains future work."
+option = "GPS"
 
 [[setting]]
 key = "alt_m"
-group = "station"
-section = "Location"
+group = "location"
+section = "Altitude"
 label = "Altitude (m)"
 words = ["height", "elevation"]
 type = "widget"
@@ -75,8 +106,8 @@ help = "For the sensor's sea-level pressure (Weather NEARBY) and LOCAL's altitud
 
 [[setting]]
 key = "alt_set"
-group = "station"
-section = "Location"
+group = "location"
+section = "Altitude"
 label = "Altitude entered"
 type = "bool"
 part_of = "alt_m"
@@ -183,6 +214,25 @@ max = 120
 help = "0: never."
 
 [[setting]]
+key = "power_level"
+group = "screen"
+section = "Display"
+label = "Power save"
+words = ["battery", "saver", "max", "low power", "modem sleep"]
+type = "choice"
+choices = [{ value = 0, label = "Off" }, { value = 1, label = "Saver" }, { value = 3, label = "Rover" }, { value = 2, label = "Max" }]
+help = "Off: no limits. Saver: backlight up to 50 %, sleep after 5 min. Rover (on the move): backlight up to 50 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, APRS and HamAlert stay on, APRS beacon every 5 min while moving (30 min parked). Max: backlight 25 %, sleep 1 min, cycling off; WiFi sleeps, weather 3x less often, no APRS/HamAlert."
+
+[[setting]]
+key = "power_stepup"
+group = "screen"
+section = "Display"
+label = "Raise power save on a low battery"
+words = ["battery", "low", "step-up", "automatic"]
+type = "bool"
+help = "Below 30 % at least Saver, below 15 % Max, until you pick a level. In Rover, below 15 % GPS only: WiFi off (no web console until you pick a level on the CYD), the GPS keeps the clock and the trace. Needs the battery monitor."
+
+[[setting]]
 key = "theme_id"
 group = "screen"
 section = "Display"
@@ -251,7 +301,7 @@ words = ["cycling", "interval"]
 type = "number"
 min = 10
 max = 600
-help = "A touch pauses cycling on that screen; it resumes after 2 minutes without a touch. The device's status button (top right) opens a panel that shows it and pauses or resumes it. While cycling, POTA and SOTA show the spots already loaded and refresh every 5 or 10 minutes, and the DX cluster stays connected."
+help = "A touch pauses cycling on that screen; it resumes after 2 minutes without one. The status button (top right) shows it and pauses or resumes. While cycling, POTA and SOTA show loaded spots and refresh every 5 or 10 minutes; the DX cluster stays connected."
 
 # --- Services ---
 
@@ -267,7 +317,7 @@ choices = [
     { value = 0, label = "Open-Meteo, no key needed" },
     { value = 1, label = "OpenWeather (your API key)", option = "OPENWEATHER" },
 ]
-help = "Weather data by Open-Meteo.com (CC BY 4.0). Its free service is for non-commercial use only: on a device sold or used commercially, choose OpenWeather with your own key (OpenWeather's terms apply)."
+help = "Weather data by Open-Meteo.com (CC BY 4.0). Its free service is non-commercial only: on a device sold or used commercially, choose OpenWeather with your own key (its terms apply)."
 
 [[setting]]
 key = "apikey"
@@ -403,7 +453,7 @@ option = "APRS"
 label = "Watch list"
 words = ["aprs", "watch", "follow", "friends"]
 type = "text"
-help = "Up to 10 callsigns you follow. They are listed first on the APRS screen and the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID."
+help = "Up to 10 callsigns you follow: listed first on the APRS screen; the LED blinks green when one is heard (also beyond 50 km). A call without -SSID matches every SSID."
 
 [[setting]]
 key = "aprs_macros"
@@ -522,7 +572,7 @@ label = "Own satellite feed address"
 words = ["satellites", "feed", "url", "satnogs", "celestrak"]
 type = "text"
 option = "SATELLITES"
-help = "Leave empty for the feed built on GitHub every 6 hours (SatNOGS DB, CelesTrak, ARISS). Your own source must serve the same JSON (tools/space_feed). Passes are computed on the device: your location is never sent."
+help = "Empty: the feed built on GitHub every 6 hours (SatNOGS DB, CelesTrak, ARISS). Your own source must serve the same JSON (tools/space_feed). Passes are computed on the device; your location is never sent."
 
 # --- Network ---
 
@@ -561,12 +611,12 @@ label = "Device name"
 words = ["hostname", "mdns", "qrpickle.local", "name"]
 type = "text"
 device_only = true
-help = "Open the web console at http://<name>.local; your router lists the CYD by it too. Letters, digits and \"-\". Give each CYD on one network its own name (one that finds its name taken adds the end of its hardware address, e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name."
+help = "Web console at http://<name>.local (your router lists the CYD by it too). Letters, digits and \"-\". Give each CYD on a network its own name; a taken name gets the end of the hardware address added (e.g. qrpickle-3f2a). A change restarts the CYD. Profiles keep the device's own name."
 
 [[setting]]
 key = "admin_pw"
-group = "network"
-section = "Login"
+group = "login"
+section = "Admin password"
 label = "Admin password"
 words = ["password", "login", "admin", "setup hotspot"]
 type = "widget"
@@ -583,25 +633,11 @@ group = "screen"
 section = "Start screen logos"
 label = "Start screen logos"
 words = ["logo", "splash", "club", "badge"]
-help = "Your own logos left and right of the title on the start screen, scaled into 60 x 60. Preview on the device shows the start screen for 10 seconds without a restart."
+help = "Your own logos left and right of the title on the start screen, scaled into 60 x 60. Preview on the device shows the start screen for 10 seconds, no restart."
 
 [[panel]]
 id = "board"
 group = "hardware"
 section = "Board"
 label = "Board"
-words = ["board", "cyd", "model", "detect"]
-
-[[panel]]
-id = "touch"
-group = "hardware"
-section = "Touch"
-label = "Touch calibration"
-words = ["touch", "calibrate", "resistive"]
-
-[[panel]]
-id = "board_report"
-group = "hardware"
-section = "Board report"
-label = "Report this board"
-words = ["report", "github", "untested board"]
+words = ["board", "cyd", "model", "detect", "touch", "calibrate", "report", "check"]

@@ -9,7 +9,7 @@ namespace config {
 
     namespace {
         // clang-format off
-        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, BOOL, F32, TZ_HOURS, MACROS, WIFI_LIST };
+        enum class Kind : uint8_t { STR, SECRET, U8, I8, I16, U16, U32, BOOL, F32, TZ_HOURS, MACROS, WIFI_LIST };
         // clang-format on
         struct Field { const char* key; const char* set_key; Kind kind; size_t offset; size_t size; };
         #define FIELD(key, kind, member)   { key, nullptr, Kind::kind, offsetof(Config, member), sizeof(Config::member) }
@@ -30,11 +30,14 @@ namespace config {
             FIELD("lat",          F32,      lat),
             FIELD("lon",          F32,      lon),
             FIELD("latlon_set",   BOOL,     latlon_set),
+            FIELD("position_source", U8,    position_source),
+            FIELD("gps_fallback", U8,       gps_fallback),
+            FIELD("gps_ignored",  BOOL,     gps_ignored),
             FIELD("alt_m",        I16,      altitude_m),
             FIELD("alt_set",      BOOL,     altitude_set),
             FIELD("band_groups",  U8,       band_groups),
             FIELD("cycle_en",     BOOL,     cycle_enabled),
-            FIELD("cycle_screens", U16,     cycle_screens),
+            FIELD("cycle_screens", U32,     cycle_screens),
             FIELD("cycle_s",      U16,      cycle_seconds),
             FIELD("cycle_order",  STR,      cycle_order),
             FIELD("host_name",    STR,      host_name),
@@ -48,6 +51,8 @@ namespace config {
             FIELD("auto_bright",  BOOL,     auto_brightness),
             FIELD("theme_id",     U8,       theme_id),
             FIELD("timeout",      U8,       screen_timeout_min),
+            FIELD("power_level",  U8,       power_level),
+            FIELD("power_stepup", BOOL,     power_stepup),
             FIELD("fc_slots",     U8,       forecast_slots),
             FIELD("unit_temp",    U8,       unit_temp),
             FIELD("unit_pres",    U8,       unit_pres),
@@ -114,6 +119,7 @@ namespace config {
                 case Kind::I8:   out[f.key] = *static_cast<const int8_t*>(src); break;
                 case Kind::I16:       out[f.key] = *static_cast<const int16_t*>(src); break;
                 case Kind::U16:  out[f.key] = *static_cast<const uint16_t*>(src); break;
+                case Kind::U32:       out[f.key] = *static_cast<const uint32_t*>(src); break;
                 case Kind::BOOL: out[f.key] = *static_cast<const bool*>(src); break;
                 case Kind::F32:  out[f.key] = *static_cast<const float*>(src); break;
                 case Kind::TZ_HOURS: out[f.key] = *static_cast<const int8_t*>(src) / 2.0f; break;
@@ -173,6 +179,9 @@ namespace config {
                     }
                     break;
                 case Kind::U16:  if (v.is<long>()) *static_cast<uint16_t*>(dst) = (uint16_t)clamp_int(v, 0, 65535); break;
+                case Kind::U32:
+                    if (v.is<uint32_t>()) *static_cast<uint32_t*>(dst) = v.as<uint32_t>();
+                    break;  // sanitize() masks it
                 case Kind::BOOL: if (v.is<bool>()) *static_cast<bool*>(dst) = v.as<bool>(); break;
                 case Kind::F32:  if (v.is<float>()) *static_cast<float*>(dst) = v.as<float>(); break;
                 case Kind::TZ_HOURS:
@@ -230,6 +239,14 @@ namespace config {
                     }
                     break;
                 }
+            }
+            if (in["position_source"].is<long>()) {
+                c.position_source = (uint8_t)clamp_int(in["position_source"], 0, POSITION_SOURCES - 1);
+                if (c.position_source == POSITION_GRID) c.latlon_set = false;
+                else if (c.position_source == POSITION_LATLON) c.latlon_set = true;
+            } else if (in["latlon_set"].is<bool>()) {
+                // Older profiles, firmware and Setup-over-USB send only this bool.
+                c.position_source = c.latlon_set ? POSITION_LATLON : POSITION_GRID;
             }
         }
     }

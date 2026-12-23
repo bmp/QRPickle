@@ -29,8 +29,14 @@
   </fieldset>
   <fieldset>
     <legend>WiFi (2.4 GHz)</legend>
-    <label>Network name <input id="ssid" maxlength="32" autocomplete="off"></label>
-    <label>Password <input id="password" type="password" maxlength="63" autocomplete="off"></label>
+    <label>Network 1 name (tried first) <input id="ssid1" maxlength="32" autocomplete="off"></label>
+    <label>Network 1 password <input id="password1" type="password" maxlength="63" autocomplete="off"></label>
+    <label>Network 2 name <input id="ssid2" maxlength="32" autocomplete="off"></label>
+    <label>Network 2 password <input id="password2" type="password" maxlength="63" autocomplete="off"></label>
+    <label>Network 3 name <input id="ssid3" maxlength="32" autocomplete="off"></label>
+    <label>Network 3 password <input id="password3" type="password" maxlength="63" autocomplete="off"></label>
+    <p class="small">Home first, then a phone hotspot, then a third: the board tries them in this order. Leave the
+      others empty if you have one network. An empty password keeps the one saved for that name.</p>
     <p class="small">Changing the WiFi restarts the board so it joins the network.</p>
   </fieldset>
   <fieldset>
@@ -108,8 +114,9 @@
     }
     $("send").addEventListener("click", async () => {
       const f = {};
-      for (const k of ["callsign", "grid", "lat", "lon", "offset", "ssid", "password", "apikey", "hamalert_pass",
+      for (const k of ["callsign", "grid", "lat", "lon", "offset", "apikey", "hamalert_pass",
                        "aprs_pass", "unit_temp", "unit_pres", "unit_wind", "unit_dist"]) f[k] = $(k).value;
+      f.networks = [1, 2, 3].map(i => ({ ssid: $("ssid" + i).value, password: $("password" + i).value }));
       f.clock_12h = $("clock").value === "1";
       f.metric = $("metric").checked;
       const settings = buildSettings(f);

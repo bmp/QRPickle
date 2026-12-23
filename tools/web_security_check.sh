@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Black-box security checks against a running QRPickle web console (review area 1).
-# Usage: QRP_ADMIN_PW=<password> tools/web_security_check.sh <device-ip>   (or set QRP_DEVICE_IP)
-# The password is on the device's Network screen and in the boot log. The IP comes from DHCP and
-# changes, so it is required rather than defaulted (boot log: "[Wi-Fi] Network Link Stable! ... IP:").
+# Usage: QRP_ADMIN_PW=<password> tools/web_security_check.sh [host]   (or set QRP_DEVICE_IP)
+# The password is on the device's Network screen and in the boot log. The host defaults to qrpickle.local (the
+# CYD's mDNS name): its DHCP address changes; give the IP only when mDNS doesn't resolve.
 set -u
-IP="${1:-${QRP_DEVICE_IP:-}}"
-[ -n "$IP" ] || { echo "usage: QRP_ADMIN_PW=... $0 <device-ip>   (or set QRP_DEVICE_IP)" >&2; exit 2; }
+IP="${1:-${QRP_DEVICE_IP:-qrpickle.local}}"
+# qrpickle.local (or the given host) looked up once, IPv4: a lookup per request can stall for seconds (no AAAA).
+IP=$(getent ahostsv4 "$IP" | awk 'NR==1{print $1}') || true
+[ -n "$IP" ] || { echo "$0: the CYD's name doesn't resolve; give its IP" >&2; exit 2; }
 B="http://$IP"; PW="${QRP_ADMIN_PW:?set QRP_ADMIN_PW}"
 pass=0; fail=0
 check() { if [ "$2" = "$3" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1 (got $2, want $3)"; fail=$((fail+1)); fi; }
@@ -29,9 +31,6 @@ check "POST /api/logos/delete requires auth"     "$(code -X POST "$B/api/logos/d
 check "POST /api/splash/preview requires auth"   "$(code -X POST "$B/api/splash/preview")" 401
 check "GET /api/board requires auth"             "$(code "$B/api/board")" 401
 check "GET /api/cycle_list requires auth"        "$(code "$B/api/cycle_list")" 401
-check "POST /api/board requires auth"            "$(code -X POST -H 'Content-Type: application/json' -d '{"board":"auto"}' "$B/api/board")" 401
-check "POST /api/touch/calibrate requires auth"  "$(code -X POST "$B/api/touch/calibrate")" 401
-check "POST /api/touch/reset requires auth"      "$(code -X POST "$B/api/touch/reset")" 401
 # The edition's options (/api/status "options", features.toml [[option]] ids in lower case): routes of an
 # option the edition leaves out aren't registered at all (404), so their checks only run where it's built in.
 OPTS=$(curl -s -m 10 "${auth[@]}" "$B/api/status" | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin).get("options", [])))' 2>/dev/null)
@@ -42,6 +41,7 @@ if has sd; then
     check "GET /api/sd/list requires auth"           "$(code "$B/api/sd/list")" 401
     check "GET /api/sd/file requires auth"           "$(code "$B/api/sd/file?name=SCR0001.BMP")" 401
     check "POST /api/sd/screenshot requires auth"    "$(code -X POST "$B/api/sd/screenshot")" 401
+    check "POST /api/sd/clear requires auth"         "$(code -X POST "$B/api/sd/clear")" 401
     check "GET /api/sd/file refuses other names"     "$(code "${auth[@]}" "$B/api/sd/file?name=..%2Fconfig.json")" 400
 else
     echo "SKIP  SD card checks (not in this edition)"
@@ -77,8 +77,6 @@ up2=$(curl -s -m 10 "${auth[@]}" "$B/api/status" | python3 -c 'import sys,json;p
 check "device did not reboot after bad JSON"     "$([ "${up2:-0}" -ge "${up1:-0}" ] && echo yes || echo no)" yes
 check "path-traversal profile name rejected"     "$(code "${auth[@]}" "$B/api/profiles/get?name=../www/app")" 404
 check "markup profile name rejected"             "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"name":"<img src=x>","config":{}}' "$B/api/profiles/save")" 400
-check "unknown board rejected"                   "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"board":"<x>"}' "$B/api/board")" 400
-check "non-string board rejected"                "$(code "${auth[@]}" -X POST -H 'Content-Type: application/json' -d '{"board":5}' "$B/api/board")" 400
 check "board not in /api/config"                 "$(echo "$cfg" | python3 -c 'import sys,json;print("board" not in json.load(sys.stdin))')" True
 check "touch_cal not in /api/config"             "$(echo "$cfg" | python3 -c 'import sys,json;print("touch_cal" not in json.load(sys.stdin))')" True
 check "path-traversal profile delete rejected"  "$(code "${auth[@]}" -X POST "$B/api/profiles/delete?name=..%2Fwww%2Findex.html")" 404

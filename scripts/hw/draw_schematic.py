@@ -18,7 +18,7 @@ schemdraw.use("svg")
 
 # Colour per net, as in the arrival checks and the build steps.
 NET_COLOUR = {"GND": "black", "VBAT": "#c00000", "VBOOST": "#c00000", "BUS5V": "#c00000",
-              "V3V3": "#e07000", "TAP": "#7030a0"}
+              "V3V3": "#e07000"}
 TYPE_COLOUR = {"i2c_sda": "#0050c0", "i2c_scl": "#a08000", "uart_tx": "#008000"}
 
 SHORT = {"RTC": "DS3231 clock (ZS-042)", "BME": "BME280 sensor", "INA": "INA219 battery level"}
@@ -38,7 +38,7 @@ def _colour(design, pin):
     net = design.net_of(pin)
     if net in NET_COLOUR:
         return NET_COLOUR[net]
-    for q in design.nets[net]:
+    for q in design.signal_pins(pin):  # through a series resistor: IO35 is GPS data too
         c = TYPE_COLOUR.get(design.pin(q).get("type"))
         if c:
             return c
@@ -149,7 +149,10 @@ def power(design, present=None):
     s = Sheet(design, "power", present)
     # Battery on the left, + at the top; the charge module beside it.
     s.two_pin("BAT", elm.Battery(), (0, 0), "up", ["-", "+"], length=3, label="BAT LiPo\n3.0-4.2 V\n+ top")
-    s.box("CHG", 5.5, 1.5, left=["BAT-", "BAT+"], right=["VOUT-", "VOUT+"], w=(3.6, 3.0), pinspacing=2.0,
+    # The INA219 sits in the battery's + lead (the INAB adapter), its shunt between VIN+ and VIN-.
+    s.box("INA", 3.0, 3.0, left=["VIN+"], right=["VIN-"], w=(4.4, 2.0), anchor="VIN+",
+          label="INA219\nshunt 0.1 Ω\n(big holes)")
+    s.box("CHG", 11.5, 1.5, left=["BAT-", "BAT+"], right=["VOUT-", "VOUT+"], w=(3.6, 3.0), pinspacing=2.0,
           label="CHG\ncharge + boost\nset to 5.4 V")
     y_out = s.at["CHG.VOUT+"][1]
     # RF filter in the shielded compartment: L1 in series, C1 and C2 down to VOUT-.
@@ -176,7 +179,7 @@ def power(design, present=None):
     s.rail({"BUSP.GND.1": xb, "BUSP.GND.2": xb + 4, "BUSP.GND.3": xb + 3, "BUSP.GND.4": xb + 3.6},
            y_gnd, xb, xb + 4, "BUSP GND row", "black")
     shapes = {
-        ("BAT.+", "CHG.BAT+"): "-|", ("BAT.-", "CHG.BAT-"): "-|",
+        ("BAT.+", "INA.VIN+"): "-", ("INA.VIN-", "CHG.BAT+"): "|-", ("BAT.-", "CHG.BAT-"): "-|",
         ("CHG.VOUT+", "L1.1"): "-", ("L1.2", "SW1.+"): "-", ("CHG.VOUT-", "BUSP.GND.1"): "-|",
         ("L1.2", "C1.+"): "-", ("L1.2", "C2.1"): "-", ("C1.-", "CHG.VOUT-"): "-", ("C2.2", "CHG.VOUT-"): "-",
         ("SW1.-", "D1.A"): "-", ("D1.K", "BUSP.5V.1"): "-",
@@ -211,8 +214,8 @@ def signals(design, present=None):
     for mid, x in xs.items():
         pins = s.d.modules[mid]["pins"]
         top = [n for t in RAIL_ORDER for n, p in pins.items() if p.get("type") == t]
-        bottom = ["VIN+", "VIN-"] if mid == "INA" else []
-        s.box(mid, x, -3.5, top=top, bottom=bottom, w=(4.6, 2.4))
+        label = f"{mid}\n{SHORT[mid]}" + ("\nVIN+/VIN-: battery + lead\n(power sheet)" if mid == "INA" else "")
+        s.box(mid, x, -3.5, top=top, w=(4.6, 2.4), label=label)
     # Rails: BUSI row pin .1 where CN1C arrives, .2-.4 above each module's pin.
     for row, y in rail_y.items():
         pins = {f"BUSI.{row}.1": x0}
@@ -225,22 +228,12 @@ def signals(design, present=None):
         s.rail(pins, y, x0 - 0.3, xs["INA"] + 2.5, f"BUSI {RAILS[row]}", colour)
     # GPS above, its TX to IO35.
     s.box("GPS", x0 + 7, 6.0, left=["TX"], label="GPS\nNEO-M8N", w=(3.2, 1.6))
-    # Battery-level tap: CHG BAT+ -> R2 -> INA VIN-; VIN+ joined to VIN-.
-    s.box("CHG", x0 + 2, -8.0, right=["BAT+"], label="CHG\nbattery +", w=(3.4, 1.4))
-    s.two_pin("R2", elm.Resistor(), (s.at["CHG.BAT+"][0] + 1.5, s.at["CHG.BAT+"][1]), "right", ["1", "2"],
-              length=2.5, label="R2 1 kΩ")
-    shapes = {("GPS.TX", "CYD.P3.IO35"): "-|", ("CHG.BAT+", "R2.1"): "-", ("R2.2", "INA.VIN-"): "-|"}
+    # R3 in the TX line, just left of the GPS: R3.1 faces the GPS's TX.
+    tx = s.at["GPS.TX"]
+    s.two_pin("R3", elm.Resistor(), (tx[0] - 4.0, tx[1]), "right", ["2", "1"], length=2.5, label="R3 1 kΩ")
+    shapes = {("GPS.TX", "R3.1"): "-", ("R3.2", "CYD.P3.IO35"): "-|"}
     s.add(elm.Label().at((s.at["CYD.P3.IO35"][0] + 0.9, 4.2)).label("P3C", fontsize=8, color="#555555"))
     for a, b, cid in sorted(_yaml_wires(design, "signals")):
-        if (a, b) == ("INA.VIN+", "INA.VIN-"):
-            pa, pb = s.at[a], s.at[b]
-            y = pa[1] - 0.8
-            s.add(elm.Line().at(pa).to((pa[0], y)).color(NET_COLOUR["TAP"]))
-            jumper = elm.Line().at((pa[0], y)).to((pb[0], y)).color(NET_COLOUR["TAP"])
-            s.add(jumper.label(cid, loc="bottom", fontsize=8))
-            s.add(elm.Line().at((pb[0], y)).to(pb).color(NET_COLOUR["TAP"]))
-            s.drawn.add((a, b, cid))
-            continue
         if a.startswith("BUSI.") and b.startswith(("RTC.", "BME.", "INA.")):
             s.wire(b, a, cid, "-", dot_b=True, label=False)
             s.drawn.discard((b, a, cid))

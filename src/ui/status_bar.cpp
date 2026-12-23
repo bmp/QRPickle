@@ -5,6 +5,7 @@
 #include "fonts.h"
 #include "msg_box.h"
 #include "status_panel.h"
+#include "status_facts.h"
 #include <lvgl.h>
 #include <string.h>
 
@@ -77,7 +78,14 @@ namespace ui {
         lv_obj_align(btn_status, LV_ALIGN_RIGHT_MID, -35, 0);
         lv_obj_set_style_radius(btn_status, 0, 0);
         lv_obj_set_style_shadow_width(btn_status, 0, 0);
-        lv_obj_add_event_cb(btn_status, [](lv_event_t*) { status_panel_open(facts, callbacks); }, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(
+            btn_status,
+            [](lv_event_t*) {
+                status::Facts current = status::device_facts();
+                current.cycle = facts.cycle;
+                status_panel_open(current, callbacks);
+            },
+            LV_EVENT_CLICKED, NULL);
         lbl_status = lv_label_create(btn_status);
         lv_label_set_text(lbl_status, LV_SYMBOL_WIFI);
         lv_obj_center(lbl_status);

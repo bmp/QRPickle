@@ -1,3 +1,4 @@
+#include "power_save.h"
 #include "sources.h"
 #include "../core/utf8_trim.h"
 #include "link_watch.h"
@@ -7,6 +8,7 @@
 #include "../core/crashlog.h"
 #include "hamalert_manager.h"
 #include "sun_calc.h"
+#include "location_source.h"
 #include "../core/geo.h"
 #include "../core/zones.h"
 #include "hamalert_parse.h"
@@ -39,7 +41,7 @@ namespace services {
     static uint32_t last_rx = 0;  // millis() of the last byte received (link_watch.h)
 
     void HamAlertManager::start() {
-        if (running) return;
+        if (running || power_save::limits().stop_live) return;  // Max power save and GPS only: off
         if (strlen(config::get().hamalert_password) == 0) {
             Serial.println("[HamAlert-Engine] Token password missing. Aborting start.");
             return;
@@ -128,9 +130,8 @@ namespace services {
             float lat, lon;
             if (zones::cq_centre(j.cq, lat, lon)) {
                 const auto& c = config::get();
-                float my_lat, my_lon;
-                sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
-                m.dist_km = (int16_t)lroundf(geo::distance_km(my_lat, my_lon, lat, lon));
+                const auto location = location_source::resolve(c);
+                if (location.valid) m.dist_km = (int16_t)lroundf(geo::distance_km(location.lat, location.lon, lat, lon));
             }
             add_alert(messages, message_count, dirty, m);
             return;

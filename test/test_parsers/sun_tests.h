@@ -29,6 +29,19 @@ inline void test_grid_to_latlon() {
     TEST_ASSERT_TRUE(latlon_in_grid("MK82", 12.97f, 77.59f));
 }
 
+inline void test_latlon_to_grid() {
+    using namespace services::sun;
+    char grid[7];
+    TEST_ASSERT_TRUE(latlon_to_grid(12.92137f, 77.59872f, grid));
+    TEST_ASSERT_EQUAL_STRING("MK82tw", grid);
+    TEST_ASSERT_TRUE(latlon_to_grid(51.5f, -1.0f, grid));
+    TEST_ASSERT_EQUAL_STRING("IO91mm", grid);
+    TEST_ASSERT_TRUE(latlon_to_grid(90.0f, 180.0f, grid));
+    TEST_ASSERT_EQUAL_STRING("RR99xx", grid);
+    TEST_ASSERT_FALSE(latlon_to_grid(90.1f, 0.0f, grid));
+    TEST_ASSERT_FALSE(latlon_to_grid(0.0f, NAN, grid));
+}
+
 inline void test_station_location() {
     using namespace services::sun;
     float lat, lon;

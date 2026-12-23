@@ -10,7 +10,7 @@ namespace ui {
         namespace {
             // Shared between the web server task (fill) and the main loop (update): read and written under mux. The
             // filler copies inside it, so the main loop never frees a buffer under a copy (it ends a screenshot by
-            // clearing `active` in the mux first). A copy is at most one band (2.5 KB).
+            // clearing `active` in the mux first). A copy is at most one band (BAND_BYTES).
             portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
             uint32_t active = 0;  // the running screenshot's number; 0 none
             uint32_t counter = 0;

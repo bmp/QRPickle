@@ -1,3 +1,4 @@
+#include "../fresh_text.h"
 #include "band_cond.h"
 #include "../band_badge.h"
 #include "../layout.h"
@@ -7,6 +8,7 @@
 #include "../fonts.h"
 #include "../../services/prop_manager.h"
 #include "../../services/sun_calc.h"
+#include "../../services/location_source.h"
 #include "../../config/config.h"
 #include <cmath>
 #include <cstdio>
@@ -239,8 +241,8 @@ namespace ui {
 
         void refresh_vhf_tab(const services::PropagationTelemetry& tel) {
             const auto& c = config::get();
-            float lat, lon;
-            services::sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, lat, lon);
+            const auto location = services::location_source::resolve(c);
+            const float lat = location.lat, lon = location.lon;
             const solar::VhfArea area = solar::vhf_area(lat, lon);
             const char* cover = area == solar::VhfArea::Europe         ? "Your area: Europe (from HAMQSL)"
                                 : area == solar::VhfArea::NorthAmerica ? "Your area: North America (from HAMQSL)"
@@ -392,10 +394,10 @@ namespace ui {
                 snprintf(buf, sizeof(buf), "retry at %s", hhmm);
                 warn = true;
             } else if (tel.has_data) {
-                char age[16];
+                char age[24];
                 const uint32_t age_s = now > tel.fetched_utc ? now - tel.fetched_utc : 0;
-                band_age_text(age, sizeof(age), age_s);
-                snprintf(buf, sizeof(buf), "%s %s", tel.own_source ? "own src" : "hamqsl", age);
+                as_of_text(age, sizeof(age), age_s);
+                snprintf(buf, sizeof(buf), "%s%s", tel.own_source ? "own src " : "", age);  // short: the sunrise/sunset text keeps its room
                 warn = age_s > 6 * 3600;
             } else {
                 snprintf(buf, sizeof(buf), "waiting...");

@@ -12,7 +12,8 @@ const WIDTH = 760;    // CSS px, captured at 2x: the v0.4 console is one 44rem c
 const SHOTS = {
     "Dashboard.png": "#/",
     "Settings.png":  "#/settings",
-    "Accounts.png":  "#/accounts",
+    "Battery.png":   "#/battery",
+    "Weather.png":   "#/weather",
     "Profiles.png":  "#/profiles",
     "Updates.png":   "#/updates",
     "System.png":    "#/system",

@@ -98,8 +98,12 @@ ui_navigate_local(PAGE_X)
   strip shows the same. A tap opens the **Status panel** (`status_panel.cpp`, the
   message-box style) over any page: one row per item with its own button (WiFi -> Network, thunderstorm
   -> Weather, which silences the LED, update -> Cloud OTA, web files: no button, the fix is an upload;
-  screen cycling -> Pause/Resume), then Sleep,
-  Settings and Close. **A new status item is a panel row (and, if the owner should look, part of
+  screen cycling -> Pause/Resume), plus a read-only TIME SOURCE row (NTP, GPS, RTC or none; marked
+  holdover when that source has no fresh input) and an always-shown POWER SAVE row (Change > opens the
+  picker: each level's settings, one button per level; amber with "(battery low)" and the dot when the
+  battery stepped it up), then Sleep,
+  Settings and Close. When many rows apply, the panel keeps its footer visible and scrolls the rows.
+  **A new status item is a panel row (and, if the owner should look, part of
   `attention()`), never another bar icon.** Measured 2026-12-08: the icons and the text are centred within
   1 px of the bar's middle in every theme.
 - Check: enlarged crops of the corner from a capture of every page and tab (`device_screens.py`).
@@ -231,7 +235,8 @@ Boards without touch get the text only. Untested boards also show a "tap to repo
 Resistive (XPT2046) boards only; a capacitive chip reports pixels itself. `src/ui/screens/touch_cal.cpp`
 (page `PAGE_TOUCH_CAL`, full screen), maths in `src/hw/touch_cal.cpp` (host-tested in `test/test_boards`).
 
-- Opened from Settings (Touch → Calibrate), the web console (`POST /api/touch/calibrate`) or, once, the
+- Opened from Settings (Touch → Calibrate), the website's Check your board page (USB: `QRPSETUP TEST TOUCHCAL`;
+  the web console has no button) or, once, the
   first start of an untested resistive board. It returns to the page it came from. Opening it closes any
   dialog and the menu (`msg_box::close_all()`): nothing may cover the crosses or the buttons.
 - Four crosses, 20 px inside the UI's corners (on a bigger panel, inside the centred 320 x 240 area). Each
@@ -319,6 +324,35 @@ refresh).
 - Data: `services::SpaceManager` (`view().version`); hold `lock()` while reading the arrays, with a
   short timeout (never block the main loop on it).
 - LVGL pool on any tab or the pass view: 33-38 % (measured 2026-10-12).
+
+## GPS screen
+
+`src/ui/screens/gps.cpp` (menu: GPS, `PAGE_GPS`; Portable only; cycling entry 16) is laid out like Weather
+(owner 2026-12-17: bigger text, there is little to show): tabs STATUS / SATELLITES / TRACES and the footer (the
+state on the left, the GPS position's age on the right). **STATUS**: value boxes (`parts::value_box`, four rows
+ending above the corner's band): receiver (full fix, usable fix or the receiver state) and satellites used with
+HDOP; position (or the last one); grid and where the position comes from; speed (the wind unit setting), course
+and altitude (m, like the Location setting). **SATELLITES**: a header and the seven strongest satellites in
+view as striped 20 px rows in JetBrains 14 (number, height and direction in degrees, signal); the footer counts
+those in view and used. **TRACES**: the last seven SD trace points the same way, newest first (local time,
+position, speed); the footer says what the SD trace is doing.
+The screen polls the published GPS snapshot and trace manager on an LVGL timer; it does no network or
+SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
+`/api/gps/traces` endpoint.
+
+Display and location lookups can use a moderate-quality position: recent valid RMC and GGA data,
+GGA quality 1 or 2, at least four satellites in use, and HDOP no greater than 5.0. This position is
+reported as `position_usable`; the strict `fix` flag remains false until the stricter gate also passes:
+HDOP no greater than 3.0 and recent GSV data showing at least four satellites at 20 dB-Hz or stronger.
+The GPS screen distinguishes a usable position from a strict fix. APRS beacon positions and SD traces
+continue to require the strict fix. Movement requires repeated high-speed fixes and real displacement
+before a trace can start, and trace points are written only while movement is confirmed. Stationary
+readings and weak or incomplete signal data do not create trace points.
+
+Position source/fallback and the one-time “Use the GPS position now” copy action are in the web
+console's Location settings. Software ignore stops consumers and trace logging from using GPS but does
+not power down the receiver or save power. Last-known GPS coordinates stay in RAM for the current boot;
+they are not written to NVS per fix.
 
 ## Map screen
 
@@ -455,14 +489,23 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
 - **Menu:** drops down under the header at the column's left edge, as tall as its entries. Its entries come
   from `docs/features.toml` (`[[menu]]` short names, the same as the CYD's menu) plus the fixed pages.
 - **Settings:** generated from `docs/settings.toml`; a new setting goes there (and in `config_json`), never
-  hand-written in `app.js`. Common settings first, then Station, Network, Screen, Services, Hardware; every
-  group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
+  hand-written in `app.js`. Each setting has one control, in its group (owner 2026-12-14): **Needs you** first (the
+  accounts and keys not set yet, settings.toml `account`, each a link), then Station, Location, Screen, Data sources,
+  Network, Hardware, Login; every group folds, and a group's sections fold on their own. Secrets show "saved, ends in ••xy", never the value.
+  Hardware holds one **Board** panel: the detected board's name and a link to the website's Check your board page
+  (board choice, touch calibration and the report live there, over USB; the link carries the board's facts).
+- **Battery and Credits** (owner 2026-12-17, to save LittleFS blocks): Battery shows the readings only, no charts;
+  Credits is two lines and a link to the website's Credits page (`web-installer/pages/credits.html`, built from
+  `THIRD_PARTY_NOTICES.md`), so the console carries no component list.
 - **Footer:** QRPickle (repository) | version (its release) | the author's callsign (author's page).
 - **Look:** light and dark (the browser's choice, or the switch), the colours in `style.css` `:root`.
 - **The CYD's screens** (☰ → On the CYD; owner 2026-12-11): Spots (DX Cluster, POTA, SOTA and HamAlert in one
   table, filtered by source, band and mode), Weather, Band conditions, PSK (a table only: the map stays on the
-  CYD), Satellites, APRS (radar and list, a click marks a station in both; messages where the edition has them).
-  Read-only, from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
+  CYD), Satellites, APRS (tabs Radar | Stations (n) | Messages (n, where the edition has them); a click marks a station in
+  every tab, a details line under the radar and the list shows it with QRZ and Message links; radar labels
+  keep 14 px apart, nearest first, the marked one always).
+  GPS is a separate status view backed by `/api/status` and `/api/gps/traces`. The data pages are read-only,
+  from `GET /api/screen?id=` (`src/services/web_data.cpp`: the main loop builds each page's JSON; the
   row layouts are in its comments). Readings come metric and the console shows them in the CYD's units; times
   are the browser's. Their styles are `screens.css`, carried inside `app.js`, so the shell page stays small.
   Which edition shows which page: its option in `docs/features.toml` ([[option]] `WEB_*`, `PSK`, `SATELLITES`;
@@ -472,6 +515,9 @@ owner's layout decisions (2026-12-10 and 2026-12-11):
   `GET /api/screenshot` sends what the CYD shows as a 320 x 240 BMP, redrawn band by band as the browser reads it
   (`src/ui/web_shot.h`, 1.3-2.6 s); the browser saves it as a PNG named like the SD card's. Nothing is stored
   on the CYD. One at a time (503 while one runs). The SD card's own screenshots stay in the Portable edition.
+- **Links:** a Dashboard row has one target, the whole row, named in its right-hand text ("2 min ago · Weather ›");
+  no link points to the page you are on (a status chip there is plain text). Battery and GPS rows go to their own pages.
+  Callsign links to qrz.com use `qrzUrl()` (keeps "/" literal). Long lists (APRS stations) scroll in their own box.
 - **Size:** LittleFS gives each file whole 4 KB blocks. The console is two files: `index.html` under 4 KB
   compressed (`scripts/test_console_bundle.py`) and `app.js`; together at most 14 blocks
   (`scripts/check_fs_budget.py` fails the build). Measure before adding a page.

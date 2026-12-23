@@ -14,6 +14,7 @@
 #define AP_SSID "QRPickle-Setup"
 
 static wifi_state_t current_state = WIFI_STATE_OFFLINE;
+static bool radio_off = false;  // main loop only
 static unsigned long connection_timeout_mark = 0;
 static unsigned long last_drop_mark = 0; 
 static char status_msg[64] = "DISCONNECTED";
@@ -58,6 +59,18 @@ static void sta_begin_net(int i) {
 // Every connection attempt starts here. One saved network: joined directly (hidden networks too). Several:
 // a scan in the background first (WiFiMulti would block the main loop for seconds), then sta_pick_after_scan()
 // joins the first saved one in range, or each in turn when none was seen.
+// The station's settings; WIFI_OFF drops them, so the Wi-Fi off button's "on" sets them again.
+static void radio_start() {
+    const auto& cfg = config::get();
+    // The name routers list for DHCP clients (default esp32-xxxxxx): many put it in their DNS, so http://qrpickle/
+    // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
+    WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);  // power save Max turns it on (power_save::update)
+    WiFi.setAutoReconnect(true);  // the ESP-IDF station reconnects by itself
+    esp_wifi_set_max_tx_power(60);  // 15 dBm: keeps the CYD from browning out on transmit
+}
+
 static void sta_begin() {
     const char* list[NETWORKS];
     for (size_t i = 0; i < NETWORKS; i++) list[i] = net_ssid(i);
@@ -115,17 +128,7 @@ void wifi_manager_init() {
         return;
     }
 
-    // The name routers list for DHCP clients (default esp32-xxxxxx): many put it in their DNS, so http://qrpickle/
-    // can work even where .local doesn't (Android, Flatpak). Set before the station starts.
-    WiFi.setHostname(cfg.host_name[0] ? cfg.host_name : config::HOST_NAME_DEFAULT);
-    WiFi.mode(WIFI_STA);
-    WiFi.setSleep(false);
-
-    // Let the ESP-IDF OS handle disconnects seamlessly on its own
-    WiFi.setAutoReconnect(true);
-
-    // THE MISSING PIECE: Protect the CYD from brownout crashes! (52 = 13 dBm)
-    esp_wifi_set_max_tx_power(60);
+    radio_start();
 
     // Why a connect fails or drops (WIFI_REASON_*: e.g. 2 auth expired, 15 handshake timeout,
     // 201 no AP found), logged when it changes; many boots miss the first connect (TASKS.md).
@@ -156,6 +159,7 @@ void wifi_manager_init() {
 
 static bool bring_up_ap(wifi_mode_t mode) {
     WiFi.mode(mode);
+    WiFi.setSleep(false);  // the setup AP ignores power save (power_save::update sets it only in STA mode)
     // WPA2 with the device admin password (review 1.2); it is shown on the Network screen.
     if (!WiFi.softAP(AP_SSID, config::get().admin_password)) {
         snprintf(status_msg, sizeof(status_msg), "HOTSPOT INITIALIZATION FAULT");
@@ -193,7 +197,7 @@ void wifi_manager_update() {
     if (millis() - last_poll < 1000) return; // Only poll once a second
     last_poll = millis();
 
-    if (current_state == WIFI_STATE_AP_MODE) return;
+    if (current_state == WIFI_STATE_AP_MODE || radio_off) return;
     sta_pick_after_scan();
 
     if (current_state == WIFI_STATE_AP_FALLBACK) {
@@ -268,6 +272,32 @@ void wifi_manager_update() {
 }
 
 bool wifi_manager_is_connected() { return (current_state == WIFI_STATE_CONNECTED); }
+
+void wifi_manager_set_radio(bool on) {
+    if (on == !radio_off || current_state == WIFI_STATE_AP_MODE) return;  // the first-setup hotspot stays
+    if (!on) {
+        if (scan_pending) {  // a scan cut off by the radio going down never finishes
+            WiFi.scanDelete();
+            scan_pending = false;
+        }
+        radio_off = true;
+        WiFi.disconnect(true, false);  // keep the saved station details
+        WiFi.mode(WIFI_OFF);
+        current_state = WIFI_STATE_OFFLINE;
+        snprintf(status_msg, sizeof(status_msg), "WI-FI OFF");
+        hw::led_rgb::set_state(hw::led_rgb::STATE_OFF);
+        Serial.println("[Wi-Fi] Radio off (RF quiet)");
+        return;
+    }
+    radio_off = false;
+    radio_start();
+    current_state = WIFI_STATE_CONNECTING;
+    sta_begin();
+    connection_timeout_mark = millis();
+    Serial.println("[Wi-Fi] Radio on");
+}
+
+bool wifi_manager_radio_off() { return radio_off; }
 int wifi_manager_network_number() { return current_net + 1; }
 int wifi_manager_saved_networks() { return saved_count(); }
 bool wifi_manager_setup_hotspot() {

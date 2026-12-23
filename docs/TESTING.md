@@ -16,7 +16,7 @@ everything in the first table on every push and pull request.
 | `test/js/busy_retry_test.mjs`, `test/js/busy_reload_test.mjs` | The web console while the CYD refuses requests during a download (503): its requests ask again, and a refused script or stylesheet reloads the page (at most 5 times in a row) | `node test/js/busy_retry_test.mjs`, `node test/js/busy_reload_test.mjs` |
 | `tools/space_feed/test_build_feed.py` | Feed builder: categories, ARISS parsing, the source list (validation, fallbacks, credit, own events) | `python3 -m unittest discover -s tools/space_feed` |
 | Build guards (pre/post-build scripts) | Secrets in sources, licences, LVGL widgets/symbols, static DRAM and image size | `pio run -e cyd` |
-| `pio check`, `ruff`, `scripts/check_format.sh` | cppcheck (high/medium), Python lint, C/C++ format of changed lines | see CLAUDE.md |
+| `pio check`, `ruff`, `scripts/check_format.sh` | cppcheck (high/medium), Python lint, C/C++ format of changed lines | see AGENTS.md |
 
 ## Host: fuzzing and sanitizers
 
@@ -28,7 +28,7 @@ by hand (Actions → Fuzz parsers → Run workflow). A finding fails the run and
 
 | Tool | Covers | Run |
 |---|---|---|
-| `scripts/fuzz.sh` (libFuzzer + AddressSanitizer + UBSan; targets `test/fuzz/fuzz_*.cpp`, seeds `test/fuzz/seeds/`) | Everything that reads outside input, fed random and mutated bytes: SOTA cluster, HamAlert (lines and JSON), APRS-IS fields, PSK Reporter lines, solar XML, the satellite feed, Set up over USB sessions, mDNS packets, backup restore (base64, envelope), settings JSON (`from_json`, `sanitize`, secrets), version strings | `scripts/fuzz.sh [seconds per target] [target ...]`; findings: `.pio/fuzz/<target>/crash-*`, replay with `.pio/fuzz/<target>/fuzz <file>` |
+| `scripts/fuzz.sh` (libFuzzer + AddressSanitizer + UBSan; targets `test/fuzz/fuzz_*.cpp`, seeds `test/fuzz/seeds/`) | Everything that reads outside input, fed random and mutated bytes: SOTA cluster, HamAlert (lines and JSON), APRS-IS fields, PSK Reporter lines, solar XML, the satellite feed, Set up over USB sessions, mDNS packets, GPS NMEA bytes, backup restore (base64, envelope), settings JSON (`from_json`, `sanitize`, secrets), version strings | `scripts/fuzz.sh [seconds per target] [target ...]`; findings: `.pio/fuzz/<target>/crash-*`, replay with `.pio/fuzz/<target>/fuzz <file>` |
 | `scripts/sanitize_tests.py` | The native unit tests built with AddressSanitizer + UBSan (suites and sources read from `[env:native]`; the host gcc's sanitizer runtime isn't needed) | `python3 -I scripts/sanitize_tests.py [suite ...]` |
 
 A new parser of outside input gets a `test/fuzz/fuzz_<name>.cpp` (copy one; `fuzz_util.h` gives exact-size copies of the input so a read past the end is caught) and a seed or two.
@@ -39,10 +39,10 @@ A new parser of outside input gets a `test/fuzz/fuzz_<name>.cpp` (copy one; `fuz
 |---|---|
 | `tools/web_security_check.sh` | Digest auth on every route (incl. logos), secrets never returned, tails at most 2 characters, bad JSON and path traversal |
 | `tools/webui_e2e/device_test.mjs` | The web console in Chromium: admin password, profiles (and their cap), backup/restore (no secrets, no tails, logos section) |
-| `tools/device_check.py` | Repeated resets: WiFi, NTP, watchdog resets, panics |
+| `tools/device_check.py` | Repeated resets: WiFi, NTP, watchdog resets, panics (over USB, or `--wifi` through the web API) |
 | `tools/device_screens.py` | Screenshots of every page, tab and theme (screenshot build); the corner rule (docs/UI_GUIDE.md) |
 | `tools/serial_soak.py`, `/api/status` `mem` | Long runs, heap and LVGL pool, crash backtraces |
-| `tools/cycle_run.sh <minutes>` | Every screen and tab cycling can show (16) every 10 s with `/api/status` every 2 s (the xOTA crash's trigger), serial logged; restarts, aborts, download results (`[Mem] job` lines). The workload for judging memory changes (docs/MEMORY.md rule 13) |
+| `tools/cycle_run.sh <minutes>` | Every screen and tab cycling can show every 10 s with `/api/status` every 2 s (the xOTA crash's trigger), serial logged when a USB port is there (otherwise the crash record from `/api/status`); restarts, aborts, download results (`[Mem] job` lines). The workload for judging memory changes (docs/MEMORY.md rule 13) |
 | `-DQRP_TEST_NETLOCK_HOLD` build (`-DQRP_TEST_NETLOCK_HOLD_S=200` for the lock watch) | A task holds NetLock for 45 s at 2 minutes while weather is due: the main loop must not wait (30 s loop watchdog). Before the fix: reset reason 6; after: "Network busy", weather retries 30 s later. With 200 s: a warning at 60 s, a restart at 181 s, `mem.netlock_restart` names the task. **Never release it** |
 | Stress build (`PLATFORMIO_BUILD_FLAGS=-DQRP_STRESS`) + `cycle_run.sh 60` | Downloads 10-20x as often: weather every 3 min, satellite feed every 15, solar and the update check every 10, an APRS-IS reconnect every 10 (`main.cpp`). Crashes and heap splitting show within an hour. **Never release it**; finish with an hour on the real build |
 

@@ -23,7 +23,7 @@ Two kinds of serial output exist:
 | `cyd` (default) | `pio run -t upload` | 1 | Normal use and **all releases** |
 | `cyd-debug` | `pio run -e cyd-debug -t upload` | 4 | Chasing network, WiFi or HTTP problems |
 
-`cyd-debug` is about 14KB larger (84.0% vs 83.3% of the OTA slot). The size guard still applies.
+`cyd-debug` is larger than `cyd` (each build prints its share of the OTA slot). The size guard still applies.
 
 > **Do not share level-4 logs publicly.** At level 4, HTTPClient prints full request URLs, which included the **OpenWeather API key** (review 3.5b). Mask the key before pasting a log anywhere, or reproduce the problem with the `cyd` build. Never release a `cyd-debug` build.
 
@@ -76,15 +76,15 @@ This is how the boot freeze (review 3.14) was traced to a non-thread-safe DNS ca
 | Tool | What it checks | Pass |
 |---|---|---|
 | `~/.platformio/penv/bin/python -I tools/device_check.py --cycles 10` | Resets the board N times over USB; per boot: WiFi, NTP, watchdog resets, panics, brownouts | `PASS`, `wdt=0` |
-| `QRP_ADMIN_PW=<pw> tools/web_security_check.sh <ip>` | Auth on all routes, no secrets in the API, crash payloads, path traversal, CSP | `pass=17 fail=0` |
-| `QRP_ADMIN_PW=<pw> node tools/webui_e2e/device_test.mjs <ip> <devtools-port>` | Web console in a real browser: admin password, profiles, backup/restore; restores the device afterwards | `pass=31 fail=0` |
+| `QRP_ADMIN_PW=<pw> tools/web_security_check.sh [host]` (default `qrpickle.local`) | Auth on all routes, no secrets in the API, crash payloads, path traversal, CSP | `fail=0` |
+| `QRP_ADMIN_PW=<pw> node tools/webui_e2e/device_test.mjs <ip> <devtools-port>` | Web console in a real browser: admin password, profiles, backup/restore; restores the device afterwards | `fail=0` |
 | `~/.platformio/penv/bin/python -I tools/serial_soak.py --hours 0.5` | Timestamped serial capture for rare freezes; echoes resets, panics, watchdog and `[CRASHLOG]` lines. Opening the port may reset the board once, so start it before opening the screen under test | `0 alert lines` |
 
 The device's IP is printed at boot (`[Wi-Fi] Network Link Stable! ... IP:`); it can change with DHCP. The web password is masked in the log (`Web console login: admin / ****`); read it on the device's Network screen.
 
 ## Memory
 
-- **Static RAM** (globals) and **heap** are separate. PlatformIO's "RAM %" does not show the static-RAM limit. The build guard (`scripts/check_size.py`) prints both and fails under 4KB of static headroom.
+- **Static RAM** (globals) and **heap** are separate. PlatformIO's "RAM %" does not show the static-RAM limit. The build guard (`scripts/check_size.py`) prints both and fails when less than `DRAM_MIN_HEAP` of the segment is left for the heap.
 - For the biggest static users:
   ```bash
   PLATFORMIO_BUILD_FLAGS='-Wl,-Map,${BUILD_DIR}/firmware.map' pio run

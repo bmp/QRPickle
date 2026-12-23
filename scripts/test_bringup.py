@@ -77,14 +77,14 @@ class Check(unittest.TestCase):
         step = self.step("b1-4-ina")
         for w in step["wires"]:
             if w["from"] == "INA.SCL":
-                w["to"] = "G46"  # the SDA strip
+                w["to"] = "G41"  # the SDA strip
         self.assertTrue(any("different nets" in e for e in self.errors(step)))
 
     def test_rail_split_not_bridged_fails(self):
         step = self.step("b1-4-ina")
         for w in step["wires"]:
             if w["from"] == "INA.VCC":
-                w["to"] = "BP20"  # left half: not joined to CN1's 3.3 V in BP52
+                w["to"] = "BP20"  # left half: not joined to CN1's 3.3 V in BP46
         self.assertTrue(any("not connected" in e for e in self.errors(step)))
 
     def test_wire_needs_cable_or_bench_reason(self):
@@ -120,8 +120,23 @@ class Outputs(unittest.TestCase):
     def test_steps_build_on_each_other(self):
         st = db.state(self.bring, "b3-rtc")
         self.assertEqual(st["new_modules"], ["RTC"])
-        for mid in ("BAT", "CHG", "SW1", "D1", "CYD", "R2", "INA", "BME", "GPS"):
+        for mid in ("BAT", "CHG", "SW1", "D1", "CYD", "INA", "BME", "GPS"):
             self.assertIn(mid, st["modules"])  # everything still on the bench is drawn
+
+    def test_a_step_removes_an_earlier_wire(self):
+        """1.5 puts the INA219 adapter between J1's halves: the direct + wire leaves the bench."""
+        pairs = {(w["from"], w["to"]) for w in db.state(self.bring, "b1-4-ina")["wires"]}
+        self.assertNotIn(("BAT.+", "CHG.BAT+"), pairs)
+        self.assertIn(("BAT.+", "INA.VIN+"), pairs)
+        self.assertIn(("INA.VIN-", "CHG.BAT+"), pairs)
+        before = {(w["from"], w["to"]) for w in db.state(self.bring, "b1-3-cyd")["wires"]}
+        self.assertIn(("BAT.+", "CHG.BAT+"), before)
+
+    def test_removing_a_wire_not_there_fails(self):
+        bring = dict(self.bring, steps=dict(self.bring["steps"]))
+        bring["steps"]["b1-4-ina"] = dict(bring["steps"]["b1-4-ina"], removes={"wires": [{"from": "X.1", "to": "Y.2"}]})
+        with self.assertRaises(db.BringupError):
+            db.state(bring, "b1-4-ina")
 
     def test_a_step_alone_is_not_carried(self):
         """0.4's measuring pins (A5, A10) come out again: page 1 doesn't show them."""
@@ -172,6 +187,7 @@ class GuidePages(unittest.TestCase):
         cables = set(design.cables)  # J1, J2 ... are plugs, not holes J1, J2
         holes = {e for st in bring["steps"].values() for w in (st.get("adds") or {}).get("wires") or []
                  for e in (w["from"], w["to"]) if db.is_hole(e)}
+        holes |= {h for st in bring["steps"].values() for h in (st.get("adds") or {}).get("probes") or []}
         pages = os.path.join(HW, "bringup")
         for name in sorted(f for f in os.listdir(pages) if f.endswith(".md")):
             with open(os.path.join(pages, name), encoding="utf-8") as f:
@@ -185,7 +201,7 @@ class GuidePages(unittest.TestCase):
                     self.assertTrue(os.path.exists(os.path.join(pages, link)), f"{name}: broken link {link}")
 
     def test_every_hole_named_exists_on_the_board(self):
-        """Measuring holes in the text (TP23, E45 ..) aren't in bringup.yaml: they must still exist."""
+        """Measuring holes in the text (TP23, B47 ..) aren't in bringup.yaml: they must still exist."""
         import re
         pages = os.path.join(HW, "bringup")
         for name in sorted(f for f in os.listdir(pages) if f.endswith(".md")):

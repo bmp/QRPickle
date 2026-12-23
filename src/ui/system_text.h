@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "../hw/gps_nmea.h"
 
 namespace ui {
     namespace system_text {
@@ -20,18 +21,59 @@ namespace ui {
         // A part this edition leaves out (docs/features.toml): muted, nothing to fix.
         constexpr const char* NOT_IN_EDITION = "not in this edition";
 
-        // The battery box from the INA219 (hw/addons): "3.92 V  -210 mA"; amber when not fitted or unreadable.
-        inline Tone battery(char* buf, size_t len, bool fitted, bool read_ok, float volts, float milliamps) {
+        // The battery box from the INA219 (hw/addons): "3.92 V  -210 mA"; amber when not fitted, unreadable or
+        // with no battery on its terminal (`open`).
+        inline Tone battery(char* buf, size_t len, bool fitted, bool read_ok, float volts, float milliamps,
+                            bool open = false) {
             if (!fitted) {
                 snprintf(buf, len, "%s", NOT_FITTED);
                 return Tone::Warn;
             }
             if (!read_ok) {
-                snprintf(buf, len, "%s", "no reading");
+                snprintf(buf, len, "%s", open ? "not connected" : "no reading");
                 return Tone::Warn;
             }
             snprintf(buf, len, "%.2f V  %.0f mA", volts, milliamps);
             return Tone::Main;
+        }
+
+        // The clock card names the selected UTC source; a valid running clock is useful even without a DS3231.
+        inline Tone clock(char* buf, size_t len, bool in_edition, bool rtc_fitted, bool valid_time,
+                          const char* source, bool holdover, const char* utc) {
+            if (!in_edition) {
+                snprintf(buf, len, "%s", NOT_IN_EDITION);
+                return Tone::Muted;
+            }
+            if (!valid_time || !source || !utc) {
+                snprintf(buf, len, "%s", rtc_fitted ? "RTC found, no time" : "no RTC / no time");
+                return Tone::Warn;
+            }
+            // Held over: "NTP held 12:34:56", the box's width (2026-12-17: "NTP holdover ... UTC" ran over its title).
+            if (holdover) snprintf(buf, len, "%s held %.8s", source, utc);
+            else snprintf(buf, len, "%s %s", source, utc);
+            return Tone::Main;
+        }
+
+        // The GPS box (hw/gps): "fix, 8 sats", "searching, 3 sats"; "no data" amber (not fitted, or its TX wire
+        // is off); muted while listening after boot and where the edition or the board has no GPS.
+        inline Tone gps(char* buf, size_t len, bool in_edition, hw::nmea::State state, uint8_t sats) {
+            using S = hw::nmea::State;
+            switch (state) {
+                case S::Fix:
+                case S::Searching:
+                    snprintf(buf, len, "%s, %u sats", state == S::Fix ? "fix" : "searching", (unsigned)sats);
+                    return Tone::Main;
+                case S::NoData:
+                    snprintf(buf, len, "%s", "no data");
+                    return Tone::Warn;
+                case S::Listening:
+                    snprintf(buf, len, "%s", "listening");
+                    return Tone::Muted;
+                case S::Off:
+                default:
+                    snprintf(buf, len, "%s", in_edition ? "not on this board" : NOT_IN_EDITION);
+                    return Tone::Muted;
+            }
         }
 
         // "40 s", "15 min", "2 h 14 min", "3 d 4 h".

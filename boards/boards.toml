@@ -32,6 +32,7 @@
 #   [board.i2c]       optional: sda, scl, connector (where a BME280/v0.4 module plugs in); absent = off
 #   [board.ldr]       optional: gpio
 #   [board.sd]        optional: cs, sclk, mosi, miso (v0.3.6; no SPI bus of its own: it borrows the touch's while mounted)
+#   [board.gps]       optional: rx (the GPIO the v0.4 GPS's TX reaches, read only), connector; absent = no GPS
 #   chip_outputs      GPIOs that chips on the board drive (touch/screen data out, touch interrupt,
 #                     SD data out): QRPickle must never drive these as outputs (pin-conflict check)
 #
@@ -100,6 +101,9 @@ cs = 5
 sclk = 18
 mosi = 23
 miso = 19
+[board.gps]
+rx = 35
+connector = "P3"
 
 [[board]]
 id = "2432S028R"

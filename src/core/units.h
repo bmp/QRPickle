@@ -40,6 +40,11 @@ namespace units {
     // untouched) when utc is 0, i.e. no time yet.
     bool utc_to_local(uint32_t utc, int16_t offset_min, struct tm* out);
 
+    // When data was fetched (owner 2026-12-17, offline state): "as of 09:40" today, "as of Tue 09:40" in the last
+    // week, "as of 12 Dec" before; "no data" for age UINT32_MAX; without a clock (now_utc 0) "5 min ago" / "3 h
+    // ago". At most 19 characters.
+    size_t fmt_as_of(char* buf, size_t len, uint32_t now_utc, uint32_t age_s, int16_t offset_min, bool h12);
+
     // The UTC offset in use, in minutes: the weather service's (auto_s seconds, summer time included) when the
     // automatic time zone is on and one has arrived (known), else the manual setting (config tz_offset_hh,
     // half-hours). An offset beyond -12..+14 hours from the service counts as not known.

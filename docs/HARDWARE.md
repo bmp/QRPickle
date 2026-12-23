@@ -1,6 +1,8 @@
 # Hardware and Wiring
 
-QRPickle runs on the **"Cheap Yellow Display" (CYD)** family (boards and their status: table below). Nothing needs soldering. The only optional extra is a **BME280** sensor for indoor temperature, humidity and pressure.
+QRPickle runs on the **"Cheap Yellow Display" (CYD)** family (boards and their status: table below).
+The base CYD setup needs no soldering. The optional **BME280** adds indoor temperature, humidity and
+pressure; the separate v0.4 portable-station add-ons may require soldering.
 
 ## What you need
 
@@ -10,7 +12,7 @@ QRPickle runs on the **"Cheap Yellow Display" (CYD)** family (boards and their s
 | USB **data** cable | yes | some cables only charge; on some two-port boards the USB-C port needs a USB-A to USB-C cable |
 | BME280 sensor module (3.3 V, I2C, 4 pins) | optional | indoor temperature, humidity and pressure on connector CN1 ([wiring](#optional-bme280-sensor)); **not a BMP280** (no humidity) |
 | 4-pin JST 1.25 mm cable | with the BME280 | often in the box with the CYD |
-| Battery, charger, GPS, RTC, battery monitor | planned for v0.4 | the portable station: not supported yet |
+| v0.4 portable station (battery, charger, GPS, RTC, INA219, microSD) | prototype | A prototype box runs from its 2.5 Ah test pack with every part found by the Portable edition; the 10 Ah field pack, the outdoor GPS fix and runtime measurements remain open. See the [hardware status and bring-up notes](../hardware/README.md) and [open tasks](TASKS.md). |
 
 Electronics shops that sell ESP32 boards carry these parts. Go by the number on the back of the board, not the shop's title.
 
@@ -59,18 +61,14 @@ The reference CYD (checked with `esptool flash_id` and the boot log):
 
 ## Pins QRPickle uses
 
-These come from `src/hw/User_Setup.h`, `src/hw/touch.cpp`, `src/hw/sensor.cpp`, `src/hw/led_rgb.cpp` and `src/services/display_manager.cpp`.
+Every board's pins (screen, touch, backlight, RGB LED, light sensor, CN1 for the BME280, SD card, GPS on P3) are in
+[BOARDS.md](BOARDS.md), generated from `boards/boards.toml`, which the firmware reads them from. On the CYD:
 
-| Function | GPIO | Notes |
-|---|---|---|
-| Display SPI | MISO 12, MOSI 13, SCLK 14, CS 15, DC 2 | Reset is wired to 3.3V on the board |
-| Display backlight | 21 | PWM; also appears on connector P3, so don't use it there |
-| Touch SPI | MOSI 32, MISO 39, CLK 25, CS 33 | Separate SPI bus |
-| Light sensor (LDR) | 34 (ADC1 channel 6) | Auto-brightness |
-| RGB status LED | R 4, G 16, B 17 | Active low; colours: [LEDColours.md](LEDColours.md) |
-| **BME280 (I2C)** | **SDA 27, SCL 22** | Optional, on connector **CN1** |
-
-The micro-SD slot and the speaker connector are not used.
+- The screen's reset is wired to 3.3 V on the board.
+- The backlight pin also appears on connector P3, so don't use it there.
+- Touch has its own SPI bus, apart from the screen's.
+- The RGB LED is active low; colours: [LEDColours.md](LEDColours.md).
+- The speaker connector is not used.
 
 ## Auto-brightness (light sensor)
 

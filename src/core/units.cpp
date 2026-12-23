@@ -109,6 +109,27 @@ namespace units {
         return gmtime_r(&local, out) != nullptr;
     }
 
+    size_t fmt_as_of(char* buf, size_t len, uint32_t now_utc, uint32_t age_s, int16_t offset_min, bool h12) {
+        if (!buf || !len) return 0;
+        if (age_s == UINT32_MAX) return finish(buf, len, snprintf(buf, len, "no data"));
+        struct tm now, then;
+        if (age_s > now_utc || !utc_to_local(now_utc, offset_min, &now) ||
+            !utc_to_local(now_utc - age_s, offset_min, &then)) {  // no clock: the age itself
+            if (age_s < 120) return finish(buf, len, snprintf(buf, len, "just now"));
+            if (age_s < 2 * 3600) return finish(buf, len, snprintf(buf, len, "%lu min ago", (unsigned long)(age_s / 60)));
+            return finish(buf, len, snprintf(buf, len, "%lu h ago", (unsigned long)(age_s / 3600)));
+        }
+        static const char* const DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+        static const char* const MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        char hhmm[12];
+        fmt_clock(hhmm, sizeof(hhmm), h12, then.tm_hour, then.tm_min, 0, false);
+        if (then.tm_year == now.tm_year && then.tm_yday == now.tm_yday)
+            return finish(buf, len, snprintf(buf, len, "as of %s", hhmm));
+        if (age_s < 6 * 86400) return finish(buf, len, snprintf(buf, len, "as of %s %s", DAYS[then.tm_wday], hhmm));
+        return finish(buf, len, snprintf(buf, len, "as of %d %s", then.tm_mday, MONTHS[then.tm_mon]));
+    }
+
     int16_t offset_min(bool tz_auto, bool known, int32_t auto_s, int8_t manual_half_hours) {
         if (tz_auto && known && auto_s >= -12 * 3600 && auto_s <= 14 * 3600) return (int16_t)(auto_s / 60);
         return (int16_t)(manual_half_hours * 30);

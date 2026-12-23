@@ -11,7 +11,7 @@ wrong answers, so matching the build comes first.
 ## 1. Get the record
 
 Prefer the web API (no serial: opening the port can reset the board, and DTR held is the factory
-reset, CLAUDE.md "Device checks"):
+reset, AGENTS.md "Device checks"):
 
 ```bash
 curl -s --digest -u "admin:$QRP_ADMIN_PW" "http://<ip>/api/status" \
@@ -54,7 +54,7 @@ unrelated functions mean the ELF doesn't match: stop and say so.
 
 - The decoded stack, top frame first, as `file:line function`.
 - Which task was running (core, breadcrumbs) and what each task was doing.
-- The likely cause, tied to the bug classes in `docs/MEMORY.md` "Rules" and CLAUDE.md (heap/TLS
+- The likely cause, tied to the bug classes in `docs/MEMORY.md` "Rules" and AGENTS.md (heap/TLS
   out of memory, `lv_*` from a task, DNS, NetLock, a stack overflow) - marked as a hypothesis until
   checked. Then use superpowers:systematic-debugging before proposing a fix.
 - Which ELF you used and why it matches.

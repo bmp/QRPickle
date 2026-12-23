@@ -35,7 +35,11 @@ void test_valid_config_is_normalised_not_reverted() {
 void test_invalid_fields_revert_or_clamp() {
     Config prev = base(), c = base();
     strcpy(c.callsign, "<b>x");  c.brightness = 0; c.theme_id = 200; c.tz_offset_hh = -100;
-    c.screen_timeout_min = 250; c.aprs_ssid = 40; c.lat = NAN; c.lon = 500.0f;
+    c.screen_timeout_min = 250;
+    c.power_level = 9;
+    c.aprs_ssid = 40;
+    c.lat = NAN;
+    c.lon = 500.0f;
     c.dx_port_primary = 0; strcpy(c.admin_password, "short");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("VU3GLJ", c.callsign);
@@ -43,6 +47,7 @@ void test_invalid_fields_revert_or_clamp() {
     TEST_ASSERT_EQUAL_UINT8(THEME_ID_MAX, c.theme_id);  // 6 = E-Ink Monochrome Dark (all 7 themes valid)
     TEST_ASSERT_EQUAL_INT8(-24, c.tz_offset_hh);
     TEST_ASSERT_EQUAL_UINT8(60, c.screen_timeout_min);
+    TEST_ASSERT_EQUAL_UINT8(0, c.power_level);
     TEST_ASSERT_EQUAL_INT8(7, c.aprs_ssid);
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 12.9f, c.lat);
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 77.6f, c.lon);
@@ -102,6 +107,48 @@ void test_json_round_trip_with_secrets() {
     TEST_ASSERT_EQUAL_UINT8(0x81, dst.forecast_slots);
     TEST_ASSERT_TRUE(dst.auto_brightness);
     TEST_ASSERT_EQUAL_STRING("", dst.admin_password);
+    TEST_ASSERT_EQUAL_UINT8(POSITION_GRID, dst.position_source);
+}
+
+// The low-battery step-up switch travels in /api/config and profiles; an old profile without it leaves it as is.
+void test_power_stepup_json() {
+    Config c = full();
+    c.power_stepup = false;
+    JsonDocument doc;
+    to_json(c, doc.to<JsonObject>(), Secrets::Include);
+    TEST_ASSERT_FALSE(doc["power_stepup"].as<bool>());
+    Config d = full();
+    d.power_stepup = true;
+    from_json(d, doc.as<JsonObjectConst>());
+    TEST_ASSERT_FALSE(d.power_stepup);
+    JsonDocument old;
+    old["callsign"] = "VU3GLJ";
+    from_json(d, old.as<JsonObjectConst>());
+    TEST_ASSERT_FALSE(d.power_stepup);
+}
+
+void test_position_source_json_compatibility() {
+    Config c = full();
+    JsonDocument doc;
+    doc["position_source"] = POSITION_GPS;
+    doc["gps_fallback"] = GPS_FALLBACK_LAST;
+    doc["gps_ignored"] = true;
+    doc["latlon_set"] = true;
+    from_json(c, doc.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(POSITION_GPS, c.position_source);
+    TEST_ASSERT_EQUAL_UINT8(GPS_FALLBACK_LAST, c.gps_fallback);
+    TEST_ASSERT_TRUE(c.gps_ignored);
+    TEST_ASSERT_TRUE(c.latlon_set);  // GPS mode retains the configured fallback
+
+    JsonDocument legacy;
+    legacy["latlon_set"] = false;
+    from_json(c, legacy.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(POSITION_GRID, c.position_source);
+    TEST_ASSERT_FALSE(c.latlon_set);
+    legacy["latlon_set"] = true;
+    from_json(c, legacy.as<JsonObjectConst>());
+    TEST_ASSERT_EQUAL_UINT8(POSITION_LATLON, c.position_source);
+    TEST_ASSERT_TRUE(c.latlon_set);
 }
 
 void test_json_masked_secrets_are_kept_on_input() {
@@ -187,6 +234,7 @@ void test_location_marker_and_band_groups() {
 
     Config src = base(), dst{};
     src.latlon_set = true;
+    src.position_source = POSITION_LATLON;
     src.band_groups = 0x06;
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Include);
@@ -199,15 +247,15 @@ void test_location_marker_and_band_groups() {
 void test_screen_cycling_settings() {
     Config prev = base(), c = base();
     prev.cycle_screens = 0x15;
-    c.cycle_screens = 0;  // nothing chosen -> the previous choice (all 16 ids exist since v0.3.5's PSK)
+    c.cycle_screens = 0;  // nothing chosen -> the previous choice
     c.cycle_seconds = 3;  // below the minimum
     sanitize(c, prev);
-    TEST_ASSERT_EQUAL_HEX16(0x15, c.cycle_screens);
+    TEST_ASSERT_EQUAL_HEX32(0x15, c.cycle_screens);
     TEST_ASSERT_EQUAL_UINT16(CYCLE_SECONDS_MIN, c.cycle_seconds);
-    c.cycle_screens = 0xFFFF;
+    c.cycle_screens = 0xFFFFFFFF;
     c.cycle_seconds = 5000;
     sanitize(c, prev);
-    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS, c.cycle_screens);
+    TEST_ASSERT_EQUAL_HEX32(cycle_list::ALL_BITS, c.cycle_screens);
     TEST_ASSERT_EQUAL_UINT16(CYCLE_SECONDS_MAX, c.cycle_seconds);
 
     Config src = base(), dst{};
@@ -218,7 +266,7 @@ void test_screen_cycling_settings() {
     to_json(src, doc.to<JsonObject>(), Secrets::Include);
     from_json(dst, doc.as<JsonObjectConst>());
     TEST_ASSERT_TRUE(dst.cycle_enabled);
-    TEST_ASSERT_EQUAL_HEX16(0x31, dst.cycle_screens);
+    TEST_ASSERT_EQUAL_HEX32(0x31, dst.cycle_screens);
     TEST_ASSERT_EQUAL_UINT16(45, dst.cycle_seconds);
 }
 
@@ -260,14 +308,14 @@ void test_satellite_settings() {
 void test_cycle_order() {
     uint8_t o[cycle_list::COUNT];
     TEST_ASSERT_TRUE(parse_cycle_order("0,1,2,3,4,5,6", o));
-    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+    const uint8_t old_order[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(old_order, o, cycle_list::COUNT);
     TEST_ASSERT_TRUE(parse_cycle_order("", o));  // the table's order
     for (size_t i = 0; i < cycle_list::COUNT; i++) TEST_ASSERT_EQUAL_UINT8(cycle_list::ENTRIES[i].id, o[i]);
     TEST_ASSERT_TRUE(parse_cycle_order("14,6,12", o));
-    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13, 15};
+    const uint8_t moved[] = {14, 6, 12, 0, 1, 7, 8, 2, 9, 10, 11, 3, 4, 5, 13, 15, 16};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(moved, o, cycle_list::COUNT);
-    const char* bad[] = {"0,0,1", "16,1", "16", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
+    const char* bad[] = {"0,0,1", "17,1", "17", "0, 1", "0,1,", ",0", "a,1", "0123", "99", "1,,2"};
     for (const char* b : bad) TEST_ASSERT_FALSE_MESSAGE(parse_cycle_order(b, o), b);
     TEST_ASSERT_FALSE(parse_cycle_order(nullptr, o));
 
@@ -277,34 +325,35 @@ void test_cycle_order() {
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING("2,0,1,3,4,5,6", c.cycle_order);  // invalid: keep the previous
     strcpy(prev.cycle_order, "also bad");
-    strcpy(c.cycle_order, "16");
+    strcpy(c.cycle_order, "17");
     sanitize(c, prev);
     TEST_ASSERT_EQUAL_STRING(CYCLE_ORDER_DEFAULT, c.cycle_order);  // both invalid: the default
 
     Config src = base(), dst = base();
-    strcpy(src.cycle_order, "15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
+    strcpy(src.cycle_order, "16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0");  // the longest order fits the setting
     JsonDocument doc;
     to_json(src, doc.to<JsonObject>(), Secrets::Mask);
     from_json(dst, doc.as<JsonObjectConst>());
-    TEST_ASSERT_EQUAL_STRING("15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
+    TEST_ASSERT_EQUAL_STRING("16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0", dst.cycle_order);
     // every entry can be chosen: the mask keeps all table bits
     c = base();
-    c.cycle_screens = 0xFFFF;
+    c.cycle_screens = 0xFFFFFFFF;
     sanitize(c, base());
-    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS, c.cycle_screens);
+    TEST_ASSERT_EQUAL_HEX32(cycle_list::ALL_BITS, c.cycle_screens);
 }
 
-// The table itself: ids unique and below 16, every id from 0 to COUNT-1 present.
+// The table itself: ids unique and below 32 (the 32-bit setting), every id from 0 to COUNT-1 present.
 void test_cycle_list_table() {
     uint32_t seen = 0;
     for (const auto& e : cycle_list::ENTRIES) {
-        TEST_ASSERT_TRUE(e.id < 16);
+        TEST_ASSERT_TRUE(e.id < 32);
         TEST_ASSERT_FALSE(seen & (1u << e.id));
         seen |= 1u << e.id;
         TEST_ASSERT_NOT_NULL(e.name);
     }
     TEST_ASSERT_EQUAL_HEX32(cycle_list::ALL_BITS, seen);
-    TEST_ASSERT_EQUAL_HEX16(1u << 3, cycle_list::bit_of(cycle_list::Target::Dx));
+    TEST_ASSERT_EQUAL_HEX32(1u << 3, cycle_list::bit_of(cycle_list::Target::Dx));
+    TEST_ASSERT_EQUAL_HEX32(1ul << 16, cycle_list::bit_of(cycle_list::Target::Gps));  // past the old 16-bit mask
 }
 
 void test_cycle_next_follows_the_order() {
@@ -1059,6 +1108,8 @@ int main(int, char**) {
     RUN_TEST(test_unterminated_strings_are_terminated);
     RUN_TEST(test_profile_names);
     RUN_TEST(test_json_round_trip_with_secrets);
+    RUN_TEST(test_position_source_json_compatibility);
+    RUN_TEST(test_power_stepup_json);
     RUN_TEST(test_json_masked_secrets_are_kept_on_input);
     RUN_TEST(test_json_missing_wrong_type_and_range);
     RUN_TEST(test_clear_secrets);

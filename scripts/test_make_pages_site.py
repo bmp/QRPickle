@@ -228,7 +228,7 @@ class Pages(unittest.TestCase):
         for _, folder, _ in site.PAGES:
             html = self.page(folder)
             root = "../" if folder else ""
-            for f in ("", "install/", "setup/", "check/", "manual/", "space/", "#editions"):
+            for f in ("", "install/", "setup/", "check/", "manual/", "space/", "credits/", "#editions"):
                 self.assertIn(f'href="{root}{f}"', html, (folder, f))
             for _, url in site.EXTERNAL_NAV:
                 self.assertIn(f'href="{url}"', html)
@@ -244,6 +244,26 @@ class Pages(unittest.TestCase):
         self.assertIn('id="theme"', html)
         self.assertIn("v9.8.7", html)  # the release chip
         self.assertIn('<a href="../">Home</a> / Install on a CYD', html)  # where you are
+
+    def test_credits_page_lists_the_notices(self):
+        # The console's Credits page links here (data/www/app.js SITE_BASE + "credits/"): every row of the notices.
+        page = self.page("credits")
+        self.assertNotIn("{{", page)
+        with open(os.path.join(site.REPO_ROOT, "THIRD_PARTY_NOTICES.md"), encoding="utf-8") as f:
+            rows = [r for kind in site.about_credits.rows_by_kind(f.read()) for r in kind]
+        self.assertGreater(len(rows), 5)
+        for name, licence, holder in rows:
+            self.assertIn(f"<td>{site.html.escape(name)}</td><td>{site.html.escape(licence)}</td>"
+                          f"<td>{site.html.escape(holder)}</td>", page)
+        self.assertIn("Bharath M. Palavalli (VU3GLJ)", page)
+        self.assertEqual(page.count("<table>"), 3)
+
+    def test_credits_tables_escape_the_notices(self):
+        notices = ("## In the firmware\n\n| Component | Licence | Copyright |\n|---|---|---|\n"
+                   "| Foo <b> | MIT | © A & B |\n")
+        html = "".join(site.credits_tables(notices))
+        self.assertIn("<td>Foo &lt;b&gt;</td><td>MIT</td><td>© A &amp; B</td>", html)
+        self.assertNotIn("<b>", html)
 
     def test_nothing_of_the_old_site_lost(self):
         html = self.page()

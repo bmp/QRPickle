@@ -6,6 +6,9 @@
 #include "../../src/core/geo.h"
 #include "../../src/core/zones.h"
 #include "../../src/core/top_n.h"
+#include "../../src/core/utc_time.h"
+#include "../../src/core/time_source.h"
+#include "../../src/hw/ds3231_clock.h"
 
 using namespace units;
 
@@ -152,6 +155,107 @@ void test_utc_to_local() {
     TEST_ASSERT_FALSE(utc_to_local(0, 330, &t));  // no time yet
 }
 
+void test_utc_calendar_and_rmc_fields() {
+    uint32_t epoch = 0;
+    TEST_ASSERT_TRUE(core::utc_time::parse_rmc("123519.00", 9, "141226", 6, epoch));
+    TEST_ASSERT_EQUAL_UINT32(1797251719u, epoch);  // 2026-12-14 12:35:19 UTC
+    char iso[24];
+    TEST_ASSERT_TRUE(core::utc_time::format_iso8601(epoch, iso, sizeof(iso)));
+    TEST_ASSERT_EQUAL_STRING("2026-12-14 12:35:19Z", iso);
+    TEST_ASSERT_FALSE(core::utc_time::parse_rmc("123519.", 7, "141226", 6, epoch));
+    TEST_ASSERT_FALSE(core::utc_time::parse_rmc("246000", 6, "141226", 6, epoch));
+    TEST_ASSERT_FALSE(core::utc_time::parse_rmc("123519", 6, "311126", 6, epoch));
+    TEST_ASSERT_FALSE(core::utc_time::parse_rmc("123519", 6, "141299", 6, epoch));
+    TEST_ASSERT_FALSE(core::utc_time::parse_rmc("235960", 6, "311226", 6, epoch));
+    TEST_ASSERT_TRUE(core::utc_time::parse_rmc("000000", 6, "290228", 6, epoch));
+    core::utc_time::Fields f;
+    TEST_ASSERT_TRUE(core::utc_time::from_epoch(epoch, f));
+    TEST_ASSERT_EQUAL_INT(2028, f.year);
+    TEST_ASSERT_EQUAL_INT(2, f.month);
+    TEST_ASSERT_EQUAL_INT(29, f.day);
+}
+
+void test_ds3231_clock_registers() {
+    uint8_t regs[7];
+    uint32_t epoch = 0;
+    TEST_ASSERT_TRUE(hw::ds3231_clock::encode(1797251719u, regs));
+    TEST_ASSERT_EQUAL_HEX8(0x19, regs[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x35, regs[1]);
+    TEST_ASSERT_EQUAL_HEX8(0x12, regs[2]);
+    TEST_ASSERT_EQUAL_HEX8(0x14, regs[4]);
+    TEST_ASSERT_EQUAL_HEX8(0x12, regs[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x26, regs[6]);
+    TEST_ASSERT_TRUE(hw::ds3231_clock::decode(regs, 0, epoch));
+    TEST_ASSERT_EQUAL_UINT32(1797251719u, epoch);
+    TEST_ASSERT_FALSE(hw::ds3231_clock::decode(regs, hw::ds3231_clock::OSCILLATOR_STOPPED, epoch));
+    regs[0] = 0x6A;
+    TEST_ASSERT_FALSE(hw::ds3231_clock::decode(regs, 0, epoch));
+    regs[0] = 0x19;
+    regs[2] = 0x72;  // 12-hour mode, 12 PM
+    TEST_ASSERT_TRUE(hw::ds3231_clock::decode(regs, 0, epoch));
+    core::utc_time::Fields f;
+    TEST_ASSERT_TRUE(core::utc_time::from_epoch(epoch, f));
+    TEST_ASSERT_EQUAL_INT(12, f.hour);
+}
+
+void test_time_source_priority_and_gps_sequence() {
+    using core::time_source::GpsSequence;
+    using core::time_source::Source;
+    TEST_ASSERT_TRUE(core::time_source::promote(Source::None, Source::RTC) == Source::RTC);
+    TEST_ASSERT_TRUE(core::time_source::promote(Source::RTC, Source::GPS) == Source::GPS);
+    TEST_ASSERT_TRUE(core::time_source::promote(Source::GPS, Source::NTP) == Source::NTP);
+    TEST_ASSERT_TRUE(core::time_source::promote(Source::NTP, Source::GPS) == Source::NTP);
+    Source active = core::time_source::promote(Source::None, Source::RTC);
+    active = core::time_source::promote(active, Source::GPS);
+    TEST_ASSERT_TRUE(active == Source::GPS);
+    TEST_ASSERT_TRUE(core::time_source::holdover(active, false, false, true, 0));
+    active = core::time_source::promote(active, Source::NTP);
+    TEST_ASSERT_TRUE(active == Source::NTP);
+    TEST_ASSERT_TRUE(core::time_source::promote(active, Source::GPS) == Source::NTP);
+    TEST_ASSERT_TRUE(core::time_source::gps_candidate_valid(true, 5000, false, 1797251719u));
+    TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(false, 0, false, 1797251719u));
+    TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(true, 5001, false, 1797251719u));
+    TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(true, 0, true, 1797251719u));
+    TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(true, 0, false, 1577836799u));
+    TEST_ASSERT_FALSE(core::time_source::gps_candidate_valid(true, 0, false, 4102444800u));
+    TEST_ASSERT_FALSE(core::time_source::holdover(Source::GPS, true, false, true, 0));
+    TEST_ASSERT_TRUE(core::time_source::holdover(Source::GPS, false, false, true, 0));
+    TEST_ASSERT_TRUE(core::time_source::holdover(Source::GPS, true, true, true, 0));
+    TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true, 1000));
+    TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, false, 1000));
+    using core::time_source::RTC_TAKEOVER_MS;  // the RTC takes over after a long holdover, with a DS3231 only
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS - 1, true));
+    TEST_ASSERT_TRUE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS, true));
+    TEST_ASSERT_TRUE(core::time_source::rtc_takes_over(Source::GPS, true, RTC_TAKEOVER_MS, true));
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, true, RTC_TAKEOVER_MS, false));
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::NTP, false, RTC_TAKEOVER_MS, true));
+    TEST_ASSERT_FALSE(core::time_source::rtc_takes_over(Source::RTC, true, RTC_TAKEOVER_MS, true));
+    using core::time_source::GPS_OVER_NTP_MS;  // GPS replaces held NTP after a minute, not on a WiFi blip
+    TEST_ASSERT_FALSE(core::time_source::gps_replaces_ntp(Source::NTP, 0));
+    TEST_ASSERT_FALSE(core::time_source::gps_replaces_ntp(Source::NTP, GPS_OVER_NTP_MS - 1));
+    TEST_ASSERT_TRUE(core::time_source::gps_replaces_ntp(Source::NTP, GPS_OVER_NTP_MS));
+    TEST_ASSERT_FALSE(core::time_source::gps_replaces_ntp(Source::RTC, GPS_OVER_NTP_MS));
+    TEST_ASSERT_FALSE(core::time_source::holdover(Source::NTP, true, false, true,
+                                                  core::time_source::NTP_HOLDOVER_MS));
+    TEST_ASSERT_TRUE(core::time_source::holdover(Source::NTP, true, false, true,
+                                                 core::time_source::NTP_HOLDOVER_MS + 1));
+    TEST_ASSERT_TRUE(core::time_source::gps_correction(true, 2100) == core::time_source::GpsCorrection::Slew);
+    TEST_ASSERT_TRUE(core::time_source::gps_correction(true, -2101) == core::time_source::GpsCorrection::Step);
+    TEST_ASSERT_TRUE(core::time_source::gps_correction(false, 0) == core::time_source::GpsCorrection::Step);
+    GpsSequence sequence;
+    TEST_ASSERT_FALSE(sequence.observe(100, 1000));
+    TEST_ASSERT_FALSE(sequence.observe(100, 1200));  // duplicate RMC second doesn't count or break progression
+    TEST_ASSERT_FALSE(sequence.observe(101, 2000));
+    TEST_ASSERT_TRUE(sequence.observe(102, 3000));
+    TEST_ASSERT_FALSE(sequence.observe(104, 4000));  // a skipped second starts a new candidate
+    TEST_ASSERT_FALSE(sequence.observe(105, 5000));
+    TEST_ASSERT_FALSE(sequence.observe(106, 11001));  // stale sample gap restarts confirmation
+    TEST_ASSERT_FALSE(sequence.observe(107, 12000));
+    TEST_ASSERT_TRUE(sequence.observe(108, 13000));
+    sequence.reset();
+    TEST_ASSERT_FALSE(sequence.observe(109, 14000));
+}
+
 // The offset in use (v0.3.5): the weather service's when "automatic" is on and one has arrived, else the
 // manual setting in half-hours.
 void test_offset_in_use() {
@@ -273,6 +377,29 @@ void test_bare_conversions() {
     TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, units::wind_in(0 /* m/s */, 10.0f));
 }
 
+// "as of" for the screens' data (owner 2026-12-17): 2026-12-17 04:30 UTC is 10:00 at +5:30.
+void test_as_of() {
+    const uint32_t now = 1797481800;
+    const int16_t ist = 330;
+    char b[24];
+    units::fmt_as_of(b, sizeof(b), now, UINT32_MAX, ist, false);
+    TEST_ASSERT_EQUAL_STRING("no data", b);
+    units::fmt_as_of(b, sizeof(b), now, 1200, ist, false);
+    TEST_ASSERT_EQUAL_STRING("as of 09:40", b);
+    units::fmt_as_of(b, sizeof(b), now, 1200, ist, true);
+    TEST_ASSERT_EQUAL_STRING("as of 9:40 AM", b);
+    units::fmt_as_of(b, sizeof(b), now, 86400, ist, true);
+    TEST_ASSERT_EQUAL_STRING("as of Wed 10:00 AM", b);  // the longest form: 18 characters
+    units::fmt_as_of(b, sizeof(b), now, 10 * 86400, ist, false);
+    TEST_ASSERT_EQUAL_STRING("as of 7 Dec", b);
+    units::fmt_as_of(b, sizeof(b), 0, 1200, ist, false);  // no clock: the age
+    TEST_ASSERT_EQUAL_STRING("20 min ago", b);
+    units::fmt_as_of(b, sizeof(b), 0, 30, ist, false);
+    TEST_ASSERT_EQUAL_STRING("just now", b);
+    units::fmt_as_of(b, sizeof(b), 100, 1200, ist, false);  // older than the clock: no time to show
+    TEST_ASSERT_EQUAL_STRING("20 min ago", b);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_bare_conversions);
@@ -291,7 +418,11 @@ int main(int, char**) {
     RUN_TEST(test_clock_12h);
     RUN_TEST(test_small_buffer_is_terminated);
     RUN_TEST(test_utc_to_local);
+    RUN_TEST(test_utc_calendar_and_rmc_fields);
+    RUN_TEST(test_ds3231_clock_registers);
+    RUN_TEST(test_time_source_priority_and_gps_sequence);
     RUN_TEST(test_offset_in_use);
     RUN_TEST(test_sea_level_pressure);
+    RUN_TEST(test_as_of);
     return UNITY_END();
 }

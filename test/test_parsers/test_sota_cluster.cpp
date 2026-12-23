@@ -20,6 +20,7 @@
 #include "web_files_tests.h"
 #include "web_busy_tests.h"
 #include "psk_tests.h"
+#include "nmea_tests.h"
 #include "mem_tests.h"
 #include "xota_tests.h"
 #include "aprs_row_tests.h"
@@ -32,11 +33,19 @@
 #include "link_watch_tests.h"
 #include "wifi_retry_tests.h"
 #include "addr_try_tests.h"
+#include "../../src/services/location_source.h"
+#include "../../src/services/gps_motion.h"
 
 using services::sota_cluster::ParsedSpot;
 using services::sota_cluster::parse_line;
 using services::sota_cluster::is_summit_ref;
 using services::sota_cluster::mode_for_freq;
+
+namespace hw {
+    namespace gps {
+        Status status() { return Status{}; }
+    }
+}
 
 void setUp() {}
 void tearDown() {}
@@ -55,6 +64,129 @@ void test_spot_recent() {
     TEST_ASSERT_TRUE(spot_recent("08:45", 8 * 60 + 40, 120));  // a few minutes ahead (clock skew): now
     TEST_ASSERT_TRUE(spot_recent("20:25", -1, 120));  // clock not set yet: not judged
     TEST_ASSERT_FALSE(spot_recent("", 8 * 60 + 40, 120));
+}
+
+void test_position_source_resolution() {
+    using services::location_source::Kind;
+    config::Config c{};
+    strcpy(c.grid, "MK82tw");
+    c.lat = 12.95f;
+    c.lon = 77.60f;
+    hw::gps::Status g{};
+    c.position_source = config::POSITION_GPS;
+    c.gps_fallback = config::GPS_FALLBACK_CONFIGURED;
+    g.position_usable = true;
+    g.have_position = true;
+    g.lat_e6 = 12921370;
+    g.lon_e6 = 77598720;
+    g.position_age_ms = 1000;
+    auto p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_TRUE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLive);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, p.lat);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+
+    p = services::location_source::resolve_strict(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+
+    g.fix = true;
+    p = services::location_source::resolve_strict(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLive);
+
+    g.position_usable = false;
+    g.fix = false;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+
+    c.gps_fallback = config::GPS_FALLBACK_LAST;
+    g.position_age_ms = 30000;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLast);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, p.lat);
+
+    p = services::location_source::resolve_strict(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+
+    c.gps_ignored = true;
+    g.fix = true;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::IgnoredGrid);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+
+    c.gps_ignored = false;
+    g.position_age_ms = services::location_source::GPS_FRESH_MS + 1;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsLast);
+    TEST_ASSERT_FALSE(p.fresh);
+
+    g.have_position = false;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_TRUE(p.kind == Kind::FallbackGrid);
+
+    c.position_source = config::POSITION_LATLON;
+    c.latlon_set = true;
+    p = services::location_source::resolve(c, g);
+    TEST_ASSERT_TRUE(p.valid);
+    TEST_ASSERT_TRUE(p.kind == Kind::LatLon);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.95f, p.lat);
+    TEST_ASSERT_EQUAL_STRING("MK82tw", p.grid);
+}
+
+void test_gps_motion_and_trace_limits() {
+    using services::gps_motion::State;
+    services::gps_motion::Tracker motion;
+    TEST_ASSERT_TRUE(motion.update(true, 0, 0, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 1, 100, 0, 64) == State::Still);  // isolated 6.4 kn spike, 11 m jitter
+    TEST_ASSERT_TRUE(motion.update(true, 2, 200, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 3, 300, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 4, 400, 0, 0) == State::Still);
+
+    motion.reset();
+    TEST_ASSERT_TRUE(motion.update(true, 10, 0, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 11, 100, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 12, 200, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 13, 300, 0, 64) == State::Still);  // displacement is too fast for 6.4 kn
+
+    motion.reset();
+    TEST_ASSERT_TRUE(motion.update(true, 10, 0, 0, 0) == State::Still);
+    for (uint64_t second = 11; second <= 18; second++)
+        TEST_ASSERT_TRUE(motion.update(true, second, (int32_t)(second - 10) * 30, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(true, 19, 270, 0, 64) == State::Moving);  // ~30 m over 9 s at 6.4 kn
+    TEST_ASSERT_TRUE(motion.update(true, 80, 2100, 0, 64) == State::Moving);  // a confirmed track stays moving past 60 s
+    TEST_ASSERT_TRUE(motion.update(true, 81, 2110, 0, 0) == State::Moving);
+    TEST_ASSERT_TRUE(motion.update(true, 82, 2120, 0, 0) == State::Moving);
+    TEST_ASSERT_TRUE(motion.update(true, 83, 2130, 0, 0) == State::Still);
+    TEST_ASSERT_TRUE(motion.update(false, 84, 2200, 0, 64) == State::Unknown);
+
+    services::gps_motion::Tracker stalled;
+    TEST_ASSERT_TRUE(stalled.update(true, 0, 0, 0, 0) == State::Still);
+    for (uint64_t second = 1; second <= 8; second++)
+        TEST_ASSERT_TRUE(stalled.update(true, second, (int32_t)second * 30, 0, 64) == State::Still);
+    TEST_ASSERT_TRUE(stalled.update(true, 9, 270, 0, 64) == State::Moving);
+    TEST_ASSERT_TRUE(stalled.update(true, 70, 270, 0, 64) == State::Still);  // high speed without continued displacement
+
+    using services::gps_motion::TRACE_DISTANCE_M;
+    using services::gps_motion::trace_due;
+    using services::gps_motion::TRACE_INTERVAL_S;
+    TEST_ASSERT_EQUAL_FLOAT(35.0f, TRACE_DISTANCE_M);
+    TEST_ASSERT_FALSE(trace_due(State::Still, true, 64, false, false, 1, 0, 0));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, false, 64, false, false, 1, 0, 0));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 14, false, false, 1, 0, 0));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, false, false, 1, 0, 0));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, false, 1, 0, TRACE_DISTANCE_M));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, false, 1, 0, TRACE_DISTANCE_M - 0.1f));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, TRACE_INTERVAL_S - 1, 0, TRACE_DISTANCE_M));
+    TEST_ASSERT_TRUE(trace_due(State::Moving, true, 15, true, true, TRACE_INTERVAL_S, 0, TRACE_DISTANCE_M));
+    TEST_ASSERT_FALSE(trace_due(State::Moving, true, 15, true, true, 9, 10, 100));  // monotonic-time rollback
 }
 
 void test_parses_standard_spot() {
@@ -160,6 +292,9 @@ int main(int, char**) {
     RUN_TEST(test_solar_fetch_schedule);
     RUN_TEST(test_solar_manual_refresh_limit);
     RUN_TEST(test_grid_to_latlon);
+    RUN_TEST(test_latlon_to_grid);
+    RUN_TEST(test_position_source_resolution);
+    RUN_TEST(test_gps_motion_and_trace_limits);
     RUN_TEST(test_station_location);
     RUN_TEST(test_sun_elevation);
     RUN_TEST(test_next_sun_event);
@@ -218,6 +353,17 @@ int main(int, char**) {
     RUN_TEST(test_web_files_needs_upload);
     RUN_TEST(test_web_busy_pages);
     RUN_TEST(test_psk_report_line);
+    RUN_TEST(test_nmea_checksum);
+    RUN_TEST(test_nmea_receiver_version_lines);
+    RUN_TEST(test_nmea_fix_and_satellites);
+    RUN_TEST(test_nmea_state);
+    RUN_TEST(test_nmea_line_reader);
+    RUN_TEST(test_nmea_numbers);
+    RUN_TEST(test_nmea_position);
+    RUN_TEST(test_nmea_utc_does_not_require_position);
+    RUN_TEST(test_nmea_gsv_satellites);
+    RUN_TEST(test_nmea_fix_quality_gate);
+    RUN_TEST(test_nmea_position_quality_gate);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_psk_countries);

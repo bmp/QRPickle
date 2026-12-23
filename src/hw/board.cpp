@@ -2,6 +2,10 @@
 #include "touch.h"
 #include "display.h"
 #include "sensor.h"
+#include "gps.h"
+#include "addons.h"
+#include "sdcard.h"
+#include "../core/edition_gen.h"
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -235,6 +239,16 @@ namespace hw {
             const uint8_t addr = sensor_address();
             snprintf(found, sizeof(found), addr ? "bme280-%02x" : "none", addr);
             out["sensor"] = found;
+            out["sensor_note"] = sensor_note();
+            out["gps"] = gps::state_name(gps::status().state);  // v0.4: "off" where the edition or board has none
+            // The v0.4 add-ons as the board report's "found" facts; a key is absent where the edition has no such part.
+            if (QRP_HAS(BATTERY)) out["battery"] = addons::ina219_address() ? "ina219-40" : "none";
+            if (QRP_HAS(RTC)) out["rtc"] = addons::ds3231_address() ? "ds3231-68" : "none";
+            if (QRP_HAS(SD)) {
+                const sdcard::Info sd = sdcard::info();
+                out["sd"] = !sd.slot ? "noslot" : sd.present ? "card"
+                                                             : "none";
+            }
             out["orient"] = display_orientation();  // v0.3.4 board check: 0 = as the board list says
             out["colour"] = display_colours();
             // Touch calibration (resistive boards): what raw readings are mapped with, for the web

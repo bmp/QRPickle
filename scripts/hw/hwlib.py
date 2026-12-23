@@ -42,11 +42,18 @@ class Design:
     pin_net: dict = field(default_factory=dict)     # pin -> net name
     named: dict = field(default_factory=dict)       # declared net name (VBAT ...) -> its spec
     shorts: list = field(default_factory=list)      # pairs of declared nets wired together
+    signal: dict = field(default_factory=dict)      # net name -> its signal group (nets joined by series resistors)
 
     def net_of(self, pin):
         if pin not in self.pin_net:
             raise HwError(f"unknown pin {pin}")
         return self.pin_net[pin]
+
+    def signal_pins(self, pin):
+        """Every pin a signal on `pin` reaches: its net, plus nets joined through a series resistor (a module
+        with `series: true`, e.g. R3 between the GPS's TX and IO35). Used by the signal rules (2, 3, 5)."""
+        group = self.signal[self.net_of(pin)]
+        return {p for n, g in self.signal.items() if g == group for p in self.nets[n]}
 
     def pin(self, pin):
         mod, name = split_pin(pin)
@@ -164,6 +171,22 @@ def _compute_nets(design):
         design.nets[name] = pins
         for pin in pins:
             design.pin_net[pin] = name
+    # Signal groups: nets joined through series resistors count as one signal path.
+    sig = {n: n for n in design.nets}
+
+    def sfind(n):
+        while sig[n] != n:
+            sig[n] = sig[sig[n]]
+            n = sig[n]
+        return n
+
+    for mid, m in design.modules.items():
+        if m.get("series"):
+            if len(m["pins"]) != 2:
+                raise HwError(f"module {mid}: series: true needs exactly 2 pins, has {len(m['pins'])}")
+            a, b = (design.pin_net[f"{mid}.{p}"] for p in m["pins"])
+            sig[sfind(a)] = sfind(b)
+    design.signal = {n: sfind(n) for n in design.nets}
 
 
 def build(data):

@@ -2,6 +2,7 @@
 #include "page_built.h"
 #include "board_notice.h"
 #include "ui.h"
+#include "msg_box.h"
 #include "layout.h"
 #include "status_facts.h"
 #include "status_bar.h"
@@ -28,6 +29,7 @@
 #include "screens/psk_view.h"
 #include "screens/world_map.h"
 #include "screens/system.h"
+#include "screens/gps.h"
 #include "../core/mem_stats.h"
 
 static_assert(mem_stats::PAGES == ui::PAGE_TOUCH_CAL + 1, "mem_stats::PAGES: one per ui::LocalPage");
@@ -49,6 +51,7 @@ static_assert(mem_stats::PAGES == ui::PAGE_TOUCH_CAL + 1, "mem_stats::PAGES: one
 #include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
+#include "../services/ota_manager.h"
 
 namespace ui {
 
@@ -117,6 +120,8 @@ namespace ui {
             ui_navigate_local(PAGE_PSK);
         } else if (dest == DEST_MAP) {
             ui_navigate_local(PAGE_MAP);
+        } else if (dest == DEST_GPS) {
+            ui_navigate_local(PAGE_GPS);
         } else if (dest == DEST_SYSTEM) {
             ui_navigate_local(PAGE_SYSTEM);
         }
@@ -134,7 +139,7 @@ namespace ui {
             settings_destroy();
             ui_navigate_local(PAGE_DASHBOARD);
         };
-        scb.on_reboot = []() { ESP.restart(); };
+        scb.on_reboot = []() { services::ota_manager::restart_requested(); };
 
         settings_create(scb);
         if (global_home_btn) lv_obj_move_foreground(global_home_btn);  // Settings is drawn over the shell
@@ -199,7 +204,12 @@ namespace ui {
 
             global_timer = lv_timer_create(global_ui_timer_cb, 500, nullptr);
 
-            global_home_btn = home_button_create(lv_screen_active(), []() {
+            // On the system layer, above every dialog's dimming (owner 2026-12-17): its tap and 2 s hold (an SD
+            // screenshot, the dialog in it) work over the Status panel too. A tap closes the dialogs, then goes home.
+            global_home_btn = home_button_create(lv_layer_sys(), []() {
+                if (msg_box::answer_pending()) return;  // the board choice: only its buttons close it
+                msg_box::close_all();
+                sidebar_hide();  // the menu is on the top layer too
                 if (active_page == PAGE_DASHBOARD) return;  // already home: don't rebuild the page
                 if (active_page == PAGE_SETTINGS) settings_destroy();
                 ui_navigate_local(PAGE_DASHBOARD);
@@ -394,6 +404,13 @@ namespace ui {
             if (page == PAGE_MAP) {
                 status_bar_set_title(menu_label(DEST_MAP));
                 draw_world_map_page(view_container);
+                return;
+            }
+#endif
+#if QRP_HAS(GPS)
+            if (page == PAGE_GPS) {
+                status_bar_set_title(menu_label(DEST_GPS));
+                draw_gps_page(view_container);
                 return;
             }
 #endif

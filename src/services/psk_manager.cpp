@@ -8,6 +8,7 @@
 #include "net_lock.h"
 #include "safe_client.h"
 #include "sun_calc.h"
+#include "location_source.h"
 #include "../config/config.h"
 #include "../core/geo.h"
 #include "../core/mem_stats.h"
@@ -84,7 +85,9 @@ namespace services {
             const auto& c = config::get();
             strlcpy(call, c.callsign, sizeof(call));
             window = c.psk_window;
-            sun::station_location(c.latlon_set, c.lat, c.lon, c.grid, my_lat, my_lon);
+            const auto location = location_source::resolve(c);
+            my_lat = location.lat;
+            my_lon = location.lon;
         }
         // Only the callsign goes to PSKReporter ('/' as %2F); no contact address.
         char enc[3 * sizeof(call)] = "";

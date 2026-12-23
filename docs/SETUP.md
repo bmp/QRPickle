@@ -32,7 +32,7 @@ the page asks you to check the number printed on the back of the board and shows
 
 **Over USB (quickest, v0.3.1 or newer):** with the CYD still on the USB cable, close the installer's
 dialog and open the website's **[Set up over USB](https://quixotic.bharathpalavalli.com/QRPickle/setup/)**
-page in the same Chrome or Edge. Fill in your callsign, grid, UTC offset, units and WiFi (and the
+page in the same Chrome or Edge. Fill in your callsign, grid, UTC offset, units and WiFi (up to three networks, tried in order: home, phone hotspot, a third; and the
 optional keys from section 5), click **Connect and send** and pick the port. The page shows what was
 saved and the admin password; the CYD restarts and joins your WiFi. Its address is then on the
 **Network** screen: open it in your browser, log in as `admin`, and carry on at section 4 for the rest.
@@ -56,25 +56,27 @@ fingertip (capacitive touch).
   4. **Colours**: **Show colour squares**, then **Colours 1-4** until each square matches its name;
      **Looks right** saves it.
   5. **Touch**: **Start touch test** and tap the corners; a dot shows where the CYD reads the touch. On the
-     wrong side: calibrate on the CYD (below) once the picture is right.
+     wrong side: **Calibrate on the CYD** (below the test; the CYD shows four crosses to tap, v0.4) once the
+     picture is right. **Reset to the board's values** undoes it.
   6. **LED** (on the back): each button lights one pin for 3 seconds; say what colour you saw.
   7. A check that fails lists the boards of the same size: **Try this board** (safe: QRPickle never drives
      a pin against a chip of the detected board). Or pick yours under **Board in use** and **Use this board**.
   8. **Report this board**: the answers, the saved orientation and colours are filled in.
-- You can change it later in the web console: **Settings › Hardware › Board**.
+- You can change it later on the same page: the web console's **Settings › Hardware › Board** shows the board and
+  links to it (the board choice needs the USB cable).
 
 **Calibrate the touch screen (R boards, v0.3.3 or newer).** If taps land in the wrong place, open
-**Settings → Touch → Calibrate** on the CYD, or **Settings › Hardware › Touch** in the web
-console when touch is too far off to reach Settings. Tap the centre of each of the four crosses with a
+**Settings → Touch → Calibrate** on the CYD, or **Calibrate on the CYD** in the **Touch** step of the website's
+[Check your board](https://quixotic.bharathpalavalli.com/QRPickle/check/) page (USB, v0.4 or newer). Tap the centre of each of the four crosses with a
 stylus or fingernail, then the circle: the CYD shows how far off the tap was. **Save** keeps the new
 values (when the tap was far off, Save is greyed: **Redo**); nothing changes unless you tap **Save**. An
-untested R board offers this once at its first start, before anything else. **Reset to board values** in
-the web console undoes it.
+untested R board offers this once at its first start, before anything else. **Reset to the board's values** on
+the Check your board page undoes it.
 
-**Report an untested board.** A board marked *untested* asks once for a short report. Use **Report this
-board** in the web console (Settings › Hardware › Board report), the Board card on the Set up over USB page, or the QR code
-on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
-tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (from the web console and Set up over USB also the touch calibration); add a photo of the back and submit.
+**Report an untested board.** A board marked *untested* asks once for a short report. Use **Check, change or
+report this board** in the web console (Settings › Hardware › Board: it opens the website's Check your board page with
+the board's details filled in), the Board card on the Set up over USB page, or the QR code on the CYD. Answer each item (touch type; picture, colours and the rest: works, doesn't work or not
+tried; the sensor also "not fitted"), then open the report: GitHub opens with the details filled in (also the touch calibration); add a photo of the back and submit.
 From the QR code, type the answers on GitHub.
 
 **Or with the setup hotspot:**
@@ -95,15 +97,16 @@ the search box at the top):
 | Setting | Where | What to enter |
 | :--- | :--- | :--- |
 | Callsign | Station › Station | your callsign (replaces `N0CALL`) |
-| Grid square | Station › Station | your 4- or 6-character locator |
-| Latitude / Longitude | Station › Location | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; tick "Use latitude and longitude for band conditions" |
-| Altitude (m) | Station › Location | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
+| Grid square | Location › Position | your 4- or 6-character locator |
+| Latitude / Longitude | Location › Position | *optional*, more precise than the grid square for sunrise, band conditions and satellite passes; then set **Position from** to "Latitude and longitude" (typing them does that) |
+| Position from | Location › Position | grid square (default), latitude and longitude, or in the Portable edition with a GPS, **GPS**: a live fix. With no fresh fix, **GPS fallback** uses your grid or manual position, or this start's latest GPS position. **Ignore GPS in software** passes over the GPS (the receiver stays powered). APRS beacons and SD traces use only a good fix |
+| Altitude (m) | Location › Altitude | *optional*, for your sensor's sea-level pressure (Weather NEARBY) and the altitude on Weather LOCAL; empty: estimated from the pressure |
 | Time zone | Station › Time | tick **Time zone automatic from my location** (on for new installs): the time zone of your station's position from the weather service, summer time included; or untick it and type your **UTC offset**, e.g. `5.5` for India (half-hour steps; change it where clocks change) |
 | Local clock | Station › Time | *optional*, 24-hour (default) or 12-hour with AM/PM for local times; UTC stays 24-hour |
 | Metric | Station › Units | *optional*, ticked by default (°C, hPa, m/s, km); untick to choose °F, inHg, mph, km/h or knots, and miles |
 | WiFi networks | Network › WiFi | your 2.4 GHz WiFi; up to 5 (home, phone hotspot, club), in the order the CYD tries them (↑ ↓): it joins the first one in range |
 
-Callsign, grid square and WiFi are also under **Common settings** at the top of the page. Click **Save**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
+Anything still missing (WiFi, callsign, a key) is listed under **Needs you** at the top of Settings, each a link to its place. Click **Save**. The CYD restarts, joins your WiFi and closes the hotspot. From your normal network,
 open **http://qrpickle.local** in your browser and log in again as `admin`. If that page doesn't open (some
 Android phones), use the address on the CYD's **Network** screen instead.
 
@@ -127,14 +130,14 @@ Where the name can't work, use the address on the CYD's **Network** screen:
 - **Virtual machines** on a NAT network don't see them (bridged networking does).
 - On the **setup hotspot** use `http://192.168.4.1`.
 
-**Change the admin password** now (Settings › Network › Login, 8-16 characters, no spaces). The
+**Change the admin password** now (Settings › Login, 8-16 characters, no spaces). The
 Network screen always shows the current one, so you can't lock yourself out.
 
 ## 5. Services (all optional)
 
-Passwords, keys and passcodes are also together on the **Accounts and keys** page (☰ menu).
+Each service's password, key or passcode sits next to its other settings; the ones not set yet are under **Needs you** at the top of Settings.
 
-| Service | In the web console (Settings › Services) | Notes |
+| Service | In the web console (Settings › Data sources) | Notes |
 | :--- | :--- | :--- |
 | Weather | Weather › Weather service: Open-Meteo (no key, the default; non-commercial use only) or OpenWeather with your API token (without a token the device uses Open-Meteo: the weather tile and screen name the source in use, and the web console's System page says the key is missing); pick the forecast times | the dashboard and Weather screen fill in within a few minutes; an amber dot on the status button (top right; and an amber LED blink) can mean a thunderstorm now or soon: tap the button, then Weather in its THUNDERSTORM row, to silence the LED |
 | PSKReporter | PSKReporter: the PSK screen on or off, and its window (15, 30 or 60 minutes) | the PSK screen lists who heard you; only your callsign is sent, at most every 5 minutes |
@@ -154,7 +157,7 @@ add it again.
 
 - **Menu** (top-left): every screen. The **home** button (bottom-right) returns to the dashboard.
 - **Settings** (in the menu): callsign, grid, WiFi, brightness (or automatic), touch calibration (R
-  boards), theme, screen sleep, and APRS, screen cycling and satellite pass alerts on or off.
+  boards), theme, screen sleep, power save (Off, Saver, Rover or Max; Rover keeps APRS, HamAlert and the GPS on for the road; the Portable edition steps it up when the battery is low, unless you untick Raise it on a low battery: from Rover that is GPS only, with WiFi off until you pick a level on the CYD), and APRS, screen cycling and satellite pass alerts on or off.
 - **Screen cycling** (web console, Settings › Screen › Screen cycling): the ticked screens and tabs in turn, in the
   numbered order (move them with the arrows); a touch pauses it.
 - The clock shows `--:--` until the CYD has set its time from the internet; UTC is always right.
@@ -213,7 +216,7 @@ choose the file under **Backup file** and click **Restore** (over USB). A file m
 | Hotspot rejects the password | use the one on the device's Network screen (it changes only when you change it) |
 | http://qrpickle.local doesn't open | use the address on the CYD's Network screen; why, and the fix for Flatpak browsers: "Opening the web console by name" above |
 | Web console asks for login again and again | user `admin`, the password from the Network screen; try another browser if a password manager fills in an old one |
-| Taps land in the wrong place | calibrate the touch screen (Settings → Touch, or web console Settings › Hardware › Touch); see "Calibrate the touch screen" above |
+| Taps land in the wrong place | calibrate the touch screen (Settings → Touch on the CYD, or **Calibrate on the CYD** on the website's Check your board page); see "Calibrate the touch screen" above |
 | Clock shows `--:--` | the CYD has no internet yet: check WiFi; it sets the time as soon as it is online |
 | No weather | with OpenWeather, check the key (new keys can take a couple of hours to work), or choose Open-Meteo; Open-Meteo shown although you chose OpenWeather: no key is saved (the System page says so), so Open-Meteo is used until you add one |
 | HamAlert shows nothing | check the telnet password and that your triggers have the *Telnet* action |

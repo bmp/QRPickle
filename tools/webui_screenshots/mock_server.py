@@ -7,6 +7,7 @@ Used by capture.mjs to regenerate docs/screenshots/. Run from the repo root:
 """
 import json
 import os
+import math
 import time
 import re
 import shutil
@@ -122,10 +123,13 @@ def screens():
     stations = [["N0CALL-9", "car", 12.6, 35, "45 km/h", "mobile", 120, True],
                 ["N1CALL", "house", 14.8, 250, "", "home station", 300, False],
                 ["N2CALL-7", "handheld", 21.3, 120, "", "", 540, False]]
+    # Weather › Local's 12 h (one row per 15 min, oldest first; tenths of °C, % and hPa): a warm afternoon cooling off
+    hist = [[round(10 * (24 + 5 * math.sin(i / 47 * math.pi))), round(10 * (60 - 10 * math.sin(i / 47 * math.pi))),
+             round(10 * (909.5 - 1.5 * i / 47))] for i in range(48)]
     return {
         "spots": {"dx": 4, "pota": {"at": 95, "failed": False}, "sota": True, "ha": True, "rows": spots},
-        "weather": {"local": {"t": 28.5, "h": 52, "p": 1009.4}, "alt": 914, "src": "Open-Meteo", "now": now_wx,
-                    "fc": forecast, "near": near},
+        "weather": {"local": {"t": 28.5, "h": 52, "p": 908.4}, "alt": 914, "src": "Open-Meteo", "now": now_wx,
+                    "fc": forecast, "near": near, "hist": hist, "hist_age": 300},
         "bands": {"has": True, "own": False, "at": now - 720, "failed": 0, "next_sun": now + 22000, "rising": False,
                   "storm": False, "bands": [list(b) for b in BAND_RATINGS], "groups": [], "solar": solar},
         "psk": {"has": True, "n": 23, "capped": False, "countries": 14, "fetching": False, "refused": False,
@@ -135,6 +139,11 @@ def screens():
         "aprs": {"on": True, "st": stations},
     }
 
+
+# The Battery page (/api/battery; shape: src/services/web_server.cpp), 12 h of readings on the 2.5 Ah test pack.
+BATTERY = {"fitted": True, "history_available": True, "mv": 3912, "ma10": 3415, "percent": 68, "minutes_left": 262,
+           "lowest_mv": 3896, "lowest_ago_s": 2400, "used_mah": 1180, "charged_mah": 410, "slot_s": 300,
+           "newest_age_s": 120, "slots_mv": [4100 - 2 * i for i in range(144)], "slots_ma10": [3400] * 144}
 
 APRS_MESSAGES = [{"from": "N0CALL-9", "text": "QSY to 145.500, see you there"},
                  {"from": "N0CALL-7", "text": "Activating VU/KA-001 at 0600z"}]
@@ -165,6 +174,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/logos": lambda: LOGOS,
             "/api/board": lambda: BOARD,
             "/api/cycle_list": lambda: CYCLE_LIST,
+            "/api/battery": lambda: BATTERY,
             # SD card (v0.3.6): a 32 GB card with a few screenshots (System Info)
             "/api/sd": lambda: {"slot": True, "present": True, "fat": "FAT32", "total_mb": 30436, "free_mb": 30412,
                                 "files": 12, "last": "qrpickle-20261205T091530-v0.3.6.bmp", "last_ok": True},

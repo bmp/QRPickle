@@ -1,15 +1,14 @@
 // QRPickle web console v0.4 (console phase 1, spec docs/private/specs/2026-12-10-v0.4-web-console-design.md).
 // One page with hash routes (core.js route()). The settings' labels, groups, help and controls come from
-// docs/settings.toml, the menu and credits from docs/features.toml and THIRD_PARTY_NOTICES.md: scripts/gen_console.py
-// builds QRP_CONSOLE and scripts/gzip_data.py bundles it (and boards.json as QRP_BOARDS) with busy_retry.js, logo.js,
+// docs/settings.toml and the menu from docs/features.toml: scripts/gen_console.py
+// builds QRP_CONSOLE and scripts/gzip_data.py bundles it with busy_retry.js, logo.js,
 // board_report.js, core.js and this file into the staged app.js. Nothing of v0.3.9's console is lost:
 // test/js/parity_test.mjs. Every request goes through busy_retry.js (the CYD answers 503 while it downloads).
 "use strict";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
-const C = (typeof QRP_CONSOLE !== "undefined" && QRP_CONSOLE) || { groups: [], settings: [], panels: [], menu: [],
-    common: [], credits: {}, editions: [], option_names: {}, profiles_max: 6 };
+const C = (typeof QRP_CONSOLE !== 'undefined' && QRP_CONSOLE) || {groups: [], settings: [], panels: [], menu: [], editions: [], option_names: {}, profiles_max: 6};
 let lsBackend;
 try { lsBackend = window.localStorage; } catch (e) { lsBackend = undefined; }
 const store = makeStorage(lsBackend);
@@ -18,12 +17,18 @@ const SET = Object.fromEntries(C.settings.map((s) => [s.key, s]));
 const GROUP = Object.fromEntries(C.groups.map((g) => [g.id, g.label]));
 const PROFILE_NAME_RE = /^[A-Za-z0-9_-]{1,24}$/;
 const TITLES = { dashboard: "Dashboard", accounts: "Accounts and keys", settings: "Settings", profiles: "Profiles",
-    updates: "Updates", system: "System", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather",
+    updates: "Updates", system: "System", battery: "Battery", credits: "Credits", aprs: "APRS", spots: "Spots", weather: "Weather", gps: "GPS",
     bands: "Band conditions", psk: "PSK", sats: "Satellites", absent: "Not in this edition" };
 // The CYD's screens with a console page and the editions that show them: CYD_PAGES in core.js.
 // /api/status "attention" (the CYD's Status panel, ui/status_summary.h): words and where a tap goes.
-const NEEDS = { layout: ["Old flash layout: install v0.4 over USB once", "#/updates"], wifi: ["WiFi isn't connected", "#/accounts/wifi_list"], storm: ["Thunderstorm nearby", "#/"],
-    update: ["Update available", "#/updates"], web_files: ["Web files don't match the firmware", "#/updates"] };
+const NEEDS = {
+    layout: ['Old flash layout: install v0.4 over USB once', '#/updates'],
+    wifi: ['WiFi isn\'t connected', '#/settings/wifi_list'],
+    storm: ['Thunderstorm nearby', '#/weather'],
+    update: ['Update available', '#/updates'],
+    web_files: ['Web files don\'t match the firmware', '#/updates'],
+    power: ['Battery low: power save stepped up', '#/system']
+};
 
 // Page state: the device's status and settings, the form being edited (device or a profile).
 const S = { status: null, cfg: null, base: null, form: null, secrets: {}, clears: {}, admin: ["", ""], editing: null,
@@ -37,6 +42,7 @@ async function getJSON(url) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
 }
+const tryJSON = (url, none = null) => getJSON(url).catch(() => none);
 function postJSON(url, body) {
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 }
@@ -55,6 +61,31 @@ function every(ms, fn) {
     }, ms));
 }
 function say(el, text) { if (el) el.textContent = text; }
+const postOnly = (url) => fetch(url, { method: "POST" });
+const NO_REQUEST = "The CYD didn't take the request.";
+const NO_ANSWER = "The CYD didn't answer.";
+const COME_BACK = "The CYD hasn't come back yet: reload this page in a minute.";
+const CARD_BUSY = "The card is busy or memory is short: try again in a minute.";
+const NO_MONITOR = "No battery monitor (INA219) found.";
+const KEEP_NOTE = "Your profiles and logos are downloaded as a file; restore it under Profiles.";
+const refusedText = (res) => `The CYD refused (HTTP ${res.status}).`;
+const runsText = (n) => `The CYD runs ${n.fw_version} ${editionName(n.edition)} now.`;
+// A link click that saves href as name.
+function saveAs(href, name) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+// POST url and say how it went (409: conflict text); a failed request says the CYD didn't answer.
+async function postSay(el, url, okText, conflictText) {
+    try {
+        const res = await postOnly(url);
+        say(el, res.ok ? okText : res.status === 409 ? conflictText : refusedText(res));
+    } catch (e) { say(el, NO_ANSWER); }
+}
 
 // ---- Header: theme, menu, status strip, search ----
 
@@ -68,7 +99,7 @@ function accountsMissing() {
 }
 function drawMenu() {
     const opts = S.status && Array.isArray(S.status.options) ? S.status.options : null;  // null: all (menuFor)
-    const dot = (p) => (p === "accounts" && accountsMissing()) ||
+    const dot = (p) => (p === "settings" && accountsMissing()) ||
         (p === "updates" && ((S.status && S.status.attention) || []).some((a) => a === "update" || a === "web_files"))
         ? ' <span class="dot" title="needs you">●</span>' : "";
     $("#menu").innerHTML = menuFor(C.menu, opts, CYD_PAGES).map((g) => (g.title ? `<h4>${esc(g.title)}</h4>` : "") +
@@ -92,6 +123,7 @@ function drawStrip() {
     const att = S.status ? S.status.attention || [] : null;
     $("#strip").innerHTML = !att ? "" : !att.length ? '<span class="chip"><span class="led ok"></span>All well</span>' : att.map((id) => {
         const [text, href] = NEEDS[id] || [id, "#/"];
+        if (href === '#/' + S.page) return `<span class="chip"><span class="led warn"></span>${esc(text)}</span>`;  // already here
         return `<a class="chip" href="${href}"><span class="led warn"></span>${esc(text)} ›</a>`;
     }).join("");
 }
@@ -110,9 +142,8 @@ function drawFoot() {
 function searchIndex() {
     const idx = [];
     const opts = S.status && S.status.options;
-    for (const [id, label] of Object.entries(TITLES)) if (id !== "absent" && pageShown(id, opts)) idx.push({ kind: "page", id, label, where: "Page" });
+    for (const [id, label] of Object.entries(TITLES)) if (id !== "absent" && id !== "accounts" && pageShown(id, opts)) idx.push({ kind: "page", id, label, where: "Page" });
     if (has('web_shot')) idx.push({kind: 'page', id: 'system', label: 'Screenshot of the CYD', words: ['screenshot', 'picture', 'capture'], where: 'System (also 📷 at the top)'});
-    for (const a of accounts()) idx.push({ kind: "account", id: a.key, label: a.label, words: ["account"], where: "Accounts and keys" });
     for (const s of C.settings) {
         if (s.part_of || !has(s.option)) continue;
         idx.push({ kind: "setting", id: s.key, label: s.label, words: (s.words || []).concat(s.section), where: `${GROUP[s.group]} › ${s.section}` });
@@ -123,7 +154,7 @@ function searchIndex() {
     return idx;
 }
 function hitHref(h) {
-    return h.kind === "page" ? `#/${h.id}` : h.kind === "account" ? `#/accounts/${h.id}` : `#/settings/${h.id}`;
+    return h.kind === "page" ? `#/${h.id}` : `#/settings/${h.id}`;
 }
 function drawHits(q) {
     const idx = searchIndex();
@@ -146,7 +177,7 @@ function closeSearch() {
 const PAGE = {};
 // Edits not saved yet: leaving the page (or re-reading it from the CYD) asks first.
 function unsaved() {
-    return !!S.form && (S.page === "settings" || S.page === "accounts") && (changedKeys().length > 0 || !!(S.admin[0] || S.admin[1]));
+    return !!S.form && S.page === "settings" && (changedKeys().length > 0 || !!(S.admin[0] || S.admin[1]));
 }
 const LEAVE = "Your changes aren't saved yet. Leave them?";
 async function show(ev) {
@@ -254,7 +285,11 @@ function ctl(s, twin) {
     } else if (s.type === "secret") {
         inner = `<span class="row"><input type="password" ${attr} autocomplete="new-password" placeholder="${esc(secretHint(s.key))}">` +
             `<button type="button" data-act="peek" aria-label="Show">👁</button><button type="button" data-act="clear" data-k="${s.key}">Clear</button></span>`;
-    } else if (s.type === "choice") inner = `<select ${attr}>${choiceOpts(s, v)}</select>`;
+    } else if (s.type === "choice") {
+        inner = `<select ${attr}>${choiceOpts(s, v)}</select>`;
+        if (s.key === "position_source") inner += '<p><button type="button" data-act="gps-copy">Use the GPS position now</button> ' +
+            '<span class="hint" role="status"></span></p>';
+    }
     else if (s.type === "bits") {
         inner = `<div class="bits" ${attr}>` + s.choices.filter((c) => has(c.option)).map((c) =>
             `<label><input type="checkbox" data-bit="${c.value}"${(Number(v) >> c.value) & 1 ? " checked" : ""}> ${esc(c.label)}</label>`).join("") + "</div>";
@@ -323,7 +358,7 @@ function readCycle(host) {
     for (const li of lis) $(".no", li).textContent = !li.hidden && $("input", li).checked ? ++n : "";
 }
 
-// An edit in any control: into S.form, then the same setting's other copies (Common, Most changed) follow.
+// An edit in any control: into S.form, then any other control showing the same setting follows.
 function onEdit(e) {
     const el = e.target;
     if (el.dataset.logo) return e.type === "change" && pickLogo(el.dataset.logo, el);
@@ -403,7 +438,8 @@ function gridWarn() {
 }
 function latLonTyped() {
     S.form.latlon_set = true;
-    syncTwins("latlon_set");
+    S.form.position_source = 1;
+    syncTwins("position_source");
     const g = calcGridSquare(parseFloat(S.form.lat), parseFloat(S.form.lon));
     if (g) {
         S.form.grid = g;
@@ -451,14 +487,10 @@ async function save(msgEl) {
         if (S.admin[0] !== S.admin[1]) return say(msgEl, "The two admin passwords don't match.");
         if (!/^[\x21-\x7E]{8,16}$/.test(S.admin[0])) return say(msgEl, "Admin password: 8-16 characters, no spaces.");
     }
-    const changed = changedKeys();
     say(msgEl, "Saving…");
     const res = await postJSON("/api/config/save", p).catch(() => null);
     if (!res || !res.ok) return say(msgEl, "The CYD refused the settings" + (res ? ` (HTTP ${res.status}).` : ": no answer."));
     const reply = await res.json().catch(() => ({}));
-    const counts = store.get("qrp.counts", {});
-    for (const k of changed) counts[k] = (counts[k] || 0) + 1;
-    store.set("qrp.counts", counts);
     let text = "Saved.";
     if (p.admin_pw) text += ' The admin password changed: your browser asks you to log in again (user "admin").';
     if (reply.restart) text += " The WiFi settings changed: the CYD restarts to join the network; its new address is on its Network screen.";
@@ -516,6 +548,11 @@ const DATA = [["solar", "Band conditions", "", "services/Band Conditions"], ["we
     ["dx", "DX Cluster", "", "services/DX Cluster"], ["pota", "POTA", "", "services/DX Cluster"], ["sota", "SOTA", "", "services/DX Cluster"],
     ["hamalert", "HamAlert", "", "hamalert_pass"], ["aprs", "APRS", "", "services/APRS"], ["psk", "PSKReporter", "psk", "services/PSKReporter"],
     ["feed", "Satellites", "satellites", "services/Satellites"], ["ota_check", "Update check", "", "#/updates"]];
+// Where a row goes, in words: a page's title, or "Settings" for a setting.
+function hrefName(href) {
+    const p = route(href).page;
+    return p === 'dashboard' ? 'Settings' : TITLES[p] || 'Settings';
+}
 function dataRow([id, label, option, to], s) {
     const f = (s.fresh || {})[id];
     if (!f || !has(option)) return "";
@@ -529,30 +566,28 @@ function dataRow([id, label, option, to], s) {
         to = acct;
     }
     const page = state === "warn" ? "" : dataLink(id, s.options);
-    const href = page || (to.startsWith("#") ? to : SET[to] && SET[to].account ? `#/accounts/${to}` : `#/settings/${to}`);
-    return `<tr class="go" data-href="${href}"><td><a href="${href}">${led(state, esc(label))}</a></td><td class="r m${state === "warn" ? " warn" : ""}">${esc(words)} ›</td></tr>`;
+    const href = page || (to.startsWith("#") ? to : `#/settings/${to}`);
+    return `<tr class="go" data-href="${href}"><td>${led(state, esc(label))}</td><td class="r m${state === 'warn' ? ' warn' : ''}"><a href="${href}">${esc(words)} · ${esc(hrefName(href))} ›</a></td></tr>`;
 }
 function drawDashboard() {
     const box = $("#dash");
     if (!box || !S.status) return;
     const s = S.status, att = s.attention || [];
-    const fw = [esc(`${s.fw_version || ""} ${editionName(s.edition)}`), webFilesText(s) ? '<span class="warn">web files don\'t match</span>' : "web files match",
-        "up " + upText(s.uptime || 0), s.rssi ? `WiFi ${s.rssi} dBm` : "", s.sensor_online ? tempText(s.temp) : ""].filter(Boolean).join(" · ");
-    const hw = [[s.board ? (S.board ? S.board.name : s.board.id) : "", "ok", "Board", "#/system"],
-        has("bme280") ? [s.sensor_online ? `${tempText(s.temp)} · ${Math.round(s.humidity || 0)} % · ${presText(s.pressure)}` : "not found",
-            s.sensor_online ? "ok" : "off", "Sensor (BME280)", "#/system"] : null,
-        has("sd") && S.sd ? [!S.sd.slot ? "no slot" : !S.sd.present ? "no card" : `${sdSize(S.sd.free_mb)} free`, S.sd.present ? "ok" : "off", "SD card", "#/system"] : null];
-    box.innerHTML = `<p>${led(att.length ? "warn" : "ok", esc(needsText(att)))} ${att.map((a) => `<a class="warn" href="${(NEEDS[a] || [])[1] || "#/"}">${esc((NEEDS[a] || [a])[0])}</a>`).join(", ")}</p>` +
+    const fw = [esc(`${s.fw_version || ''} ${editionName(s.edition)}`), webFilesText(s) ? '<span class="warn">web files don\'t match</span>' : 'web files match', 'up ' + upText(s.uptime || 0), s.rssi ? `WiFi ${s.rssi} dBm` : '', powerText(s.power) ? 'power save ' + powerHtml(s) : '', s.sensor_online ? tempText(s.temp) : ''].filter(Boolean).join(' · ');
+    const hw = [[s.board ? (S.board ? S.board.name : s.board.id) : '', 'ok', 'Board', '#/system'], has('bme280') ? [s.sensor_online ? `${tempText(s.temp)} · ${Math.round(s.humidity || 0)} % · ${presText(s.pressure)}` : 'not found', s.sensor_online ? 'ok' : 'off', 'Sensor (BME280)', '#/system'] : null, has('battery') ? [batteryText(s), s.battery ? 'ok' : 'off', 'Battery (INA219)', '#/battery'] : null, has('rtc') && s.clock ? [s.clock, s.clock === 'found' ? 'ok' : 'off', 'Clock (DS3231)', '#/system'] : null, has('gps') && s.gps ? [gpsText(s.gps), s.gps.state === 'fix' || s.gps.state === 'searching' ? 'ok' : 'off', 'GPS', '#/gps'] : null, has('sd') && S.sd ? [!S.sd.slot ? 'no slot' : !S.sd.present ? 'no card' :
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  `${sdSize(S.sd.free_mb)} free`,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         S.sd.present ? 'ok' : 'off', 'SD card', '#/system'] :
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        null];
+    box.innerHTML = `<p>${led(att.length ? 'warn' : 'ok', esc(needsText(att)))} ${att.map((a) => `<a class="warn" href="${(NEEDS[a] || [])[1] || '#/'}">${esc((NEEDS[a] || [a])[0])}</a>`).join(', ')}</p>` +
         `<p class="m">${fw}</p>` +
-        "<h3>Data</h3><table>" + DATA.map((d) => dataRow(d, s)).join("") + "</table>" +
-        "<h3>Hardware</h3><table>" + hw.filter(Boolean).map(([v, st, label, href]) =>
-            `<tr class="go" data-href="${href}"><td><a href="${href}">${led(st, esc(label))}</a></td><td class="r m">${esc(v)} ›</td></tr>`).join("") + "</table>";
+        '<h3>Data</h3><table>' + DATA.map((d) => dataRow(d, s)).join('') + '</table>' +
+        '<h3>Hardware</h3><table>' + hw.filter(Boolean).map(([v, st, label, href]) => `<tr class="go" data-href="${href}"><td>${led(st, esc(label))}</td><td class="r m"><a href="${href}">${esc(v)} · ${esc(hrefName(href))} ›</a></td></tr>`).join('') + '</table>';
 }
 PAGE.dashboard = async (box) => {
-    const [st, cfg, sd] = await Promise.all([getJSON("/api/status"), S.cfg ? S.cfg : loadCfg(), has("sd") ? getJSON("/api/sd").catch(() => null) : null]);
+    const [st, cfg, sd] = await Promise.all([getJSON("/api/status"), S.cfg ? S.cfg : loadCfg(), has("sd") ? tryJSON("/api/sd") : null]);
     S.status = st;
     S.sd = sd;
-    if (!S.board) S.board = await getJSON("/api/board").catch(() => null);
+    if (!S.board) S.board = await tryJSON("/api/board");
     drawStrip();
     box.innerHTML = '<div id="dash"></div>';
     box.ready = () => {
@@ -576,20 +611,10 @@ function accounts() {
         return { n, key: keys[0].key, keys, label: keys.map((s) => s.label).join(" and "), set: keys.every(isSet), summary, help: keys[0].help };
     });
 }
-PAGE.accounts = async (box, arg) => {
-    await loadCfg();
-    startForm(S.cfg);
-    const list = accounts();
-    const open = list.find((a) => a.keys.some((s) => s.key === arg));
-    box.innerHTML = `<h2>Accounts and keys</h2><p class="m"><span class="n">${list.filter((a) => a.set).length}</span> of ${list.length} set up. ` +
-        "Each is optional: the CYD shows what it can without them. Passwords and keys stay on the CYD; this page never shows them back.</p>" +
-        "<table>" + list.map((a) => `<tr><td>${led(a.set ? "ok" : "warn", esc(a.label))}<div class="hint">${esc(a.set ? a.summary : a.help || "")}</div>` +
-            (a === open ? a.keys.map((s) => ctl(s)).join("") + '<p><button class="main" data-act="save">Save</button> <a href="#/accounts">Close</a> <span id="saved" class="hint" role="status"></span></p>' : "") +
-            `</td><td class="r">${a === open ? "" : `<a href="#/accounts/${a.key}">${a.set ? "change" : "set"} ›</a>`}</td></tr>`).join("") + "</table>";
-    box.ready = () => { Object.values(HOOK).forEach((h) => h === latLonTyped || h()); };
-};
+// The Accounts and keys page went into Settings (owner 2026-12-14): old links and bookmarks land there.
+PAGE.accounts = async (box, arg) => { location.replace(`#/settings${arg ? "/" + arg : ""}`); };
 
-// Settings: Common, Most changed, then the five groups.
+// Settings: what still needs setting up, then the groups (every setting once, in its group; owner 2026-12-14).
 function visible(s) { return !s.part_of && has(s.option) && !(S.editing && s.device_only); }
 function panelHtml(p) {
     if (S.editing) return "";
@@ -601,16 +626,17 @@ PAGE.settings = async (box, arg) => {
         await loadCfg();
         startForm(S.cfg);
     }
-    if (!S.cycle) S.cycle = await getJSON("/api/cycle_list").catch(() => []);
-    const counts = store.get("qrp.counts", {});
-    const mine = Object.keys(counts).filter((k) => SET[k] && visible(SET[k])).sort((a, b) => counts[b] - counts[a]).slice(0, 6);
+    if (!S.cycle) S.cycle = await tryJSON("/api/cycle_list", []);
     let h = S.editing ? `<div class="banner">Editing profile <b>${esc(S.editing)}</b>: Save writes to the profile, not to the CYD. ` +
         '<button data-act="stop-edit">Stop editing</button></div>' : "";
     h += '<h2>Settings</h2><input type="search" id="sf" placeholder="Show only settings matching…" aria-label="Filter settings"> <span id="sfn" class="hint"></span>';
-    const top = (id, title, hint, body) => `<details class="grp" data-top id="g-${id}"><summary><h3>${title}</h3> <span class="hint">${hint}</span></summary>${body}</details>`;
-    h += '<div id="tops">' + top("common", "Common settings", "The ones most people change", C.common.filter((k) => SET[k] && visible(SET[k])).map((k) => ctl(SET[k], "c")).join(""));
-    if (mine.length) h += top("mine", "Most changed here", "Counted in this browser", mine.map((k) => ctl(SET[k], "y")).join(""));
-    h += "</div>";
+    // Needs you: the accounts and keys not set up yet (settings.toml `account`), each a link to its place below.
+    const need = S.editing ? [] : accounts().filter((a) => !a.set);
+    if (need.length) {
+        h += '<div id="needs"><h3>Needs you</h3><ul class="needs">' + need.map((a) => `<li><a href="#/settings/${a.key}" data-act="focus" data-k="${a.key}">` +
+            `${esc(a.label)} ›</a>${a.help ? ` <span class="hint">${esc(a.help)}</span>` : ""}</li>`).join("") +
+            '</ul><p class="hint">Each is optional: the CYD shows what it can without them. Passwords and keys stay on the CYD; this page never shows them back.</p></div>';
+    }
     for (const g of C.groups) {
         const sets = C.settings.filter((s) => s.group === g.id && visible(s));
         const panels = C.panels.filter((p) => p.group === g.id && has(p.option) && !S.editing);
@@ -637,7 +663,7 @@ function focusSetting(arg) {
     const [g, sec] = arg.split("/");
     let target = $(`#g-${CSS.escape(g)}`);
     if (target && sec) target = $(`#${CSS.escape(`sec-${g}-${sec.replace(/\W+/g, "-")}`)}`) || target;
-    if (!target || target.tagName === "DETAILS") target = $(`details.grp:not([data-top]) [data-set="${CSS.escape(arg)}"]`) || target;
+    if (!target || target.tagName === "DETAILS") target = $(`details.grp [data-set="${CSS.escape(arg)}"]`) || target;
     if (!target) return;
     for (let d = target.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
     target.scrollIntoView({ block: "center" });
@@ -651,9 +677,9 @@ function focusSetting(arg) {
 function filterSettings(q) {
     const ids = new Set(search(searchIndex().filter((e) => e.kind === "setting"), q).map((h) => h.id));
     const on = !!q.trim();
-    $("#tops").hidden = on;
+    if ($("#needs")) $("#needs").hidden = on;
     let n = 0;
-    for (const d of $$("details.grp:not([data-top]), details.sec")) {
+    for (const d of $$("details.grp, details.sec")) {
         d.open = on || d.open;
         for (const el of $$("[data-set]", d)) {
             const show = !on || ids.has(el.dataset.set);
@@ -665,126 +691,29 @@ function filterSettings(q) {
 }
 
 // Panels: things on the Settings page that aren't settings (settings.toml [[panel]]).
-const BOARD_DECISIONS = { detected: "Detected from the screen", chosen: "Your choice", anyway: "Your choice (kept despite the warning)",
-    mismatch: "Your choice (the screen disagrees)", upgrade: "Kept from v0.3.1 (confirm on the CYD)",
-    ambiguous: "Not sure: several boards possible", unknown: "Not recognised" };
-const boardStatus = (s) => (s === "tested" ? "Tested" : s === "reported" ? "Reported working" : "Untested");
 const PANEL = {
-    logos: () => '<div class="logos">' + ["left", "right"].map((side) => `<div><div>${side === "left" ? "Left" : "Right"}: <span id="logo-state-${side}">--</span></div>` +
-        `<input type="file" accept="image/*" data-logo="${side}" aria-label="${side} logo"><div><canvas id="logo-prev-${side}-dark" width="60" height="60" class="prev dark"></canvas>` +
-        `<canvas id="logo-prev-${side}-light" width="60" height="60" class="prev light"></canvas></div>` +
-        `<button data-act="logo-up" data-side="${side}" id="logo-up-${side}" disabled>Upload</button> <button data-act="logo-del" data-side="${side}">Use built-in</button></div>`).join("") +
+    logos: () => '<div class="logos">' + ['left', 'right'].map((side) => `<div><div>${side === 'left' ? 'Left' : 'Right'}: <span id="logo-state-${side}">--</span></div>` +
+                                                                   `<input type="file" accept="image/*" data-logo="${side}" aria-label="${side} logo"><div><canvas id="logo-prev-${side}-dark" width="60" height="60" class="prev dark"></canvas>` +
+                                                                   `<canvas id="logo-prev-${side}-light" width="60" height="60" class="prev light"></canvas></div>` +
+                                                                   `<button data-act="logo-up" data-side="${side}" id="logo-up-${side}" disabled>Upload</button> <button data-act="logo-del" data-side="${side}">Use built-in</button></div>`)
+                                             .join('') +
         '</div><p><button data-act="splash-preview" id="splash-preview-btn">Preview on the device</button> <span id="splash-msg" class="hint" role="status"></span></p>',
-    board: () => '<div id="board-info" class="m">--</div><div id="board-note" class="banner" hidden role="status"></div>' +
-        '<p><select id="board-select" aria-label="Board setting"><option value="auto">Auto-detect (recommended)</option></select> ' +
-        '<button data-act="board-save" id="board-save-btn">Save</button> <span id="board-msg" class="hint" role="status"></span></p>' +
-        '<p class="hint">Check the number printed on the back of the board before choosing. Saving restarts the CYD. ' +
-        '<a href="https://github.com/bmp/QRPickle/blob/main/docs/BOARDS.md" target="_blank" rel="noopener">Board list</a></p>',
-    touch: () => '<div id="touch-val" class="m">--</div><p><button data-act="touch-cal">Calibrate on the CYD</button> ' +
-        '<button data-act="touch-reset" id="touch-reset-btn">Reset to board values</button> <span id="touch-msg" class="hint" role="status"></span></p>' +
-        '<p class="hint">If taps land in the wrong place: the CYD shows four crosses to tap with a stylus or fingernail, then asks you to check before saving.</p>',
-    board_report: () => '<p class="hint">Opens GitHub\'s "Board report" form with these details filled in. You sign in, attach a photo of the back of the board and submit. Nothing is sent from here.</p>' +
-        '<dl id="board-report-auto" class="kv"></dl><label for="board-back">Number printed on the back</label>' +
-        '<input type="text" id="board-back" maxlength="40" placeholder="e.g. ESP32-2432S028 (an R or C at the end may be missing)">' +
-        '<fieldset id="board-works"><legend>Touch type and what works (answer each one)</legend></fieldset>' +
-        '<label for="board-notes">Notes</label><textarea id="board-notes" rows="3" maxlength="2000" style="width:100%"></textarea>' +
-        '<p><button class="main" data-act="report-open" id="board-report-open" disabled>Open report on GitHub</button> <span id="board-report-missing" class="hint" role="status"></span></p>',
+    board: () => '<div id="board-info" class="m">--</div>' +
+        '<p><a id="board-check-open" hidden target="_blank" rel="noopener noreferrer">Check, change or report this board ›</a></p>',
 };
 const PANEL_INIT = {
     logos: refreshLogos,
     async board() {
-        await fetchBoard();
-        renderBoard();
+        S.board = await tryJSON('/api/board');
+        const b = S.board, info = $('#board-info'), open = $('#board-check-open');
+        if (!info) return;
+        say(info, b ? b.name || b.model || b.id || '--' : '--');
+        if (open) {  // no board facts (/api/board failed): no link, rather than one to nowhere
+            if (b) open.href = checkUrl(autoFromBoard(b));
+            open.hidden = !b;
+        }
     },
 };
-async function fetchBoard() {
-    const [b, list] = await Promise.all([getJSON("/api/board").catch(() => null),
-        S.boards || (typeof QRP_BOARDS !== "undefined" ? QRP_BOARDS : getJSON("/boards.json").catch(() => ({ boards: [] })))]);
-    S.board = b;
-    S.boards = list;
-}
-function renderBoard() {
-    const b = S.board;
-    if (!b || !$("#board-info")) return;
-    const sensor = String(b.sensor || "");
-    $("#board-info").innerHTML = kv([["Model", esc(b.name || b.model || "--")], ["Status", esc(boardStatus(b.status))],
-        ["How it was found", esc(BOARD_DECISIONS[b.decision_code] || b.decision || "--")],
-        ["Screen ID", esc(b.readable ? [b.rddid, b.rdid4, b.rdid4_indexed].join(" / ") : "No answer")],
-        ["Sensor", esc(sensor.startsWith("bme280-") ? `BME280 at 0x${sensor.slice(7)}` : sensor === "none" ? "not found" : "--")]]);
-    const sel = $("#board-select");
-    sel.innerHTML = '<option value="auto">Auto-detect (recommended)</option>' + ((S.boards && S.boards.boards) || []).filter((x) => x.selectable !== false)
-        .map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(boardStatus(x.status).toLowerCase())})</option>`).join("");
-    const setting = (b.setting || "auto").replace(/!$/, "");
-    sel.value = [...sel.options].some((o) => o.value === setting) ? setting : "auto";
-    const report = '<a href="#/settings/panel-board_report">Report this board</a>';
-    let h = "";
-    if (b.warn_mismatch) {
-        h = `You chose <b>${esc(b.name)}</b>, but the screen reports a different chip. It may not work: check the number printed on the back of the board.<br>` +
-            `<button data-act="board-post" data-v="${esc(b.id)}!">Use it anyway</button> <button data-act="board-post" data-v="auto">Use the detected board</button>`;
-    } else if (b.decision_code === "ambiguous" || b.decision_code === "unknown") {
-        const maybe = (b.candidates || []).length ? ` It could be: ${b.candidates.map(esc).join(", ")}.` : "";
-        h = `This board wasn't recognised for certain, so touch and the sensor are off.${maybe} Choose it below (check the number on the back), then please report how it works. ${report}`;
-    } else if (b.status !== "tested") h = `This board hasn't been tested yet. Please tell us how it works: it takes a minute. ${report}`;
-    if ((b.unread_try || []).length) h += (h ? "<br>" : "") + `The screen didn't answer its ID read, so QRPickle can't tell some boards apart. If the picture is wrong, try ${b.unread_try.map(esc).join(" or ")}, then please report which one works.`;
-    if (b.setting_unknown) h += (h ? "<br>" : "") + "The saved board setting named a board this firmware doesn't know; it was ignored.";
-    if (b.touch_note) h += (h ? "<br>" : "") + `${esc(b.touch_note)}: use this web console for settings.`;
-    $("#board-note").innerHTML = h;
-    $("#board-note").hidden = !h;
-    const tc = b.touch_cal;
-    const touch = $('[data-set="panel-touch"]');
-    if (touch) touch.hidden = !(tc && tc.resistive);
-    if (tc && tc.resistive) {
-        say($("#touch-val"), `x ${tc.x_min}…${tc.x_max}   y ${tc.y_min}…${tc.y_max}${tc.swap ? ", axes exchanged" : ""}   (${tc.calibrated ? "calibrated" : "board values"})`);
-        $("#touch-reset-btn").disabled = !tc.calibrated;
-    }
-    renderReport();
-}
-function renderReport() {
-    const b = S.board, auto = $("#board-report-auto");
-    if (!b || !auto) return;
-    const a = autoFromBoard(b);
-    const rows = [["Firmware", a.fw], ["Board QRPickle used", b.name || a.board], ["How it was found", BOARD_DECISIONS[a.decision] || a.decision],
-        ["Screen ID answers", a.ids], ["Touch probes", a.touch === "-1.-1.-1" ? "not needed" : a.touch]];
-    if (a.cal) rows.push(["Touch calibration", a.cal === "board" ? "board values" : a.cal === "none" ? "not needed" : a.cal]);
-    if (a.sensor) rows.push(["Sensor found", a.sensor === "none" ? "none" : a.sensor.replace("bme280-", "BME280 at 0x")]);
-    auto.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
-    const box = $("#board-works");
-    if (!$("select", box)) {
-        box.insertAdjacentHTML("beforeend", answersHtml());
-        box.addEventListener("change", reportButton);
-    }
-    reportButton();
-}
-function reportButton() {
-    const missing = missingAnswers(readAnswers($('[data-set="panel-board_report"]')));
-    $("#board-report-open").disabled = missing.length > 0;
-    say($("#board-report-missing"), missing.length ? `Still to answer: ${missing.join(", ")}` : "");
-}
-async function postBoard(value) {
-    const msg = $("#board-msg"), btn = $("#board-save-btn");
-    btn.disabled = true;
-    try {
-        const res = await postJSON("/api/board", { board: value });
-        const j = await res.json().catch(() => ({}));
-        if (!res.ok) say(msg, j.status === "unknown_board" ? "The CYD doesn't know that board." : `The CYD refused (HTTP ${res.status}).`);
-        else if (j.restart) {
-            say(msg, "Saved. The CYD restarts now…");
-            say(msg, (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet: reload this page in a minute.");
-            await PANEL_INIT.board();
-        } else say(msg, "Saved (unchanged).");
-    } catch (e) {
-        say(msg, "The CYD didn't answer.");
-    }
-    btn.disabled = false;
-}
-async function touchPost(path, okText) {
-    try {
-        const res = await fetch(path, { method: "POST" });
-        say($("#touch-msg"), res.ok ? okText : res.status === 409 ? "This board's touch doesn't need calibrating." : `The CYD refused (HTTP ${res.status}).`);
-    } catch (e) {
-        say($("#touch-msg"), "The CYD didn't answer.");
-    }
-}
 
 // Splash logos (logo.js converts in the browser; the CYD checks and stores them).
 async function refreshLogos() {
@@ -842,8 +771,8 @@ PAGE.profiles = async (box) => {
         `<button data-act="prof-save"${list.length >= C.profiles_max ? ' disabled' : ''}>Save</button> <span id="prof-msg" class="hint" role="status"></span></p>` +
         '<h3>Backup and restore</h3><p class="hint">The backup holds the settings, all profiles and your splash logos. Without a passphrase it has no passwords or keys: restoring keeps the CYD\'s own.</p>' +
         (has('backup') ? '<p><label><input type="checkbox" id="backup-secrets"> Include passwords and keys</label></p>' +
-                 '<p><input type="password" id="backup-pass" maxlength="64" autocomplete="new-password" placeholder="Passphrase (8-64 characters; also asked when restoring)" aria-label="Passphrase" style="width:100%;max-width:24rem"></p>' +
-                 '<p><input type="password" id="backup-pass2" maxlength="64" autocomplete="new-password" placeholder="Repeat the passphrase" aria-label="Repeat the passphrase" style="width:100%;max-width:24rem"></p>' +
+                 '<p><input type="password" class="wide" id="backup-pass" maxlength="64" autocomplete="new-password" placeholder="Passphrase (8-64 characters; also asked when restoring)" aria-label="Passphrase"></p>' +
+                 '<p><input type="password" class="wide" id="backup-pass2" maxlength="64" autocomplete="new-password" placeholder="Repeat the passphrase" aria-label="Repeat the passphrase"></p>' +
                  '<p class="hint">Encrypted on the CYD; without the passphrase nobody can read them, not even you.</p>' :
                          '') +
         '<p><button data-act="backup">Download backup</button> <button data-act="restore">Restore from a backup…</button> ' +
@@ -881,7 +810,7 @@ const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // Backups and kept data never carry the secrets' tails (a hint for this page only).
 function stripTails(obj) {
-    if (obj && typeof obj === "object") for (const k of Object.keys(obj)) if (k.endsWith("_tail")) delete obj[k];
+    if (obj && typeof obj === "object") for (const k in obj) if (k.endsWith("_tail")) delete obj[k];
     return obj;
 }
 async function profileNames() {
@@ -913,6 +842,10 @@ async function collectKeep() {
         "Update anyway? They will have to be entered again.")) throw new Error("cancelled");
     return keep;
 }
+// Profiles whose passwords and keys didn't come back (not those the CYD had no room for: refused).
+function addMissing(failed, missing, refused) {
+    for (const m of missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
+}
 // refused: profiles the CYD had no room for (409), not reported again as missing their passwords and keys.
 async function restoreKeep(keep, refused = []) {
     const failed = [];
@@ -929,22 +862,19 @@ async function restoreKeep(keep, refused = []) {
     if (keep.secrets) {
         const res = await postJSON("/api/backup/restore?device=1", { secrets: keep.secrets });
         if (!res.ok) failed.push("the profiles' passwords and keys");
-        else for (const m of (await res.json().catch(() => ({}))).missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
+        else addMissing(failed, (await res.json().catch(() => ({}))).missing, refused);
     }
     return failed;
 }
 function download(obj, name) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
+    saveAs(url, name);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function offerKeepDownload(keep) {
-    const { secrets, ...rest } = keep; // sealed with the CYD's own key: no use in a file
-    void secrets;
-    download({ format: "qrpickle-backup", version: 1, created: new Date().toISOString(), settings: null, ...rest },
-        `qrpickle-kept-${new Date().toISOString().slice(0, 10)}.json`);
+    const created = new Date().toISOString();
+    download({ format: "qrpickle-backup", version: 1, created, settings: null, profiles: keep.profiles, logos: keep.logos },
+        `qrpickle-kept-${created.slice(0, 10)}.json`);  // keep.secrets is sealed with the CYD's own key: no use in a file
 }
 async function downloadBackup() {
     const withSecrets = !!($('#backup-secrets') && $('#backup-secrets').checked), pass = withSecrets ? $('#backup-pass').value : '';
@@ -1005,7 +935,7 @@ async function restoreBackup(input) {
         const res = await postJSON("/api/backup/restore", { passphrase: pass, secrets: backup.secrets, settings: backup.settings || undefined });
         const r = await res.json().catch(() => ({}));
         if (!res.ok) failed.push("device settings, passwords and keys");
-        for (const m of r.missing || []) if (!refused.includes(m)) failed.push(`passwords and keys of profile ${m}`);
+        addMissing(failed, r.missing, refused);
         if (res.ok && (r.admin_changed || r.restart)) {
             alert((failed.length ? "Restore finished with errors: " + failed.join(", ") + ". " : "Backup restored. ") +
                 (r.admin_changed ? "The admin password was restored: log in again with it. " : "") + (r.restart ? "The CYD restarts to join the restored network." : ""));
@@ -1020,6 +950,10 @@ async function restoreBackup(input) {
     location.reload();
 }
 
+// The status once the CYD is back after a restart, or null.
+async function restartedStatus(maxMs) {
+    return (await waitForDevice(maxMs)) ? tryJSON("/api/status") : null;
+}
 async function waitForDevice(maxMs = 120000) {
     const end = Date.now() + maxMs;
     await sleep(15000); // the CYD restarts after the upload
@@ -1099,6 +1033,12 @@ async function runUpload() {
             }
         }
     }
+    // The button comes back; the profiles and logos it read are offered as a file, in case the file system was hit.
+    const failed = (text) => {
+        say(msg, text);
+        $("#up-go").disabled = false;
+        if (keep) offerKeepDownload(keep);
+    };
     say(msg, "Sending…");
     const form = new FormData();
     form.append("update", file);
@@ -1113,33 +1053,26 @@ async function runUpload() {
         if (xhr.status !== 200) {
             let why = xhr.responseText;
             try { why = JSON.parse(why).error || why; } catch (e) { /* plain text */ }
-            say(msg, "The CYD refused it: " + why);
-            $("#up-go").disabled = false;
-            if (keep) offerKeepDownload(keep);  // the profiles and logos it read, in case the file system was hit
-            return;
+            return failed("The CYD refused it: " + why);
         }
         say(msg, "Installed. Waiting for the CYD to restart…");
         const up = await waitForDevice();
         if (keep) {
-            const failed = up ? await restoreKeep(keep) : ["the CYD didn't come back"];
-            if (failed.length) {
-                alert("Restore incomplete: " + failed.join(", ") + ". Your profiles and logos are downloaded as a file; restore it under Profiles.");
+            const lost = up ? await restoreKeep(keep) : ["the CYD didn't come back"];
+            if (lost.length) {
+                alert("Restore incomplete: " + lost.join(", ") + ". " + KEEP_NOTE);
                 offerKeepDownload(keep);
             }
-            say(msg, failed.length ? "Web files installed; see the message about profiles and logos." : "Web files installed; profiles and logos restored. Reload this page.");
+            say(msg, lost.length ? "Web files installed; see the message about profiles and logos." : "Web files installed; profiles and logos restored. Reload this page.");
             return;
         }
-        const now = up ? await getJSON("/api/status").catch(() => null) : null;
-        if (!now) return say(msg, "The CYD hasn't come back yet: reload this page in a minute.");
+        const now = up ? await tryJSON("/api/status") : null;
+        if (!now) return say(msg, COME_BACK);
         say(msg, now.fw_version === marker.version && now.edition === marker.edition
-            ? `The CYD runs ${now.fw_version} ${editionName(now.edition)} now.`
+            ? runsText(now)
             : `The CYD came back with ${now.fw_version} ${editionName(now.edition)}: the new firmware didn't start, so it went back to the one before.`);
     };
-    xhr.onerror = () => {
-        say(msg, "The upload stopped: the CYD didn't answer." + (keep ? " Your profiles and logos are downloaded as a file; restore it under Profiles." : ""));
-        $("#up-go").disabled = false;
-        if (keep) offerKeepDownload(keep);
-    };
+    xhr.onerror = () => failed("The upload stopped: the CYD didn't answer." + (keep ? " " + KEEP_NOTE : ""));
     xhr.send(form);
 }
 
@@ -1205,12 +1138,7 @@ async function takeShot() {
 }
 function saveShot() {
     if (!SHOT.url) return;
-    const a = document.createElement('a');
-    a.href = SHOT.url;
-    a.download = SHOT.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    saveAs(SHOT.url, SHOT.name);
 }
 function toggleShot(open) {
     const p = $('#shot-panel');
@@ -1226,28 +1154,95 @@ function toggleShot(open) {
 }
 
 // System: the CYD's details, memory, SD card and screenshots, restart.
+// v0.4 add-ons (/api/status): the battery's reading (+ mA = the battery feeds the station, - = it charges) and the GPS.
+function batteryText(s) {
+    const b = s.battery;
+    if (!b) return !s.battery_fitted ? "not fitted" : s.battery_open ? "not connected" : "no reading";
+    const ma = Number(b.ma);
+    return `${Number(b.v).toFixed(2)} V, ${Math.abs(ma).toFixed(0)} mA ${ma < 0 ? "charging" : "in use"}`;
+}
+function batteryHtml(s) { return s.battery ? esc(batteryText(s)) : `<span class="warn">${esc(batteryText(s))}</span>`; }
+function powerHtml(s) {
+    const p = powerText(s.power);
+    return p ? esc(p.text) + (p.auto ? ' <span class="warn">(auto)</span>' : '') : '';
+}
+function gpsText(g) {
+    const quality = gpsQuality(g);
+    if (quality.strict) return `fix, ${g.sats} satellites`;
+    if (quality.usable) return `usable position; trace gate not met, ${g.sats} satellites`;
+    return g.state === "fix" || g.state === "searching" ? `${g.state}, ${g.sats} satellites` : g.state === "off" ? "not on this board" : g.state;
+}
+function gpsHtml(g, p) {
+    const fix = g.has_position ? `${Number(g.lat).toFixed(5)}, ${Number(g.lon).toFixed(5)} · ${ago(Math.floor((g.position_age_ms || 0) / 1000))}` : "no position received";
+    return `${g.state === "no data" ? '<span class="warn">no data</span> (not fitted, or its TX wire is off)' : esc(gpsText(g))}` +
+        `<div class="hint">${esc(fix)}${p && p.grid ? ` · ${esc(p.grid)}` : ""}${p && p.source ? ` · ${esc(p.source)}` : ""}</div>` +
+        '<a href="#/gps">GPS details ›</a>';
+}
 function sdSize(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB"; }
 function drawSystem() {
     const el = $("#sys");
     if (!el || !S.status) return;
     const s = S.status, mem = s.mem || {}, b = S.board || {};
-    el.innerHTML = kv([["Address", esc((s.mdns_name ? `http://${s.mdns_name}.local  ` : "") + `(${s.ip && s.ip !== "0.0.0.0" ? s.ip : location.hostname})`)],
-        ["Up", esc(upText(s.uptime || 0))], ["WiFi", esc((s.rssi || 0) + " dBm")],
-        ["Memory", esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)],
-        has("bme280") ? ["Sensor", esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : "not found")] : null,
-        ["Board", esc(b.name || (s.board && s.board.id) || "--") + ' <a href="#/settings/panel-board">change ›</a>'],
-        ["Firmware", esc(`${s.fw_version} ${editionName(s.edition)}`)], ["Web files", esc(s.web_files == null ? "--" : s.web_files || "before v0.3.5")],
-        ["Weather", esc(!s.wx ? "--" : s.wx.source + (s.wx.key_missing ? " (OpenWeather chosen, no key)" : ""))],
-        ["Software", esc(`LVGL ${s.ver_lvgl || "?"}, ArduinoJson ${s.ver_json || "?"}, Arduino core ${s.ver_core || "?"}, ESP-IDF ${s.ver_idf || "?"}`)]]);
+    el.innerHTML = kv([['Address', esc((s.mdns_name ? `http://${s.mdns_name}.local  ` : '') + `(${s.ip && s.ip !== '0.0.0.0' ? s.ip : location.hostname})`)], ['Up', esc(upText(s.uptime || 0))], ['WiFi', esc((s.rssi || 0) + ' dBm')], ['Memory', esc(`${(mem.heap_free || s.heap || 0).toLocaleString()} B free, largest block ${(mem.largest_block || 0).toLocaleString()} B`)], has('bme280') ? ['Sensor', esc(s.sensor_online ? `${tempText(s.temp)}, ${Number(s.humidity || 0).toFixed(1)} %, ${presText(s.pressure)}` : 'not found')] : null, has('battery') ? ['Battery', batteryHtml(s) + ' <a href="#/battery">Battery details ›</a>'] : null, powerText(s.power) ? ['Power save', powerHtml(s)] : null, has('rtc') && s.clock ? ['Clock', s.clock === 'found' ? 'DS3231 found' : '<span class="warn">not fitted</span>'] : null, has('gps') && s.gps ? ['GPS', gpsHtml(s.gps, s.position)] : null, ['Board', esc(b.name || (s.board && s.board.id) || '--') + ' <a href="#/settings/panel-board">change ›</a>'], ['Firmware', esc(`${s.fw_version} ${editionName(s.edition)}`)], ['Web files', esc(s.web_files == null ? '--' : s.web_files || 'before v0.3.5')], ['Weather', esc(!s.wx ? '--' : s.wx.source + (s.wx.key_missing ? ' (OpenWeather chosen, no key)' : ''))], ['Software', esc(`LVGL ${s.ver_lvgl || '?'}, ArduinoJson ${s.ver_json || '?'}, Arduino core ${s.ver_core || '?'}, ESP-IDF ${s.ver_idf || '?'}`)]]);
 }
+
+PAGE.gps = async (box) => {
+   box.innerHTML = '<h2>GPS</h2><div id="gps-summary"><p class="m">Loading…</p></div>' +
+       '<h3>Satellites in view</h3><div id="gps-satellites"><p class="m">Loading…</p></div>' +
+       '<h3>Movement trace</h3><div id="gps-trace"><p class="m">Loading…</p></div>' +
+       '<p class="hint">GPS time does not set the device clock yet. GPS ignore is software-only and does not switch off the receiver.</p>';
+   const draw = async () => {
+       const [s, trace] = await Promise.all([
+           tryJSON("/api/status"),
+           tryJSON("/api/gps/traces")
+       ]);
+       if (!s) return say($("#gps-summary"), NO_ANSWER);
+       S.status = s;
+       const g = s.gps || {}, p = s.position || {};
+       const quality = gpsQuality(g);
+       const qualityLabel = quality.strict ? "strict fix" : quality.usable ? "usable; trace gate not met"
+           : g.has_position ? "stale / no usable fix" : "no current fix";
+       const raw = g.has_position ? `${Number(g.lat).toFixed(6)}, ${Number(g.lon).toFixed(6)} · ${ago(Math.floor((g.position_age_ms || 0) / 1000))}` : "No GPS position received this boot.";
+       $("#gps-summary").innerHTML = kv([
+           ["Receiver", esc(gpsText(g))],
+           ["Position quality", esc(qualityLabel)],
+           ["Satellites in use / view", esc(`${g.sats || 0} / ${g.satellites_in_view || 0}`)],
+           ["Last GPS position", esc(raw)],
+           ["Selected position", esc(p.source || "unavailable")],
+           ["Station position", esc(p.valid ? `${Number(p.lat).toFixed(6)}, ${Number(p.lon).toFixed(6)} · ${p.grid || ""}` : "unavailable")],
+           ["Movement", esc(p.motion || "unknown")],
+           ["GPS lines", esc(`${g.lines || 0} good · ${g.bad_lines || 0} bad`)]
+       ]);
+       const sats = Array.isArray(g.satellites) ? g.satellites : [];
+       $("#gps-satellites").innerHTML = sats.length
+           ? '<table><tr><th>SV</th><th class="r">Elevation</th><th class="r">Azimuth</th><th class="r">C/N0</th></tr>' +
+               sats.map((v) => `<tr><td>${Number(v.id)}</td><td class="r">${v.elevation == null ? "--" : esc(v.elevation + "°")}</td>` +
+                   `<td class="r">${v.azimuth == null ? "--" : esc(v.azimuth + "°")}</td><td class="r">${v.snr == null ? "--" : esc(v.snr + " dB-Hz")}</td></tr>`).join("") + "</table>" +
+               `<p class="hint">${Number(g.satellites_in_view || 0)} satellites in view; GSV data ${ago(Math.floor((g.gsv_age_ms || 0) / 1000))}.</p>`
+           : '<p class="m">No GSV satellite-view data received yet.</p>';
+       const rows = trace && Array.isArray(trace.recent) ? trace.recent : [];
+       $("#gps-trace").innerHTML = `<p>${esc(trace ? trace.state : "Trace status unavailable")} · ${esc(trace ? trace.motion : "unknown")}; ` +
+           `${Number(trace && trace.writes || 0)} points written to <code>/qrpickle/gps_trace.csv</code>.</p>` +
+           (rows.length ? '<table><tr><th>Since boot</th><th>Position</th><th class="r">Speed</th></tr>' +
+               rows.map((v) => `<tr><td>${Number(v.elapsed_s)} s</td><td>${Number(v.lat).toFixed(5)}, ${Number(v.lon).toFixed(5)}</td>` +
+                   `<td class="r">${v.speed_knots == null ? "--" : Number(v.speed_knots).toFixed(1) + " kn"}</td></tr>`).join("") + "</table>"
+               : '<p class="m">No trace points written this boot.</p>');
+   };
+   box.ready = () => {
+       void draw();
+       every(10000, draw);
+   };
+};
+
 PAGE.system = async (box) => {
-    const [st, b] = await Promise.all([getJSON("/api/status"), getJSON("/api/board").catch(() => null), S.cfg ? null : loadCfg()]);
+    const [st, b] = await Promise.all([getJSON("/api/status"), tryJSON("/api/board"), S.cfg ? null : loadCfg()]);
     S.status = st;
     S.board = b;
     box.innerHTML = '<h2>System</h2><div id="sys"></div>' + (has('web_shot') ? '<h3>Screenshot of the CYD</h3>' + shotHtml() : '') +
         (has('sd') ? '<h3>SD card</h3><div id="sd-summary" class="m">--</div><p class="hint">Screenshots go to /qrpickle/screenshots on the card (FAT32). ' +
                  'On the CYD, hold the home button (bottom right) for 2 seconds.</p><p><button data-act="sd-shot" id="sd-shot">Take a screenshot to the card</button> ' +
                  '<button data-act="sd-latest" id="sd-latest" disabled>Download the latest</button> <button data-act="sd-list" id="sd-list-btn">List</button> ' +
+                 '<button class="warn" data-act="sd-clear" id="sd-clear" disabled>Delete all screenshots</button> ' +
                  '<span id="sd-msg" class="hint" role="status"></span></p><ul id="sd-list" hidden></ul>' :
                      '') +
         '<h3>Restart</h3><p><button data-act="reboot">Restart the CYD</button> <span id="reboot-msg" class="hint" role="status"></span></p>';
@@ -1273,6 +1268,7 @@ async function fetchSd(refresh) {
         sdLast = s.last_ok ? s.last : "";
         $("#sd-shot").disabled = !ok;
         $("#sd-list-btn").disabled = !ok;
+        $('#sd-clear').disabled = !ok || !(s.files > 0);
         $("#sd-latest").disabled = !ok || !(s.files > 0);
         return s;
     } catch (e) {
@@ -1280,19 +1276,12 @@ async function fetchSd(refresh) {
         return null;
     }
 }
-function sdDownload(name) {
-    const a = document.createElement("a");
-    a.href = "/api/sd/file?name=" + encodeURIComponent(name);
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-}
+const sdDownload = (name) => saveAs("/api/sd/file?name=" + encodeURIComponent(name), name);
 async function sdShot() {
     const msg = $("#sd-msg"), before = sdLast;
     say(msg, "Taking a screenshot…");
-    const r = await fetch("/api/sd/screenshot", { method: "POST" }).catch(() => null);
-    if (!r || !r.ok) return say(msg, "The CYD didn't take the request.");
+    const r = await postOnly("/api/sd/screenshot").catch(() => null);
+    if (!r || !r.ok) return say(msg, NO_REQUEST);
     for (let i = 0; i < 10; i++) { // the main loop takes it within a second or two
         await sleep(1000);
         const s = await fetchSd();
@@ -1300,11 +1289,16 @@ async function sdShot() {
     }
     say(msg, "No new screenshot: see the CYD's title bar.");
 }
+// The card's file list, or nothing after saying why.
+async function sdFiles(msg) {
+    const r = await fetch("/api/sd/list").catch(() => null);
+    if (r && r.ok) return r.json();
+    say(msg, r && r.status === 503 ? CARD_BUSY : "The card couldn't be read.");
+}
 async function sdList() {
     const ul = $("#sd-list"), msg = $("#sd-msg");
-    const r = await fetch("/api/sd/list").catch(() => null);
-    if (!r || !r.ok) return say(msg, r && r.status === 503 ? "The card is busy or memory is short: try again in a minute." : "The card couldn't be read.");
-    const d = await r.json();
+    const d = await sdFiles(msg);
+    if (!d) return;
     // Newest first; each link shows the time from the name (qrpickle-20261204T200923-v0.3.6.bmp).
     const label = (f) => {
         const m = /^qrpickle-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(-\d+)?-(.+)\.bmp$/i.exec(f);
@@ -1316,16 +1310,62 @@ async function sdList() {
     say(msg, "");
 }
 
-// Credits: generated from features.toml and THIRD_PARTY_NOTICES.md (scripts/gen_console.py).
+async function sdClear() {
+    const msg = $('#sd-msg');
+    const first = await sdFiles(msg);
+    if (!first) return;
+    const n = first.total;
+    if (!n) return say(msg, 'No screenshots on the card.');
+    if (!confirm(`Delete all ${n} screenshots on the SD card? This can't be undone.`)) return;
+    let gone = 0;
+    for (;;) {  // up to 50 per call
+        say(msg, `Deleting… ${gone} of ${n}`);
+        const r = await postJSON('/api/sd/clear').catch(() => null);
+        if (!r || !r.ok) {
+            await fetchSd();
+            return say(msg, !r ? NO_REQUEST : r.status === 503 ? CARD_BUSY : r.status === 409 ? 'These screenshots couldn\'t be deleted: is the card write-protected?' : 'The card couldn\'t be cleared.');
+        }
+        const d = await r.json();
+        gone += d.deleted || 0;
+        if (!(d.left > 0) || !d.deleted) break;
+    }
+    await fetchSd();
+    $('#sd-list').hidden = true;
+    await sdList();
+    say(msg, `Deleted ${gone} screenshots.`);
+}
+
+// Battery (v0.4 Portable): the reading, time left, lowest and the day's totals (/api/battery).
+PAGE.battery = async (box) => {
+    box.innerHTML = '<h2>Battery</h2><dl class="kv" id="bat-kv"><dt>Now</dt><dd>--</dd></dl>' +
+        '<p class="hint" id="bat-history-note">--</p>';
+    box.ready = () => {
+        drawBattery();
+        every(30000, drawBattery);
+    };
+};
+async function drawBattery() {
+    let d;
+    try { d = await getJSON("/api/battery"); } catch (e) { return say($("#bat-kv dd"), NO_ANSWER); }
+    const clock = (ago) => new Date(Date.now() - ago * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const t = batterySummary(d, clock);
+    const kvEl = $("#bat-kv");
+    if (!kvEl) return;
+    const historyAvailable = typeof d.history_available === "boolean" ? d.history_available : Array.isArray(d.slots_mv);
+    kvEl.innerHTML = `<dt>Now</dt><dd><b>${esc(t.now)}</b></dd><dt>Time left</dt><dd>${esc(t.left)}</dd>` +
+        `<dt>Lowest</dt><dd>${esc(t.lowest)} ${historyAvailable ? '<button data-act="bat-reset">Reset</button>' : ""}</dd>` +
+        `<dt>Last 24 h</dt><dd>${esc(t.day)}</dd>`;
+    const historyNote = $("#bat-history-note");
+    if (historyNote) {
+        historyNote.textContent = !d.fitted ? NO_MONITOR : historyAvailable ? 'The CYD keeps one reading every 5 minutes for 24 hours, since its last restart.' :
+                                                                              'Battery history unavailable; current readings are shown when available.';
+    }
+}
+
+// Credits: the long list of components lives on the website (web-installer/pages/credits.html, from THIRD_PARTY_NOTICES.md).
 PAGE.credits = async (box) => {
-    const c = C.credits || {};
-    const table = (rows) => "<table><tr><th>What</th><th>Licence</th><th>By</th></tr>" + (rows || []).map((r) =>
-        `<tr><td>${esc(r.name)}</td><td>${esc(r.licence)}</td><td>${esc(r.holder)}</td></tr>`).join("") + "</table>";
-    box.innerHTML = `<h2>Credits</h2><p>${esc(c.intro || "QRPickle")}</p>` +
-        "<h3>Data</h3>" + table(c.data) + "<h3>Fonts and images</h3>" + table(c.fonts_images) + "<h3>Software</h3>" + table(c.software) +
-        '<p class="hint">The licence texts come with every release and are in the repository\'s ' +
-        '<a href="https://github.com/bmp/QRPickle/tree/main/LICENSES" target="_blank" rel="noopener">LICENSES</a> folder; every part is listed in ' +
-        '<a href="https://github.com/bmp/QRPickle/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>. Thank you to everyone above.</p>';
+    box.innerHTML = '<h2>Credits</h2><p>QRPickle is MIT licensed. Copyright (c) 2026 Bharath M. Palavalli (VU3GLJ).</p>' +
+        `<p><a href="${SITE_BASE}credits/" target="_blank" rel="noopener noreferrer">Every component, its licence and its holder ›</a></p>`;
 };
 
 // ---- The CYD's screens (phase 2): what each shows, from /api/screen (services/web_data.cpp) ----
@@ -1392,19 +1432,20 @@ PAGE.spots = async (box) => {
         const opt = (vals, cur, all) => `<option value="">${all}</option>` +
             vals.map((v) => `<option${v === cur ? " selected" : ""}>${esc(v)}</option>`).join("");
         const pota = d.pota.at < 0 ? "not downloaded yet" : d.pota.failed ? "the last download failed" : "updated " + ago(d.pota.at);
-        return '<h2>Spots</h2><div class="filters">Show: ' + Object.entries(SRC).map(([k, l]) =>
-            `<label><input type="checkbox" data-src="${k}"${f.off[k] ? "" : " checked"}> ${l}</label>`).join(" ") +
-            ` <select data-sf="band" aria-label="Band">${opt(spotChoices(d.rows, 9), f.band, "All bands")}</select>` +
-            ` <select data-sf="mode" aria-label="Mode">${opt(spotChoices(d.rows, 4), f.mode, "All modes")}</select></div>` +
+        return '<h2>Spots</h2><div class="filters">Show: ' + Object.entries(SRC).map(([k, l]) => `<label><input type="checkbox" data-src="${k}"${f.off[k] ? '' : ' checked'}> ${l}</label>`).join(' ') +
+            ` <select data-sf="band" aria-label="Band">${opt(spotChoices(d.rows, 9), f.band, 'All bands')}</select>` +
+            ` <select data-sf="mode" aria-label="Mode">${opt(spotChoices(d.rows, 4), f.mode, 'All modes')}</select></div>` +
             (kept.length ? '<table><tr><th>UTC</th><th>Call</th><th class="r">kHz</th><th>Mode</th><th>Where / ref</th><th>Spotter</th><th class="r">Dist.</th><th></th></tr>' +
-                kept.map((r) => `<tr><td>${esc(r[1])}</td><td><a class="n" href="https://www.qrz.com/db/${encodeURIComponent(r[2])}" target="_blank" rel="noopener">${esc(r[2])}</a></td>` +
-                    `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td class="w">${esc([r[5], r[6]].filter(Boolean).join(" · "))}</td><td>${esc(r[7])}</td>` +
-                    `<td class="r">${r[8] >= 0 ? fmtUnit("dist", r[8], u.unit_dist) : ""}</td><td><span class="src">${SRC[r[0]] || ""}</span></td></tr>`).join("") + "</table>"
-                : `<p class="m">${d.rows.length ? "No spot matches these filters." : "No spots yet."}</p>`) +
-            `<p class="hint">Newest first${d.more ? " (the oldest are left out here)" : ""}. A call opens QRZ.com in a new tab.</p>` +
-            `<p class="hint">DX Cluster ${DX_STATE[d.dx] || ""} · POTA ${pota} · SOTA cluster ${d.sota ? "connected" : "not connected"} · ` +
-            `HamAlert ${d.ha ? "connected" : "not connected"}. While this page is open the CYD keeps the DX Cluster connected and ` +
-            "downloads POTA every 2 minutes; SOTA spots come from its xOTA screen. This page asks again every 30 s.</p>";
+                     kept.map((r) => `<tr><td>${esc(r[1])}</td><td><a class="n" href="${qrzUrl(r[2])}" target="_blank" rel="noopener">${esc(r[2])}</a></td>` +
+                                  `<td class="r">${Number(r[3]).toFixed(1)}</td><td>${esc(r[4])}</td><td class="w">${esc([r[5], r[6]].filter(Boolean).join(' · '))}</td><td>${esc(r[7])}</td>` +
+                                  `<td class="r">${r[8] >= 0 ? fmtUnit('dist', r[8], u.unit_dist) : ''}</td><td><span class="src">${SRC[r[0]] || ''}</span></td></tr>`)
+                         .join('') +
+                     '</table>' :
+                           `<p class="m">${d.rows.length ? 'No spot matches these filters.' : 'No spots yet.'}</p>`) +
+            `<p class="hint">Newest first${d.more ? ' (the oldest are left out here)' : ''}. A call opens QRZ.com in a new tab.</p>` +
+            `<p class="hint">DX Cluster ${DX_STATE[d.dx] || ''} · POTA ${pota} · SOTA cluster ${d.sota ? 'connected' : 'not connected'} · ` +
+            `HamAlert ${d.ha ? 'connected' : 'not connected'}. While this page is open the CYD keeps the DX Cluster connected and ` +
+            'downloads POTA every 2 minutes; SOTA spots come from its xOTA screen. This page asks again every 30 s.</p>';
     };
     const again = await dataPage(box, "spots", 30000, draw);
     box.onchange = async (e) => {
@@ -1416,13 +1457,66 @@ PAGE.spots = async (box) => {
     };
 };
 
+// Weather, Local: the BME280, values worked out from it, and its last 12 h kept on the CYD (owner 2026-12-21).
+// A line chart over 12 h: vals (and a dashed second line) by seconds ago; null leaves a gap.
+function wxChart(rows, val, val2, label) {
+    const pts = rows.filter(Boolean), all = pts.map(val).concat(val2 ? pts.map(val2) : []).filter(Number.isFinite);
+    if (pts.length < 2 || !all.length) return '<p class="m">Not enough readings yet (one every 15 minutes).</p>';
+    const lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.12 || 1, span = 43200;
+    const y = (v) => (100 - ((v - lo + pad) / (hi - lo + 2 * pad)) * 100).toFixed(1);
+    const x = (r) => ((1 - Math.min(r.ago, span) / span) * 1000).toFixed(1);
+    const path = (f) => rows.reduce((acc, r) => {  // a new piece after each gap
+        if (!r || !Number.isFinite(f(r))) return acc.concat([[]]);
+        acc[acc.length - 1].push(`${x(r)},${y(f(r))}`);
+        return acc;
+    }, [[]]).filter((s) => s.length > 1).map((s) => `<polyline points="${s.join(" ")}"/>`).join("");
+    const now = Date.now();
+    const ticks = [12, 9, 6, 3].map((hrs) => {
+        const at = new Date(now - hrs * 3600e3);
+        return `<text x="${(1 - hrs / 12) * 100}%" y="108" text-anchor="${hrs === 12 ? "start" : "middle"}">` +
+            `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}</text>`;
+    }).join("") + '<text x="100%" y="108" text-anchor="end">now</text>';
+    return '<svg class="line" role="img" aria-label="last 12 hours"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="100%" height="94">' +
+        `<line class="grid" x1="0" x2="1000" y1="${y(hi)}" y2="${y(hi)}"/><line class="grid" x1="0" x2="1000" y1="${y(lo)}" y2="${y(lo)}"/>` +
+        [250, 500, 750].map((v) => `<line class="grid" x1="${v}" x2="${v}" y1="0" y2="100"/>`).join("") +
+        (val2 ? `<g class="v2">${path(val2)}</g>` : "") + `<g class="v">${path(val)}</g></svg>` +
+        `<text x="2" y="${Math.max(11, y(hi) * 0.94 - 2)}">${esc(label(hi))}</text>${hi === lo ? "" : `<text x="2" y="${y(lo) * 0.94 - 4}">${esc(label(lo))}</text>`}${ticks}</svg>`;
+}
+function localWeather(d, l, u) {
+    const F = Number(u.unit_temp) === 1, IN = Number(u.unit_pres) === 1;
+    const tv = (c) => (F ? c * 9 / 5 + 32 : c), pv = (h) => (IN ? h * 0.02953 : h);
+    const tt = (c) => `${tv(c).toFixed(1)} ${F ? "°F" : "°C"}`, dt = (c) => `${(F ? c * 9 / 5 : c).toFixed(1)} ${F ? "°F" : "°C"}`;
+    const pt = (h) => `${pv(h).toFixed(IN ? 2 : 1)} ${IN ? "inHg" : "hPa"}`;
+    const alt = d.alt != null ? d.alt : null, td = dewPoint(l.t, l.h), rows = histRows(d.hist, d.hist_age);
+    const c = td == null ? null : condensation(l.t, td);
+    const cond = !c ? "--" : c.level === "likely" ? `<span class="warn">${dt(c.margin)}: condensation likely on cold gear</span>` :
+        c.level === "close" ? `<span class="warn">${dt(c.margin)}: close, watch gear brought in from the cold</span>` :
+        `${dt(c.margin)} above the dew point: dry`;
+    const day = pressureChange(rows, alt), ok = rows.filter(Boolean), temps = ok.map((r) => r.t);
+    const dewOf = (r) => { const v = dewPoint(r.t, r.h); return v == null ? NaN : tv(v); };
+    const tChart = wxChart(rows, (r) => tv(r.t), dewOf, (v) => `${v.toFixed(1)} ${F ? "°F" : "°C"}`);
+    const hChart = wxChart(rows, (r) => r.h, null, (v) => `${Math.round(v)} %`);
+    const pChart = wxChart(rows, (r) => pv(seaLevel(r.p, alt, r.t)), null, (v) => `${v.toFixed(IN ? 2 : 1)} ${IN ? "inHg" : "hPa"}`);
+    const pres = alt != null ? `${pt(seaLevel(l.p, alt, l.t))} at sea level <span class="hint">(${pt(l.p)} here)</span>` : pt(l.p);
+    return `<p class="big">${tt(l.t)}</p><div class="wx-grid">` +
+        kv([["Humidity", `${Math.round(l.h)} %`], ["Dew point", td == null ? "--" : tt(td)], ["Feels like", tt(feelsLike(l.t, l.h))],
+            ["Condensation", cond]]) +
+        kv([["Pressure", pres], ["Last 12 h", day ? `${day.change >= 0 ? "+" : "−"}${pt(Math.abs(day.change))}, ${day.trend}` :
+            '<span class="hint">after 12 h of readings</span>'], alt != null ? ["Altitude", `${Math.round(alt)} m`] : null,
+            temps.length > 1 ? ["Since " + (ok[0].ago >= 11 * 3600 ? "12 h ago" : "restart"),
+                `${tt(Math.min(...temps))} to ${tt(Math.max(...temps))}`] : null]) + "</div>" +
+        `<div class="chart"><h3>Temperature <small>and dew point (dashed), last 12 h</small></h3>${tChart}</div>` +
+        `<div class="chart"><h3>Humidity <small>last 12 h</small></h3>${hChart}</div>` +
+        `<div class="chart"><h3>Pressure <small>${alt != null ? "at sea level, " : ""}last 12 h; ` +
+        `the twice-daily swing is normal near the equator</small></h3>${pChart}</div>` +
+        '<p class="hint">One reading every 15 minutes, kept on the CYD since its last restart. The BME280 is in the shack, not outdoors.</p>';
+}
 PAGE.weather = async (box) => {
     await dataPage(box, "weather", 60000, (d, u) => {
         const t = (v) => fmtUnit("temp", v, u.unit_temp), p = (v) => fmtUnit("pres", v, u.unit_pres);
         const w = (v) => fmtUnit("wind", v, u.unit_wind);
         const l = d.local, n = d.now;
-        const local = l ? `<p class="big">${t(l.t)}</p>` + kv([["Humidity", `${Math.round(l.h)} %`], ["Pressure", p(l.p)],
-            d.alt != null ? ["Altitude", `${Math.round(d.alt)} m`] : null]) : '<p class="m">No BME280 sensor answered at start.</p>';
+        const local = l ? localWeather(d, l, u) : '<p class="m">No BME280 sensor answered at start.</p>';
         const online = n ? `<p class="big">${t(n.t)}</p>` + kv([["Sky", esc(n.d)], ["Humidity", `${n.h} %`], ["Pressure", p(n.p)],
             ["Wind", `${w(n.ws)} from ${compass(n.wd)}`], ["Clouds", `${n.cl} %`], ["Sunrise / sunset", `${hm(n.rise)} / ${hm(n.set)}`],
             n.loc ? ["Place", esc(n.loc)] : null, ["Report", sinceUtc(n.at)]]) : '<p class="m">No weather report yet.</p>';
@@ -1499,42 +1593,64 @@ PAGE.sats = async (box) => {
     });
 };
 
-// APRS: the radar and the list (click a station in either to mark it in both), messages where the edition has them.
+// APRS: tabs Radar | Stations | Messages (where the edition has them); a station marked in one tab stays marked in the others.
 PAGE.aprs = async (box) => {
     const msgs = has("aprs_msg");
     const radar = (st, u) => {
         const R = 100, far = Math.max(1, ...st.map((s) => s[2]));
         const step = [1, 2.5, 5].map((m) => m * 10 ** Math.floor(Math.log10(far))).concat(10 ** Math.ceil(Math.log10(far))).find((v) => v >= far);
-        const dots = st.map((s) => {
-            const [x, y] = radarXY(s[2], s[3], step, R), on = s[0] === S.aprsSel;
-            return `<g data-call="${esc(s[0])}" class="st${on ? " on" : ""}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 6 : 4}"/>` +
-                `<text x="${(x + 7).toFixed(1)}" y="${(y + 4).toFixed(1)}">${esc(s[0])}</text></g>`;
+        const pts = st.map((s) => { const [x, y] = radarXY(s[2], s[3], step, R); return { id: s[0], x, y }; });
+        const shown = new Set(radarLabels(pts, S.aprsSel, 10));
+        const dots = pts.map((p) => {
+            const on = p.id === S.aprsSel;
+            return `<g data-call="${esc(p.id)}" class="st${on ? " on" : ""}"><circle class="hit" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 4.5 : 3}"/>` +
+                (shown.has(p.id) ? `<text x="${(p.x + 5).toFixed(1)}" y="${(p.y + 2.5).toFixed(1)}">${esc(p.id)}</text>` : "") + "</g>";
         }).join("");
         return `<svg class="radar" viewBox="-115 -115 230 230" role="img" aria-label="Stations by distance and bearing">` +
             '<circle r="100"/><circle r="66.7"/><circle r="33.3"/><line x1="-100" x2="100"/><line y1="-100" y2="100"/>' +
-            `<text x="3" y="-103">N</text><text x="60" y="-4">${fmtUnit("dist", step, u.unit_dist)}</text><circle class="me" r="3"/>${dots}</svg>`;
+            `<text x="3" y="-103">N</text><text x="60" y="-4">${fmtUnit("dist", step, u.unit_dist)}</text><circle class="me" r="2.5"/>${dots}</svg>`;
     };
-    const draw = (d, u) => {
-        const st = d.st;
-        const list = st.length ? '<table><tr><th>Station</th><th class="r">Dist.</th><th class="r">Heard</th></tr>' +
-            st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ""}><td class="n">${s[7] ? "* " : ""}${esc(s[0])}` +
-                `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(" · "))}</div></td><td class="r">${fmtUnit("dist", s[2], u.unit_dist)}</td>` +
-                `<td class="r">${ago(s[6])}</td></tr>`).join("") + "</table>" : '<p class="m">No station heard yet.</p>';
-        return `<div class="grid2"><div>${radar(st, u)}</div><div>${list}<p class="hint">${d.on ? "Connected to APRS-IS." : "Not connected to APRS-IS."}` +
-            `${st.some((s) => s[7]) ? " * on your watch list." : ""} Click a station, here or on the radar, to mark it in both.</p></div></div>`;
+    const list = (st, u) => st.length ? `<div class="aprs-list"><table><tr>${[['Station', ''], ['Dist.', ' r'], ['Heard', ' r']].map(([h, c]) => `<th class="${c.trim()}">${h}</th>`).join('')}</tr>` +
+        st.map((s) => `<tr data-call="${esc(s[0])}"${s[0] === S.aprsSel ? ' class="sel"' : ''}><td class="n">${s[7] ? '* ' : ''}${esc(s[0])}` +
+            `<div class="hint">${esc([s[1], s[4], s[5]].filter(Boolean).join(' · '))}</div></td><td class="r">${fmtUnit('dist', s[2], u.unit_dist)}</td>` +
+            `<td class="r">${ago(s[6])}</td></tr>`).join('') + '</table></div>' : '<p class="m">No station heard yet.</p>';
+    // The selected station: one line under the radar and under the list.
+    const info = (st, u) => {
+        const s = st.find((r) => r[0] === S.aprsSel);
+        if (!s) return '<p class="hint">Tap a station to see its details.</p>';
+        return `<p class="hint"><b class="n">${esc(s[0])}</b> ${esc([s[1], fmtUnit('dist', s[2], u.unit_dist) + ' ' + compass(s[3]), 'heard ' + ago(s[6]) + ' ago', s[4], s[5]].filter(Boolean).join(' · '))} ` +
+            `<a href="${qrzUrl(s[0])}" target="_blank" rel="noopener">QRZ</a>${msgs ? ` <a href="#" data-msg="${esc(s[0])}">Message</a>` : ''}</p>`;
     };
-    box.innerHTML = '<h2>APRS</h2><div id="aprs-st"><p class="m">Loading…</p></div>' + (msgs ? '<h3>Messages</h3><div id="aprs-inbox" class="inbox m">Loading…</div>' +
+    const names = ['Radar', 'Stations', 'Messages'];
+    const panes = ['<div id="aprs-radar"></div><div class="aprs-d"></div>', '<div id="aprs-list"></div><div class="aprs-d"></div><p class="hint" id="aprs-conn"></p>'];
+    if (msgs) panes.push('<div id="aprs-inbox" class="inbox m">Loading…</div>' +
         '<p class="row"><select id="aprs-quick" aria-label="Quick target"><option value="">Custom</option>' +
         '<option value="APSPOT">POTA (APSPOT)</option><option value="SOTA">SOTA</option><option value="SMSGTE">SMS gateway (SMSGTE)</option></select>' +
         '<input type="text" id="aprs-to" maxlength="9" placeholder="To, e.g. VU3GLJ-7" aria-label="To"></p>' +
         '<p class="row"><input type="text" id="aprs-text" maxlength="63" placeholder="Your message or spot" aria-label="Message"> <button class="main" data-act="aprs-send">Send</button></p>' +
-        '<p id="aprs-status" class="m" role="status"></p>' : '<p class="m">This edition has no APRS messaging.</p>') +
-        '<p class="hint"><a href="#/settings/services/APRS">APRS settings ›</a></p>';
+        '<p id="aprs-status" class="m" role="status"></p>');
+    else names.pop();
+    box.innerHTML = '<h2>APRS</h2>' + tabs('aprs', names, panes) + '<p class="hint"><a href="#/settings/services/APRS">APRS settings ›</a></p>';
     const u = await units();
     let d = await screen("aprs");
-    const paint = () => { const el = $("#aprs-st", box); if (el) el.innerHTML = wide(draw(d, u)); };
+    const label = (i, t) => { const b = $$(".tabs button", box)[i]; if (b) b.textContent = t; };
+    const paint = () => {
+        const st = d.st;
+        $("#aprs-radar", box).innerHTML = radar(st, u);
+        $("#aprs-list", box).innerHTML = wide(list(st, u));
+        $$(".aprs-d", box).forEach((el) => { el.innerHTML = info(st, u); });
+        $("#aprs-conn", box).textContent = `${d.on ? "Connected to APRS-IS." : "Not connected to APRS-IS."}${st.some((s) => s[7]) ? " * on your watch list." : ""}`;
+        label(1, `Stations (${st.length})`);
+    };
     paint();
     box.onclick = (e) => {
+        const m = e.target.closest("[data-msg]");
+        if (m) {
+            e.preventDefault();
+            $("#aprs-to").value = m.dataset.msg;
+            pickTab($$(".tabs button", box)[2]);
+            return;
+        }
         const g = e.target.closest("[data-call]");
         if (!g) return;
         S.aprsSel = S.aprsSel === g.dataset.call ? "" : g.dataset.call;
@@ -1552,7 +1668,11 @@ PAGE.aprs = async (box) => {
 async function aprsInbox() {
     try {
         const d = await getJSON("/api/aprs/messages");
-        $("#aprs-inbox").innerHTML = d.length ? d.map((m) => `<div><b class="n">${esc(m.from)}</b>: ${esc(m.text)}</div>`).join("") : "Empty: listening for messages…";
+        const box = $("#aprs-inbox");
+        if (!box) return;  // left the APRS page while asking
+        const b = $$(".tabs button", box.parentNode.parentNode)[2];
+        if (b) b.textContent = `Messages (${d.length})`;
+        box.innerHTML = d.length ? d.map((m) => `<div><b class="n">${esc(m.from)}</b>: ${esc(m.text)}</div>`).join("") : "Empty: listening for messages…";
     } catch (e) { /* the next tick asks again */ }
 }
 async function aprsSend() {
@@ -1566,7 +1686,7 @@ async function aprsSend() {
             $("#aprs-text").value = "";
         } else say(st, "Not sent: " + (d.error || "the CYD refused it."));
     } catch (e) {
-        say(st, "The CYD didn't answer.");
+        say(st, NO_ANSWER);
     }
 }
 
@@ -1576,6 +1696,24 @@ const ACT = {
     'shot-take': () => takeShot(),
     'shot-save': () => saveShot(),
     'shot-close': () => toggleShot(false),
+    'gps-copy': async (b) => {
+        const status = await tryJSON("/api/status");
+        const g = status && status.gps;
+        const msg = b.parentElement.querySelector('[role=status]') || b.parentElement.parentElement.querySelector('[role=status]');
+        if (!gpsQuality(g).usable) return say(msg, "No fresh usable GPS position to copy.");
+        const lat = Number(g.lat), lon = Number(g.lon), grid = g.grid;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || !/^[A-R]{2}[0-9]{2}[a-x]{2}$/i.test(grid || ""))
+            return say(msg, "The current GPS position is invalid.");
+        S.form.lat = lat;
+        S.form.lon = lon;
+        S.form.grid = grid;
+        S.form.latlon_set = true;
+        S.form.position_source = 1;
+        for (const k of ["lat", "lon", "grid", "position_source"]) syncTwins(k);
+        gridWarn();
+        say(msg, S.editing ? "Copied once to the profile's manual position. Save the profile to keep it."
+                           : "Copied once to the manual position. Save settings to keep it; GPS will no longer move this position.");
+    },
     reload: () => location.reload(),
     save: (b) => save(b.parentElement.querySelector('[role=status]')),
     'stop-edit': () => {
@@ -1630,44 +1768,17 @@ const ACT = {
     },
     'logo-del': async (b) => {
         if (!confirm(`Use the built-in ${b.dataset.side} logo again?`)) return;
-        await fetch(`/api/logos/delete?side=${b.dataset.side}`, { method: "POST" });
+        await postOnly(`/api/logos/delete?side=${b.dataset.side}`);
         refreshLogos();
     },
     'splash-preview': async (b) => {
         b.disabled = true;
-        try {
-            const res = await fetch("/api/splash/preview", { method: "POST" });
-            say($("#splash-msg"), res.ok ? "Showing on the CYD for 10 seconds." : res.status === 409 ? "A preview is already showing." : `The CYD refused (HTTP ${res.status}).`);
-        } catch (e) { say($("#splash-msg"), "The CYD didn't answer."); }
+        await postSay($("#splash-msg"), "/api/splash/preview", "Showing on the CYD for 10 seconds.", "A preview is already showing.");
         setTimeout(() => { b.disabled = false; say($("#splash-msg"), ""); }, 10000);
-    },
-    'board-save': () => {
-        let v = $("#board-select").value;
-        if (S.board && S.board.setting === v + "!") v = S.board.setting; // saving the same board keeps an accepted warning
-        postBoard(v);
-    },
-    'board-post': (b) => postBoard(b.dataset.v),
-    'touch-cal': async () => {
-        const before = JSON.stringify(S.board && S.board.touch_cal);
-        await touchPost("/api/touch/calibrate", "The calibration screen is open on the CYD.");
-        for (let i = 0; i < 24; i++) { // the new values once saved there (the screen gives up without a touch)
-            await sleep(5000);
-            await PANEL_INIT.board();
-            if (JSON.stringify(S.board && S.board.touch_cal) !== before) return say($("#touch-msg"), "Saved on the CYD.");
-        }
-    },
-    'touch-reset': async () => {
-        await touchPost("/api/touch/reset", "Back to the board's values.");
-        setTimeout(PANEL_INIT.board, 500);
-    },
-    'report-open': () => {
-        const root = $('[data-set="panel-board_report"]'), answers = readAnswers(root);
-        if (missingAnswers(answers).length) return reportButton();
-        window.open(reportUrl(autoFromBoard(S.board), { back: $("#board-back").value.trim(), ...answers, notes: $("#board-notes").value }), "_blank", "noopener");
     },
     'prof-apply': async (b) => {
         if (!confirm(`Apply profile "${b.dataset.n}" to the CYD now?`)) return;
-        const res = await fetch(`/api/profiles/load?name=${encodeURIComponent(b.dataset.n)}`, { method: "POST" });
+        const res = await postOnly(`/api/profiles/load?name=${encodeURIComponent(b.dataset.n)}`);
         alert(res.ok ? "Profile applied. If it has another WiFi network, the CYD restarts to join it." : "The profile could not be applied.");
         S.cfg = null;
         show();
@@ -1675,7 +1786,7 @@ const ACT = {
     'prof-edit': (b) => editProfile(b.dataset.n),
     'prof-del': async (b) => {
         if (!confirm(`Delete profile "${b.dataset.n}"?`)) return;
-        const res = await fetch(`/api/profiles/delete?name=${encodeURIComponent(b.dataset.n)}`, { method: "POST" });
+        const res = await postOnly(`/api/profiles/delete?name=${encodeURIComponent(b.dataset.n)}`);
         if (!res.ok) alert("The profile could not be deleted.");
         show();
     },
@@ -1699,32 +1810,39 @@ const ACT = {
         if (!confirm("Install the new firmware from the internet now? The CYD stops its other work while it downloads, then restarts.")) return;
         b.hidden = true;
         say($("#cloud"), "Downloading and installing: don't switch the CYD off.");
-        const res = await fetch("/api/cloud_ota/flash", { method: "POST" }).catch(() => null);
+        const res = await postOnly("/api/cloud_ota/flash").catch(() => null);
         if (!res || !res.ok) {
             b.hidden = false;
             return say($("#cloud"), "The CYD didn't start the update" + (res ? ` (${res.status}${res.statusText ? " " + res.statusText : ""}).` : ": it didn't answer."));
         }
-        const up = await waitForDevice(240000);
-        const now = up ? await getJSON("/api/status").catch(() => null) : null;
-        say($("#cloud"), now ? `The CYD runs ${now.fw_version} ${editionName(now.edition)} now.` : "The CYD hasn't come back yet: reload this page in a minute.");
+        const now = await restartedStatus(240000);
+        say($("#cloud"), now ? runsText(now) : COME_BACK);
     },
     'sd-shot': sdShot,
     'sd-list': sdList,
+    'sd-clear': sdClear,
     'sd-latest': async () => {
         if (sdLast) return sdDownload(sdLast);
-        const r = await fetch("/api/sd/list").catch(() => null);
-        const d = r && r.ok ? await r.json() : null;
+        const d = await sdFiles();
         if (d && d.files.length) sdDownload(d.files[d.files.length - 1]);
         else say($("#sd-msg"), "No screenshot found.");
     },
     reboot: async () => {
         if (!confirm("Restart the CYD now?")) return;
-        await fetch("/api/system/reboot", { method: "POST" }).catch(() => null);
+        await postOnly("/api/system/reboot").catch(() => null);
         say($("#reboot-msg"), "Restarting…");
         say($("#reboot-msg"), (await waitForDevice()) ? "The CYD is back." : "The CYD hasn't come back yet.");
     },
     'aprs-send': aprsSend,
     tab: pickTab,
+    'bat-reset': async () => {
+        await postOnly("/api/battery/reset_lowest").catch(() => null);
+        drawBattery();
+    },
+    focus: (b) => {
+        history.replaceState(null, "", `#/settings/${b.dataset.k}`);
+        focusSetting(b.dataset.k);
+    },
 };
 
 // ---- Start ----

@@ -16,6 +16,8 @@
 #include "../hw/touch.h"
 #include "../hw/led_rgb.h"
 #include "../ui/board_check.h"
+#include "../ui/ui.h"
+#include "../ui/screens/touch_cal.h"
 #include "../core/logo_file.h"
 #include "../core/mem_math.h"
 #include "backup_api.h"
@@ -73,6 +75,20 @@ namespace services {
                     if (r.value < 0) Serial.println("QRPSETUP OK LED OFF");
                     else Serial.printf("QRPSETUP OK LED %c\n", "RGB"[r.value]);
                     break;
+                case Test::TouchCal:  // the website's Check your board page: calibrate, or back to the board's values
+                    if (!r.value) {
+                        config::mutable_get().touch_cal[0] = '\0';
+                        config::save();
+                        touch_reload_cal();
+                        Serial.println("QRPSETUP OK TOUCHRESET");
+                    } else if (!touch_resistive() || ui::ui_active_page() == ui::PAGE_TOUCH_CAL) {
+                        Serial.println("QRPSETUP ERR touch");  // capacitive (no calibration), or already calibrating
+                    } else {
+                        if (display_manager::is_sleeping()) display_manager::wake();
+                        ui::touch_cal_open(ui::ui_active_page());
+                        Serial.println("QRPSETUP OK TOUCHCAL");
+                    }
+                    break;
                 case Test::SaveOrient:
                     if (ui::board_check::save_orientation(r.value)) Serial.printf("QRPSETUP OK ORIENT %d\n", r.value);
                     else Serial.println("QRPSETUP ERR orient");
@@ -107,7 +123,7 @@ namespace services {
         // Only these settings come over USB (the rest stays in the web console).
         const char* const KEYS[] = {"callsign", "grid", "lat", "lon", "latlon_set", "offset", "clock_12h",
                                     "unit_temp", "unit_pres", "unit_wind", "unit_dist", "ssid", "password",
-                                    "apikey", "wx_src", "hamalert_pass", "aprs_pass"};
+                                    "apikey", "wx_src", "hamalert_pass", "aprs_pass", "wifi_list"};  // wifi_list: v0.4.x, all networks
 
         void append_key(char* list, size_t len, const char* key) {
             if (strlen(list) + strlen(key) + 2 > len) return;

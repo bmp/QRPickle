@@ -19,6 +19,7 @@ namespace ui {
             case PAGE_SATELLITES: return QRP_HAS(SATELLITES);
             case PAGE_PSK:        return QRP_HAS(PSK);
             case PAGE_MAP:        return QRP_HAS(MAP);
+            case PAGE_GPS:        return QRP_HAS(GPS);
             default:              return true;  // Dashboard, Network, Settings, System, touch calibration
         }
     }

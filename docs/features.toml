@@ -4,10 +4,10 @@
 # Text is Markdown (links, **bold**, `code`). `home` = the one-line version on the website (with
 # `home_name`); a feature without `home` is listed only in the README.
 
-intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console and stay on the device."
+intro = "What each screen shows and where its data comes from. Accounts and keys are entered in the web console's Settings and stay on the device."
 
 # The editions table (README, FEATURES.md, the website and its installer): this line above it, then one row per option.
-editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition."
+editions_intro = "Three editions, by use; each builds in only what it needs, and settings are the same in all of them, so switching is another install. Weather comes from Open-Meteo's free service (non-commercial use only) unless you add your own OpenWeather key in any edition. Features marked planned may have partial code or hardware detection, but remain planned until their open milestone work is complete."
 
 [[screen]]
 name = "Dashboard"
@@ -73,7 +73,7 @@ home = "the greyline, the ISS track and who heard you, on one world map."
 
 [[screen]]
 name = "Weather"
-shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (an amber dot on the status button, a row in its panel, and the LED) when one is reported now or expected within 3 hours"
+shows = "Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); in the web console also its dew point, feels-like, a condensation warning for gear, sea-level pressure and its change over 12 hours, and charts of the last 12 hours; current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (an amber dot on the status button, a row in its panel, and the LED) when one is reported now or expected within 3 hours"
 data = "BME280 sensor (optional, [wiring](docs/HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0; non-commercial use only) or [OpenWeather](https://openweathermap.org) (your free API key; needed on a device sold or used commercially; without a key the device uses Open-Meteo); nearby stations from APRS-IS (needs APRS on)"
 home_name = "Weather and clock"
 home = "local and UTC time with the time zone set from your location, an optional sensor, current weather and forecast (no key needed), nearby APRS weather stations to compare, in metric or your own units (°F, inHg, mph, miles) and a 12- or 24-hour clock."
@@ -85,8 +85,14 @@ data = "[GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for up
 
 [[screen]]
 name = "System"
-shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts (battery, clock, GPS) as \"not checked yet\""
+shows = "what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts where the edition has them: the battery's volts and current, the clock found or not, and the GPS's selected Maidenhead grid with live, last-known, fallback or ignored state"
 data = "the CYD itself (menu, System)"
+
+[[screen]]
+name = "GPS"
+option = "GPS"
+shows = "the receiver state and last GPS position with age, selected station position and fallback, satellites in view, movement state and recent SD trace points"
+data = "checked NMEA sentences from the receive-only GPS UART; movement traces are rate-limited to the SD card"
 
 [[group]]
 title = "On the device"
@@ -107,7 +113,7 @@ text = "7 themes in LVGL 9, including Tactical Field Red, Terminal Green and two
 
 [[group.item]]
 name = "Display"
-text = "sleep timeout, manual or automatic brightness (light sensor)."
+text = "sleep timeout, manual or automatic brightness (light sensor); power save levels Off, Saver, Rover (APRS, HamAlert and GPS stay on; faster beacons while moving) and Max, stepped up automatically when the battery runs low (from Rover to GPS only: WiFi off, GPS trace on)."
 
 [[group.item]]
 name = "Boards"
@@ -146,7 +152,7 @@ title = "Web console and updates"
 
 [[group.item]]
 name = "Web console"
-text = "a dashboard of what the CYD has downloaded and how fresh it is; every setting, grouped and searchable, the common ones first; accounts and keys on one page; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
+text = "a dashboard of what the CYD has downloaded and how fresh it is; every setting in one place, grouped and searchable, with what still needs setting up at the top; profiles (save and switch complete setups for home, mobile and field; download/restore a backup, with passwords and keys encrypted by a passphrase if you like; a filesystem update from the web console keeps profiles, their passwords and keys, and logos; saved keys and passcodes show their last 2 characters and can be cleared), APRS messaging, updates and system information; light or dark, on a phone or a computer. Open it at `http://qrpickle.local` (most computers and many phones; your own Device Name if you set one, and it shows up in network device lists) or the address on the Network screen. Digest login; the setup hotspot (`192.168.4.1`) takes over when no network is reachable."
 home_name = "Easy to run"
 home = "set up over USB right after installing, a web console for every setting, up to 5 WiFi networks (joins the one in range), profiles for home and field, updates over WiFi."
 
@@ -330,26 +336,23 @@ editions = ["shack", "portable", "mini"]
 
 [[option]]
 id = "SD"
-name = "SD card (screenshots on the card; logs and backups planned)"
+name = "SD card (screenshots and GPS movement traces; backups planned)"
 editions = ["portable"]
 
 [[option]]
 id = "GPS"
-name = "GPS (position, time, track log on the SD card)"
+name = "GPS (position, time and movement trace on the SD card)"
 editions = ["portable"]
-planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "RTC"
 name = "Clock module (DS3231)"
 editions = ["portable"]
-planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "BATTERY"
 name = "Battery monitor (INA219)"
 editions = ["portable"]
-planned = true  # no code yet: the hardware work after v0.4.0 (owner 2026-12-11)
 
 [[option]]
 id = "ACCEL"
@@ -443,14 +446,16 @@ screen = "Map"
 option = "MAP"
 
 [[menu]]
+short = "GPS"
+dest = "DEST_GPS"
+screen = "GPS"
+option = "GPS"
+
+[[menu]]
 short = "System"
 dest = "DEST_SYSTEM"
 screen = "System"
 
-# The web console's Common settings (v0.4, owner 2026-12-10): docs/settings.toml keys, in this order.
-[console]
-common = ["wifi_list", "callsign", "grid", "theme_id", "brightness", "timeout", "wx_src", "cycle_en"]
-
-# The web console's Credits page: the first line (the rest comes from THIRD_PARTY_NOTICES.md).
+# The Credits intro: the website's Credits page (scripts/make_pages_site.py; the rest comes from THIRD_PARTY_NOTICES.md).
 [credits]
 intro = "QRPickle, an open-source ham radio dashboard for the ESP32 Cheap Yellow Display, by Bharath M. Palavalli (VU3GLJ), made with LLMs. MIT licence: (c) 2026 Bharath M. Palavalli (VU3GLJ)."

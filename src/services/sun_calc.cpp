@@ -38,6 +38,31 @@ namespace services {
             return true;
         }
 
+        bool latlon_to_grid(float lat, float lon, char out[7]) {
+            if (!out || !isfinite(lat) || !isfinite(lon) || lat < -90.0f || lat > 90.0f || lon < -180.0f || lon > 180.0f)
+                return false;
+            double y = (double)lat + 90.0, x = (double)lon + 180.0;
+            if (y >= 180.0) y = nextafter(180.0, 0.0);
+            if (x >= 360.0) x = nextafter(360.0, 0.0);
+            const int field_lon = (int)(x / 20.0), field_lat = (int)(y / 10.0);
+            x -= field_lon * 20.0;
+            y -= field_lat * 10.0;
+            const int square_lon = (int)(x / 2.0), square_lat = (int)y;
+            x = (x - square_lon * 2.0) * 12.0;
+            y = (y - square_lat) * 24.0;
+            int sub_lon = (int)x, sub_lat = (int)y;
+            if (sub_lon > 23) sub_lon = 23;
+            if (sub_lat > 23) sub_lat = 23;
+            out[0] = (char)('A' + field_lon);
+            out[1] = (char)('A' + field_lat);
+            out[2] = (char)('0' + square_lon);
+            out[3] = (char)('0' + square_lat);
+            out[4] = (char)('a' + sub_lon);
+            out[5] = (char)('a' + sub_lat);
+            out[6] = '\0';
+            return true;
+        }
+
         bool latlon_in_grid(const char* grid, float lat, float lon) {
             double lat0, lon0, dlat, dlon;
             if (!grid_box(grid, lat0, lon0, dlat, dlon)) return false;

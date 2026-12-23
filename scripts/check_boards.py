@@ -35,6 +35,7 @@ def _pins(b):
     roles += [(f"i2c.{k}", b.get("i2c", {}).get(k)) for k in ("sda", "scl")]
     roles.append(("ldr.gpio", b.get("ldr", {}).get("gpio")))
     roles += [(f"sd.{k}", b.get("sd", {}).get(k)) for k in ("cs", "sclk", "mosi", "miso")]
+    roles.append(("gps.rx", b.get("gps", {}).get("rx")))
     return [(r, p) for r, p in roles if p is not None]
 
 
@@ -82,6 +83,14 @@ def check(data, root=gen_boards.ROOT):
         if b.get("photo") and not os.path.isfile(os.path.join(root, "boards", "img", b["photo"])):
             errors.append(f"{bid}: photo boards/img/{b['photo']} not found")
 
+        gps = b.get("gps", {})
+        if gps and not b.get("addons_v04"):
+            errors.append(f"{bid}: gps without addons_v04 "
+                          "(the GPS is listened for only on boards tested with the v0.4 add-ons)")
+        if gps.get("rx") in b.get("chip_outputs", []):
+            errors.append(f"{bid}: gps.rx = GPIO{gps['rx']} is driven by a chip on this board")
+        if gps and not gps.get("connector"):
+            errors.append(f"{bid}: gps.connector missing (where the GPS's TX plugs in)")
         seen = {}
         shared = b.get("touch", {}).get("type") == "xpt2046_shared"
         for role, pin in _pins(b):

@@ -18,7 +18,7 @@ function search(index, query) {
     return first.concat(then).map((e) => ({ kind: e.kind, id: e.id, label: e.label }));
 }
 
-const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "credits", "aprs", "spots", "weather",
+const PAGES = ["dashboard", "accounts", "settings", "profiles", "updates", "system", "battery", "credits", "aprs", "spots", "weather", "gps",
     "bands", "psk", "sats"];
 
 // "#/settings/station" -> {page: "settings", arg: "station"}; anything unknown is the Dashboard.
@@ -48,13 +48,12 @@ function menuFor(menu, options, cydPages) {
     groups.push({
         title: 'Set up',
         items: [
-            {label: 'Accounts and keys', page: 'accounts'},
             {label: 'Settings', page: 'settings'},
             {label: 'Profiles', page: 'profiles'},
             {label: 'Updates', page: 'updates'},
         ].filter((i) => pageShown(i.page, options)),
     });
-    groups.push({ title: "About", items: [{ label: "System", page: "system" }, { label: "Credits", page: "credits" }] });
+    groups.push({title: 'About', items: [{label: 'System', page: 'system'}, {label: 'Battery', page: 'battery'}, {label: 'GPS', page: 'gps'}, {label: 'Credits', page: 'credits'}].filter((i) => pageShown(i.page, options))});
     return groups;
 }
 
@@ -99,6 +98,13 @@ function ago(s) {
     if (s < 3600) return Math.floor(s / 60) + " min ago";
     if (s < 86400) return Math.floor(s / 3600) + " h ago";
     return Math.floor(s / 86400) + " d ago";
+}
+
+function gpsQuality(g) {
+    const age = g && g.position_age_ms;
+    const fresh = !!g && !!g.has_position && typeof age === "number" &&
+        Number.isFinite(age) && age >= 0 && age <= 5000;
+    return {usable: fresh && !!g.position_usable, strict: fresh && !!g.fix};
 }
 
 // The firmware image marker (src/core/image_marker.h) from a file's first bytes: {edition, version, slot}, or null
@@ -175,11 +181,13 @@ const CYD_PAGES = {
     Bands: {page: 'bands', label: 'Band conditions', option: 'web_bands', needs: ['bands']},
     HamAlert: SPOTS_PAGE,
     Satellites: {page: 'sats', label: 'Satellites', option: 'web_sats', needs: ['satellites']},
-    PSK: {page: 'psk', label: 'PSK', option: 'web_psk', needs: ['psk']}
+    PSK: {page: 'psk', label: 'PSK', option: 'web_psk', needs: ['psk']},
+    GPS: {page: 'gps', label: 'GPS', option: 'gps', needs: ['gps']}
 };
 // The console's own pages that an option brings (docs/features.toml [[option]], lower case).
 const OWN_PAGES = {
-    profiles: 'profiles'
+    profiles: 'profiles',
+    battery: 'battery'
 };
 // Whether this edition shows a console page: its web_* option and the feature it shows (options from /api/status;
 // none given: an older firmware, all pages).
@@ -204,6 +212,10 @@ function cloudState(d, editionName) {
     if (d.available) return {install: true, text: ''};
     if (d.other_edition) return {install: false, text: `Cloud OTA publishes another edition. ${editionName || 'This edition'} updates from a file: download its firmware.bin from the release and install it below.`};
     return {install: false, text: 'You run the latest version.'};
+}
+// A qrz.com page for a callsign: "/" stays literal (qrz.com breaks on %2F), each part between slashes is encoded.
+function qrzUrl(call) {
+    return 'https://www.qrz.com/db/' + String(call).split('/').map(encodeURIComponent).join('/');
 }
 // The Dashboard's data row (services/freshness.h id) -> its console page, "" when the edition doesn't show it.
 const DATA_PAGES = { solar: "bands", weather: "weather", dx: "spots", pota: "spots", sota: "spots", hamalert: "spots",
@@ -248,10 +260,59 @@ function pskSorted(rows, by) {
         far: (a, b) => km(b, -1) - km(a, -1) }[by] || (() => 0);
     return rows.slice().sort(cmp);
 }
+// The shack's air from the BME280 (Weather, Local). Dew point: Magnus (Sonntag 1990). Sea level: as the CYD
+// (src/core/units.cpp). Feels like: the US NWS heat index (its simple formula, Rothfusz from 80 °F).
+function dewPoint(t, rh) {
+    if (!(rh > 0) || !Number.isFinite(t)) return null;
+    const g = Math.log(rh / 100) + 17.62 * t / (243.12 + t);
+    return 243.12 * g / (17.62 - g);
+}
+function seaLevel(p, alt, t) {
+    if (alt == null || !Number.isFinite(alt)) return p;
+    const l = 0.0065 * alt;
+    return p * Math.pow(1 - l / (t + l + 273.15), -5.257);
+}
+function feelsLike(t, rh) {
+    const f = t * 9 / 5 + 32, simple = 0.5 * (f + 61 + (f - 68) * 1.2 + rh * 0.094);
+    if ((simple + f) / 2 < 80) return t;  // the NWS shows the air temperature there
+    let hi = -42.379 + 2.04901523 * f + 10.14333127 * rh - 0.22475541 * f * rh - 0.00683783 * f * f -
+        0.05481717 * rh * rh + 0.00122874 * f * f * rh + 0.00085282 * f * rh * rh - 0.00000199 * f * f * rh * rh;
+    if (rh < 13 && f >= 80 && f <= 112) hi -= ((13 - rh) / 4) * Math.sqrt((17 - Math.abs(f - 95)) / 17);
+    else if (rh > 85 && f >= 80 && f <= 87) hi += ((rh - 85) / 10) * ((87 - f) / 5);
+    return (hi - 32) * 5 / 9;
+}
+// Degrees above the dew point: "likely" under 2 (condensation on gear brought in cold), "close" under 5, else "dry".
+function condensation(t, td) {
+    const m = t - td;
+    return { margin: m, level: m < 2 ? "likely" : m < 5 ? "close" : "dry" };
+}
+// The page's hist rows ([°C x 10, % x 10, hPa x 10] or [null], oldest first, 15 min apart; age: s since the newest)
+// as {ago: s, t, h, p} or null.
+function histRows(hist, age) {
+    if (!Array.isArray(hist) || !hist.length || !(age >= 0)) return [];
+    const n = hist.length;
+    return hist.map((r, i) => (Array.isArray(r) && r.length === 3 && r.every(Number.isFinite) ?
+        { ago: age + (n - 1 - i) * 900, t: r[0] / 10, h: r[1] / 10, p: r[2] / 10 } : null));
+}
+// Sea-level pressure change over 12 h (the tropics' twice-daily swing cancels out): null until 11 h are kept.
+function pressureChange(rows, alt) {
+    const ok = rows.filter(Boolean);
+    if (ok.length < 2 || ok[0].ago - ok[ok.length - 1].ago < 11 * 3600) return null;
+    const a = ok[0], b = ok[ok.length - 1], d = seaLevel(b.p, alt, b.t) - seaLevel(a.p, alt, a.t);
+    return { change: d, trend: Math.abs(d) < 1 ? "steady" : d > 0 ? "rising" : "falling" };
+}
 // A station on the APRS radar: north up, east right, r pixels for `range` km; beyond it, on the edge.
 function radarXY(km, bearing, range, r) {
     const d = Math.min(1, km / range) * r, a = (bearing * Math.PI) / 180;
     return [d * Math.sin(a), -d * Math.cos(a)];
+}
+// Radar labels to draw: nearest the centre first, each only when `gap` px from every label so far; `sel` always.
+function radarLabels(pts, sel, gap) {
+    const out = [], near = (p) => out.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= gap);
+    const first = pts.filter((p) => p.id === sel);
+    first.forEach((p) => out.push(p));
+    pts.filter((p) => p.id !== sel).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)).forEach((p) => { if (near(p)) out.push(p); });
+    return out.map((p) => p.id);
 }
 
 // The web console's screenshot file: named like the SD card's (qrpickle-<local time>-<version>), as a PNG.
@@ -262,6 +323,49 @@ function shotName(d, version) {
         (v ? '-' + v : '') + '.png';
 }
 
+
+// Power save level from /api/status "power" ({level, auto}); null when Off or absent.
+const POWER_NAMES = {saver: 'Saver', rover: 'Rover', max: 'Max', gps_only: 'GPS only'};
+function powerText(p) {
+    if (!p || !Object.hasOwn(POWER_NAMES, p.level)) return null;
+    return {text: POWER_NAMES[p.level], auto: !!p.auto};
+}
+
+// ---- The Battery page (/api/battery, v0.4 Portable) ----
+// Current within this of 0 counts as idle (the INA219's noise and the charger's trickle at the end).
+const BAT_IDLE_MA = 5;
+function minutesText(m) {
+    return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+}
+// The summary's texts from the answer: now, time left, lowest (`clock` turns seconds ago into a time) and the day.
+function batterySummary(d, clock) {
+    const out = { now: 'No reading', left: '--', lowest: '--', day: '--', charging: false };
+    if (!d || !d.fitted) return Object.assign(out, { now: 'No battery monitor (INA219) found' });
+    if (d.open) out.now = 'No battery connected to the INA219';
+    const historyAvailable = typeof d.history_available === 'boolean' ? d.history_available : Array.isArray(d.slots_mv);
+    if (typeof d.mv === 'number') {
+        const ma = d.ma10 / 10, abs = Math.round(Math.abs(ma));
+        out.charging = ma < -BAT_IDLE_MA;
+        const what = out.charging ? `charging ${abs} mA` : ma > BAT_IDLE_MA ? `in use ${abs} mA` : `idle, ${abs} mA`;
+        out.now = `${(d.mv / 1000).toFixed(2)} V, about ${d.percent} %, ${what}`;
+    }
+    if (!historyAvailable) {
+        out.left = '-- (history unavailable)';
+        out.day = 'History unavailable';
+        return out;
+    }
+    out.left = typeof d.mv !== 'number' ? '-- (no current reading)'
+        : out.charging ? '-- while charging'
+        : d.minutes_left >= 0 ? `about ${minutesText(d.minutes_left)}` : '-- (no reliable discharge trend)';
+    if (typeof d.lowest_mv === 'number') out.lowest = `${(d.lowest_mv / 1000).toFixed(2)} V at ${clock(d.lowest_ago_s)}`;
+    if (Array.isArray(d.slots_mv) && d.slots_mv.length) {
+        const hours = Math.round(d.slots_mv.length * (d.slot_s || 300) / 3600);
+        out.day = `${Math.round(d.used_mah).toLocaleString('en')} mAh used, ${Math.round(d.charged_mah).toLocaleString('en')} mAh charged` +
+            (hours < 24 ? ` (the last ${hours || '<1'} h: the CYD keeps readings since its last restart)` : '');
+    }
+    return out;
+}
+
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, shotName};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange};
 }

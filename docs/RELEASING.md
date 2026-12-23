@@ -42,6 +42,13 @@ pio run && pio run -t buildfs      # check_size / check_secrets / check_licenses
 pio run -t upload && pio run -t uploadfs
 ~/.platformio/penv/bin/python -I tools/device_check.py --cycles 10   # expect PASS, wdt=0
 ```
+No cable (the CYD in its box, on the battery or its own supply), all over WiFi:
+```bash
+QRP_ADMIN_PW=... tools/ota_upload.sh qrpickle.local <env>    # the firmware; <env>: the CYD's edition (cyd, qrpickle-portable, ...)
+# then the web files: the web console's filesystem upload (keeps profiles and logos), after the firmware has
+# run a minute with WiFi (the trial-boot guard)
+QRP_ADMIN_PW=... python3 -I tools/device_check.py --wifi --cycles 10 --secs 120   # expect PASS, wdt=0
+```
 If the web console changed, also run `QRP_ADMIN_PW=<pw> tools/web_security_check.sh <device-ip>` (expect `fail=0`) and the browser end-to-end test `tools/webui_e2e/device_test.mjs` (expect `fail=0`; see its README).
 
 If the web console's look changed, regenerate the screenshots in `docs/screenshots/` (see `tools/webui_screenshots/README.md`) after the version bump, so they show the new version.
@@ -51,7 +58,7 @@ The release build must **not** use the `cyd-debug` environment, `-DQRP_TEST_CRAS
 ### 1b. Features, screenshots and the website
 Nothing here is automatic; tick each one that applies before the version bump.
 
-**Single source of truth** (CLAUDE.md lists the sources):
+**Single source of truth** (AGENTS.md lists the sources):
 - [ ] Changed facts were edited only at their source and regenerated (`gen_boards.py`, `gen_flash_docs.py`, `gen_data_flow.py`, `gen_features.py`); the build's checks pass.
 - [ ] No doc or website page repeats a generated fact by hand (tested boards, versions, addresses, sizes); it links instead.
 
@@ -98,9 +105,11 @@ Fixed
 **Before you update (owner rule 2026-12-08):** whenever a release changes something a user must know before or
 right after updating, the section starts (after the summary line) with a **Before you update** list, in plain words
 for users. It covers, when they apply:
-- which parts to update and in what order (firmware first, `littlefs.bin` once the trial boot has passed, when
-  `data/` changed), and the filesystem rules in "What devices do with a release" below (web console upload keeps profiles
-  and logos, a USB install erases them, back up first with the manual link);
+- which parts to update and in what order: upload firmware first; keep Wi-Fi active and verify authenticated
+  `GET /api/status` checks for at least 60 seconds after its restart; only then upload `littlefs.bin` if `data/`
+  changed. The filesystem update restarts the device, and restarting before the trial boot passes can roll back the
+  firmware. Also explain the filesystem rules in "What devices do with a release" below (web console upload keeps
+  profiles and logos, a USB install erases them, back up first with the manual link);
 - what a rollback to the previous version would show with the new files (e.g. pictures it can't find);
 - anything the user has to do afterwards (reload the web console, re-enter a key, recalibrate touch);
 - controls that moved or disappeared (where to find them now);

@@ -3,11 +3,12 @@
 so fewer files leave more room (scripts/check_fs_budget.py).
 
 data/www keeps the readable sources (index.html, style.css, favicon.svg, busy_retry.js, logo.js, board_report.js,
-core.js, app.js, boards.json; the website and the JS tests use them as they are). stage() turns a staged copy into
+core.js, app.js, boards.json; the website and the JS tests use them as they are; boards.json is for the website only).
+stage() turns a staged copy into
 (comments and indentation left out: light_js, light_css; the code itself untouched):
   index.html  with style.css inlined and the favicon as a data: URL, loading one script
   app.js      busy_retry.js + logo.js + board_report.js + core.js + the console's data (QRP_CONSOLE, from
-              scripts/gen_console.py) + boards.json (QRP_BOARDS) + screens.css (QRP_SCREENS_CSS: the CYD screen
+              scripts/gen_console.py) + screens.css (QRP_SCREENS_CSS: the CYD screen
               pages' styles, added when one opens; the shell page stays in one block) + app.js
 Then terser (build-only, pinned in tools/minify/package.json; owner 2026-12-11) makes app.js about a tenth
 smaller compressed: one block of LittleFS. It is installed from the lock file on first use.
@@ -73,10 +74,8 @@ def stage(www, console_data, minify=True):
     # end a script at all of them (CodeQL py/bad-tag-filter).
     html = re.sub(r"(<script\b[^>]*>)(.*?)(</script\b[^>]*>)", lambda m: m[1] + light_js(m[2]) + m[3], html,
                   flags=re.S | re.I)
-    has_boards = os.path.exists(os.path.join(www, "boards.json"))
-    boards = json.loads(_read(www, "boards.json")) if has_boards else {"boards": []}
     parts = [light_js(_read(www, n)) for n in SCRIPTS]
-    parts.append(f"const QRP_CONSOLE = {_js_value(console_data)};\nconst QRP_BOARDS = {_js_value(boards)};")
+    parts.append(f"const QRP_CONSOLE = {_js_value(console_data)};")
     has_screens = os.path.exists(os.path.join(www, "screens.css"))
     screens_css = light_css(_read(www, "screens.css")) if has_screens else ""
     parts.append(f"const QRP_SCREENS_CSS = {_js_value(screens_css)};")

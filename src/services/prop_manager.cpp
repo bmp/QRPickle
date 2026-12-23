@@ -2,6 +2,7 @@
 #include "fresh_registry.h"
 #include "prop_manager.h"
 #include "net_lock.h"
+#include "location_source.h"
 #include "safe_client.h"
 #include "wifi_manager.h"
 #include "../config/config.h"
@@ -13,6 +14,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <atomic>
+#include <math.h>
 #include <cstring>
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
@@ -60,6 +62,7 @@ namespace services {
     }
 
     // View inputs that change it besides the data: location and the minute.
+    static constexpr float LOCATION_REFRESH_DEG = 0.01f;  // GPS model inputs needn't rebuild on every 1 Hz fix
     static float last_lat = 1000, last_lon = 1000;
     static uint32_t last_view_minute = 0;
     static bool cache_checked = false;
@@ -194,9 +197,12 @@ namespace services {
 
     void PropagationManager::rebuild_view(uint32_t now) {
         const auto& cfg = config::get();
-        float lat, lon;
-        view.location_from_grid = sun::station_location(cfg.latlon_set, cfg.lat, cfg.lon, cfg.grid, lat, lon);
-        const bool moved = lat != last_lat || lon != last_lon;
+        const auto location = location_source::resolve(cfg);
+        const float lat = location.lat, lon = location.lon;
+        view.location_from_grid = location.kind == location_source::Kind::Grid ||
+                                  location.kind == location_source::Kind::FallbackGrid ||
+                                  location.kind == location_source::Kind::IgnoredGrid;
+        const bool moved = fabsf(lat - last_lat) >= LOCATION_REFRESH_DEG || fabsf(lon - last_lon) >= LOCATION_REFRESH_DEG;
         last_lat = lat;
         last_lon = lon;
 
@@ -273,9 +279,11 @@ namespace services {
 
         // Location (settings) or the minute changed: day/night and the data age move on.
         const auto& cfg = config::get();
-        float lat, lon;
-        sun::station_location(cfg.latlon_set, cfg.lat, cfg.lon, cfg.grid, lat, lon);
-        if (lat != last_lat || lon != last_lon || now / 60 != last_view_minute) changed = true;
+        const auto location = location_source::resolve(cfg);
+        const float lat = location.lat, lon = location.lon;
+        if (fabsf(lat - last_lat) >= LOCATION_REFRESH_DEG || fabsf(lon - last_lon) >= LOCATION_REFRESH_DEG ||
+            now / 60 != last_view_minute)
+            changed = true;
         if (changed) {
             last_view_minute = now / 60;
             rebuild_view(now);

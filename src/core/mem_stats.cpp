@@ -1,6 +1,8 @@
 #include "mem_stats.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_debug_helpers.h>
+#include <esp_cpu_utils.h>
 #include <lvgl.h>
 
 #include <string.h>
@@ -19,13 +21,39 @@ namespace mem_stats {
     static std::atomic<uint8_t> sampled_step{0};
 
     // ESP-IDF calls this where an allocation failed (any task, also an IRAM interrupt while the flash cache is off,
-    // e.g. during a LittleFS or OTA write: so in IRAM, review 2026-12-11): counters only, nothing that allocates or
+    // e.g. during a LittleFS or OTA write: so in IRAM, review 2026-12-11): counters and a stack walk, nothing that allocates or
     // logs. Two failures at once may mix their size and time; the count is exact.
+    // The last failure's call stack (2026-12-21: bursts of 2,308 B failures with 47 KB free; who asks?). Walked with
+    // ESP-IDF's IRAM-safe frame walker; two failures at once may mix it.
+    static volatile uint32_t fail_pc[FAIL_PCS];
+
     static void IRAM_ATTR on_alloc_failed(size_t size, uint32_t caps, const char*) {
         fail_size = (uint32_t)size;
         fail_caps = caps;
         fail_s = (uint32_t)(esp_timer_get_time() / 1000000);
         fail_count++;
+        esp_backtrace_frame_t f = {};
+        esp_backtrace_get_start(&f.pc, &f.sp, &f.next_pc);
+        int n = 0, skip = 2;  // frames 0-1 are the heap's own (heap_caps_alloc_failed, heap_caps_malloc)
+        while (f.pc && n < FAIL_PCS) {
+            if (skip) skip--;
+            else fail_pc[n++] = esp_cpu_process_stack_pc(f.pc);
+            if (!f.next_pc) break;  // the bottom of the stack
+            if (!esp_backtrace_get_next_frame(&f)) {  // a broken chain still leaves the caller's PC in f.pc
+                if (!skip && n < FAIL_PCS) fail_pc[n++] = esp_cpu_process_stack_pc(f.pc);
+                break;
+            }
+        }
+        while (n < FAIL_PCS) fail_pc[n++] = 0;
+    }
+
+    int alloc_failed_trace(uint32_t* out) {
+        int n = 0;
+        while (n < FAIL_PCS && fail_pc[n]) {
+            out[n] = fail_pc[n];
+            n++;
+        }
+        return n;
     }
 
     void begin() { heap_caps_register_failed_alloc_callback(on_alloc_failed); }

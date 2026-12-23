@@ -126,26 +126,44 @@ def d1():
     return Art(120, 46, "".join(b), {"A": (0, 20, "l"), "K": (120, 20, "r")})
 
 
-def r2():
-    # Standing on its legs: both leads bent up, so wires leave upwards.
-    b = ['<path d="M6,2 L6,18 L30,18" stroke="#888" stroke-width="2" fill="none"/>',
-         '<path d="M104,2 L104,18 L80,18" stroke="#888" stroke-width="2" fill="none"/>',
-         _r(30, 8, 50, 20, "#e8d5a8", rx=8)]
+def r3():
+    # 1 kOhm resistor, legs bent down into the breadboard.
+    b = ['<path d="M6,44 L6,28 L30,28" stroke="#888" stroke-width="2" fill="none"/>',
+         '<path d="M104,44 L104,28 L80,28" stroke="#888" stroke-width="2" fill="none"/>',
+         _r(30, 18, 50, 20, "#e8d5a8", rx=8)]
     for x, c in ((40, "#7b4a12"), (50, "#111"), (60, "#c62828"), (72, "#c9a227")):
-        b.append(f'<rect x="{x}" y="8" width="5" height="20" fill="{c}"/>')
-    b.append(_t(55, 42, "1 kOhm: brown black red", 7))
-    b += [_t(6, -4 + 16, "1", 8, weight="bold"), _t(104, 12, "2", 8, weight="bold")]
-    return Art(110, 46, "".join(b), {"1": (6, 2, "u"), "2": (104, 2, "u")})
+        b.append(f'<rect x="{x}" y="18" width="5" height="20" fill="{c}"/>')
+    b.append(_t(55, 10, "1 kOhm: brown black red", 7))
+    b += [_t(14, 42, "1", 8, weight="bold"), _t(96, 42, "2", 8, weight="bold")]
+    return Art(110, 46, "".join(b), {"1": (6, 44, "d"), "2": (104, 44, "d")})
+
+
+# Measured on photos/INA-front.jpg (900 x 816 px, the board edge to edge, header row at the bottom): x 150/900.
+INA_W, INA_H = 150, 136
+_INA_K = INA_W / 900
+# VIN+ and VIN- are the two big holes on the top edge (no screw terminal fitted): the battery's + lead.
+INA_PINS = {"VCC": (272, 683, "d"), "GND": (352, 683, "d"), "SCL": (432, 683, "d"), "SDA": (513, 683, "d"),
+            "VIN-": (368, 150, "u"), "VIN+": (477, 150, "u")}
+INA_EMPTY = ((595, 683), (683, 683))  # the header's own Vin- and Vin+ holes: left without pins
 
 
 def ina():
-    names = ["VCC", "GND", "SCL", "SDA", "VIN-", "VIN+"]
-    b = [_r(0, 0, 200, 92, "#6a1b9a", rx=4), _t(100, 52, "INA219 (CJMCU-219)", 9, colour="#fff", weight="bold"),
-         _r(140, 60, 30, 14, "#222", rx=1), _t(155, 86, "shunt R100", 7, colour="#fff"),
-         _r(20, 60, 40, 22, "#1e88e5", rx=2), _t(40, 90, "screw terminal", 6, colour="#fff"),
-         _note(70, 40, "pin order: check your board")]
-    hb, pins = _header(names, 25, 0, 30)
-    return Art(200, 92, "".join(b + hb), pins)
+    k = _INA_K
+    b = [_photo("INA-front-300.jpg", INA_W, INA_H), _r(0, 0, INA_W, INA_H, "none", "#555", rx=4),
+         _tag(INA_W / 2, round(INA_H * 0.55), "INA219: photo", 6)]
+    pins = {}
+    for i, (name, (x, y, d)) in enumerate(INA_PINS.items()):
+        px, py = round(x * k, 1), round(y * k, 1)
+        pins[name] = (px, py, d)
+        # Header tags staggered in two rows (the holes are closer than a tag is wide).
+        b.append(_tag(px, py + 14 if d == "u" else py - 8 - 9 * (i % 2), name, 5.5))
+    for x, y in INA_EMPTY:
+        px, py = round(x * k, 1), round(y * k, 1)
+        b.append(f'<line x1="{px - 4}" y1="{py - 4}" x2="{px + 4}" y2="{py + 4}" stroke="#d00" stroke-width="1.5"/>'
+                 f'<line x1="{px - 4}" y1="{py + 4}" x2="{px + 4}" y2="{py - 4}" stroke="#d00" stroke-width="1.5"/>')
+    ex = round(sum(x for x, _ in INA_EMPTY) / 2 * k, 1)
+    b.append(_tag(ex, round(INA_EMPTY[0][1] * k) - 9, "no pins", 5.5))
+    return Art(INA_W, INA_H, "".join(b), pins)
 
 
 def bme():
@@ -209,7 +227,7 @@ def cyd():
     return Art(w, h, "".join(b), pins)
 
 
-ART = {"BAT": bat, "CHG": chg, "SW1": sw1, "D1": d1, "R2": r2, "INA": ina, "BME": bme, "RTC": rtc,
+ART = {"BAT": bat, "CHG": chg, "SW1": sw1, "D1": d1, "R3": r3, "INA": ina, "BME": bme, "RTC": rtc,
        "GPS": gps, "CYD": cyd}
 
 

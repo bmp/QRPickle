@@ -2,6 +2,7 @@
 #include <Update.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
 #include <new>
 #include "fs_priority.h"
 #include "space_manager.h"
@@ -14,6 +15,8 @@ namespace services {
         static const uint8_t TRIAL_BOOTS = 3;
         static const uint32_t HEALTHY_AFTER_MS = 60000;
         static bool guard_active = false;
+        RTC_NOINIT_ATTR static uint32_t requested_magic;  // survives ESP.restart(), not a power-off
+        constexpr uint32_t REQUESTED = 0x52455153;  // "REQS"
         static bool fs_update = false;  // a filesystem image is being written (fs_priority.h)
         static FirmwareGate* gate = nullptr;  // the web upload's, while a firmware upload runs
         // A filesystem upload's first bytes, held until fs_refusal() can read its superblock (nothing written before).
@@ -181,10 +184,13 @@ namespace services {
             p.putString("prev", running->label);
             p.putUChar("trials", TRIAL_BOOTS);
             p.end();
+            guard_active = false;  // the restart into the new image is its first trial
             Serial.printf("[OTA Guard] Armed: %u trial boots, fallback slot %s\n", TRIAL_BOOTS, running->label);
         }
 
         void rollback_boot_check() {
+            const bool requested = requested_magic == REQUESTED && esp_reset_reason() == ESP_RST_SW;
+            requested_magic = 0;
             Preferences p;
             p.begin(NS, false);
             uint8_t trials = p.getUChar("trials", 0);
@@ -204,10 +210,13 @@ namespace services {
                 p.end();
                 return;
             }
-            trials--;
-            p.putUChar("trials", trials);
+            if (!requested) {
+                trials--;
+                p.putUChar("trials", trials);
+            }
             p.end();
-            Serial.printf("[OTA Guard] Trial boot of new image, %u attempt(s) left after this one\n", trials);
+            Serial.printf("[OTA Guard] Trial boot of new image%s, %u attempt(s) left after this one\n",
+                          requested ? " (requested restart, not counted)" : "", trials);
 
             if (trials == 0) {
                 const esp_partition_t* fallback =
@@ -231,6 +240,14 @@ namespace services {
             p.putUChar("trials", 0);
             p.end();
             Serial.println("[OTA Guard] New image healthy (60 s with WiFi); rollback disarmed.");
+        }
+
+        bool trial_pending() { return guard_active; }
+
+        void restart_requested() {
+            if (guard_active) requested_magic = REQUESTED;  // only a new image on trial gets the trial back
+            ESP.restart();
+            __builtin_unreachable();  // ESP.restart() is not marked noreturn
         }
     }
 }

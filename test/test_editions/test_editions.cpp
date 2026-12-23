@@ -35,22 +35,23 @@ static void test_cycling_skips_what_is_not_built() {
     TEST_ASSERT_FALSE(cycle_list::built(Target::Sota));
     TEST_ASSERT_FALSE(cycle_list::built(Target::Psk));
     TEST_ASSERT_FALSE(cycle_list::built(Target::Satellites));
+    TEST_ASSERT_FALSE(cycle_list::built(Target::Gps));
     TEST_ASSERT_TRUE(cycle_list::built(Target::Dashboard));
     TEST_ASSERT_TRUE(cycle_list::built(Target::Band));
     TEST_ASSERT_TRUE(cycle_list::built(Target::Weather));
     TEST_ASSERT_TRUE(cycle_list::built(Target::HamAlert));
     TEST_ASSERT_TRUE(cycle_list::built(Target::Aprs));
     TEST_ASSERT_TRUE(cycle_list::built(Target::AprsRadar));
-    uint16_t off = 0;
-    for (Target t : {Target::Dx, Target::Pota, Target::Sota, Target::Psk, Target::Satellites})
+    uint32_t off = 0;
+    for (Target t : {Target::Dx, Target::Pota, Target::Sota, Target::Psk, Target::Satellites, Target::Gps})
         off |= cycle_list::bit_of(t);
-    TEST_ASSERT_EQUAL_HEX16(cycle_list::ALL_BITS & ~off, cycle_list::built_bits());
+    TEST_ASSERT_EQUAL_HEX32(cycle_list::ALL_BITS & ~off, cycle_list::built_bits());
 }
 
 static void test_the_table_keeps_every_entry() {
-    TEST_ASSERT_EQUAL(16, (int)cycle_list::COUNT);  // ids and bits are stored: none disappear in an edition
+    TEST_ASSERT_EQUAL(17, (int)cycle_list::COUNT);  // ids and bits are stored: none disappear in an edition
     TEST_ASSERT_NOT_NULL(cycle_list::find(15));
-    TEST_ASSERT_EQUAL_HEX16(0xFFFF, cycle_list::ALL_BITS);
+    TEST_ASSERT_EQUAL_HEX32(0x1FFFF, cycle_list::ALL_BITS);
 }
 
 static void test_pages_follow_their_option() {

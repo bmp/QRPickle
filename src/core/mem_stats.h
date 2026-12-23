@@ -32,6 +32,9 @@ namespace mem_stats {
     };
 
     void begin();  // setup(), first: counts failed allocations from then on
+    // The last failed allocation's call stack (addr2line with this build's ELF): fills out, returns the depth.
+    constexpr int FAIL_PCS = 10;
+    int alloc_failed_trace(uint32_t* out);
     void update();  // main loop; samples every 5 s (the lowest free heap on every pass)
     const Stats& get();
 
@@ -75,7 +78,7 @@ namespace mem_stats {
     const JobRecord& job(int i);
 
     // LVGL pool peak per page (ui::LocalPage), from the active page at each sample.
-    constexpr int PAGES = 17;  // ui::LocalPage (a static_assert in ui.cpp keeps them in step)
+    constexpr int PAGES = 18;  // ui::LocalPage (a static_assert in ui.cpp keeps them in step)
     void note_page(uint8_t page);
     uint32_t lvgl_page_peak(uint8_t page);
 

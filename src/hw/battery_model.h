@@ -1,8 +1,8 @@
 #pragma once
-// Battery level from the INA219's reading of the LiPo's voltage (v0.4; the INA219 reads voltage only, through R2).
-// Host-safe: no Arduino or FreeRTOS (test/test_battery). The reading itself comes from the INA219 driver; this
-// file turns readings into what the screens show: percent, the icon's level and colour, the lowest reading, the
-// time left from the trend and "charging" (the charger gives the CYD no signal, so a rising voltage means it).
+// Battery level from the INA219's reading of the LiPo's voltage (v0.4; the INA219 sits in the battery's + lead).
+// Host-safe: no Arduino or FreeRTOS (test/test_battery). The percent is a voltage-curve estimate and time left
+// comes from its trend; neither is BMS-reported state of charge or based on configured pack capacity. The INA219
+// separately measures signed current; there is no digital BMS telemetry interface.
 #include <stddef.h>
 #include <stdint.h>
 #include <math.h>
@@ -42,9 +42,12 @@ namespace hw {
         };
         constexpr size_t CURVE_N = sizeof(CURVE) / sizeof(CURVE[0]);
 
-        // Below this the INA219 isn't reading a battery (J1 out, R2's jumper off); the pack's protection
+        // Below this the INA219 isn't reading a battery (the battery unplugged from its adapter); the pack's protection
         // board cuts off around 2.5-3.0 V, so nothing real reads lower.
         constexpr float MIN_REAL_VOLTS = 2.5f;
+        // False: nothing on the INA219's terminal (bench test, battery unplugged). Its open inputs then read noise
+        // (2026-12-21: 0.17 V and 1638 mA), which must not count as an empty battery.
+        inline bool reads_battery(float volts) { return volts >= MIN_REAL_VOLTS; }
 
         inline float percent_exact(float v) {
             if (v <= CURVE[0].volts) return 0.0f;
@@ -60,6 +63,23 @@ namespace hw {
         }
 
         inline int percent_from_volts(float v) { return (int)lroundf(percent_exact(v)); }
+
+        // The curve is for a cell at rest; under load it reads lower by the current times the cell's and the leads'
+        // resistance (2026-12-17 on battery: 3.69 V at 290 mA read 10 %, 3.51 V at 440 mA a minute later read 3 %).
+        // shortcut: one fixed resistance (the design loop's 0.22 ohm + the cell); restart-burst steps measured
+        // 0.9-1.4 ohm near empty (polarisation, not only resistance): refine from the full discharge run.
+        constexpr float LOAD_OHM = 0.25f;
+        inline float rest_volts(float volts, float milliamps) {  // milliamps < 0: charging (reads higher)
+            return volts + milliamps / 1000.0f * LOAD_OHM;
+        }
+        inline int percent_under_load(float volts, float milliamps) { return percent_from_volts(rest_volts(volts, milliamps)); }
+
+        // An INA219 reading worth keeping: the bus register's overflow bit clear and the shunt below its full scale
+        // (+-320 mV = +-32000 counts at PGA /8). 2026-12-17: one reading came as 4.30 V, 3276 mA (the shunt at its top).
+        // A one-cell pack never reads over 4.4 V (4.2 V full, charger overshoot): a higher bus is a bad sample too.
+        inline bool ina219_plausible(uint16_t bus_reg, int16_t shunt_reg) {
+            return !(bus_reg & 0x0001) && (bus_reg >> 3) * 4 <= 4400 && shunt_reg > -31900 && shunt_reg < 31900;
+        }
 
         // The status bar icon: 0 (empty) .. 4 (full), FontAwesome's battery-empty .. battery-full.
         inline int icon_level(int percent) {
@@ -96,7 +116,7 @@ namespace hw {
             static constexpr float MIN_FALL_PCT_PER_H = 1.0f;  // slower than this: no estimate (noise, idle)
 
             void add(uint32_t now_s, float volts) {
-                if (volts < MIN_REAL_VOLTS) return;
+                if (!reads_battery(volts)) return;
                 last_v = volts;
                 if (!have) {
                     have = true;
@@ -137,8 +157,8 @@ namespace hw {
 
             // Minutes until empty at the present rate; -1 when there is no estimate (too little trend,
             // charging, or not falling measurably).
-            int minutes_left() const {
-                if (charging()) return -1;
+            int minutes_left(bool has_fresh_reading = true) const {
+                if (!has_fresh_reading || charging()) return -1;
                 float slope_pct_per_s;
                 if (!slope(SAMPLES * SAMPLE_S, true, slope_pct_per_s, ESTIMATE_AFTER_S)) return -1;
                 const float fall_per_h = -slope_pct_per_s * 3600.0f;

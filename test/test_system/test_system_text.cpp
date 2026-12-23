@@ -101,11 +101,47 @@ void test_battery() {
     TEST_ASSERT_EQUAL_STRING("not fitted", b);
     TEST_ASSERT_TRUE(battery(b, sizeof(b), true, false, 0, 0) == Tone::Warn);
     TEST_ASSERT_EQUAL_STRING("no reading", b);
+    TEST_ASSERT_TRUE(battery(b, sizeof(b), true, false, 0, 0, true) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("not connected", b);
     TEST_ASSERT_TRUE(battery(b, sizeof(b), true, true, 3.918f, -210.4f) == Tone::Main);
     TEST_ASSERT_EQUAL_STRING("3.92 V  -210 mA", b);
     TEST_ASSERT_TRUE(battery(b, sizeof(b), true, true, 4.2f, 455.6f) == Tone::Main);
     TEST_ASSERT_EQUAL_STRING("4.20 V  456 mA", b);
 }
+
+void test_clock_source_and_holdover() {
+    char b[40];
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), false, false, false, "none", false, nullptr) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("not in this edition", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, false, false, "none", false, nullptr) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("no RTC / no time", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, true, false, "none", false, nullptr) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("RTC found, no time", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, false, true, "GPS", true, "12:34:56 UTC") == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("GPS held 12:34:56", b);
+    clock(b, sizeof(b), true, true, true, "NTP", true, "12:34:56 UTC");
+    TEST_ASSERT_EQUAL_STRING("NTP held 12:34:56", b);
+    TEST_ASSERT_TRUE(clock(b, sizeof(b), true, true, true, "NTP", false, "12:34:56 UTC") == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("NTP 12:34:56 UTC", b);
+}
+
+void test_gps() {
+    using hw::nmea::State;
+    char b[40];
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), false, State::Off, 0) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("not in this edition", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Off, 0) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("not on this board", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Listening, 0) == Tone::Muted);
+    TEST_ASSERT_EQUAL_STRING("listening", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::NoData, 5) == Tone::Warn);
+    TEST_ASSERT_EQUAL_STRING("no data", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Searching, 3) == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("searching, 3 sats", b);
+    TEST_ASSERT_TRUE(gps(b, sizeof(b), true, State::Fix, 12) == Tone::Main);
+    TEST_ASSERT_EQUAL_STRING("fix, 12 sats", b);
+}
+
 
 int main(int, char**) {
     UNITY_BEGIN();
@@ -116,5 +152,7 @@ int main(int, char**) {
     RUN_TEST(test_files);
     RUN_TEST(test_wx_glyph);
     RUN_TEST(test_battery);
+    RUN_TEST(test_clock_source_and_holdover);
+    RUN_TEST(test_gps);
     return UNITY_END();
 }

@@ -87,6 +87,11 @@ def state(bring, name):
         last = sname == name
         if step.get("alone") and not last:
             continue  # a check undone at its end: later steps don't carry it
+        for r in (step.get("removes") or {}).get("wires") or []:
+            kept = [w for w in st["wires"] if (w["from"], w["to"]) != (r["from"], r["to"])]
+            if len(kept) == len(st["wires"]):
+                raise BringupError(f"step {sname} removes wire {r['from']} -> {r['to']}, not on the bench")
+            st["wires"] = kept
         for mid in adds.get("modules") or []:
             st["modules"][mid] = {"pins": list(bringup_art.art(mid).pins)}
             if last:
@@ -244,8 +249,8 @@ NET_STYLE = {   # net -> (colour, label)
     "BME.SDA": ("#1f77b4", "SDA (I2C data)"),
     "BME.SCL": ("#17becf", "SCL (I2C clock)"),
     "VBAT": ("#9467bd", "battery +"),
-    "TAP": ("#e377c2", "battery tap (through R2)"),
-    "CYD.P3.IO35": ("#2ca02c", "GPS data (GPS TX to IO35)"),
+    "CYD.P3.IO35": ("#2ca02c", "GPS data (R3 to IO35)"),
+    "GPS.TX": ("#2ca02c", "GPS data (GPS TX to R3)"),
 }
 # Real insulation colours of the owner's cables (a wire's `colour` in bringup.yaml), drawn as they are.
 REAL_COLOUR = {"red": "#d62728", "black": "#222222", "yellow": "#e3b505", "blue": "#1f5fd6",

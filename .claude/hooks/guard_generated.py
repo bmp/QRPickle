@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse hook (Edit|Write): stop hand edits to generated files.
 
-Single source of truth (CLAUDE.md): a generated file or section is changed by
+Single source of truth (AGENTS.md): a generated file or section is changed by
 editing its source and running its generator, never by hand. This hook denies:
   - edits to whole generated files (a "Generated ... do not edit" header in the
     first lines, or a path listed below for files that carry no header), and
@@ -38,7 +38,7 @@ def deny(reason):
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
-        "permissionDecisionReason": "Generated content (single source of truth, CLAUDE.md). " + reason,
+        "permissionDecisionReason": "Generated content (single source of truth, AGENTS.md). " + reason,
     }}))
     sys.exit(0)
 

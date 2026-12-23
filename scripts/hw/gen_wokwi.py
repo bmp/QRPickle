@@ -5,7 +5,7 @@ model (hardware/v0.4/wokwi/chips) is wired straight to the CYD pin its net reach
 Bus boards, plugs and the power path are not simulated (the simulator powers the board), so a
 module pin is connected to the CYD pin on the same net. Pins on no CYD net (the GPS's RX, the
 INA219's VIN+/VIN-, the RTC's 32K/SQW) stay unconnected; the INA219 model's slider stands in for
-the battery tap.
+the battery in its + lead.
 """
 import json
 
@@ -31,7 +31,7 @@ COLOURS = {"power_in": "red", "ground": "black", "i2c_sda": "blue", "i2c_scl": "
 
 def _cyd_pin(design, pin):
     """The Wokwi CYD pin on the same net as `pin`, or None. Prefers the connector the module uses."""
-    on_net = sorted(p for p in design.nets[design.net_of(pin)] if p.startswith("CYD."))
+    on_net = sorted(p for p in design.signal_pins(pin) if p.startswith("CYD."))  # through series resistors
     if not on_net:
         return None
     if design.pin(pin).get("type") == "ground":

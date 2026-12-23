@@ -4,8 +4,47 @@
 #include <string.h>
 #include "../../src/services/web_data_json.h"
 #include "../../src/services/web_slots.h"
+#include "../../src/hw/sensor_history.h"
 
 using namespace web_data;
+
+// The Weather page's 12 h of sensor readings (src/hw/sensor_history.h).
+void test_sensor_history_ring() {
+    using namespace sensor_history;
+    static Ring r;
+    TEST_ASSERT_TRUE(r.due(0));
+    r.add(1000, 25.34f, 57.06f, 913.25f);
+    TEST_ASSERT_EQUAL(1, r.count);
+    TEST_ASSERT_EQUAL_INT16(253, r.at(0).t10);
+    TEST_ASSERT_EQUAL_UINT16(571, r.at(0).h10);
+    TEST_ASSERT_EQUAL_UINT16(9133, r.at(0).p10);
+    TEST_ASSERT_FALSE(r.due(1000 + STEP_MS - 1));
+    TEST_ASSERT_TRUE(r.due(1000 + STEP_MS));
+    r.add(1000 + STEP_MS + 9000, -3.26f, 101.0f, 1000.0f);  // read 9 s after the step: kept on the grid
+    TEST_ASSERT_EQUAL_UINT32(1000 + STEP_MS, r.last_ms);
+    TEST_ASSERT_EQUAL_INT16(-33, r.at(1).t10);  // rounded away from zero
+    TEST_ASSERT_EQUAL_UINT16(1000, r.at(1).h10);  // clamped to 100 %
+    // Three steps without a reading: two empty slots, then the reading.
+    r.add(1000 + 4 * STEP_MS, 20.0f, 50.0f, 900.0f);
+    TEST_ASSERT_EQUAL(5, r.count);
+    TEST_ASSERT_EQUAL_INT16(NONE, r.at(2).t10);
+    TEST_ASSERT_EQUAL_INT16(NONE, r.at(3).t10);
+    TEST_ASSERT_EQUAL_INT16(200, r.at(4).t10);
+    // A full ring and more: the oldest drop out, the newest is last.
+    for (int i = 0; i < N + 10; i++) r.add(1000 + (5 + i) * STEP_MS, (float)i / 10.0f, 40.0f, 910.0f);
+    TEST_ASSERT_EQUAL(N, r.count);
+    TEST_ASSERT_EQUAL_INT16(10, r.at(0).t10);
+    TEST_ASSERT_EQUAL_INT16(N + 9, r.at(N - 1).t10);
+    // A gap longer than the ring: one full ring of empty slots at most, then the reading.
+    r.add(r.last_ms + 500 * STEP_MS, 30.0f, 40.0f, 910.0f);
+    TEST_ASSERT_EQUAL_INT16(NONE, r.at(0).t10);
+    TEST_ASSERT_EQUAL_INT16(300, r.at(N - 1).t10);
+    // millis() wraps: still one step later.
+    Ring w;
+    w.add(0xFFFFFFFFUL - 1000, 1.0f, 1.0f, 1.0f);
+    TEST_ASSERT_FALSE(w.due(100));
+    TEST_ASSERT_TRUE(w.due(STEP_MS));
+}
 
 void setUp() {}
 void tearDown() {}
@@ -252,5 +291,6 @@ int main() {
     RUN_TEST(test_rows_that_do_not_fit_leave_a_valid_list);
     RUN_TEST(test_list_after_a_full_list_is_left_out);
     RUN_TEST(test_nothing_is_written_after_the_buffer_is_full);
+    RUN_TEST(test_sensor_history_ring);
     return UNITY_END();
 }

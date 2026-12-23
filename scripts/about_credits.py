@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Reads THIRD_PARTY_NOTICES.md's "In the firmware" table for the web console's Credits page
-(scripts/gen_console.py), so the two can't drift."""
+"""Reads THIRD_PARTY_NOTICES.md's "In the firmware" table for the website's Credits page
+(scripts/make_pages_site.py), so the two can't drift."""
 import re
 
 def _plain(cell):
@@ -19,3 +19,20 @@ def firmware_rows(notices):
         if len(cells) >= 3:
             rows.append((_plain(cells[0]), _plain(cells[1]), _plain(cells[2])))
     return rows
+
+
+def _kind(name):
+    n = name.lower()
+    if "data" in n or "fetched at run time" in n:
+        return 0
+    if any(k in n for k in ("font", "icon", "symbol", "logo", "image", "land polygons")):
+        return 1
+    return 2
+
+
+def rows_by_kind(notices):
+    """The firmware rows in three lists, in this order: data, fonts and images, software."""
+    out = ([], [], [])
+    for row in firmware_rows(notices):
+        out[_kind(row[0])].append(row)
+    return out

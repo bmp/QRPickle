@@ -27,7 +27,7 @@ namespace services {
 
             udp_pcb* pcb = nullptr;
             // Only lwIP's thread touches the buffers (the receive callback, or the main loop holding lwIP's lock):
-            // static, off its 3 KB stack.
+            // static, off its stack (CONFIG_LWIP_TCPIP_TASK_STACK_SIZE).
             uint8_t in_buf[512];  // a query with many questions (Apple's) may put ours further in
             // The announcement (A, reverse PTR, service PTR, SRV, TXT, NSEC) with compressed names: ~200 B for a
             // 32-character name plus "-NN" (test_long_names_fit builds it in 400 B).

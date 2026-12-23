@@ -203,7 +203,7 @@ def report(errors):
         print("[check_licenses] FAILED: third-party material without a recorded licence:")
         for e in errors:
             print("  - " + e)
-        print(f"  Add it to {NOTICES} (or the folder's manifest); see CLAUDE.md.")
+        print(f"  Add it to {NOTICES} (or the folder's manifest); see AGENTS.md.")
     else:
         print("[check_licenses] OK")
 

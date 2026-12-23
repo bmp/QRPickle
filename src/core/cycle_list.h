@@ -21,7 +21,8 @@ namespace cycle_list {
                                   HamAlert,
                                   Aprs,
                                   Satellites,
-                                  Psk };
+                                  Psk,
+                                  Gps };
 
     struct Entry {
         uint8_t id;
@@ -47,10 +48,11 @@ namespace cycle_list {
         {13, Target::Aprs, -1, "APRS stations"},
         {6, Target::AprsRadar, -1, "APRS Radar"},
         {14, Target::Satellites, -1, "Satellites"},
-        {15, Target::Psk, -1, "PSK"},  // v0.3.5; the last free id (16-bit setting)
+        {15, Target::Psk, -1, "PSK"},  // v0.3.5
+        {16, Target::Gps, -1, "GPS"},  // v0.4 Portable; ids from 16 need the 32-bit setting (v0.4.x)
     };
     constexpr size_t COUNT = sizeof(ENTRIES) / sizeof(ENTRIES[0]);
-    static_assert(COUNT <= 16, "the setting is a 16-bit mask");
+    static_assert(COUNT <= 31, "a 32-bit mask; the web console's 1 << id turns negative at id 31");
 
     inline const Entry* find(uint8_t id) {
         for (const Entry& e : ENTRIES)
@@ -59,13 +61,13 @@ namespace cycle_list {
     }
 
     // The mask bit of the first entry showing `t` (the lists that cycling keeps: DX, POTA, SOTA).
-    inline uint16_t bit_of(Target t) {
+    inline uint32_t bit_of(Target t) {
         for (const Entry& e : ENTRIES)
-            if (e.target == t) return (uint16_t)(1u << e.id);
+            if (e.target == t) return 1ul << e.id;
         return 0;
     }
 
-    constexpr uint16_t ALL_BITS = (uint16_t)((1u << COUNT) - 1);
+    constexpr uint32_t ALL_BITS = (uint32_t)((1ull << COUNT) - 1);
 
     // Whether this edition has the screen (docs/features.toml). An entry that isn't built stays in the table, so
     // its tick and place in the order are kept for an edition that has it; cycling skips it and the web console
@@ -82,15 +84,16 @@ namespace cycle_list {
             case Target::AprsRadar:  return QRP_HAS(APRS);
             case Target::Satellites: return QRP_HAS(SATELLITES);
             case Target::Psk:        return QRP_HAS(PSK);
+            case Target::Gps:        return QRP_HAS(GPS);
             default:                 return true;  // the Dashboard
         }
     }
 
     // The mask bits of the entries this edition has.
-    constexpr uint16_t built_bits() {
-        uint16_t m = 0;
+    constexpr uint32_t built_bits() {
+        uint32_t m = 0;
         for (const Entry& e : ENTRIES)
-            if (built(e.target)) m |= (uint16_t)(1u << e.id);
+            if (built(e.target)) m |= 1ul << e.id;
         return m;
     }
 

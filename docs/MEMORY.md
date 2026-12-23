@@ -7,18 +7,22 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 ## Where the memory is
 
 ```
- static DRAM (dram0_0_seg, 124,580 B)        heap (what's left, in regions)
+ static DRAM (dram0_0_seg, 180,736 B)        heap (what's left, in regions)
  ┌──────────────────────────┬─────────────┐  ┌──────────────────────────────┐
- │ .data/.bss: ~60 KB       │ heap region │  │ 0x3FFE4350: ~111 KB, empty   │
- │ (globals, static buffers,│ ~80 KB:     │  │ at boot; WiFi, lwIP, tasks,  │
+ │ .data/.bss: ~69 KB       │ heap region │  │ 0x3FFE4350: ~111 KB, empty   │
+ │ (globals, static buffers,│ ~112 KB:    │  │ at boot; WiFi, lwIP, tasks,  │
  │  display draw buffer)    │ LVGL's 48KB │  │ TLS, web server live here    │
  │                          │ pool + rest │  ├──────────────────────────────┤
  └──────────────────────────┴─────────────┘  │ smaller regions (5-25 KB)    │
                                              └──────────────────────────────┘
 ```
 
-- **Static DRAM** holds globals. `scripts/check_size.py` fails the build if less than 4 KB stays
-  free. Anything added here is taken from the heap region next to it, where LVGL's pool lives.
+Figures: core 3's `memory.ld` and the Portable build's ELF, 2026-12-22. Every build prints the current ones.
+
+- **Static DRAM** holds globals. Anything added here is taken from the heap region next to it, where
+  LVGL's pool lives. `scripts/check_size.py` reads `dram0_0_seg`'s length from the framework's
+  `memory.ld` and fails the build when less than `DRAM_MIN_HEAP` of it is left for the heap (the
+  limit core 2's guard gave, kept when core 3's segment grew).
 - **The heap** is split into regions; a block can't span two. The big one (~111 KB) starts empty
   and is shared by everything allocated at run time.
 - **8-bit vs 32-bit heap.** Part of the internal RAM (IRAM) is heap that only allows 32-bit access.
@@ -31,7 +35,7 @@ and follow the rules at the end. Measured on a CYD with v0.2.4 on 2026-10-10.
 
 | User | Size | Where | Notes |
 |------|------|-------|-------|
-| LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~0.3 KB (it opens the dashboard under it on a heavy page) |
+| LVGL pool (`LV_MEM_SIZE`) | 48 KB (64 until v0.2.7) | heap, once at `lv_init()` | page peaks (v0.2.8): Weather 39.3, Settings 36.8, Band 36.1, APRS 33.9, xOTA 32.9 KB; the splash preview adds ~9 KB, peak ~12.6 KB (two boxes, up to 30 labels since 2026-12-14; measured on the dashboard: 26.8 -> 35.8 KB, max 39.4 of 43.9 KB); `SPLASH_LVGL_NEED` 16 KB covers it (it opens the dashboard under it on a heavy page) |
 | Web console screenshot (v0.4) | 2 x 1,280 B while one is taken | inside the pool | two bands of 2 rows (`ui/web_shot.h`), taken at the start and freed at the end (or 8 s after the browser stops reading); none from the 8-bit heap. No room in the pool: the screenshot is refused |
 | LVGL image cache (`LV_CACHE_DEF_SIZE`) | up to 16 KB | inside the pool | decoded icons from LittleFS; 32 KB ran the pool out (crash) |
 | LVGL layer buffer (`LV_DRAW_LAYER_SIMPLE_BUF_SIZE`) | 8 KB chunks | inside the pool | only for objects drawn through a layer (object opacity, transforms, and `clip_corner`, which the default theme gives message boxes: `msg_box::open()` turns it off, a dialog drew ~9 KB over its page before, enough to run the pool out over Band Conditions, 2026-12-08) |
@@ -184,7 +188,7 @@ source file; string literals are merged into one block filed under the first obj
 
 ## Flash (firmware size)
 
-The app slot is 1,835,008 B; `check_size.py` warns above 85 % and fails above 95 %. The partition
+The app slot's size is in `partitions.csv`; `check_size.py` warns above `FLASH_WARN` of it and fails above `FLASH_FAIL`. The partition
 layout can't grow without breaking OTA for deployed devices, so size is managed in the code. v0.2.4
 went from 85.5 % to 81.9 % (66 KB):
 

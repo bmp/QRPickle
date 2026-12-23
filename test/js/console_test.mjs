@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
-    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, CYD_PAGES, pageShown, dataLink, cloudState, inFirmware, shotName } =
+    keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
+    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -46,6 +47,8 @@ assert.deepEqual(groups[0].items.map((i) => i.page), ["dashboard"]);
 assert.deepEqual(route(""), { page: "dashboard", arg: "" });
 assert.deepEqual(route("#/settings/station"), { page: "settings", arg: "station" });
 assert.deepEqual(route("#/accounts"), { page: "accounts", arg: "" });
+assert.deepEqual(route("#/battery"), { page: "battery", arg: "" });
+assert.deepEqual(route("#/gps"), { page: "gps", arg: "" });
 assert.deepEqual(route("#/settings/services/APRS%20x"), { page: "settings", arg: "services/APRS x" });
 assert.deepEqual(route("#/nope"), { page: "dashboard", arg: "" });
 assert.deepEqual(route("#/settings/%E0%A4"), { page: "settings", arg: "" }); // malformed: no throw
@@ -78,6 +81,18 @@ assert.equal(ago(5), "just now");
 assert.equal(ago(125), "2 min ago");
 assert.equal(ago(7300), "2 h ago");
 assert.equal(ago(200000), "2 d ago");
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: false, position_age_ms: 5000 }),
+    { usable: true, strict: false });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: 5000 }),
+    { usable: true, strict: true });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: 5001 }),
+    { usable: false, strict: false });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: -1 }),
+    { usable: false, strict: false });
+assert.deepEqual(gpsQuality({ has_position: true, position_usable: true, fix: true, position_age_ms: null }),
+    { usable: false, strict: false });
+assert.deepEqual(gpsQuality({ has_position: false, position_usable: true, fix: true, position_age_ms: 0 }),
+    { usable: false, strict: false });
 // The firmware image marker (src/core/image_marker.h), read in the browser before an upload.
 function image(edition, version, slot = 0x1e0000, first = 0xe9) {
     const b = new Uint8Array(0x200);
@@ -196,11 +211,11 @@ const MINI = ALL_DATA.concat(["setup_usb", "cloud_ota", "profiles", "backup", "m
     SHACK = MINI.concat(["satellites", "web_spots", "web_weather", "web_bands", "web_psk", "web_sats", "web_aprs"]),
     PORTABLE = SHACK.concat(["sd", "gps", "rtc", "battery", "accel", "sd_cache"]);
 const cydMenu = ["Dashboard", "Weather", "Network", "Settings", "DX Cluster", "xOTA", "APRS", "Bands", "HamAlert",
-    "Satellites", "PSK", "Map", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES" }[short] }));
+    "Satellites", "PSK", "Map", "GPS", "System"].map((short) => ({ short, option: { PSK: "PSK", Satellites: "SATELLITES", GPS: "GPS" }[short] }));
 const cyd = (opts) => (menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "On the CYD") || { items: [] }).items.map((i) => i.page);
 assert.deepEqual(cyd(MINI), []);
 assert.deepEqual(cyd(SHACK), ["weather", "spots", "aprs", "bands", "sats", "psk"]);
-assert.deepEqual(cyd(PORTABLE), cyd(SHACK));
+assert.deepEqual(cyd(PORTABLE), cyd(SHACK).concat("gps"));
 // A page this edition doesn't show (typed address, old bookmark); every page with an older firmware (no options).
 assert.equal(pageShown("spots", MINI), false);
 assert.equal(pageShown("aprs", SHACK), true);
@@ -214,9 +229,9 @@ assert.equal(pageShown("spots", ["web_spots", "hamalert"]), true);
 const setUp = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "Set up").items.map((i) => i.page);
 // No options known (an older firmware, or the status not here yet): every page, as before editions.
 assert.deepEqual(cyd(null), cyd(PORTABLE));
-assert.deepEqual(setUp(null), ["accounts", "settings", "profiles", "updates"]);
+assert.deepEqual(setUp(null), ["settings", "profiles", "updates"]);  // Accounts and keys went into Settings (2026-12-14)
 assert.ok(setUp(MINI).includes("profiles"));
-assert.deepEqual(setUp(MINI.filter((o) => o !== "profiles")), ["accounts", "settings", "updates"]);
+assert.deepEqual(setUp(MINI.filter((o) => o !== "profiles")), ["settings", "updates"]);
 assert.equal(pageShown("profiles", MINI.filter((o) => o !== "profiles")), false);
 assert.equal(pageShown("profiles", MINI), true);
 // The Dashboard's data rows open the source's console page where the edition shows it.
@@ -244,4 +259,78 @@ assert.equal(inFirmware({ key: "psk_win", type: "choice" }, null), true); // not
 assert.equal(shotName(new Date(2026, 11, 4, 20, 9, 3), "v0.4.0"), "qrpickle-20261204T200903-v0.4.0.png");
 assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), ""), "qrpickle-20260101T000000.png"); // version unknown
 assert.equal(shotName(new Date(2026, 0, 1, 0, 0, 0), "v1/../x"), "qrpickle-20260101T000000-v1x.png"); // a safe name
+// The Battery page: a menu entry after System only where the edition has the battery.
+const about = (opts) => menuFor(cydMenu, opts, CYD_PAGES).find((g) => g.title === "About").items.map((i) => i.page);
+assert.deepEqual(about(["battery"]), ["system", "battery", "credits"]);
+assert.deepEqual(about(["battery", "gps"]), ["system", "battery", "gps", "credits"]);
+assert.deepEqual(about(["gps"]), ["system", "gps", "credits"]);
+assert.deepEqual(about([]), ["system", "credits"]);
+assert.deepEqual(about(null), ["system", "battery", "gps", "credits"]);
+assert.equal(pageShown("battery", []), false);
+// Its summary: charging, in use and idle by the current's sign; time left; lowest; the day's totals.
+const clock = (ago) => `-${ago}s`;
+const bat = { fitted: true, mv: 4117, ma10: -341, percent: 88, minutes_left: -1, lowest_mv: 3650, lowest_ago_s: 600,
+    used_mah: 2010, charged_mah: 2400, slot_s: 300, newest_age_s: 10, slots_mv: Array(288).fill(4000), slots_ma10: Array(288).fill(0) };
+let t = batterySummary(bat, clock);
+assert.equal(t.now, "4.12 V, about 88 %, charging 34 mA");
+assert.equal(t.left, "-- while charging");
+assert.equal(t.lowest, "3.65 V at -600s");
+assert.equal(t.day, "2,010 mAh used, 2,400 mAh charged");
+t = batterySummary({ ...bat, ma10: 1800, minutes_left: 125 }, clock);
+assert.equal(t.now, "4.12 V, about 88 %, in use 180 mA");
+assert.equal(t.left, "about 2 h 05 min");
+assert.equal(batterySummary({ ...bat, mv: undefined, ma10: undefined, minutes_left: 125 }, clock).left, "-- (no current reading)");
+assert.equal(batterySummary({ ...bat, ma10: 1800 }, clock).left, "-- (no reliable discharge trend)");
+assert.equal(batterySummary({ ...bat, ma10: -341, minutes_left: 125 }, clock).left, "-- while charging");
+assert.equal(batterySummary({ ...bat, ma10: 30 }, clock).now, "4.12 V, about 88 %, idle, 3 mA");
+assert.match(batterySummary({ ...bat, slots_mv: [4000, 4000] }, clock).day, /the last <1 h/);
+assert.equal(batterySummary({ fitted: false }, clock).now, "No battery monitor (INA219) found");
+assert.equal(batterySummary({ fitted: true, open: true, history_available: true }, clock).now, "No battery connected to the INA219");
+assert.equal(batterySummary(null, clock).left, "--");
+assert.equal(minutesText(45), "45 min");
+
+// Power save: shown only when Saver or Max; auto is flagged.
+assert.equal(powerText({ level: "off", auto: false }), null);
+assert.equal(powerText(undefined), null);
+assert.deepEqual(powerText({ level: "saver", auto: false }), { text: "Saver", auto: false });
+assert.deepEqual(powerText({ level: "max", auto: true }), { text: "Max", auto: true });
+assert.deepEqual(powerText({ level: "rover", auto: false }), { text: "Rover", auto: false });
+assert.deepEqual(powerText({ level: "gps_only", auto: true }), { text: "GPS only", auto: true });
+assert.equal(powerText({ level: "nonsense" }), null);
 console.log("console_test: OK");
+
+// qrz.com keeps "/" in a callsign literal (%2F breaks its page).
+assert.equal(qrzUrl("JS6UHQ/6"), "https://www.qrz.com/db/JS6UHQ/6");
+assert.equal(qrzUrl("JA9OJM/9"), "https://www.qrz.com/db/JA9OJM/9");
+assert.equal(qrzUrl("JG3AGB/P"), "https://www.qrz.com/db/JG3AGB/P");
+assert.equal(qrzUrl("VU3GLJ"), "https://www.qrz.com/db/VU3GLJ");
+
+// APRS radar labels: nearest first, 14 px apart, the selected one always.
+const pts = [{ id: "A", x: 0, y: 5 }, { id: "B", x: 4, y: 5 }, { id: "C", x: 40, y: 0 }, { id: "D", x: 42, y: 2 }];
+assert.deepEqual(radarLabels(pts, "", 14), ["A", "C"]);
+assert.deepEqual(radarLabels(pts, "B", 14), ["B", "C"]);
+
+// Weather, Local: the shack's air.
+const close = (a, b, d = 0.1) => assert.ok(Math.abs(a - b) <= d, `${a} vs ${b}`);
+close(dewPoint(25, 57), 15.98);
+close(dewPoint(30, 80), 26.17);
+assert.equal(dewPoint(25, 0), null);
+close(seaLevel(913.2, 880, 25), 1009.14, 0.01);  // as src/core/units.cpp
+assert.equal(seaLevel(913.2, null, 25), 913.2);
+assert.equal(feelsLike(25, 57), 25);  // under 80 °F: the air temperature
+close(feelsLike(35, 60), 45.1, 0.6);  // NWS table: 95 °F, 60 % -> 113 °F
+assert.equal(condensation(25, 24).level, "likely");
+assert.equal(condensation(25, 21).level, "close");
+assert.equal(condensation(25, 16).level, "dry");
+let hr = histRows([[253, 571, 9132], [null], [250, 560, 9130]], 120);
+assert.deepEqual(hr[0], { ago: 1920, t: 25.3, h: 57.1, p: 913.2 });
+assert.equal(hr[1], null);
+assert.equal(hr[2].ago, 120);
+assert.deepEqual(histRows(null, 5), []);
+assert.deepEqual(histRows([[1, 2]], 5), [null]);
+assert.equal(pressureChange(hr, 880), null);  // under 11 h
+const day = histRows(Array.from({ length: 48 }, (_, i) => [250, 570, 9100 + i]), 0);
+const pd = pressureChange(day, null);
+close(pd.change, 4.7, 0.01);
+assert.equal(pd.trend, "rising");
+console.log("console_test (weather): OK");

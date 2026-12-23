@@ -15,13 +15,16 @@
 #include "../../hw/display.h"
 #include "../../hw/touch.h"
 #include "../../hw/board.h"
+#include "../../hw/addons.h"
 #include "touch_cal.h"
-#include "../../services/display_manager.h" 
+#include "../../services/display_manager.h"
+#include "../../services/power_policy.h"
 #include "../../services/profile_manager.h"
 #include "../../core/edition_gen.h"
 #include <Arduino.h>
 #include <string.h>
 #include <vector>
+#include "../../services/ota_manager.h"
 
 namespace ui {
 
@@ -48,6 +51,15 @@ namespace ui {
     static lv_obj_t* cb_aprs = nullptr;  // APRS on/off
     static lv_obj_t* cb_cycle = nullptr;  // screen cycling on/off
     static lv_obj_t* cb_pass = nullptr;  // LED satellite pass alerts on/off
+    static lv_obj_t* lbl_power = nullptr;  // power save level, tap to change (Off, Saver, Max)
+    static lv_obj_t* cb_stepup = nullptr;  // raise the level on a low battery
+    static uint8_t pending_power = 0;
+    static uint8_t power_at_open = 0;  // the Status panel's picker may change the level while this page is open:
+    static bool stepup_at_open = true;  // Save writes these two only when changed here
+    static const char* power_name(uint8_t l) {
+        static const char* const NAMES[] = {"Off", "Saver", "Max", "Rover"};  // services::power::Level
+        return l <= services::power::STORED_MAX ? NAMES[l] : "Off";
+    }
     static bool pending_auto_brightness = false;
     
     // Layout bindings for timeout modifier row
@@ -236,6 +248,9 @@ namespace ui {
             if (cb_aprs) lv_obj_set_state(cb_aprs, LV_STATE_CHECKED, p_data.aprs_enabled);
             if (cb_cycle) lv_obj_set_state(cb_cycle, LV_STATE_CHECKED, p_data.cycle_enabled);
             if (cb_pass) lv_obj_set_state(cb_pass, LV_STATE_CHECKED, p_data.pass_alert_enabled);
+            if (cb_stepup) lv_obj_set_state(cb_stepup, LV_STATE_CHECKED, p_data.power_stepup);
+            pending_power = p_data.power_level;
+            if (lbl_power) lv_label_set_text(lbl_power, power_name(pending_power));
 
             pending_theme_id = p_data.theme_id;
             if (lbl_theme) lv_label_set_text(lbl_theme, theme_get_name(pending_theme_id));
@@ -313,6 +328,7 @@ namespace ui {
         const bool new_aprs = lv_obj_has_state(cb_aprs, LV_STATE_CHECKED);
         const bool new_cycle = lv_obj_has_state(cb_cycle, LV_STATE_CHECKED);
         const bool new_pass_alert = lv_obj_has_state(cb_pass, LV_STATE_CHECKED);
+        const bool new_stepup = lv_obj_has_state(cb_stepup, LV_STATE_CHECKED);
 
         const char* new_call = lv_textarea_get_text(ta_call);
         const char* new_grid = lv_textarea_get_text(ta_grid);
@@ -331,6 +347,8 @@ namespace ui {
                           c.aprs_enabled != new_aprs ||
                           c.cycle_enabled != new_cycle ||
                           c.pass_alert_enabled != new_pass_alert ||
+                          pending_power != power_at_open ||
+                          new_stepup != stepup_at_open ||
                           c.theme_id != pending_theme_id ||
                           c.screen_timeout_min != pending_timeout_min)) {
             modified = true;
@@ -338,7 +356,7 @@ namespace ui {
 
         lv_obj_t* lbl = lv_obj_get_child(btn_save, 0);
         // New WiFi details take effect only after a restart (as config::wifi_changed() for the web
-        // console); compared here without a 1 KB Config copy on the stack.
+        // console); compared here without a sizeof(config::Config) copy on the stack.
         const bool wifi_new =
             profile_wifi || strcmp(c.wifi_ssid, new_ssid) != 0 || strcmp(c.wifi_password, new_pass) != 0;
 
@@ -362,6 +380,10 @@ namespace ui {
             mc.aprs_enabled = new_aprs;
             mc.cycle_enabled = new_cycle;  // ui/screen_cycle.cpp follows the setting
             mc.pass_alert_enabled = new_pass_alert;  // space_manager follows it within 5 s
+            if (pending_power != power_at_open) mc.power_level = pending_power;  // power_save: the owner's pick
+            if (new_stepup != stepup_at_open) mc.power_stepup = new_stepup;
+            power_at_open = mc.power_level;
+            stepup_at_open = mc.power_stepup;
             mc.theme_id = pending_theme_id;
             mc.screen_timeout_min = pending_timeout_min; 
 
@@ -379,12 +401,23 @@ namespace ui {
             lv_obj_set_style_text_color(lbl, theme_color(COLOR_TEXT_ON_SUCCESS), 0);
             if (wifi_new) {
                 Serial.println("[Wi-Fi] New network settings saved: restarting to join");
-                lv_timer_t* t = lv_timer_create([](lv_timer_t*) { ESP.restart(); }, 1500, nullptr);
+                lv_timer_t* t = lv_timer_create([](lv_timer_t*) { services::ota_manager::restart_requested(); }, 1500, nullptr);
                 lv_timer_set_repeat_count(t, 1);
             }
         } else {
             lv_label_set_text(lbl, "NO CHANGES");
         }
+    }
+
+    static void power_clicked(lv_event_t*) {
+        {  // the next level in the picker's order: Off, Saver, Rover, Max
+            using services::power::PICKER;
+            const size_t n = sizeof(PICKER) / sizeof(PICKER[0]);
+            size_t i = 0;
+            while (i < n && PICKER[i] != pending_power) i++;
+            pending_power = PICKER[(i + 1) % n];
+        }
+        lv_label_set_text(lbl_power, power_name(pending_power));
     }
 
     // Leaving deletes this page: not from inside its own button's event, so after it (lv_async_call).
@@ -555,6 +588,35 @@ namespace ui {
             lv_obj_add_event_cb(btn_timeout_plus, timeout_plus, LV_EVENT_CLICKED, NULL);
             lv_obj_t* plbl = lv_label_create(btn_timeout_plus); lv_label_set_text(plbl, "+"); lv_obj_center(plbl);
             lv_obj_set_style_text_font(plbl, &font_atkinson_14, 0);
+        }
+
+        // Power save: the level (the Status panel's picker sets the same setting) and the low-battery step-up.
+        {
+            pending_power = power_at_open = c.power_level;
+            stepup_at_open = c.power_stepup;
+            lv_obj_t* row = lv_obj_create(form);
+            lv_obj_set_size(row, 270, 44);
+            lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(row, 0, 0);
+            lv_obj_set_style_pad_all(row, 0, 0);
+            make_label(row, "Power Save");
+            lv_obj_t* btn = lv_button_create(row);
+            lv_obj_set_size(btn, 136, 26);
+            lv_obj_align(btn, LV_ALIGN_BOTTOM_LEFT, 130, 0);
+            lv_obj_add_event_cb(btn, power_clicked, LV_EVENT_CLICKED, NULL);
+            lbl_power = lv_label_create(btn);
+            lv_label_set_text(lbl_power, power_name(pending_power));
+            lv_obj_set_style_text_font(lbl_power, &font_atkinson_14, 0);
+            lv_obj_center(lbl_power);
+
+            cb_stepup = lv_checkbox_create(form);
+            lv_checkbox_set_text(cb_stepup, " Raise it on a low battery");
+            lv_obj_set_style_text_font(cb_stepup, &font_atkinson_14, 0);
+            lv_obj_set_state(cb_stepup, LV_STATE_CHECKED, c.power_stepup);
+            if (!hw::addons::ina219_address()) {  // hw/inventory: no battery monitor, the step-up can't work
+                lv_checkbox_set_text(cb_stepup, " Low-battery raise: no battery monitor");
+                lv_obj_add_state(cb_stepup, LV_STATE_DISABLED);
+            }
         }
 
         // Without a light sensor auto brightness can't work (display_manager ignores it): off here, so the slider

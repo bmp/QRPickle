@@ -12,10 +12,11 @@ and wiring tables in this guide are drawn from [`../bringup.yaml`](../bringup.ya
 |---|---|---|
 | [0. The CYD and the bench](00-cyd-and-bench.md) | Learn the breadboard, measure the CYD, prepare the P5 cable, run the test firmware | You have the CYD's readings and `bme280 PASS` |
 | [1. Power](01-power.md) | Battery, charger, switch and diode, the CYD on the battery, the INA219 battery level | The CYD runs on the battery and `ina219 PASS` |
-| [Soldering session](soldering.md) | Every joint for pages 1 to 3 at once (INA219, GPS and clock pins, the clock's charging part, the P3 cable, R2), after 1.4 | All five joints done and beep-tested |
-| [2. GPS](02-gps.md) | Check the regulator and TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
+| [Soldering session](soldering.md) | Every joint for pages 1 to 3 at once (INA219 and GPS pins, the clock's charging part, the P3 cable, the INA219 adapter), after 1.4e | All five joints done and beep-tested |
+| [2. GPS](02-gps.md) | Check the TX voltage, wire TX to IO35, get a fix outdoors | `gps PASS` with "(an M8 chip)"; a fix |
 | [3. Real-time clock](03-rtc.md) | Remove the charging resistor, check it's gone, fit the coin cell | `rtc PASS`; keeps time with the power off |
 | 4. microSD card | (to come) | |
+| [5. Power budget](05-power-budget.md) | Measure what the whole station draws in each state and what charging puts back | The table filled in; `station.yaml`'s assumed loads replaced |
 
 ## What you need
 
@@ -36,11 +37,17 @@ Only these. If a step seems to need something else, stop and ask.
   Touch the two probes to two points: a beep means they're joined.
 - **Rail:** the long rows along the board's edges, marked + (red) and − (blue). Their holes come in
   groups of five; each rail is split in the middle (column 30), so it is two separate halves.
+- **Column numbers:** use the numbers printed along rows **A-E** (0 at the 5V/GND label's end) for the
+  whole board. The F-J half prints its numbers upside down, counting from the other end: its "20" is
+  column 40.
 - **Strip:** five holes in one column (A-E, or F-J) that are joined inside the board.
 - **Berg pin:** one pin snapped off a 2.54 mm male header strip: the black plastic strip of 40 pins
   (sold in India as a "berg strip", elsewhere as a "pin header"). Snap off as many as you need. Soldered
   onto a module, they let jumpers plug on; pushed loose into a hole, one gives a jumper's female end or
   a multimeter probe something to hold.
+- **U-wire:** a short piece of solid wire, pre-bent into a U, from the box of them. It lies flat on the
+  board and joins two holes, nothing else.
+- **M-M jumper:** a jumper wire with a pin at each end; one end into a cable's socket, the other into a hole.
 - **M-F jumper:** a jumper wire with a pin (male) at one end and a socket (female) at the other.
 - **Multimeter leads:** black always in **COM**; red in **VΩmA** for volts, resistance and beep tests
   (the 10A socket only where a step measures current).
@@ -63,7 +70,7 @@ Only these. If a step seems to need something else, stop and ask.
 - **Move the bench only unpowered:** USB and J1 unplugged; check every jumper is still seated before
   powering it again.
 - **Never pull a jumper's male end out of a powered board.** A loose live pin can touch the 3.3 V rail
-  or the I2C rows, and 5 V there destroys the sensors and the CYD's pins. Lift the female end off the
+  or the I2C bus strips, and 5 V there destroys the sensors and the CYD's pins. Lift the female end off the
   module instead.
 - **Beep tests only on an unpowered circuit:** switch off, USB unplugged, J1 unplugged.
 - **Measure against a rail, not a neighbouring pin:** black probe in a − rail hole, red probe on the one
@@ -118,8 +125,8 @@ are different parts, never the ones in this table.
 | CHG | Charger / boost module: charges the battery from USB-C, boosts it to 5.4 V. **Not** the INA219. |
 | SW1 | Power switch: 16 mm latching push button |
 | D1 | Diode 1N5819 |
-| R2 | Resistor 1 kΩ (battery tap) |
-| INA | INA219 board (CJMCU-219): measures the battery voltage |
+| INA | INA219 board (CJMCU-219): measures the battery's voltage and current |
+| INAB | The INA219 adapter: a JST-SM plug pair with the INA219 in its + wire, between J1's halves |
 | BME | BME280 sensor |
 | GPS | GPS module NEO-M8N with its ceramic antenna |
 | RTC | Real-time clock DS3231 (ZS-042 board) |
