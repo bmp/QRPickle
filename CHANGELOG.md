@@ -55,8 +55,8 @@ New
   power save up by itself.
 - Web console: the APRS page has tabs, Radar, Stations and Messages, with one line of details for the station
   you pick (QRZ, Message); names on the radar no longer overlap.
-- Web console: a Battery page (Portable): the last 24 hours of charge, the lowest level, the time left and the
-  current, from the battery monitor.
+- Web console: a Battery page (Portable): the reading now (voltage, level, current), the time left, the lowest
+  level and the charge used and charged over the last 24 hours, from the battery monitor.
 - GPS (Portable): the CYD reads the position, speed and course. A GPS page on the CYD lists satellites in view,
   the last position and its age, and movement. The System screen shows the grid square in use and whether it is live,
   last known, a fallback or ignored.

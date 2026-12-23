@@ -129,12 +129,14 @@ When on the same network, open `http://qrpickle.local` or the device's IP addres
 | **Dashboard** | **Settings** |
 | :---: | :---: |
 | <img src="screenshots/Dashboard.png" alt="Dashboard: what needs you, each data source and how fresh it is, the hardware" width="400"> | <img src="screenshots/Settings.png" alt="Settings, grouped and searchable" width="400"> |
-| **Accounts and keys** | **Profiles, backup and restore** |
-| <img src="screenshots/Accounts.png" alt="Accounts and keys on one page" width="400"> | <img src="screenshots/Profiles.png" alt="Profiles, backup and restore" width="400"> |
+| **Battery (Portable)** | **Profiles, backup and restore** |
+| <img src="screenshots/Battery.png" alt="Battery: the reading now, time left, lowest level and the last 24 hours" width="400"> | <img src="screenshots/Profiles.png" alt="Profiles, backup and restore" width="400"> |
 | **Updates** | **System** |
 | <img src="screenshots/Updates.png" alt="Updates: Cloud OTA and file uploads" width="400"> | <img src="screenshots/System.png" alt="System information, screenshot and restart" width="400"> |
 | **Spots (Shack and Portable)** | **APRS messages** |
 | <img src="screenshots/Spots.png" alt="Spots: DX Cluster, POTA, SOTA and HamAlert in one table" width="400"> | <img src="screenshots/APRS_Msg.png" alt="APRS messages" width="400"> |
+| **Weather › Local** | |
+| <img src="screenshots/Weather.png" alt="Weather: the sensor's dew point, feels-like, condensation warning and 12-hour charts" width="400"> | |
 
 The pictures are taken from the web console's files with demo data (`tools/webui_screenshots`).
 
