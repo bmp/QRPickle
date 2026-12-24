@@ -72,6 +72,8 @@ Rules:
 - No outside pull requests are merged until there is a contributor agreement (`CONTRIBUTING.md`).
 - A data service with use limits (Open-Meteo's free API: non-commercial only) says so where the user picks it (web console, SETUP, features.toml).
 
+**Hardware features need device evidence before a release (owner 2026-12-24):** a change to a feature that reads hardware is released only after its own result was seen on the CYD (a GPS fix, not "GPS found"), with tests built from data recorded from the real part, and no open validation item in `docs/TASKS.md` (gate: `docs/RELEASING.md` step 1). A go-ahead that depends on a result is not a go-ahead until the result is shown.
+
 Open work, owner checks and known gaps: `docs/TASKS.md` (the single tracker; don't add new TODO files).
 
 Work in progress between agents (Claude Code, GitHub Copilot): `docs/private/plans/HANDOFF.md` (local, gitignored). Read it before starting; update it after each step, and before stopping at a usage limit, so the other agent can continue.
