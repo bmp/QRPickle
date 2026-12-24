@@ -194,7 +194,7 @@ namespace services {
                 if (pts[i].lon_e6 > lo1) lo1 = pts[i].lon_e6;
             }
             f.kx = cosf(((la0 + (float)la1) / 2.0f) / 1e6f * (float)M_PI / 180.0f);
-            const float wu = (lo1 - (float)lo0) * f.kx, hu = la1 - (float)la0;
+            const float wu = (float)(lo1 - lo0) * f.kx, hu = (float)(la1 - la0);  // integer first: e6 values pass float's exact range
             if (wu <= 0 && hu <= 0) {
                 f.lat0 = la0;  // every point at the centre: ox/oy already are
                 f.lon0 = lo0;

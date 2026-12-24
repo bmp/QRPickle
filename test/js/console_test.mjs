@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
-    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange, parseTrace, splitTrips, tripGpx, tripCsv, traceFit } =
+    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange, parseTrace, splitTrips, tripGpx, tripCsv, traceFit, traceScale } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -376,4 +376,9 @@ assert.ok(fp.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)));
 assert.deepEqual(fp[0], { x: 290, y: 180 });
 const fn = traceFit([{ lat: 12.9, lon: 77.5 }, { lat: 12.90009, lon: 77.5 }], 186, 158);
 assert.ok(fn[1].y < fn[0].y);  // north is up
+// The scale bar: a round step in the user's unit, labelled with its own decimals (0.05 km, not "0.1 km").
+assert.deepEqual(traceScale(2000, false, 140), { px: 100, text: "0.05 km" });
+assert.deepEqual(traceScale(1000, false, 140), { px: 100, text: "0.1 km" });
+assert.deepEqual(traceScale(1000, true, 140), { px: 80, text: "0.05 mi" });
+assert.equal(traceScale(0, false, 140), null);
 console.log("console_test (trips): OK");

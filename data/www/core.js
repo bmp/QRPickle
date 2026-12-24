@@ -419,6 +419,13 @@ function tripGpx(trip, name) {
 }
 const tripCsv = (header, trip) => [header, ...trip.rows.map((r) => r.line)].join("\n") + "\n";
 // The trip in a w x h box, north up, one scale both ways (longitude shortened by cos(latitude)), centred: as fit().
+// The scale bar: the largest round step in km (or mi) at most maxPx long; null when nothing moved.
+function traceScale(pxPerKm, miles, maxPx) {
+    const perUnit = pxPerKm * (miles ? 1.609344 : 1);
+    const step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].filter((st) => st * perUnit <= maxPx).pop();
+    return perUnit > 0 && step ? { px: Math.round(step * perUnit), text: `${step} ${miles ? "mi" : "km"}` } : null;
+}
+
 function traceFit(pts, w, h) {
     const la = pts.map((p) => p.lat), lo = pts.map((p) => p.lon);
     const la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
@@ -430,5 +437,5 @@ function traceFit(pts, w, h) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange, parseTrace, splitTrips, tripGpx, tripCsv, traceFit, traceKm};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange, parseTrace, splitTrips, tripGpx, tripCsv, traceFit, traceKm, traceScale};
 }

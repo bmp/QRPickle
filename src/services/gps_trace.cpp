@@ -210,9 +210,12 @@ namespace services {
                     n = 0;
                     too_long = false;
                 };
-                for (;;) {
+                // The writer never goes past MAX_FILE_BYTES: a larger file (copied from a PC, a damaged card) is read
+                // only this far, so the main loop never stalls toward its watchdog.
+                for (size_t total = 0; total < 2 * MAX_FILE_BYTES;) {
                     const int got = f.read((uint8_t*)r.chunk, READ_CHUNK);
                     if (got <= 0) break;
+                    total += (size_t)got;
                     for (int i = 0; i < got; i++) {
                         const char c = r.chunk[i];
                         if (c == '\n') finish_line();

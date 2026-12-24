@@ -189,6 +189,21 @@ void test_fit() {
     TEST_ASSERT_EQUAL_INT16(79, y);
 }
 
+// e6 values near 77 degrees are past a float's exact integers: the box must come from integer differences.
+void test_fit_small_offsets_stay_in_box() {
+    Row pairs[2][2] = {{row(1, 12900000, 77600003), row(2, 12900000, 77600091)},
+                       {row(1, 12900000, 77600005), row(2, 12900001, 77600011)}};
+    for (auto& r : pairs) {
+        const Fit f = fit(r, 2, 172, 158);
+        for (int i = 0; i < 2; i++) {
+            int16_t x, y;
+            f.place(r[i], x, y);
+            TEST_ASSERT_TRUE(x >= 0 && x <= 172);
+            TEST_ASSERT_TRUE(y >= 0 && y <= 158);
+        }
+    }
+}
+
 void test_read_gate() {
     TEST_ASSERT_FALSE(read_allowed(true));
     TEST_ASSERT_TRUE(read_allowed(false));
@@ -204,6 +219,7 @@ int main(int, char**) {
     RUN_TEST(test_keep_newest);
     RUN_TEST(test_picker_thins);
     RUN_TEST(test_fit);
+    RUN_TEST(test_fit_small_offsets_stay_in_box);
     RUN_TEST(test_read_gate);
     return UNITY_END();
 }

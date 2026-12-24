@@ -247,7 +247,7 @@ namespace ui {
             s.pts = nullptr;
             s.pt_n = 0;
             s.picked = -1;
-            lv_obj_add_flag(s.view, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s.view, true);
             status_bar_set_title(menu_label(DEST_GPS));
         }
 
@@ -317,7 +317,7 @@ namespace ui {
             fmt_start(a, sizeof(a), t.start_utc);
             snprintf(v, sizeof(v), "GPS: %s", a);
             status_bar_set_title(v);
-            lv_obj_remove_flag(s.view, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s.view, false);
             lv_obj_invalidate(s.plot);
         }
 
@@ -552,7 +552,7 @@ namespace ui {
         lv_obj_set_size(s.trip_spacer, 1, 0);
         lv_obj_set_style_bg_opa(s.trip_spacer, 0, 0);
         lv_obj_set_style_border_width(s.trip_spacer, 0, 0);
-        lv_obj_remove_flag(s.trip_spacer, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_clickable(s.trip_spacer, false);
         for (int k = 0; k < TRIP_SLOTS; k++) {
             lv_obj_t* r = lv_obj_create(s.trip_list);
             lv_obj_set_pos(r, 6, TRIP_ROW_Y);
@@ -562,8 +562,8 @@ namespace ui {
             lv_obj_set_style_border_width(r, 1, 0);
             lv_obj_set_style_radius(r, 5, 0);
             lv_obj_set_style_pad_all(r, 0, 0);
-            lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_scrollable(r, false);
+            lv_obj_set_hidden(r, true);
             lv_obj_add_event_cb(r, [](lv_event_t* e) { open_trip((size_t)s.slot_trip[(intptr_t)lv_event_get_user_data(e)]); }, LV_EVENT_CLICKED, (void*)(intptr_t)k);
             s.slot[k] = r;
             lv_obj_t* l = lv_label_create(r);
@@ -589,7 +589,7 @@ namespace ui {
         lv_obj_set_style_radius(s.view, 0, 0);
         lv_obj_set_style_pad_all(s.view, 0, 0);
         lv_obj_set_scrollable(s.view, false);
-        lv_obj_add_flag(s.view, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s.view, true);
         s.plot = lv_obj_create(s.view);
         lv_obj_set_pos(s.plot, PLOT_X, PLOT_Y);
         lv_obj_set_size(s.plot, PLOT_W, PLOT_H);

@@ -1244,10 +1244,9 @@ PAGE.gps = async (box) => {
        let bar = "";
        const far = t.rows.reduce((b, r, i) => (Math.hypot(pts[i].x - pts[0].x, pts[i].y - pts[0].y) > b.px ? { px: Math.hypot(pts[i].x - pts[0].x, pts[i].y - pts[0].y), i } : b), { px: 0, i: 0 });
        if (far.px > 0) {
-           const pxPerKm = far.px / traceKm(t.rows[0], t.rows[far.i]);
-           const step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].filter((s) => s * pxPerKm <= 140).pop();
-           if (step) bar = `<rect x="${W - PAD - step * pxPerKm}" y="${Hh - 18}" width="${step * pxPerKm}" height="3" fill="currentColor"/>` +
-               `<text x="${W - PAD}" y="${Hh - 22}" text-anchor="end" font-size="12" fill="currentColor">${esc(km(step).replace(/\.0 /, " "))}</text>`;
+           const sc = traceScale(far.px / traceKm(t.rows[0], t.rows[far.i]), Number(u.unit_dist) === 1, 140);
+           if (sc) bar = `<rect x="${W - PAD - sc.px}" y="${Hh - 18}" width="${sc.px}" height="3" fill="currentColor"/>` +
+               `<text x="${W - PAD}" y="${Hh - 22}" text-anchor="end" font-size="12" fill="currentColor">${esc(sc.text)}</text>`;
        }
        const p = pick >= 0 ? pts[pick] : null, r = pick >= 0 ? t.rows[pick] : null;
        const tip = p ? `<g transform="translate(${p.x},${p.y})"><circle r="8" fill="none" stroke="currentColor" stroke-width="2"/>` +
@@ -1261,7 +1260,8 @@ PAGE.gps = async (box) => {
        $("#trip-sum").textContent = `From ${hm(t.startUtc)} ${t.rows[0].grid} to ${hm(t.endUtc)} ${t.rows[t.rows.length - 1].grid} · ${km(t.km)} · ${len(t.endUtc - t.startUtc)} · top speed ${speed(t.topKn)}`;
    };
    const loadTrips = async () => {
-       const [older, now] = await Promise.all([file("gps_trace.1.csv"), file("gps_trace.csv")]);
+       // One after the other: the CYD serves one SD file at a time (a second at once gets 503).
+       const older = await file("gps_trace.1.csv"), now = older === null ? null : await file("gps_trace.csv");
        if (older === null || now === null) return say($("#gps-trips"), "The SD card didn't answer (busy, or no card): try again in a moment.");
        const parsed = parseTrace(older + now);
        header = parsed.header;
