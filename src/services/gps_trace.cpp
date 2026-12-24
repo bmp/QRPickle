@@ -219,7 +219,7 @@ namespace services {
                         else too_long = true;  // parse_line refuses it whole at the newline
                     }
                 }
-                if (n) finish_line();  // a last line without its newline (power cut mid-write)
+                if (n) r.lines++;  // a last line without its newline was cut mid-write: its numbers may be short
                 f.close();
             }
 

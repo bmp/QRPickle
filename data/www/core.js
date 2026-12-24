@@ -366,6 +366,69 @@ function batterySummary(d, clock) {
     return out;
 }
 
+// GPS trips from the SD trace files: the rules of src/services/gps_trips.h (test/test_trips has the same cases).
+const TRACE_FIELDS = 7, TRACE_LINE_MAX = 112;
+const traceNum = (f) => /^-?[0-9.]+$/.test(f) && Number.isFinite(+f) ? +f : null;
+function parseTrace(text) {
+    const out = { header: "uptime_s,utc,lat,lon,grid,speed_kn,course_deg", rows: [], skipped: 0 };
+    const lines = String(text || "").split("\n");
+    const cut = !String(text || "").endsWith("\n");  // the last line was cut off (the file grew mid-download)
+    lines.forEach((raw, i) => {
+        const line = raw.replace(/\r$/, "");
+        if (!line || (cut && i === lines.length - 1 && lines.length > 1)) return;
+        const f = line.split(",");
+        if (/^uptime_s,/.test(line)) { out.header = line; return; }
+        const [lat, lon, kn, course] = [f[2], f[3], f[5], f[6]].map((v) => v === undefined ? null : traceNum(v));
+        const ok = line.length < TRACE_LINE_MAX && f.length === TRACE_FIELDS && /^\d+$/.test(f[0]) && /^\d{1,10}$/.test(f[1]) &&
+            lat !== null && lon !== null && kn !== null && course !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 &&
+            /^[A-Za-z0-9]{1,6}$/.test(f[4]);
+        if (!ok) { out.skipped++; return; }
+        out.rows.push({ line, utc: +f[1], lat, lon, grid: f[4], kn: kn < 0 ? null : kn, course: course < 0 ? null : course });
+    });
+    return out;
+}
+function traceKm(a, b) {
+    const k = Math.PI / 180, dla = (b.lat - a.lat) * k, dlo = (b.lon - a.lon) * k;
+    const h = Math.sin(dla / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(dlo / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(Math.min(h, 1)), Math.sqrt(Math.max(1 - h, 0)));
+}
+// Trips, newest first: a gap over gapS (or time going back) ends one; rows without UTC are left out; 2+ points.
+function splitTrips(rows, gapS) {
+    const trips = [];
+    let cur = null;
+    for (const r of rows) {
+        if (!r.utc) continue;
+        const last = cur && cur.rows[cur.rows.length - 1];
+        if (!cur || r.utc < last.utc || r.utc - last.utc > gapS) {
+            if (cur && cur.rows.length > 1) trips.push(cur);
+            cur = { rows: [], km: 0, topKn: null };
+        } else cur.km += traceKm(last, r);
+        cur.rows.push(r);
+        if (r.kn !== null && (cur.topKn === null || r.kn > cur.topKn)) cur.topKn = r.kn;
+    }
+    if (cur && cur.rows.length > 1) trips.push(cur);
+    for (const t of trips) { t.startUtc = t.rows[0].utc; t.endUtc = t.rows[t.rows.length - 1].utc; }
+    return trips.reverse();
+}
+const xmlEsc = (s) => String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
+const isoUtc = (utc) => new Date(utc * 1000).toISOString().replace(".000Z", "Z");
+function tripGpx(trip, name) {
+    const pts = trip.rows.map((r) => `<trkpt lat="${r.lat.toFixed(6)}" lon="${r.lon.toFixed(6)}">${r.utc ? `<time>${isoUtc(r.utc)}</time>` : ""}</trkpt>`);
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="QRPickle" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+        `<trk><name>${xmlEsc(name)}</name><trkseg>\n${pts.join("\n")}\n</trkseg></trk>\n</gpx>\n`;
+}
+const tripCsv = (header, trip) => [header, ...trip.rows.map((r) => r.line)].join("\n") + "\n";
+// The trip in a w x h box, north up, one scale both ways (longitude shortened by cos(latitude)), centred: as fit().
+function traceFit(pts, w, h) {
+    const la = pts.map((p) => p.lat), lo = pts.map((p) => p.lon);
+    const la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
+    const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180), wu = (lo1 - lo0) * kx, hu = la1 - la0;
+    if (!(wu > 0) && !(hu > 0)) return pts.map(() => ({ x: w / 2, y: h / 2 }));
+    const sc = !(wu > 0) ? h / hu : !(hu > 0) ? w / wu : Math.min(w / wu, h / hu);
+    const ox = (w - wu * sc) / 2, oy = (h - hu * sc) / 2;
+    return pts.map((p) => ({ x: ox + (p.lon - lo0) * kx * sc, y: h - oy - (p.lat - la0) * sc }));
+}
+
 if (typeof module !== "undefined") {
-    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange};
+    module.exports = {normalize, search, route, menuFor, ledFor, makeStorage, needsText, ago, gpsQuality, readMarker, newerThan, uploadQuestion, fsImageProblem, PAGES, keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, cloudState, inFirmware, pageShown, dataLink, qrzUrl, shotName, powerText, batterySummary, minutesText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange, parseTrace, splitTrips, tripGpx, tripCsv, traceFit, traceKm};
 }

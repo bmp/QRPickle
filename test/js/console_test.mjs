@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { normalize, search, menuFor, route, ledFor, makeStorage, needsText, ago, readMarker, newerThan, uploadQuestion, fsImageProblem,
     keepSpot, spotChoices, rating, fmtUnit, pskSorted, radarXY, radarLabels, CYD_PAGES, pageShown, dataLink, qrzUrl, cloudState, inFirmware, shotName,
-    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange } =
+    batterySummary, minutesText, gpsQuality, powerText, dewPoint, seaLevel, feelsLike, condensation, histRows, pressureChange, parseTrace, splitTrips, tripGpx, tripCsv, traceFit } =
     require("../../data/www/core.js");
 
 // Search: literal (no patterns), case- and accent-insensitive.
@@ -334,3 +334,46 @@ const pd = pressureChange(day, null);
 close(pd.change, 4.7, 0.01);
 assert.equal(pd.trend, "rising");
 console.log("console_test (weather): OK");
+
+// GPS trips (the same rule and numbers as test/test_trips: src/services/gps_trips.h).
+const H = "uptime_s,utc,lat,lon,grid,speed_kn,course_deg";
+const L = (utc, lat, kn = "5.0", grid = "MK82tw") => `100,${utc},${lat.toFixed(6)},77.599073,${grid},${kn},45.0`;
+let pt = parseTrace(`${H}\r\n${L(1766570000, 12.921494, "6.4")}\r\nbad,line\n3600,1766570000,91.0,77.5,MK82tw,6.4,45.0\n${"1".repeat(200)}\n`);
+assert.equal(pt.header, H);
+assert.equal(pt.rows.length, 1);
+assert.equal(pt.skipped, 3);
+assert.equal(pt.rows[0].utc, 1766570000);
+close(pt.rows[0].lat, 12.921494, 1e-9);
+close(pt.rows[0].kn, 6.4, 1e-9);
+assert.equal(pt.rows[0].grid, "MK82tw");
+assert.equal(pt.rows[0].line, L(1766570000, 12.921494, "6.4"));
+assert.equal(parseTrace(`${H}\n${L(1766570000, 12.9)}\n100,17665`).rows.length, 1);  // a cut-off last line
+const s0 = 1766570000;
+let tr = splitTrips(parseTrace([H, L(s0, 12.9), L(s0 + 30, 12.901), L(s0 + 60, 12.902), L(s0 + 661, 12.903), L(s0 + 691, 12.904)].join("\n") + "\n").rows, 600);
+assert.equal(tr.length, 2);
+assert.equal(tr[0].rows.length, 2);  // newest first
+assert.equal(tr[1].rows.length, 3);
+assert.equal(splitTrips(parseTrace([L(s0, 12.9), L(s0 + 600, 12.901)].join("\n") + "\n").rows, 600).length, 1);  // exactly the gap: one trip
+assert.equal(splitTrips(parseTrace([L(0, 12.9), L(s0, 12.9), L(s0 + 2000, 12.901), L(0, 12.9), L(s0 + 2030, 12.902)].join("\n") + "\n").rows, 600).length, 1);
+const two = parseTrace([H, L(s0, 12.9), L(s0 + 30, 12.901)].join("\n") + "\n" + [H, L(s0 + 60, 12.902)].join("\n") + "\n");
+assert.equal(splitTrips(two.rows, 600)[0].rows.length, 3);  // across the two files
+const sum = splitTrips(parseTrace([L(s0, 12.90, "4.0"), L(s0 + 60, 12.91, "9.5"), L(s0 + 120, 12.92, "3.0", "MK82ua")].join("\n") + "\n").rows, 600)[0];
+close(sum.km, 2.22, 0.05);
+close(sum.topKn, 9.5, 1e-9);
+assert.equal(sum.startUtc, s0);
+assert.equal(sum.endUtc, s0 + 120);
+const gpx = tripGpx(sum, "Today 09:12");
+assert.equal((gpx.match(/<trkpt /g) || []).length, 3);
+assert.ok(gpx.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+assert.ok(gpx.includes('<gpx version="1.1"'));
+assert.ok(gpx.includes(`<time>${new Date(s0 * 1000).toISOString().replace(".000Z", "Z")}</time>`));
+assert.ok(!tripGpx({ rows: [{ lat: 1, lon: 2, utc: s0, line: "" }] }, "<&>").includes("<&>"));  // the name is escaped
+const csv = tripCsv(H, sum);
+assert.equal(csv.split("\n")[0], H);
+assert.equal(csv.trim().split("\n").length, 4);
+const fp = traceFit([{ lat: 12.9, lon: 77.5 }, { lat: 12.9, lon: 77.5 }], 580, 360);
+assert.ok(fp.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)));
+assert.deepEqual(fp[0], { x: 290, y: 180 });
+const fn = traceFit([{ lat: 12.9, lon: 77.5 }, { lat: 12.90009, lon: 77.5 }], 186, 158);
+assert.ok(fn[1].y < fn[0].y);  // north is up
+console.log("console_test (trips): OK");

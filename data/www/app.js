@@ -1189,7 +1189,7 @@ function drawSystem() {
 PAGE.gps = async (box) => {
    box.innerHTML = '<h2>GPS</h2><div id="gps-summary"><p class="m">Loading…</p></div>' +
        '<h3>Satellites in view</h3><div id="gps-satellites"><p class="m">Loading…</p></div>' +
-       '<h3>Movement trace</h3><div id="gps-trace"><p class="m">Loading…</p></div>' +
+       '<h3>Movement trace</h3><div id="gps-trace"><p class="m">Loading…</p></div><div id="gps-trips"><p class="m">Loading trips…</p></div>' +
        '<p class="hint">Without NTP the clock follows GPS time. GPS ignore is software-only and does not switch off the receiver.</p>';
    const draw = async () => {
        const [s, trace] = await Promise.all([
@@ -1221,16 +1221,80 @@ PAGE.gps = async (box) => {
                    `<td class="r">${v.azimuth == null ? "--" : esc(v.azimuth + "°")}</td><td class="r">${v.snr == null ? "--" : esc(v.snr + " dB-Hz")}</td></tr>`).join("") + "</table>" +
                `<p class="hint">${Number(g.satellites_in_view || 0)} satellites in view; GSV data ${ago(Math.floor((g.gsv_age_ms || 0) / 1000))}.</p>`
            : '<p class="m">No GSV satellite-view data received yet.</p>';
-       const rows = trace && Array.isArray(trace.recent) ? trace.recent : [];
+       if (trace && trace.trip_gap_s) tripGap = Number(trace.trip_gap_s);
        $("#gps-trace").innerHTML = `<p>${esc(trace ? trace.state : "Trace status unavailable")} · ${esc(trace ? trace.motion : "unknown")}; ` +
-           `${Number(trace && trace.writes || 0)} points written to <code>/qrpickle/gps_trace.csv</code>.</p>` +
-           (rows.length ? '<table><tr><th>Since boot</th><th>Position</th><th class="r">Speed</th></tr>' +
-               rows.map((v) => `<tr><td>${Number(v.elapsed_s)} s</td><td>${Number(v.lat).toFixed(5)}, ${Number(v.lon).toFixed(5)}</td>` +
-                   `<td class="r">${v.speed_knots == null ? "--" : Number(v.speed_knots).toFixed(1) + " kn"}</td></tr>`).join("") + "</table>"
-               : '<p class="m">No trace points written this boot.</p>');
+           `${Number(trace && trace.writes || 0)} points written this start to <code>/qrpickle/gps_trace.csv</code>.</p>`;
    };
-   box.ready = () => {
-       void draw();
+   let tripGap = 600, trips = [], header = "", shown = [];
+   const u = await units();
+   const km = (v) => Number(u.unit_dist) === 1 ? `${(v * 0.621371).toFixed(1)} mi` : `${v.toFixed(1)} km`;
+   const speed = (kn) => kn == null ? "--" : fmtUnit("wind", kn * 0.514444, u.unit_wind);
+   const hm = (utc) => new Date(utc * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+   const day = (utc) => new Date(utc * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
+   const len = (sec) => sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min` : `${Math.max(1, Math.round(sec / 60))} min`;
+   const label = (t) => `${day(t.startUtc)} ${hm(t.startUtc)}-${hm(t.endUtc)} · ${km(t.km)} · ${len(t.endUtc - t.startUtc)}`;
+   const file = async (name) => {
+       const res = await fetch("/api/sd/file?name=" + name).catch(() => null);
+       return res && res.ok ? res.text() : res && res.status === 404 ? "" : null;
+   };
+   const W = 580, Hh = 360, PAD = 24;
+   const drawTrip = (t, pick) => {
+       const pts = traceFit(t.rows, W - 2 * PAD, Hh - 2 * PAD).map((q) => ({ x: q.x + PAD, y: q.y + PAD }));
+       shown = pts;
+       let bar = "";
+       const far = t.rows.reduce((b, r, i) => (Math.hypot(pts[i].x - pts[0].x, pts[i].y - pts[0].y) > b.px ? { px: Math.hypot(pts[i].x - pts[0].x, pts[i].y - pts[0].y), i } : b), { px: 0, i: 0 });
+       if (far.px > 0) {
+           const pxPerKm = far.px / traceKm(t.rows[0], t.rows[far.i]);
+           const step = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].filter((s) => s * pxPerKm <= 140).pop();
+           if (step) bar = `<rect x="${W - PAD - step * pxPerKm}" y="${Hh - 18}" width="${step * pxPerKm}" height="3" fill="currentColor"/>` +
+               `<text x="${W - PAD}" y="${Hh - 22}" text-anchor="end" font-size="12" fill="currentColor">${esc(km(step).replace(/\.0 /, " "))}</text>`;
+       }
+       const p = pick >= 0 ? pts[pick] : null, r = pick >= 0 ? t.rows[pick] : null;
+       const tip = p ? `<g transform="translate(${p.x},${p.y})"><circle r="8" fill="none" stroke="currentColor" stroke-width="2"/>` +
+           `<g transform="translate(${p.x > W - 230 ? -212 : 12},${p.y < 60 ? 12 : -46})"><rect width="200" height="44" rx="4" fill="var(--bg)" stroke="var(--rule)"/>` +
+           `<text x="8" y="18" font-size="13" fill="currentColor">${esc(`${hm(r.utc)} · ${speed(r.kn)}${r.course == null ? "" : " · " + Math.round(r.course) + "°"}`)}</text>` +
+           `<text x="8" y="36" font-size="12" fill="var(--muted)">${esc(`${r.lat.toFixed(5)}, ${r.lon.toFixed(5)} · ${r.grid}`)}</text></g></g>` : "";
+       $("#trip-svg").innerHTML = `<text x="${W / 2}" y="16" text-anchor="middle" font-size="13" fill="var(--muted)">N ↑</text>` +
+           `<polyline points="${pts.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>` +
+           pts.map((q) => `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${pts.length > 40 ? 2.5 : 4}" fill="var(--accent)"/>`).join("") +
+           `<circle cx="${pts[0].x}" cy="${pts[0].y}" r="7" fill="var(--ok)"/><circle cx="${pts[pts.length - 1].x}" cy="${pts[pts.length - 1].y}" r="7" fill="var(--warn)"/>` + bar + tip;
+       $("#trip-sum").textContent = `From ${hm(t.startUtc)} ${t.rows[0].grid} to ${hm(t.endUtc)} ${t.rows[t.rows.length - 1].grid} · ${km(t.km)} · ${len(t.endUtc - t.startUtc)} · top speed ${speed(t.topKn)}`;
+   };
+   const loadTrips = async () => {
+       const [older, now] = await Promise.all([file("gps_trace.1.csv"), file("gps_trace.csv")]);
+       if (older === null || now === null) return say($("#gps-trips"), "The SD card didn't answer (busy, or no card): try again in a moment.");
+       const parsed = parseTrace(older + now);
+       header = parsed.header;
+       trips = splitTrips(parsed.rows, tripGap);
+       if (!trips.length) return say($("#gps-trips"), "No trips yet: a trip starts when you move.");
+       $("#gps-trips").innerHTML = `<p>Trip <select id="trip-pick" aria-label="Trip">${trips.map((t, i) => `<option value="${i}">${esc(label(t))}</option>`).join("")}</select> ` +
+           '<button class="main" data-act="trip-gpx">Download GPX</button> <button data-act="trip-csv">Download CSV</button></p>' +
+           `<svg id="trip-svg" viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;background:var(--panel);border:1px solid var(--rule)"></svg>` +
+           '<p id="trip-sum"></p><p class="hint">Start ● green, end ● orange. Tap a point for its time and speed. GPX opens in OsmAnd, Google Earth or gpx.studio. ' +
+           'No map underneath, so the drawing needs no internet.' + (parsed.skipped ? ` ${parsed.skipped} unreadable lines were left out.` : "") + '</p>';
+       const cur = () => trips[Number($("#trip-pick").value) || 0];
+       $("#trip-pick").onchange = () => drawTrip(cur(), -1);
+       $("#trip-svg").onclick = (e) => {  // the point nearest the tap within 24 px, as the CYD's radar
+           const svg = $("#trip-svg"), m = svg.getScreenCTM();
+           if (!m) return;
+           const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+           let best = -1, bd = 24;
+           shown.forEach((q, i) => { const d = Math.hypot(q.x - at.x, q.y - at.y); if (d <= bd) { bd = d; best = i; } });
+           drawTrip(cur(), best);
+       };
+       const save = (text, type, ext) => {
+           const url = URL.createObjectURL(new Blob([text], { type }));
+           saveAs(url, `qrpickle-trip-${isoName(cur().startUtc)}.${ext}`);
+           setTimeout(() => URL.revokeObjectURL(url), 10000);
+       };
+       $("[data-act=trip-gpx]").onclick = () => save(tripGpx(cur(), label(cur())), "application/gpx+xml", "gpx");
+       $("[data-act=trip-csv]").onclick = () => save(tripCsv(header, cur()), "text/csv", "csv");
+       drawTrip(trips[0], -1);
+   };
+   const isoName = (utc) => new Date(utc * 1000).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+   box.ready = async () => {
+       await draw();
+       void loadTrips();
        every(10000, draw);
    };
 };
