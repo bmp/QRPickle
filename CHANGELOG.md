@@ -18,6 +18,8 @@ Before you update
 - Portable edition, Position from › GPS: the APRS beacon no longer sends your configured (home) position when the
   GPS has no fix. It sends the live fix, or the last fix for up to 10 minutes while you are parked; otherwise it
   waits until the GPS has a fix again.
+- Portable edition: the GPS counts you as moving (SD trace points, the faster moving beacon rate) only with 6 or
+  more satellites in use. With fewer, under trees or in a closed box, it stays on the still rate.
 - **GPS fallback** now defaults to **Latest GPS position**, kept across restarts (saved after you move about a
   kilometre; a factory reset erases it). A saved choice of "Configured grid / manual position" stays as it was:
   change it in Settings › Location › Position if you want the new behaviour.
@@ -35,6 +37,10 @@ Fixed
   one, so it counted only the GLONASS satellites, missed the strong GPS ones and never reported a fix. Every
   system's satellites are now kept (up to 32), "in view" counts them all, and an extra field newer receivers add
   at the end of a list is no longer read as a satellite.
+- GPS (Portable): a box standing still under a weak sky could write points to the SD movement trace: with only 4-5
+  satellites the receiver's speed and position wander together. Movement (the trace and the moving beacon rate)
+  now needs at least 6 satellites in use.
+- Web console GPS page: it said GPS time doesn't set the clock; it does when there's no NTP.
 - Web console: a status or settings reply that didn't fit in memory at that moment was sent cut short (the page
   then showed nothing for that refresh); it now answers "busy" and the page tries again.
 

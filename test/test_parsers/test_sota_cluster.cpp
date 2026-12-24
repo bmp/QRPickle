@@ -253,6 +253,19 @@ void test_gps_motion_and_trace_limits() {
     TEST_ASSERT_TRUE(motion.update(true, 83, 2130, 0, 0) == State::Still);
     TEST_ASSERT_TRUE(motion.update(false, 84, 2200, 0, 64) == State::Unknown);
 
+    // In the box on 2026-12-24 every false trace point came from a fix using 4-5 satellites (no spare to check the
+    // answer), with speed and jump agreeing; with 6+ the reported speed stayed near zero. The walk above, same data:
+    using services::gps_motion::motion_fix_ok;
+    TEST_ASSERT_EQUAL(6, services::gps_motion::MOTION_MIN_SATELLITES);
+    TEST_ASSERT_FALSE(motion_fix_ok(false, 9));
+    for (uint8_t used : {4, 5, 6}) {
+        services::gps_motion::Tracker walk;
+        State last = walk.update(motion_fix_ok(true, used), 10, 0, 0, 0);
+        for (uint64_t second = 11; second <= 19; second++)
+            last = walk.update(motion_fix_ok(true, used), second, second == 19 ? 280 : (int32_t)(second - 10) * 30, 0, 64);
+        TEST_ASSERT_TRUE(last == (used >= 6 ? State::Moving : State::Unknown));
+    }
+
     services::gps_motion::Tracker stalled;
     TEST_ASSERT_TRUE(stalled.update(true, 0, 0, 0, 0) == State::Still);
     for (uint64_t second = 1; second <= 8; second++)

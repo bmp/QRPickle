@@ -114,7 +114,8 @@ namespace services {
             const auto& cfg = config::get();
             const bool fresh = gps.fix && gps.have_position && gps.position_age_ms <= location_source::GPS_FRESH_MS;
             const auto motion =
-                motion_tracker.update(fresh && !cfg.gps_ignored, now_s, gps.lat_e6, gps.lon_e6, gps.speed_kn10);
+                motion_tracker.update(gps_motion::motion_fix_ok(fresh && !cfg.gps_ignored, gps.sats), now_s, gps.lat_e6,
+                                      gps.lon_e6, gps.speed_kn10);
             if (cfg.gps_ignored) {
                 publish(State::Ignored, motion, nullptr, false);
                 return;

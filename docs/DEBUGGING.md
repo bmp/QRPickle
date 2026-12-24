@@ -156,7 +156,10 @@ The quality rules (constants in `gps_nmea.h`; since v0.4.2 QRPickle trusts the r
 projects do: the receiver already weighs signal strength): a **usable position** (`position_usable`: the display, grid
 square and location lookups) is the receiver's fix: a valid RMC and a GGA within `QUIET_MS`, quality 1 or 2, at least
 `POSITION_MIN_SATELLITES` in use. The strict **fix** (`fix`: the APRS beacon, SD traces, movement) also needs HDOP at
-most `FIX_MAX_HDOP10`. The recorded second above is both (5 satellites, HDOP 1.59).
+most `FIX_MAX_HDOP10`. The recorded second above is both (5 satellites, HDOP 1.59). **Movement** (the SD trace, a
+moving station) also needs `MOTION_MIN_SATELLITES` in use (`src/services/gps_motion.h`): with fewer, under a weak sky,
+the receiver reports a speed and a position jump that agree, and a box that never moved wrote a trace (2026-12-24, the
+patch in the box: 4-5 satellites, none at 30 dB-Hz).
 
 Without a fix (`src/services/location_source.h`, `gps_last.h`): lookups and screens use this start's last GPS
 position (the last valid RMC, whatever its quality), else the last strict fix saved by an earlier start (saved after

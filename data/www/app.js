@@ -1190,7 +1190,7 @@ PAGE.gps = async (box) => {
    box.innerHTML = '<h2>GPS</h2><div id="gps-summary"><p class="m">Loading…</p></div>' +
        '<h3>Satellites in view</h3><div id="gps-satellites"><p class="m">Loading…</p></div>' +
        '<h3>Movement trace</h3><div id="gps-trace"><p class="m">Loading…</p></div>' +
-       '<p class="hint">GPS time does not set the device clock yet. GPS ignore is software-only and does not switch off the receiver.</p>';
+       '<p class="hint">Without NTP the clock follows GPS time. GPS ignore is software-only and does not switch off the receiver.</p>';
    const draw = async () => {
        const [s, trace] = await Promise.all([
            tryJSON("/api/status"),
