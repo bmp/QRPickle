@@ -82,6 +82,9 @@ namespace ui {
             int bar_px = 0;
             char bar_text[16] = "";
             uint32_t retry_at = 0;  // lv_tick when to read the card again; 0: no retry
+            int retry_trip = -1;  // the trip to open then (a busy card when it was tapped); -1: the list
+            char list_msg[LINE] = "";  // the list's footer, back after a trip opened
+            bool list_warn = false;
             char trace_msg[LINE] = "";
             bool trace_warn = false;
         };
@@ -222,6 +225,7 @@ namespace ui {
         static void load_trips() {
             using R = services::gps_trace::ReadResult;
             s.retry_at = 0;
+            s.retry_trip = -1;
             // Kept until the page closes; not allocated while a download's TLS buffers are in the heap (MEMORY.md).
             if (!s.trip && !services::net_lock_busy()) s.trip = new (std::nothrow) trips::Trip[trips::TRIPS_MAX];
             trips::Builder b{s.trip, s.trip ? trips::TRIPS_MAX : 0};
@@ -239,6 +243,8 @@ namespace ui {
                 snprintf(s.trace_msg, sizeof(s.trace_msg), "%s", config::get().gps_ignored ? "No trips: GPS ignored in software" : "No trips yet: a trip starts when you move");
             else if (b.older_dropped) snprintf(s.trace_msg, sizeof(s.trace_msg), "The newest %u trips on the SD card", (unsigned)s.trip_n);
             else snprintf(s.trace_msg, sizeof(s.trace_msg), "%u trip%s on the SD card, newest first", (unsigned)s.trip_n, s.trip_n == 1 ? "" : "s");
+            memcpy(s.list_msg, s.trace_msg, sizeof(s.list_msg));
+            s.list_warn = s.trace_warn;
             trip_rows();
         }
 
@@ -257,7 +263,10 @@ namespace ui {
             const auto t = s.trip[i];
             if (!services::net_lock_busy()) s.pts = new (std::nothrow) TripPoints;
             if (!s.pts) {
-                snprintf(s.trace_msg, sizeof(s.trace_msg), "%s: try again", services::net_lock_busy() ? "SD card busy" : "Memory short");
+                snprintf(s.trace_msg, sizeof(s.trace_msg), "%s, opening it when free", services::net_lock_busy() ? "SD card busy" : "Memory short");
+                s.trace_warn = true;
+                s.retry_trip = (int)i;
+                s.retry_at = lv_tick_get() + TRACE_RETRY_MS;
                 parts::footer_set(s.footer, s.trace_msg, "", true);
                 return;
             }
@@ -267,15 +276,22 @@ namespace ui {
             if (res != R::Ok || p.n < 2 || s.pts->row[0].utc != t.start_utc) {
                 delete s.pts;  // the card busy or gone, or the trace moved on (a new file) since the list was read
                 s.pts = nullptr;
-                snprintf(s.trace_msg, sizeof(s.trace_msg), "%s", res == R::Busy ? "SD card busy: try again" : res == R::Ok ? "The trace changed: reading it again"
-                                                                                                                           : "SD card not readable: try again");
+                const bool busy = res == R::Busy || res == R::LowMemory;
+                snprintf(s.trace_msg, sizeof(s.trace_msg), "%s", busy ? "SD card busy, opening it when free" : res == R::Ok ? "The trace changed: reading it again"
+                                                                                                                            : "SD card not readable: try again");
                 s.trace_warn = true;
                 parts::footer_set(s.footer, s.trace_msg, "", true);
-                if (res == R::Ok) s.retry_at = lv_tick_get();  // re-read on the next tick: this row is the event's target
+                s.retry_trip = busy ? (int)i : -1;  // the trip again, or (trace changed) the list
+                if (busy) s.retry_at = lv_tick_get() + TRACE_RETRY_MS;
+                else if (res == R::Ok) s.retry_at = lv_tick_get();  // re-read on the next tick: this row is the event's target
                 return;
             }
             s.pt_n = p.n;
             s.picked = -1;
+            s.retry_at = 0;
+            s.retry_trip = -1;
+            memcpy(s.trace_msg, s.list_msg, sizeof(s.trace_msg));  // the list's footer again, for "< TRACES"
+            s.trace_warn = s.list_warn;
             const auto f = trips::fit(s.pts->row, s.pt_n, ROUTE_W, ROUTE_H);
             float far_px = 0, far_km = 0;
             for (size_t k = 0; k < s.pt_n; k++) {
@@ -423,7 +439,16 @@ namespace ui {
         static void refresh() {
             if (!s.root) return;
             if (active_tab == TRACES) {  // before the buffers below: the card read runs under this frame
-                if (s.retry_at && (int32_t)(lv_tick_get() - s.retry_at) >= 0 && !s.pts) load_trips();
+                if (s.retry_at && (int32_t)(lv_tick_get() - s.retry_at) >= 0 && !s.pts) {
+                    if (s.retry_trip >= 0) {
+                        const int i = s.retry_trip;
+                        s.retry_at = 0;
+                        s.retry_trip = -1;
+                        open_trip((size_t)i);
+                    } else {
+                        load_trips();
+                    }
+                }
                 lv_obj_set_hidden(s.cards, true);
                 lv_obj_set_hidden(s.list, true);
                 lv_obj_set_hidden(s.trip_list, false);
@@ -462,6 +487,7 @@ namespace ui {
             active_tab = tab;
             for (int i = 0; i < TAB_COUNT; i++) parts::tab_style(s.tabs[i], s.tab_text[i], i == tab);
             s.retry_at = 0;
+            s.retry_trip = -1;
             if (tab == TRACES) load_trips();  // the card is read only here and on "< TRACES"
             refresh();
         }
