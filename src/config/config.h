@@ -83,7 +83,7 @@ namespace config {
         float lon;
         bool latlon_set;  // legacy manual-position preference; kept for old profiles and Setup over USB
         uint8_t position_source;  // POSITION_*; GPS is live only with a fresh fix
-        uint8_t gps_fallback;  // GPS_FALLBACK_*; LAST uses this boot's RAM snapshot, never NVS per fix
+        uint8_t gps_fallback;  // GPS_FALLBACK_*; LAST: this start's last fix, else the saved one (gps_last.h)
         bool gps_ignored;  // software use only; the receiver remains powered and parsed (no power savings)
         int16_t altitude_m;  // station altitude above sea level, ALTITUDE_MIN_M..MAX_M
         bool altitude_set;  // altitude entered by the user; else it is unknown (estimated from pressure)

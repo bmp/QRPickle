@@ -167,7 +167,7 @@ namespace config {
         cfg.lon = DEFAULT_LON;
         cfg.latlon_set = false;
         cfg.position_source = POSITION_GRID;
-        cfg.gps_fallback = GPS_FALLBACK_CONFIGURED;
+        cfg.gps_fallback = GPS_FALLBACK_LAST;  // v0.4.2: the GPS's last fix, saved across restarts (gps_last.h)
         cfg.gps_ignored = false;
         cfg.altitude_m = 0;
         cfg.altitude_set = false;

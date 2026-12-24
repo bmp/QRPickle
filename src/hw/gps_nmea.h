@@ -10,7 +10,10 @@ namespace hw {
     namespace nmea {
 
         constexpr size_t SENTENCE_MAX = 82;  // NMEA 0183: at most 82 characters from '$' to the line end
-        constexpr uint8_t MAX_SATELLITES_IN_VIEW = 16;
+        // Every system's satellites together (GPS + GLONASS here: 22 indoors, over 30 outdoors with more systems).
+        constexpr uint8_t MAX_SATELLITES_IN_VIEW = 32;
+        constexpr uint8_t MAX_GSV_SYSTEMS = 6;  // GP, GL, GA, GB/BD, GQ, GI
+        constexpr uint32_t GSV_FRESH_MS = 10000;  // satellite data older than this does not count
 
         struct Satellite {
             uint8_t id = 0;
@@ -18,6 +21,7 @@ namespace hw {
             uint16_t azimuth = 0;
             uint8_t snr = 0;
             bool has_snr = false;
+            uint16_t talker = 0;  // the GSV line's two-letter system ("GP" GPS, "GL" GLONASS): IDs repeat across systems
         };
 
         inline int hex_digit(char c) {
@@ -122,6 +126,12 @@ namespace hw {
             bool have_gsv = false;
             uint64_t gsv_ms = 0;
             uint8_t gsv_total_messages = 0, gsv_next_message = 0;
+            uint16_t gsv_talker = 0;  // the system whose group is arriving
+            struct GsvSystem {
+                uint16_t talker = 0;
+                uint8_t in_view = 0;
+                uint64_t ms = 0;  // when its latest group started
+            } gsv_system[MAX_GSV_SYSTEMS] = {};
             Satellite satellite[MAX_SATELLITES_IN_VIEW] = {};
             // The position, from the last valid RMC (lat/lon, speed, course) and GGA (quality, HDOP, altitude).
             bool have_pos = false;  // lat/lon from a valid RMC (kept, as the last known, when the fix goes)
@@ -204,6 +214,8 @@ namespace hw {
                     have_alt = true;
                 }
             }
+            // The receiver sends one GSV group per system each second ($GPGSV 1..4 for GPS, then $GLGSV 1..2 for
+            // GLONASS). A group replaces only its own system's satellites; a system silent for GSV_FRESH_MS is dropped.
             void gsv(const char* s, size_t n, uint64_t now_ms) {
                 const char *f, *total_field, *count_field;
                 size_t len, total_len, count_len;
@@ -213,16 +225,38 @@ namespace hw {
                     !field(s, n, 3, f, len) || !fixed(f, len, 0, total_sats) || total_msgs < 1 ||
                     total_msgs > 9 || message < 1 || message > total_msgs || total_sats < 0 || total_sats > 99)
                     return;
+                const uint16_t talker = (uint16_t)((uint8_t)s[1] << 8 | (uint8_t)s[2]);
+                const uint64_t ms = now_ms ? now_ms : 1;
                 if (message == 1) {
-                    satellites_in_view = (uint8_t)total_sats;
-                    satellite_records = 0;
+                    GsvSystem* sys = nullptr;
+                    for (auto& g : gsv_system) {
+                        if (g.talker && ms - g.ms > GSV_FRESH_MS) drop_system(g);  // stopped sending
+                        if (g.talker == talker) sys = &g;
+                    }
+                    if (!sys)
+                        for (auto& g : gsv_system)
+                            if (!g.talker) {
+                                sys = &g;
+                                break;
+                            }
+                    if (!sys) return;  // more systems than slots: ignored
+                    drop_system(*sys);
+                    sys->talker = talker;
+                    sys->in_view = (uint8_t)total_sats;
+                    sys->ms = ms;
                     have_gsv = true;
+                    gsv_talker = talker;
                     gsv_total_messages = (uint8_t)total_msgs;
                     gsv_next_message = 1;
+                    count_in_view();
                 }
-                if (message != gsv_next_message) return;
-                gsv_ms = now_ms ? now_ms : 1;
-                for (int i = 0; i < 4; i++) {
+                if (message != gsv_next_message || talker != gsv_talker) return;
+                gsv_ms = ms;
+                // Up to 4 satellites per line; the last line carries the rest. NMEA 4.10 adds a signal ID after them,
+                // which must not be read as a satellite.
+                const int32_t left = total_sats - (message - 1) * 4;
+                const int blocks = left < 0 ? 0 : (left > 4 ? 4 : (int)left);
+                for (int i = 0; i < blocks; i++) {
                     const int base = 4 + i * 4;
                     int32_t id, el, az, snr;
                     size_t id_len, el_len, az_len, snr_len;
@@ -232,6 +266,7 @@ namespace hw {
                     if (satellite_records >= MAX_SATELLITES_IN_VIEW) continue;
                     Satellite& sat = satellite[satellite_records++];
                     sat.id = (uint8_t)id;
+                    sat.talker = talker;
                     sat.elevation = field(s, n, base + 1, el_f, el_len) && fixed(el_f, el_len, 0, el) &&
                                             el >= 0 && el <= 90
                                         ? (int8_t)el
@@ -246,6 +281,20 @@ namespace hw {
                 }
                 gsv_next_message = message == gsv_total_messages ? 0 : (uint8_t)(message + 1);
             }
+            // Removes one system's satellites from the list, keeping the others in order.
+            void drop_system(GsvSystem& g) {
+                uint8_t k = 0;
+                for (uint8_t i = 0; i < satellite_records; i++)
+                    if (satellite[i].talker != g.talker) satellite[k++] = satellite[i];
+                satellite_records = k;
+                g = GsvSystem{};
+                count_in_view();
+            }
+            void count_in_view() {
+                unsigned total = 0;
+                for (const auto& g : gsv_system) total += g.in_view;
+                satellites_in_view = total > 255 ? 255 : (uint8_t)total;
+            }
         };
 
         // Shown on the System screen, /api/status and the board report.
@@ -255,52 +304,37 @@ namespace hw {
                                      Searching,  // lines arrive, no fix
                                      Fix };
         constexpr uint32_t QUIET_MS = 5000;  // the GPS sends every second: 5 s without a good line means none
-        constexpr uint32_t GSV_FRESH_MS = 10000;
-        constexpr uint8_t FIX_MIN_SATELLITES = 4;
-        constexpr uint8_t FIX_MIN_CNO_DBHZ = 20;
-        constexpr uint8_t FIX_MIN_CNO_SATELLITES = 4;
-        constexpr int32_t FIX_MAX_HDOP10 = 30;
+        // The fix rules (owner 2026-12-24): trust the receiver's own fix, like other GPS projects; the receiver
+        // already weighs signal strength. Transmitted and logged positions also need a moderate DOP.
         constexpr uint8_t POSITION_MIN_SATELLITES = 4;
-        constexpr int32_t POSITION_MAX_HDOP10 = 50;
+        constexpr int32_t FIX_MAX_HDOP10 = 50;  // tenths: HDOP 5.0, roughly 15-25 m
 
-        // A usable field position is enough for display and location lookups; trace/transmit consumers use
-        // the stricter fix_quality_ok() gate below.
+        // A usable position (display, grid square, lookups): the receiver says fix (RMC "A", GGA quality 1 GPS or
+        // 2 SBAS-corrected), both lines fresh, and at least POSITION_MIN_SATELLITES in use.
         inline bool position_quality_ok(bool rmc_valid, bool have_position, uint32_t position_age_ms, bool have_gga,
-                                        uint32_t gga_age_ms, uint8_t quality, uint8_t satellites_used, int32_t hdop10) {
+                                        uint32_t gga_age_ms, uint8_t quality, uint8_t satellites_used) {
             if (!rmc_valid || !have_position || position_age_ms > QUIET_MS || !have_gga || gga_age_ms > QUIET_MS)
                 return false;
-            return (quality == 1 || quality == 2) && satellites_used >= POSITION_MIN_SATELLITES && hdop10 >= 0 &&
-                   hdop10 <= POSITION_MAX_HDOP10;
+            return (quality == 1 || quality == 2) && satellites_used >= POSITION_MIN_SATELLITES;
         }
 
-        // A valid RMC alone can still describe a noisy indoor position. Publish a fix only when
-        // the position and supporting GGA/GSV measurements are recent and coherent.
+        // The strict fix (the APRS beacon, SD traces, movement): a usable position with HDOP at most FIX_MAX_HDOP10.
         inline bool fix_quality_ok(bool rmc_valid, bool have_position, uint32_t position_age_ms, bool have_gga,
-                                   uint32_t gga_age_ms, uint8_t quality, uint8_t satellites_used, int32_t hdop10,
-                                   bool have_gsv, uint32_t gsv_age_ms, const Satellite* satellites,
-                                   uint8_t satellite_records) {
-            if (!rmc_valid || !have_position || position_age_ms > QUIET_MS) return false;
-            if (!have_gga || gga_age_ms > QUIET_MS) return false;
-            if (quality < 1 || quality > 2 || satellites_used < FIX_MIN_SATELLITES || hdop10 < 0 ||
-                hdop10 > FIX_MAX_HDOP10)
-                return false;
-            if (!have_gsv || gsv_age_ms > GSV_FRESH_MS || !satellites) return false;
-
-            const uint8_t count = satellite_records > MAX_SATELLITES_IN_VIEW ? MAX_SATELLITES_IN_VIEW : satellite_records;
-            uint8_t strong_satellites = 0;
-            for (uint8_t i = 0; i < count; i++) {
-                if (satellites[i].has_snr && satellites[i].snr >= FIX_MIN_CNO_DBHZ &&
-                    ++strong_satellites >= FIX_MIN_CNO_SATELLITES)
-                    return true;
-            }
-            return false;
+                                   uint32_t gga_age_ms, uint8_t quality, uint8_t satellites_used, int32_t hdop10) {
+            return position_quality_ok(rmc_valid, have_position, position_age_ms, have_gga, gga_age_ms, quality,
+                                       satellites_used) &&
+                   hdop10 >= 0 && hdop10 <= FIX_MAX_HDOP10;
         }
 
-        inline State state(const Tracker& t, bool listening, uint64_t now_ms, uint64_t started_ms) {
+        // From the two values it needs, so callers on small task stacks don't copy a Tracker.
+        inline State state(uint64_t last_good_ms, bool fix, bool listening, uint64_t now_ms, uint64_t started_ms) {
             if (!listening) return State::Off;
-            if (!t.last_good_ms) return now_ms - started_ms < QUIET_MS ? State::Listening : State::NoData;
-            if (now_ms - t.last_good_ms >= QUIET_MS) return State::NoData;
-            return t.fix ? State::Fix : State::Searching;
+            if (!last_good_ms) return now_ms - started_ms < QUIET_MS ? State::Listening : State::NoData;
+            if (now_ms - last_good_ms >= QUIET_MS) return State::NoData;
+            return fix ? State::Fix : State::Searching;
+        }
+        inline State state(const Tracker& t, bool listening, uint64_t now_ms, uint64_t started_ms) {
+            return state(t.last_good_ms, t.fix, listening, now_ms, started_ms);
         }
 
         // Builds lines from the UART's bytes: '$' starts one, CR or LF ends it; an over-long line is dropped.

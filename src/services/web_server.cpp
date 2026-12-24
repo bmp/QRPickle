@@ -95,6 +95,19 @@ static std::atomic<bool> test_panic{false};  // POST /api/debug/panic -> main lo
 static std::atomic<int> check_colours{-2};  // POST /api/debug/colours -> main loop (board check squares)  // POST /api/debug/factory_reset -> main loop (dialog only)
 #endif
 
+// A JSON reply sized before it is written: the library's stream buffer keeps whatever fits when it can't grow and
+// still answers 200, so a reply that doesn't fit whole, or a doc that ran out of memory, is refused (503).
+static void send_json(AsyncWebServerRequest* request, const JsonDocument& doc) {
+    const size_t len = measureJson(doc);
+    AsyncResponseStream* response = request->beginResponseStream("application/json", len + 1);
+    if (doc.overflowed() || serializeJson(doc, *response) != len) {  // overflowed: the doc itself lost members
+        delete response;
+        request->send(503, "application/json", "{\"error\":\"busy\"}");
+        return;
+    }
+    request->send(response);
+}
+
 // Digest auth on every route, user "admin" (review 1.2).
 static bool authorized(AsyncWebServerRequest* r) {
     return r->authenticate("admin", config::get().admin_password);
@@ -420,9 +433,8 @@ void web_server_init() {
         else request->send(404, "text/plain", "JS Missing");
     });
 
-    server.on("/api/status", HTTP_GET, [](AsyncWebServerRequest *request) {
+    server.on("/api/status", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
-        AsyncResponseStream *response = request->beginResponseStream("application/json");
         JsonDocument doc;
         doc["uptime"] = millis() / 1000;
         doc["reset_reason"] = (int)esp_reset_reason();
@@ -456,6 +468,7 @@ void web_server_init() {
         services::fresh::to_json(doc["fresh"].to<JsonObject>());  // per-source data age and state (fresh_registry.h)
         JsonObject links = doc["links"].to<JsonObject>();  // background connections (diagnostics)
         links["aprs"] = services::AprsManager::is_connected();
+        links["aprs_beacon_waiting"] = services::AprsManager::beacon_waiting();  // GPS mode without a fix: no beacon
         links["hamalert"] = services::HamAlertManager::is_connected();
         links["hamalert_json"] = services::HamAlertManager::json_spots();  // JSON spots read since boot
         links["hamalert_json_rejected"] = services::HamAlertManager::json_rejected();  // not understood
@@ -586,20 +599,22 @@ void web_server_init() {
             gps["gga_age_ms"] = g.have_gga ? g.gga_age_ms : 0;
             gps["gsv_age_ms"] = g.have_gsv ? g.gsv_age_ms : 0;
             if (g.have_gsv) {
+                hw::gps::Sky sky;
+                hw::gps::sky(sky);
                 JsonArray sats = gps["satellites"].to<JsonArray>();
-                for (uint8_t i = 0; i < g.satellite_records; i++) {
+                for (uint8_t i = 0; i < sky.records; i++) {
                     JsonObject sat = sats.add<JsonObject>();
-                    sat["id"] = g.satellite[i].id;
-                    if (g.satellite[i].elevation >= 0) sat["elevation"] = g.satellite[i].elevation;
-                    sat["azimuth"] = g.satellite[i].azimuth;
-                    if (g.satellite[i].has_snr) sat["snr"] = g.satellite[i].snr;
+                    sat["id"] = sky.satellite[i].id;
+                    if (sky.satellite[i].elevation >= 0) sat["elevation"] = sky.satellite[i].elevation;
+                    sat["azimuth"] = sky.satellite[i].azimuth;
+                    if (sky.satellite[i].has_snr) sat["snr"] = sky.satellite[i].snr;
                 }
             }
             gps["quality"] = g.quality;
             if (g.hdop10 >= 0) gps["hdop"] = g.hdop10 / 10.0f;
             if (g.have_alt) gps["altitude_m"] = g.alt_dm / 10.0f;
 
-            auto location = services::location_source::resolve(config::get(), g);
+            auto location = services::location_source::resolve_shown(config::get(), g);
             JsonObject pos = doc["position"].to<JsonObject>();
             pos["source"] = services::location_source::kind_name(location.kind);
             pos["valid"] = location.valid;
@@ -675,8 +690,7 @@ void web_server_init() {
         doc["ver_json"] = "v" ARDUINOJSON_VERSION;
         doc["ver_core"] = "v" + String(ESP_ARDUINO_VERSION_MAJOR) + "." + String(ESP_ARDUINO_VERSION_MINOR) + "." + String(ESP_ARDUINO_VERSION_PATCH);
         doc["ver_idf"]  = String(esp_get_idf_version());
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 
 #if QRP_HAS(GPS)
@@ -699,9 +713,7 @@ void web_server_init() {
             row["lon"] = p.lon_e6 / 1000000.0f;
             if (p.speed_kn10 >= 0) row["speed_knots"] = p.speed_kn10 / 10.0f;
         }
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 #endif
 
@@ -711,9 +723,7 @@ void web_server_init() {
         REQUIRE_AUTH(request);
         JsonDocument doc;
         hw::board::to_json(doc.to<JsonObject>());
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 
 #if QRP_HAS(BATTERY)
@@ -755,9 +765,8 @@ void web_server_init() {
     });
 #endif  // QRP_HAS(BATTERY)
 
-    server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest *request) {
+    server.on("/api/config", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
-        AsyncResponseStream *response = request->beginResponseStream("application/json");
         JsonDocument doc;
         const auto& c = config::get();
         doc["fw_name"] = meta::FW_NAME;
@@ -767,8 +776,7 @@ void web_server_init() {
         // Secrets are never returned (review 1.3): "" plus "<key>_set"; the UI sends "" to keep them.
         config::to_json(c, doc.as<JsonObject>(), config::Secrets::Mask);
 
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 
 #if QRP_HAS(PROFILES)
@@ -778,11 +786,9 @@ void web_server_init() {
             String name = request->getParam("name")->value();
             config::Config p;
             if (services::profile_manager::read_profile(name.c_str(), p, services::profile_manager::Secrets::Own)) {
-                AsyncResponseStream *response = request->beginResponseStream("application/json");
                 JsonDocument doc;
                 config::to_json(p, doc.to<JsonObject>(), config::Secrets::Mask);
-                serializeJson(doc, *response);
-                request->send(response);
+                send_json(request, doc);
                 return;
             }
         }
@@ -812,15 +818,13 @@ void web_server_init() {
              });
 
 #if QRP_HAS(PROFILES)
-    server.on("/api/profiles", HTTP_GET, [](AsyncWebServerRequest *request) {
+    server.on("/api/profiles", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
-        AsyncResponseStream *response = request->beginResponseStream("application/json");
         JsonDocument doc;
         JsonArray array = doc.to<JsonArray>();
         auto list = services::profile_manager::get_profile_list();
         for (const auto& name : list) array.add(name);
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 #endif  // QRP_HAS(PROFILES)
 
@@ -950,9 +954,8 @@ void web_server_init() {
 #endif  // QRP_HAS(APRS_MSG)
 
 #if QRP_HAS(APRS_MSG)
-    server.on("/api/aprs/messages", HTTP_GET, [](AsyncWebServerRequest *request) {
+    server.on("/api/aprs/messages", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
-        AsyncResponseStream *response = request->beginResponseStream("application/json");
         JsonDocument doc;
         JsonArray arr = doc.to<JsonArray>();
 
@@ -966,8 +969,7 @@ void web_server_init() {
         }
         free(msgs);
 
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 #endif  // QRP_HAS(APRS_MSG)
 
@@ -1019,6 +1021,20 @@ void web_server_init() {
     });
 #endif  // QRP_HAS(WEB_SHOT)
 
+#ifdef QRP_GPS_RAW
+    // Test builds only: the GPS's last NMEA lines as received (hw::gps::copy_raw).
+    server.on("/api/debug/nmea", HTTP_GET, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        char* buf = (char*)malloc(4096);
+        if (!buf) {
+            request->send(503);
+            return;
+        }
+        const size_t n = hw::gps::copy_raw(buf, 4096);
+        request->send(200, "text/plain", String(buf, n));
+        free(buf);
+    });
+#endif
 #ifdef QRP_SCREEN_TOOLS
     // Screenshot build only (cyd-screens): tools/device_screens.py drives these.
     server.on("/api/debug/screen", HTTP_POST, [](AsyncWebServerRequest* request) {
@@ -1151,7 +1167,6 @@ void web_server_init() {
     // What screen cycling can show (core/cycle_list.h): the web console builds its list from this.
     server.on("/api/cycle_list", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
         JsonDocument doc;
         JsonArray arr = doc.to<JsonArray>();
         for (const auto& e : cycle_list::ENTRIES) {
@@ -1160,8 +1175,7 @@ void web_server_init() {
             o["name"] = e.name;  // string literals: stored by pointer
             if (!cycle_list::built(e.target)) o["built"] = false;  // kept (setting) but hidden: not in this edition
         }
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 
     server.on("/save-basic", HTTP_POST, [](AsyncWebServerRequest *request) {
@@ -1396,7 +1410,6 @@ void web_server_init() {
             services::cloud_ota::force_update_check();
         }
 
-        AsyncResponseStream *response = request->beginResponseStream("application/json");
         JsonDocument doc;
 
         auto info = services::cloud_ota::get_release_info();
@@ -1409,8 +1422,7 @@ void web_server_init() {
         doc["last_age_s"] = services::cloud_ota::last_check_age_s();
         doc["last_error"] = services::cloud_ota::last_check_error();
 
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 #endif  // QRP_HAS(CLOUD_OTA)
 
@@ -1514,9 +1526,7 @@ void web_server_init() {
         JsonDocument doc;
         logo_info(doc["left"].to<JsonObject>(), "left");
         logo_info(doc["right"].to<JsonObject>(), "right");
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        serializeJson(doc, *response);
-        request->send(response);
+        send_json(request, doc);
     });
 
     // Defence in depth for review 1.1: no remote scripts, no requests to other hosts.

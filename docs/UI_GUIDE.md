@@ -340,10 +340,8 @@ The screen polls the published GPS snapshot and trace manager on an LVGL timer; 
 SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
 `/api/gps/traces` endpoint.
 
-Display and location lookups can use a moderate-quality position: recent valid RMC and GGA data,
-GGA quality 1 or 2, at least four satellites in use, and HDOP no greater than 5.0. This position is
-reported as `position_usable`; the strict `fix` flag remains false until the stricter gate also passes:
-HDOP no greater than 3.0 and recent GSV data showing at least four satellites at 20 dB-Hz or stronger.
+Display and location lookups use a usable position (`position_usable`); the strict `fix` needs more
+(rules and constants: docs/DEBUGGING.md, "GPS data (NMEA)").
 The GPS screen distinguishes a usable position from a strict fix. APRS beacon positions and SD traces
 continue to require the strict fix. Movement requires repeated high-speed fixes and real displacement
 before a trace can start, and trace points are written only while movement is confirmed. Stationary

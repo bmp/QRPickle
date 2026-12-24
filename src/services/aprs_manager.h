@@ -54,6 +54,7 @@ namespace services {
         static const AprsStation* get_stations();
         static size_t get_station_count();
         static bool is_connected();
+        static bool beacon_waiting();  // Position from = GPS and no usable fix: the beacon waits (never the home position)
         static bool is_dirty();
         static void clear_dirty();
 
@@ -141,6 +142,7 @@ namespace services {
         static const AprsStation* get_stations() { return nullptr; }
         static size_t get_station_count() { return 0; }
         static bool is_connected() { return false; }
+        static bool beacon_waiting() { return false; }
         static bool is_dirty() { return false; }
         static void clear_dirty() {}
         static size_t copy_messages(AprsMessage*, size_t, bool = true) { return 0; }

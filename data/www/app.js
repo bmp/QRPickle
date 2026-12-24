@@ -1169,7 +1169,7 @@ function powerHtml(s) {
 function gpsText(g) {
     const quality = gpsQuality(g);
     if (quality.strict) return `fix, ${g.sats} satellites`;
-    if (quality.usable) return `usable position; trace gate not met, ${g.sats} satellites`;
+    if (quality.usable) return `fix, HDOP high (not used for the beacon or traces), ${g.sats} satellites`;
     return g.state === "fix" || g.state === "searching" ? `${g.state}, ${g.sats} satellites` : g.state === "off" ? "not on this board" : g.state;
 }
 function gpsHtml(g, p) {
@@ -1200,8 +1200,9 @@ PAGE.gps = async (box) => {
        S.status = s;
        const g = s.gps || {}, p = s.position || {};
        const quality = gpsQuality(g);
-       const qualityLabel = quality.strict ? "strict fix" : quality.usable ? "usable; trace gate not met"
-           : g.has_position ? "stale / no usable fix" : "no current fix";
+       const qualityLabel = quality.strict ? 'fix' : quality.usable ? 'fix, HDOP high: not used for the beacon or traces' :
+           g.has_position                                           ? 'stale / no usable fix' :
+                                                                      'no current fix';
        const raw = g.has_position ? `${Number(g.lat).toFixed(6)}, ${Number(g.lon).toFixed(6)} · ${ago(Math.floor((g.position_age_ms || 0) / 1000))}` : "No GPS position received this boot.";
        $("#gps-summary").innerHTML = kv([
            ["Receiver", esc(gpsText(g))],
