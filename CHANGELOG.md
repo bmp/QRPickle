@@ -4,6 +4,15 @@ User-facing changes per release, newest first. Each section is also the release 
 
 ## [Unreleased]
 
+Before you update
+- Update both parts, firmware first, then `littlefs.bin` through the web console's filesystem upload: the GPS page's
+  trips are in the web console's files.
+
+Added
+- GPS (Portable): the TRACES tab lists your trips from the SD card; tap one to see it drawn with its distance, times
+  and top speed, and tap the route for a point's time and speed. The web console's GPS page draws the trips too and
+  saves one as GPX (map apps such as OsmAnd or gpx.studio) or CSV.
+
 ## v0.4.2 (2026-12-24)
 
 GPS fixes like other trackers, the last fix kept across restarts, no home-position beacons in GPS mode (Portable)

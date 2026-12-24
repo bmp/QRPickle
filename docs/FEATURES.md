@@ -21,7 +21,7 @@ What each screen shows and where its data comes from. Accounts and keys are ente
 | **Weather** | Sensor temperature, humidity and pressure (indoors at home, outdoors in the field); in the web console also its dew point, feels-like, a condensation warning for gear, sea-level pressure and its change over 12 hours, and charts of the last 12 hours; current conditions (with their age) and a 24-hour forecast; nearby APRS weather stations side by side with the sensor and the online weather; a thunderstorm alert (an amber dot on the status button, a row in its panel, and the LED) when one is reported now or expected within 3 hours | BME280 sensor (optional, [wiring](HARDWARE.md)); [Open-Meteo](https://open-meteo.com/) (no key; weather data by Open-Meteo.com, CC BY 4.0; non-commercial use only) or [OpenWeather](https://openweathermap.org) (your free API key; needed on a device sold or used commercially; without a key the device uses Open-Meteo); nearby stations from APRS-IS (needs APRS on) |
 | **Network, Settings, Cloud OTA** | WiFi, station and display settings on the device; updates | [GitHub Pages](https://bmp.github.io/QRPickle/ota/shack/ota.json) for updates (one channel per edition); time from `pool.ntp.org` |
 | **System** | what the CYD has and how it is set up: sensor, SD card, screen, touch, the weather service in use (and a missing OpenWeather key), uptime, the last restart's reason, memory and the web console files; the v0.4 parts where the edition has them: the battery's volts and current, the clock found or not, and the GPS's selected Maidenhead grid with live, last-known, fallback or ignored state | the CYD itself (menu, System) |
-| **GPS** | the receiver state and last GPS position with age, selected station position and fallback, satellites in view, movement state and recent SD trace points | checked NMEA sentences from the receive-only GPS UART; movement traces are rate-limited to the SD card |
+| **GPS** | the receiver state and last GPS position with age, selected station position and fallback, satellites in view, movement state, and the trips on the SD card: tap one to see it drawn with its distance, times and top speed (the web console draws it too and saves it as GPX or CSV) | checked NMEA sentences from the receive-only GPS UART; movement traces are rate-limited to the SD card |
 
 **On the device**
 * **Screen cycling:** chosen screens and tabs in turn, in your order (10 s each by default); a touch pauses it; the status button's panel shows it and pauses or resumes it.
@@ -107,6 +107,8 @@ Three editions, by use; each builds in only what it needs, and settings are the 
 | <img src="pics/screens/weather-local.png" alt="Local Sensor" width="250"> | <img src="pics/screens/weather-online.png" alt="Online weather" width="250"> | <img src="pics/screens/forecast.png" alt="Forecast" width="250"> |
 | **Nearby Weather (APRS)** | **Thunderstorm Alert** | |
 | <img src="pics/screens/weather-nearby.png" alt="Nearby weather: the sensor, online and APRS weather stations side by side" width="250"> | <img src="pics/screens/weather-storm.png" alt="Thunderstorm alert: the time on the Online tab (the status button gets an amber dot)" width="250"> | |
+| **GPS Trips (Portable)** | **A Trip** | |
+| <img src="pics/screens/gps-traces.png" alt="GPS trips on the SD card, newest first (made-up trips in screenshots)" width="250"> | <img src="pics/screens/gps-trip.png" alt="A trip drawn north up with its distance, times and top speed; a tapped point shows its time and speed" width="250"> | |
 | **Network** | **WiFi Scan** | **Cloud Updates** |
 | <img src="pics/screens/network.png" alt="Network" width="250"> | <img src="pics/screens/wifi-scan.png" alt="WiFi Scan" width="250"> | <img src="pics/screens/cloud-ota.png" alt="Cloud Updates" width="250"> |
 | **On-Device Settings** | **On-Screen Keyboard** |   |
@@ -135,8 +137,8 @@ When on the same network, open `http://qrpickle.local` or the device's IP addres
 | <img src="screenshots/Updates.png" alt="Updates: Cloud OTA and file uploads" width="400"> | <img src="screenshots/System.png" alt="System information, screenshot and restart" width="400"> |
 | **Spots (Shack and Portable)** | **APRS messages** |
 | <img src="screenshots/Spots.png" alt="Spots: DX Cluster, POTA, SOTA and HamAlert in one table" width="400"> | <img src="screenshots/APRS_Msg.png" alt="APRS messages" width="400"> |
-| **Weather › Local** | |
-| <img src="screenshots/Weather.png" alt="Weather: the sensor's dew point, feels-like, condensation warning and 12-hour charts" width="400"> | |
+| **Weather › Local** | **GPS (Portable)** |
+| <img src="screenshots/Weather.png" alt="Weather: the sensor's dew point, feels-like, condensation warning and 12-hour charts" width="400"> | <img src="screenshots/GPS.png" alt="GPS: the receiver, satellites and a trip drawn from the SD trace with GPX and CSV downloads (a made-up trip)" width="400"> |
 
 The pictures are taken from the web console's files with demo data (`tools/webui_screenshots`).
 

@@ -1,6 +1,6 @@
 // Regenerates docs/screenshots/*.png from the web console served by mock_server.py, using a
 // headless Chromium over the DevTools protocol (no npm packages). See README.md in this folder.
-//   node tools/webui_screenshots/capture.mjs [devtools-port] [app-url]
+//   node tools/webui_screenshots/capture.mjs [devtools-port] [app-url] [names,...]   (names: only those, e.g. GPS.png)
 import { writeFileSync } from "node:fs";
 
 const DEVTOOLS = `http://127.0.0.1:${process.argv[2] || 9223}`;
@@ -19,7 +19,9 @@ const SHOTS = {
     "System.png":    "#/system",
     "Spots.png":     "#/spots",
     "APRS_Msg.png":  "#/aprs",
+    "GPS.png":       "#/gps",  // Portable: QRP_MOCK_EDITION=portable (a made-up trip)
 };
+const ONLY = process.argv[4] ? process.argv[4].split(",") : null;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const target = await (await fetch(`${DEVTOOLS}/json/new?about:blank`, { method: "PUT" })).json();
@@ -50,7 +52,7 @@ ws.addEventListener("message", ev => {
                                                              || msg.params.exceptionDetails.text);
 });
 await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
-for (const [name, hash] of Object.entries(SHOTS)) {
+for (const [name, hash] of Object.entries(SHOTS).filter(([n]) => !ONLY || ONLY.includes(n))) {
     await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: 300, deviceScaleFactor: 2, mobile: false });
     await send("Page.navigate", { url: `${APP}?shot=${name}${hash}` });  // the query: a new document each time
     await sleep(3000);

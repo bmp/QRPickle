@@ -51,6 +51,7 @@
 #include "weather_manager.h"
 #include "location_source.h"
 #include "gps_trace.h"
+#include "gps_trips.h"
 #include "../core/local_time.h"
 #include "../core/timekeeper.h"
 #include "../core/web_files.h"
@@ -294,14 +295,25 @@ namespace {
 
     // A file from the SD card. Holds the card session (hw::sdcard::begin(), already taken) and closes the file,
     // then ends the session, when the library deletes the response: sent, or the client went away.
+    // The GPS trace files (the console draws trips from them): exactly their names, from gps_trace.h.
+    bool sd_trace_file(const char* name) {
+#if QRP_HAS(GPS)
+        return !strcmp(name, strrchr(services::gps_trace::PATH, '/') + 1) ||
+               !strcmp(name, strrchr(services::gps_trace::PREVIOUS_PATH, '/') + 1);
+#else
+        (void)name;
+        return false;
+#endif
+    }
+
     class SdFileResponse : public AsyncAbstractResponse {
         fs::File file;
 
     public:
-        SdFileResponse(const char* path, const char* name) {
+        SdFileResponse(const char* path, const char* name, const char* type) {
             file = hw::sdcard::card().open(path, FILE_READ);
             _code = 200;
-            _contentType = "image/bmp";
+            _contentType = type;
             _contentLength = file ? file.size() : 0;
             char disp[96];
             snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", name);
@@ -703,6 +715,8 @@ void web_server_init() {
         doc["writes"] = trace.writes;
         doc["failures"] = trace.failures;
         doc["path"] = services::gps_trace::PATH;
+        doc["read_ms"] = services::gps_trace::last_read_ms();  // the CYD's latest trip read (TRACES tab)
+        doc["trip_gap_s"] = services::gps_trips::TRIP_GAP_S;  // the console splits trips with the firmware's rule
         JsonArray rows = doc["recent"].to<JsonArray>();
         for (uint8_t i = 0; i < trace.recent_count; i++) {
             const auto& p = trace.recent[i];
@@ -1052,6 +1066,14 @@ void web_server_init() {
         screen_tools::request_page(page, theme);
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
+#if QRP_HAS(GPS) && QRP_HAS(SD)
+    // Made-up trips on the GPS screen's TRACES (on=1) or the card again (on=0): public screenshots.
+    server.on("/api/debug/demo_trace", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        services::gps_trace::set_demo(request->hasParam("on") && request->getParam("on")->value() == "1");
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+#endif
     // Band n of a screenshot: POST renders it, GET downloads it (404 until it's ready).
     // Tap at x/y (tabs, menu, buttons) and the splash hold, for tools/device_screens.py.
     server.on("/api/debug/tap", HTTP_POST, [](AsyncWebServerRequest* request) {
@@ -1359,14 +1381,15 @@ void web_server_init() {
     server.on("/api/sd/file", HTTP_GET, [](AsyncWebServerRequest* request) {
         REQUIRE_AUTH(request);
         const AsyncWebParameter* p = request->getParam("name");
-        if (!p || p->value().length() >= SD_NAME_MAX || !ui::screenshot::is_screenshot(p->value().c_str()) ||
+        const bool trace = p && sd_trace_file(p->value().c_str());
+        if (!p || p->value().length() >= SD_NAME_MAX || (!trace && !ui::screenshot::is_screenshot(p->value().c_str())) ||
             strchr(p->value().c_str(), '/'))
             return request->send(400, "application/json", "{\"error\":\"name\"}");
         const hw::sdcard::Open o = sd_web_open() ? hw::sdcard::begin() : hw::sdcard::Open::Busy;
         if (o != hw::sdcard::Open::Ok) return sd_web_refuse(request, o);
         char path[96];
-        snprintf(path, sizeof(path), "%s/%s", hw::sdcard::SHOTS_DIR, p->value().c_str());
-        auto* r = new (std::nothrow) SdFileResponse(path, p->value().c_str());  // ends the session when deleted
+        snprintf(path, sizeof(path), "%s/%s", trace ? hw::sdcard::DIR : hw::sdcard::SHOTS_DIR, p->value().c_str());
+        auto* r = new (std::nothrow) SdFileResponse(path, p->value().c_str(), trace ? "text/csv" : "image/bmp");  // ends the session when deleted
         if (!r) {
             hw::sdcard::end();
             return request->send(503);
