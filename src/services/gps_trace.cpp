@@ -183,6 +183,85 @@ namespace services {
             publish(state, motion, &point, true);
         }
 
+#if QRP_HAS(SD)
+        namespace {
+            struct Read {
+                gps_trips::Builder* b;
+                gps_trips::Picker* p;
+                char* chunk;  // heap: the main loop's stack is small
+                uint32_t lines = 0;
+            };
+            constexpr size_t READ_CHUNK = 512;
+
+            void read_one(fs::FS& card, const char* path, Read& r) {
+                File f = card.open(path, FILE_READ);
+                if (!f) return;
+                char line[gps_trips::TRACE_LINE_MAX];
+                size_t n = 0;
+                bool too_long = false;
+                auto finish_line = [&]() {
+                    gps_trips::Row row{};
+                    if (!too_long && n && gps_trips::parse_line(line, n, row)) {
+                        if (r.b) r.b->add(row);
+                        if (r.p) r.p->add(row);
+                    }
+                    r.lines++;
+                    n = 0;
+                    too_long = false;
+                };
+                for (;;) {
+                    const int got = f.read((uint8_t*)r.chunk, READ_CHUNK);
+                    if (got <= 0) break;
+                    for (int i = 0; i < got; i++) {
+                        const char c = r.chunk[i];
+                        if (c == '\n') finish_line();
+                        else if (n < sizeof(line) - 1) line[n++] = c;
+                        else too_long = true;  // parse_line refuses it whole at the newline
+                    }
+                }
+                if (n) finish_line();  // a last line without its newline (power cut mid-write)
+                f.close();
+            }
+
+            void read_files(fs::FS& card, void* ctx) {
+                Read& r = *static_cast<Read*>(ctx);
+                read_one(card, PREVIOUS_PATH, r);
+                read_one(card, PATH, r);
+            }
+
+            ReadResult read(gps_trips::Builder* b, gps_trips::Picker* p) {
+                services::NetLock network(0);  // as the writer: never beside a download's TLS session
+                if (!gps_trips::read_allowed(!network.held())) return ReadResult::Busy;
+                Read r{b, p, (char*)malloc(READ_CHUNK)};
+                if (!r.chunk) return ReadResult::LowMemory;
+                const uint32_t t0 = millis();
+                const hw::sdcard::Open open = hw::sdcard::with_card(read_files, &r);
+                free(r.chunk);
+                switch (open) {
+                    case hw::sdcard::Open::Ok:     break;
+                    case hw::sdcard::Open::Busy:   return ReadResult::Busy;
+                    case hw::sdcard::Open::LowMem: return ReadResult::LowMemory;
+                    default:                       return ReadResult::NoCard;
+                }
+                Serial.printf("[Trace] read %lu lines in %lu ms\n", (unsigned long)r.lines, (unsigned long)(millis() - t0));
+                return ReadResult::Ok;
+            }
+        }  // namespace
+
+        ReadResult read_trips(gps_trips::Builder& b) {
+            const ReadResult res = read(&b, nullptr);
+            b.finish();
+            return res;
+        }
+        ReadResult read_trip_points(gps_trips::Picker& p) { return read(nullptr, &p); }
+#else
+        ReadResult read_trips(gps_trips::Builder& b) {
+            b.finish();
+            return ReadResult::NoCard;
+        }
+        ReadResult read_trip_points(gps_trips::Picker&) { return ReadResult::NoCard; }
+#endif
+
         gps_motion::State motion() {
             portENTER_CRITICAL(&mux);
             const gps_motion::State m = published.motion;

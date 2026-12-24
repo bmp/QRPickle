@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include "../core/edition_gen.h"
 #include "gps_motion.h"
+#include "gps_trips.h"
 
 namespace services {
     namespace gps_trace {
@@ -37,6 +38,11 @@ namespace services {
             uint8_t recent_count = 0;
             Point recent[RECENT_MAX] = {};
         };
+
+        enum class ReadResult : uint8_t { Ok,
+                                          NoCard,
+                                          Busy,
+                                          LowMemory };
     }  // namespace gps_trace
 }  // namespace services
 
@@ -48,6 +54,10 @@ namespace services {
         gps_motion::State motion();  // any task: moving or still, without the snapshot's ~300 B copy
         const char* state_name(State state);
         const char* motion_name(gps_motion::State state);
+        // Main loop only (the GPS screen): both trace files, the previous one first, line by line into b (then
+        // b.finish()) or p. Busy while a download holds the network or another task has the card (gps_trips.h).
+        ReadResult read_trips(gps_trips::Builder& b);
+        ReadResult read_trip_points(gps_trips::Picker& p);
     }  // namespace gps_trace
 }  // namespace services
 #else
@@ -58,6 +68,8 @@ namespace services {
         inline gps_motion::State motion() { return gps_motion::State::Unknown; }
         inline const char* state_name(State) { return "not in this edition"; }
         inline const char* motion_name(gps_motion::State) { return "unknown"; }
+        inline ReadResult read_trips(gps_trips::Builder&) { return ReadResult::NoCard; }
+        inline ReadResult read_trip_points(gps_trips::Picker&) { return ReadResult::NoCard; }
     }
 }
 #endif
