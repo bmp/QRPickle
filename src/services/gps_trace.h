@@ -58,6 +58,7 @@ namespace services {
         // b.finish()) or p. Busy while a download holds the network or another task has the card (gps_trips.h).
         ReadResult read_trips(gps_trips::Builder& b);
         ReadResult read_trip_points(gps_trips::Picker& p);
+        uint32_t last_read_ms();  // how long the latest of the two took (/api/gps/traces read_ms)
     }  // namespace gps_trace
 }  // namespace services
 #else
@@ -70,6 +71,7 @@ namespace services {
         inline const char* motion_name(gps_motion::State) { return "unknown"; }
         inline ReadResult read_trips(gps_trips::Builder&) { return ReadResult::NoCard; }
         inline ReadResult read_trip_points(gps_trips::Picker&) { return ReadResult::NoCard; }
+        inline uint32_t last_read_ms() { return 0; }
     }
 }
 #endif

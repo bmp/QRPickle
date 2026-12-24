@@ -185,6 +185,7 @@ namespace services {
 
 #if QRP_HAS(SD)
         namespace {
+            uint32_t last_read = 0;  // ms, the latest trip read (main loop writes, the web task reads a word)
             struct Read {
                 gps_trips::Builder* b;
                 gps_trips::Picker* p;
@@ -243,7 +244,7 @@ namespace services {
                     case hw::sdcard::Open::LowMem: return ReadResult::LowMemory;
                     default:                       return ReadResult::NoCard;
                 }
-                Serial.printf("[Trace] read %lu lines in %lu ms\n", (unsigned long)r.lines, (unsigned long)(millis() - t0));
+                last_read = millis() - t0;  // in /api/gps/traces; no printf here: the main loop's stack is small
                 return ReadResult::Ok;
             }
         }  // namespace
@@ -254,12 +255,14 @@ namespace services {
             return res;
         }
         ReadResult read_trip_points(gps_trips::Picker& p) { return read(nullptr, &p); }
+        uint32_t last_read_ms() { return last_read; }
 #else
         ReadResult read_trips(gps_trips::Builder& b) {
             b.finish();
             return ReadResult::NoCard;
         }
         ReadResult read_trip_points(gps_trips::Picker&) { return ReadResult::NoCard; }
+        uint32_t last_read_ms() { return 0; }
 #endif
 
         gps_motion::State motion() {

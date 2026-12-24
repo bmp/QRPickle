@@ -715,6 +715,7 @@ void web_server_init() {
         doc["writes"] = trace.writes;
         doc["failures"] = trace.failures;
         doc["path"] = services::gps_trace::PATH;
+        doc["read_ms"] = services::gps_trace::last_read_ms();  // the CYD's latest trip read (TRACES tab)
         doc["trip_gap_s"] = services::gps_trips::TRIP_GAP_S;  // the console splits trips with the firmware's rule
         JsonArray rows = doc["recent"].to<JsonArray>();
         for (uint8_t i = 0; i < trace.recent_count; i++) {
