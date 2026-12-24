@@ -334,11 +334,20 @@ ending above the corner's band): receiver (full fix, usable fix or the receiver 
 HDOP; position (or the last one); grid and where the position comes from; speed (the wind unit setting), course
 and altitude (m, like the Location setting). **SATELLITES**: a header and the seven strongest satellites in
 view as striped 20 px rows in JetBrains 14 (number, height and direction in degrees, signal); the footer counts
-those in view and used. **TRACES**: the last seven SD trace points the same way, newest first (local time,
-position, speed); the footer says what the SD trace is doing.
-The screen polls the published GPS snapshot and trace manager on an LVGL timer; it does no network or
-SD work itself. The web console's GPS page reads `/api/status` and the authenticated, read-only
-`/api/gps/traces` endpoint.
+those in view and used. **TRACES**: the trips on the SD card (`src/services/gps_trips.h`: a pause over
+`TRIP_GAP_S` ends a trip; the newest `TRIPS_MAX`), newest first, as 36 px rows ("Today 09:12", "Yesterday 17:40",
+"13 Dec 06:10"; distance and duration) that scroll; `TRIP_SLOTS` row objects are reused as the list scrolls, as a
+row per trip would outgrow LVGL's pool. The footer counts them or says why there are none (no card, card busy:
+it tries again every `TRACE_RETRY_MS`). **A trip** (tap a row) covers the tabs: the route north up in a box on
+the left (at most `TRIP_DRAW_MAX` points, green start, amber end, a scale bar with a round distance in the
+distance unit, "N"), drawn in the box's `LV_EVENT_DRAW_POST`; on the right DISTANCE, FROM, TO, TOP SPEED and
+"< TRACES", clear of the home corner; the title reads "GPS: <start>". A tap on the route labels the nearest point
+within `radar::REACH_PX` with its time and speed; a tap elsewhere in the box clears it.
+The screen polls the published GPS snapshot on an LVGL timer. It reads the card only when TRACES opens and when a
+trip opens (both trace files, on the main loop, never while a download holds the network: `read_ms` in
+`/api/gps/traces` is the latest read's time); the trip buffers are on the heap and freed when the screen closes.
+The web console's GPS page reads `/api/status`, the authenticated, read-only `/api/gps/traces` endpoint and the
+trace files (`/api/sd/file`), draws the chosen trip (no map underneath) and saves it as GPX or CSV.
 
 Display and location lookups use a usable position (`position_usable`); the strict `fix` needs more
 (rules and constants: docs/DEBUGGING.md, "GPS data (NMEA)").
@@ -349,8 +358,8 @@ readings and weak or incomplete signal data do not create trace points.
 
 Position source/fallback and the one-time “Use the GPS position now” copy action are in the web
 console's Location settings. Software ignore stops consumers and trace logging from using GPS but does
-not power down the receiver or save power. Last-known GPS coordinates stay in RAM for the current boot;
-they are not written to NVS per fix.
+not power down the receiver or save power. The last strict fix is saved to NVS only after moving
+`gps_last::SAVE_MIN_KM` from the last save (docs/DEBUGGING.md, "GPS data (NMEA)").
 
 ## Map screen
 

@@ -161,6 +161,11 @@ moving station) also needs `MOTION_MIN_SATELLITES` in use (`src/services/gps_mot
 the receiver reports a speed and a position jump that agree, and a box that never moved wrote a trace (2026-12-24, the
 patch in the box: 4-5 satellites, none at 30 dB-Hz).
 
+The SD trace (`/qrpickle/gps_trace.csv`, the previous one `gps_trace.1.csv`, each at most `MAX_FILE_BYTES`) has one
+line per point: `uptime_s,utc,lat,lon,grid,speed_kn,course_deg` (speed and course -1.0 when unknown). Trips
+(`src/services/gps_trips.h`, the GPS screen and the web console alike) split where the UTC goes back or pauses more
+than `TRIP_GAP_S`; points without UTC and a last line without its newline (a write cut off) are left out.
+
 Without a fix (`src/services/location_source.h`, `gps_last.h`): lookups and screens use this start's last GPS
 position (the last valid RMC, whatever its quality), else the last strict fix saved by an earlier start (saved after
 moving `SAVE_MIN_KM` from the last save; a factory reset erases it), else the configured grid or latitude/longitude

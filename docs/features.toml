@@ -91,7 +91,7 @@ data = "the CYD itself (menu, System)"
 [[screen]]
 name = "GPS"
 option = "GPS"
-shows = "the receiver state and last GPS position with age, selected station position and fallback, satellites in view, movement state and recent SD trace points"
+shows = "the receiver state and last GPS position with age, selected station position and fallback, satellites in view, movement state, and the trips on the SD card: tap one to see it drawn with its distance, times and top speed (the web console draws it too and saves it as GPX or CSV)"
 data = "checked NMEA sentences from the receive-only GPS UART; movement traces are rate-limited to the SD card"
 
 [[group]]
