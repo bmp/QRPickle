@@ -81,7 +81,7 @@ label = "GPS fallback"
 words = ["last known", "manual", "configured", "position"]
 type = "choice"
 choices = [{value = 0, label = "Configured grid / manual position"}, {value = 1, label = "Latest GPS position"}]
-help = "Latest GPS position is held in RAM for this boot only; it is not written to internal flash."
+help = "Latest GPS position: the last good fix; it is kept across restarts (saved after you move about a kilometre, erased by a factory reset). The APRS beacon never uses your configured position while Position from is GPS: without a recent fix it waits."
 option = "GPS"
 
 [[setting]]

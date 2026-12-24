@@ -109,6 +109,66 @@ The `build-verify` skill (`.claude/skills/build-verify/`) runs the full checklis
 
 `-DQRP_STRESS` forces downloads far more often than normal (docs/TESTING.md, "Stress build"). **Never release it.**
 
+`-DQRP_GPS_RAW` keeps the GPS module's last complete lines (`RAW_CAP` in `src/hw/gps.cpp`, a few seconds; noise and
+over-long lines, which count as bad lines, aren't kept) and serves
+them at `GET /api/debug/nmea` (Digest auth, plain text): `PLATFORMIO_BUILD_FLAGS=-DQRP_GPS_RAW tools/ota_upload.sh
+qrpickle.local qrpickle-portable`, then `curl --digest -u admin:$QRP_ADMIN_PW http://qrpickle.local/api/debug/nmea`.
+**Never release it.**
+
+## GPS data (NMEA)
+
+The module (NEO-M8N) sends text lines at 9600 baud, a full set every second. What it sends, recorded from the
+portable CYD indoors (the test `test_nmea_real_m8n_second` in `test/test_parsers/nmea_tests.h` holds this second):
+
+```
+$GNRMC,052646.00,A,1255.27648,N,07735.93163,E,0.965,,241226,,,A,V*18
+$GNVTG,,T,,M,0.965,N,1.788,K,A*31
+$GNGGA,052646.00,1255.27648,N,07735.93163,E,1,05,1.59,905.3,M,-86.5,M,,*64
+$GNGSA,A,3,03,08,02,27,17,,,,,,,,2.79,1.59,2.29,1*03
+$GNGSA,A,3,,,,,,,,,,,,,2.79,1.59,2.29,2*0A
+$GPGSV,4,1,14,01,13,149,,02,17,124,11,03,14,178,13,04,63,136,,0*66
+$GPGSV,4,2,14,07,33,342,,08,52,060,34,09,79,325,,14,30,261,,0*6A
+$GPGSV,4,3,14,16,00,043,,17,08,205,20,21,02,305,,22,13,243,,0*6C
+$GPGSV,4,4,14,27,18,043,26,30,15,315,13,0*6D
+$GLGSV,2,1,08,66,44,171,,67,68,301,,68,18,331,,77,24,008,,0*70
+$GLGSV,2,2,08,78,31,308,,79,07,261,,87,16,086,,88,20,144,,0*7E
+$GNGLL,1255.27648,N,07735.93163,E,052646.00,A,A*70
+```
+
+`src/hw/gps_nmea.h` (host-tested, fuzzed) reads them; every line must pass its checksum first (a failed one
+counts as a bad line):
+
+| Line | Read | Used for |
+|---|---|---|
+| `RMC` | valid (`A`), latitude, longitude, speed, course, UTC time and date | position, GPS time, movement |
+| `GGA` | quality, satellites in use, HDOP (tenths, extra digits cut), altitude | the quality rules |
+| `GSV` | per satellite: number, elevation, azimuth, signal (C/N0, dB-Hz) | the satellite list (GPS page, `/api/status`) |
+| `TXT` | the receiver's version line | the boot log |
+| `GSA`, `GLL`, `VTG` | ignored | |
+
+`GSV` comes as one group per satellite system (`GP` GPS, `GL` GLONASS; others `GA`, `GB`/`BD`, `GQ`, `GI`), each
+of up to 9 lines of 4 satellites; the line count and the satellite total open each line, and NMEA 4.10 adds a
+signal ID after the satellites, which isn't a satellite. A group replaces only its own system's satellites; a
+system silent for `GSV_FRESH_MS` is dropped; the list keeps `MAX_SATELLITES_IN_VIEW` across `MAX_GSV_SYSTEMS`
+systems. Satellite numbers repeat across systems (GPS 1-32, GLONASS 65-96 here).
+
+The quality rules (constants in `gps_nmea.h`; since v0.4.2 QRPickle trusts the receiver's own fix, as other GPS
+projects do: the receiver already weighs signal strength): a **usable position** (`position_usable`: the display, grid
+square and location lookups) is the receiver's fix: a valid RMC and a GGA within `QUIET_MS`, quality 1 or 2, at least
+`POSITION_MIN_SATELLITES` in use. The strict **fix** (`fix`: the APRS beacon, SD traces, movement) also needs HDOP at
+most `FIX_MAX_HDOP10`. The recorded second above is both (5 satellites, HDOP 1.59). **Movement** (the SD trace, a
+moving station) also needs `MOTION_MIN_SATELLITES` in use (`src/services/gps_motion.h`): with fewer, under a weak sky,
+the receiver reports a speed and a position jump that agree, and a box that never moved wrote a trace (2026-12-24, the
+patch in the box: 4-5 satellites, none at 30 dB-Hz).
+
+Without a fix (`src/services/location_source.h`, `gps_last.h`): lookups and screens use this start's last GPS
+position (the last valid RMC, whatever its quality), else the last strict fix saved by an earlier start (saved after
+moving `SAVE_MIN_KM` from the last save; a factory reset erases it), else the configured grid or latitude/longitude
+(the **GPS fallback** setting chooses). With Position from = GPS the APRS
+beacon never sends the configured position: the live strict fix, else this start's last strict fix if it wasn't
+moving then and is at most `BEACON_LAST_FIX_MAX_S` old, else no beacon (an edition or board without a GPS uses the
+configured position) (`/api/status` → `links.aprs_beacon_waiting`).
+
 ## TLS error codes
 
 Since v0.3.7 the firmware shows a failed HTTPS connection as mbedTLS's error code, for example

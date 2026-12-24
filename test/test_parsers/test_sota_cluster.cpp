@@ -66,6 +66,92 @@ void test_spot_recent() {
     TEST_ASSERT_FALSE(spot_recent("", 8 * 60 + 40, 120));
 }
 
+// v0.4.2: with no fix since this start, the last fix saved by an earlier start comes before the configured position.
+void test_position_saved_gps_fallback() {
+    using services::location_source::Kind;
+    config::Config c{};
+    strcpy(c.grid, "MK82tw");
+    c.position_source = config::POSITION_GPS;
+    c.gps_fallback = config::GPS_FALLBACK_LAST;
+    hw::gps::Status g{};  // no position this start
+    services::gps_last::Fix saved;
+    saved.valid = true;
+    saved.lat_e6 = 13050000;  // MK83 (away from home)
+    saved.lon_e6 = 77550000;
+    auto p = services::location_source::resolve_with_fix(c, g, false, saved);
+    TEST_ASSERT_TRUE(p.kind == Kind::GpsSaved);
+    TEST_ASSERT_FALSE(p.fresh);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 13.05f, p.lat);
+    // The strict rule (transmitting) never uses it; the configured choice and Ignore GPS still win.
+    TEST_ASSERT_TRUE(services::location_source::resolve_with_fix(c, g, true, saved).kind == Kind::FallbackGrid);
+    c.gps_fallback = config::GPS_FALLBACK_CONFIGURED;
+    TEST_ASSERT_TRUE(services::location_source::resolve_with_fix(c, g, false, saved).kind == Kind::FallbackGrid);
+    c.gps_fallback = config::GPS_FALLBACK_LAST;
+    c.gps_ignored = true;
+    TEST_ASSERT_TRUE(services::location_source::resolve_with_fix(c, g, false, saved).kind == Kind::IgnoredGrid);
+    c.gps_ignored = false;
+    // A position from this start comes first.
+    g.have_position = true;
+    g.lat_e6 = 12921370;
+    g.lon_e6 = 77598720;
+    g.position_age_ms = 60000;
+    TEST_ASSERT_TRUE(services::location_source::resolve_with_fix(c, g, false, saved).kind == Kind::GpsLast);
+}
+
+// v0.4.2: with Position from = GPS the beacon never sends the configured (home) position.
+void test_beacon_position_never_home_in_gps_mode() {
+    using services::location_source::beacon_position;
+    config::Config c{};
+    strcpy(c.grid, "MK82tw");
+    c.position_source = config::POSITION_GPS;
+    hw::gps::Status g{};
+    g.state = hw::nmea::State::Searching;  // a GPS is fitted
+    services::gps_last::Fix last;
+    float lat = 0, lon = 0;
+    TEST_ASSERT_FALSE(beacon_position(c, g, last, lat, lon));  // no fix ever: no beacon
+    // A live strict fix.
+    g.fix = g.position_usable = g.have_position = true;
+    g.lat_e6 = 12921370;
+    g.lon_e6 = 77598720;
+    g.position_age_ms = 1000;
+    TEST_ASSERT_TRUE(beacon_position(c, g, last, lat, lon));
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 12.92137f, lat);
+    // The fix gone: this start's last fix if it wasn't moving then and is recent enough.
+    g.fix = g.position_usable = false;
+    last.valid = true;
+    last.lat_e6 = 13050000;
+    last.lon_e6 = 77550000;
+    last.age_ms = services::location_source::BEACON_LAST_FIX_MAX_S * 1000UL;
+    TEST_ASSERT_TRUE(beacon_position(c, g, last, lat, lon));
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 13.05f, lat);
+    last.moving = true;  // the fix dropped while driving: the motion state has reset by now, the record hasn't
+    TEST_ASSERT_FALSE(beacon_position(c, g, last, lat, lon));
+    last.moving = false;
+    last.age_ms++;
+    TEST_ASSERT_FALSE(beacon_position(c, g, last, lat, lon));
+    // A usable fix with high HDOP (fix false) isn't sent either.
+    g.position_usable = true;
+    TEST_ASSERT_FALSE(beacon_position(c, g, last, lat, lon));
+    // Ignore GPS, grid or latitude/longitude as the source, or no GPS in this edition: the configured position.
+    c.gps_ignored = true;
+    TEST_ASSERT_TRUE(beacon_position(c, g, last, lat, lon));
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 12.9f, lat);  // MK82tw's centre
+    c.gps_ignored = false;
+    g.state = hw::nmea::State::Off;
+    TEST_ASSERT_TRUE(beacon_position(c, g, last, lat, lon));
+    g.state = hw::nmea::State::Searching;
+    c.position_source = config::POSITION_GRID;
+    TEST_ASSERT_TRUE(beacon_position(c, g, last, lat, lon));
+    strcpy(c.grid, "");  // an invalid grid: nothing to send
+    TEST_ASSERT_FALSE(beacon_position(c, g, last, lat, lon));
+}
+
+// Values the user reads in CHANGELOG v0.4.2 and docs/SETUP.md: change them there too.
+static_assert(hw::nmea::POSITION_MIN_SATELLITES == 4, "CHANGELOG v0.4.2: at least 4 satellites");
+static_assert(hw::nmea::FIX_MAX_HDOP10 == 50, "CHANGELOG v0.4.2: HDOP 5 or better");
+static_assert(services::location_source::BEACON_LAST_FIX_MAX_S == 600, "CHANGELOG v0.4.2: up to 10 minutes");
+static_assert(services::gps_last::SAVE_MIN_KM == 1.0f, "CHANGELOG v0.4.2, settings.toml: saved after about a kilometre");
+
 void test_position_source_resolution() {
     using services::location_source::Kind;
     config::Config c{};
@@ -166,6 +252,19 @@ void test_gps_motion_and_trace_limits() {
     TEST_ASSERT_TRUE(motion.update(true, 82, 2120, 0, 0) == State::Moving);
     TEST_ASSERT_TRUE(motion.update(true, 83, 2130, 0, 0) == State::Still);
     TEST_ASSERT_TRUE(motion.update(false, 84, 2200, 0, 64) == State::Unknown);
+
+    // In the box on 2026-12-24 every false trace point came from a fix using 4-5 satellites (no spare to check the
+    // answer), with speed and jump agreeing; with 6+ the reported speed stayed near zero. The walk above, same data:
+    using services::gps_motion::motion_fix_ok;
+    TEST_ASSERT_EQUAL(6, services::gps_motion::MOTION_MIN_SATELLITES);
+    TEST_ASSERT_FALSE(motion_fix_ok(false, 9));
+    for (uint8_t used : {4, 5, 6}) {
+        services::gps_motion::Tracker walk;
+        State last = walk.update(motion_fix_ok(true, used), 10, 0, 0, 0);
+        for (uint64_t second = 11; second <= 19; second++)
+            last = walk.update(motion_fix_ok(true, used), second, second == 19 ? 280 : (int32_t)(second - 10) * 30, 0, 64);
+        TEST_ASSERT_TRUE(last == (used >= 6 ? State::Moving : State::Unknown));
+    }
 
     services::gps_motion::Tracker stalled;
     TEST_ASSERT_TRUE(stalled.update(true, 0, 0, 0, 0) == State::Still);
@@ -294,6 +393,8 @@ int main(int, char**) {
     RUN_TEST(test_grid_to_latlon);
     RUN_TEST(test_latlon_to_grid);
     RUN_TEST(test_position_source_resolution);
+    RUN_TEST(test_position_saved_gps_fallback);
+    RUN_TEST(test_beacon_position_never_home_in_gps_mode);
     RUN_TEST(test_gps_motion_and_trace_limits);
     RUN_TEST(test_station_location);
     RUN_TEST(test_sun_elevation);
@@ -364,6 +465,10 @@ int main(int, char**) {
     RUN_TEST(test_nmea_gsv_satellites);
     RUN_TEST(test_nmea_fix_quality_gate);
     RUN_TEST(test_nmea_position_quality_gate);
+    RUN_TEST(test_nmea_real_m8n_second);
+    RUN_TEST(test_nmea_gsv_strong_gps_then_weak_glonass);
+    RUN_TEST(test_nmea_gsv_signal_id_not_a_satellite);
+    RUN_TEST(test_nmea_gsv_systems_and_limits);
     RUN_TEST(test_psk_other_lines_and_missing_fields);
     RUN_TEST(test_psk_reply_end);
     RUN_TEST(test_psk_countries);

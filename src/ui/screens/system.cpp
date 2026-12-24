@@ -74,7 +74,7 @@ namespace ui {
         if (!QRP_HAS(GPS)) {
             show(GPS, system_text::NOT_IN_EDITION, Tone::Muted);
         } else {
-            const auto location = services::location_source::resolve(c, g);
+            const auto location = services::location_source::resolve_shown(c, g);
             if (!location.valid) {
                 show(GPS, buf, system_text::gps(buf, sizeof(buf), true, g.state, g.sats));
             } else if (location.kind == services::location_source::Kind::GpsLive) {
@@ -83,6 +83,9 @@ namespace ui {
             } else if (location.kind == services::location_source::Kind::GpsLast) {
                 if (location.age_ms < 60000) snprintf(buf, sizeof(buf), "%s last <1m", location.grid);
                 else snprintf(buf, sizeof(buf), "%s last %lum", location.grid, (unsigned long)(location.age_ms / 60000));
+                show(GPS, buf, Tone::Warn);
+            } else if (location.kind == services::location_source::Kind::GpsSaved) {
+                snprintf(buf, sizeof(buf), "%s saved", location.grid);
                 show(GPS, buf, Tone::Warn);
             } else if (c.position_source == config::POSITION_GPS && c.gps_ignored) {
                 snprintf(buf, sizeof(buf), "%s ignored", location.grid);

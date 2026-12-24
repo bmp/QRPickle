@@ -13,15 +13,14 @@ namespace hw {
 
         struct Status {
             nmea::State state = nmea::State::Off;  // Off when this edition or board has none
-            bool fix = false;  // strict fresh RMC/GGA/GSV fix; required for APRS beacons and SD traces
-            bool position_usable = false;  // moderate fresh RMC/GGA fix; used by displays and location lookups
+            bool fix = false;  // usable and HDOP within nmea::FIX_MAX_HDOP10: APRS beacons, SD traces, movement
+            bool position_usable = false;  // the receiver's own fresh fix (nmea::position_quality_ok): display, lookups
             uint8_t sats = 0;  // satellites in use (the last GGA); 0 before one
             bool have_gga = false;
             uint32_t gga_age_ms = 0;
-            uint8_t satellites_in_view = 0, satellite_records = 0;
+            uint8_t satellites_in_view = 0;
             bool have_gsv = false;
             uint32_t gsv_age_ms = 0;
-            nmea::Satellite satellite[nmea::MAX_SATELLITES_IN_VIEW] = {};
             uint32_t good = 0, bad = 0;  // checked lines, and lines that failed the check
             bool have_position = false;  // coordinates from the last valid RMC; may be stale when fix is false
             int32_t lat_e6 = 0, lon_e6 = 0;  // millionths of a degree; south and west are negative
@@ -39,7 +38,20 @@ namespace hw {
         };
         Status status();  // any task; position and fix fields are a consistent snapshot
 
+        // The satellites in view, every system (the GPS page, /api/status). Apart from Status, which every
+        // position lookup copies on small task stacks.
+        struct Sky {
+            uint8_t records = 0;
+            nmea::Satellite satellite[nmea::MAX_SATELLITES_IN_VIEW] = {};
+        };
+        void sky(Sky& out);  // any task; by reference, so no copy lands on a small stack
+
         // "off", "listening", "no data", "searching", "fix" (/api/status, /api/board).
         const char* state_name(nmea::State s);
+#ifdef QRP_GPS_RAW
+        // Test builds only (never release): the last complete lines ('$' to the line end, at most SENTENCE_MAX, each
+        // ended with '\n'), oldest first, checksum not checked; noise and over-long lines aren't kept. Returns the length.
+        size_t copy_raw(char* out, size_t cap);
+#endif
     }  // namespace gps
 }  // namespace hw

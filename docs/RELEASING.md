@@ -53,7 +53,19 @@ If the web console changed, also run `QRP_ADMIN_PW=<pw> tools/web_security_check
 
 If the web console's look changed, regenerate the screenshots in `docs/screenshots/` (see `tools/webui_screenshots/README.md`) after the version bump, so they show the new version.
 
-The release build must **not** use the `cyd-debug` environment, `-DQRP_TEST_CRASH_AT_BOOT`, `-DQRP_TEST_NETLOCK_HOLD`, `-DQRP_TEST_BAD_FIRST_ADDR` or `-DQRP_STRESS`.
+**Device validation gate (owner 2026-12-24, after v0.4.1 shipped a GPS bug):** a release that changes a feature
+which reads hardware (GPS, clock, battery monitor, sensor, SD) or depends on one is tagged only when:
+- [ ] the feature's own result has been seen on the CYD, not just its part "found": a GPS **fix** on the GPS page
+  outdoors, the clock keeping time with WiFi off, the battery level against a meter, a trace written to SD;
+- [ ] its parser's tests include lines or readings recorded from the real part (e.g. `test_nmea_real_m8n_second`),
+  and a reading that looks odd on the device was compared with the raw data before blaming the hardware;
+- [ ] no item for it in `docs/TASKS.md` or the handoff still says validation is open;
+- [ ] the full checks ran after the last commit (`scripts/dev.sh all`), and an independent review ran or the owner
+  was told it didn't.
+If one can't be done, stop and ask the owner; an approval that depends on a result ("if the GPS works") is not
+an approval until that result is shown.
+
+The release build must **not** use the `cyd-debug` environment, `-DQRP_TEST_CRASH_AT_BOOT`, `-DQRP_TEST_NETLOCK_HOLD`, `-DQRP_TEST_BAD_FIRST_ADDR`, `-DQRP_STRESS` or `-DQRP_GPS_RAW`.
 
 ### 1b. Features, screenshots and the website
 Nothing here is automatic; tick each one that applies before the version bump.

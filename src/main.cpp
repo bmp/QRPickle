@@ -32,6 +32,7 @@
 #include "services/space_manager.h"
 #include "services/cloud_ota.h"
 #include "services/gps_trace.h"
+#include "services/gps_last.h"
 #include "services/net_lock.h"
 #include "services/aprs_manager.h"
 #include "services/storm_alert.h"
@@ -84,6 +85,7 @@ void setup() {
     hw::addons::probe();  // INA219, DS3231 on the same bus (v0.4)
     timekeeper_init();  // seed from a valid RTC before GPS samples or SNTP are available
     hw::gps::begin();  // v0.4 GPS: listens on the board's gps.rx (receive only)
+    services::gps_last::begin();  // the last fix saved by an earlier start
     heap_step("sensor");
     Serial.println("[Boot Check] Sensors OK.");
     Serial.flush();
@@ -164,6 +166,7 @@ void loop() {
     services::power_save::update();  // the power save level in force (setting, low-battery step-up)
     hw::gps::update();  // the GPS's NMEA lines that arrived
     services::gps_trace::update();  // the GPS's NMEA lines that arrived
+    services::gps_last::update();  // the last good fix; saved after moving gps_last::SAVE_MIN_KM
 #ifdef QRP_TEST_NETLOCK_HOLD  // test builds only (docs/TESTING.md): a task holds NetLock for 45 s (or
     // QRP_TEST_NETLOCK_HOLD_S) at
     // 2 min while weather is due; the main loop must not wait for it (30 s loop watchdog). Never release.

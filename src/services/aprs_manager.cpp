@@ -14,6 +14,7 @@
 #include <freertos/semphr.h>
 #include "sun_calc.h"
 #include "location_source.h"
+#include "gps_last.h"
 #include "../core/geo.h"
 #include "../core/top_n.h"
 #include "../config/config.h"
@@ -51,6 +52,9 @@ namespace services {
     uint32_t AprsManager::tx_count = 0;
     uint32_t AprsManager::last_tx_time = 0;
     static uint32_t loop_last_beacon_millis = 0;
+    static constexpr uint32_t BEACON_WAIT_RETRY_MS = 60000;  // a beacon waiting for a GPS fix looks again this often
+    static std::atomic<bool> beacon_wait_flag{false};  // /api/status aprs_beacon_waiting
+    static uint32_t beacon_wait_millis = 0;
 
     static constexpr size_t MSG_MAX = 10;  // messages kept (AprsManager::copy_messages)
 
@@ -96,6 +100,7 @@ namespace services {
     const AprsStation* AprsManager::get_stations() { return stations; }
     size_t AprsManager::get_station_count() { return station_count; }
     bool AprsManager::is_connected() { return connected; }
+    bool AprsManager::beacon_waiting() { return beacon_wait_flag.load(); }
     bool AprsManager::is_dirty() { return dirty; }
     void AprsManager::clear_dirty() { dirty = false; }
 
@@ -124,6 +129,7 @@ namespace services {
     }
 
     void AprsManager::trigger_manual_beacon() {
+        beacon_wait_millis = 0;  // a waiting beacon looks again now
         loop_last_beacon_millis = 0;  
     }
 
@@ -217,9 +223,11 @@ namespace services {
     // was entered (sun_calc.h), as for satellites and band conditions. Used for distances, the APRS-IS
     // range filter and the beacon (before v0.3.3 APRS used the raw lat/lon, i.e. the factory default
     // position when only a grid had been entered).
+    // Distances and the APRS-IS range filter follow the lookup position (with the GPS's last or saved fix); the beacon
+    // has its own rule (location_source::beacon_position).
     static void station_position(float& lat, float& lon) {
         const auto& c = config::get();
-        const auto location = location_source::resolve_strict(c);
+        const auto location = location_source::resolve(c);
         lat = location.lat;
         lon = location.lon;
     }
@@ -471,12 +479,25 @@ namespace services {
                 const bool moving = gps_trace::motion() == gps_motion::State::Moving &&
                                     location_source::resolve_strict(cfg).kind == location_source::Kind::GpsLive;
                 const uint32_t beacon_ms = power::beacon_interval_s(power_save::level(), moving) * 1000UL;
-                if (millis() - loop_last_beacon_millis > beacon_ms || loop_last_beacon_millis == 0) {
+                float my_lat = 0, my_lon = 0;
+                bool send = millis() - loop_last_beacon_millis > beacon_ms || loop_last_beacon_millis == 0;
+                // GPS without a fix: no beacon (never the configured home position); looked at again each minute.
+                if (send && beacon_wait_flag && millis() - beacon_wait_millis < BEACON_WAIT_RETRY_MS) send = false;
+                if (send &&
+                    !location_source::beacon_position(cfg, hw::gps::status(), gps_last::this_start(), my_lat, my_lon)) {
+                    if (!beacon_wait_flag)
+                        Serial.println(cfg.position_source == config::POSITION_GPS
+                                           ? "[APRS] beacon waits for a GPS fix"
+                                           : "[APRS] no beacon: the configured grid square isn't valid");
+                    beacon_wait_flag = true;
+                    beacon_wait_millis = millis();
+                    send = false;
+                }
+                if (send) {
+                    beacon_wait_flag = false;
                     char coord_str[24];
                     char table_c;
                     char symbol_c;
-                    float my_lat, my_lon;
-                    station_position(my_lat, my_lon);
                     convert_decimal_to_aprs(my_lat, my_lon, coord_str, table_c, symbol_c);
 
                     char dynamic_cmt[70];

@@ -13,7 +13,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* d, size_t n) {
     hw::nmea::LineReader r;
     hw::nmea::Tracker t;
     for (size_t i = 0; i < n; i++)
-        if (r.feed(in.s[i])) t.line(r.buf, r.n, (uint32_t)i);
+        if (r.feed(in.s[i])) t.line(r.buf, r.n, (uint64_t)i * 100);  // 100 ms a byte: reaches GSV_FRESH_MS
     hw::nmea::state(t, true, (uint32_t)n, 0);
     return 0;
 }

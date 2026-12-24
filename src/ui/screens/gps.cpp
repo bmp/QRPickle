@@ -57,8 +57,8 @@ namespace ui {
         static void fill_status(const hw::gps::Status& gps, const services::location_source::Location& loc) {
             const auto& c = config::get();
             char v[LINE];
-            set_text(s.box[RECEIVER], gps.fix               ? "Full fix"
-                                      : gps.position_usable ? "Usable fix"
+            set_text(s.box[RECEIVER], gps.fix               ? "Fix"
+                                      : gps.position_usable ? "Fix, HDOP high"  // not used for the beacon or traces
                                                             : hw::gps::state_name(gps.state));
             if (gps.hdop10 >= 0) snprintf(v, sizeof(v), "%u used, HDOP %.1f", gps.sats, gps.hdop10 / 10.0);
             else snprintf(v, sizeof(v), "%u used", gps.sats);
@@ -83,13 +83,15 @@ namespace ui {
             set_text(s.box[ALTITUDE], v);  // m, like the Location setting
         }
 
-        static int fill_satellites(char rows[ROWS][LINE], const hw::gps::Status& gps) {
-            if (!gps.have_gsv || !gps.satellite_records) {
+        static int fill_satellites(char rows[ROWS][LINE], const hw::gps::Status& status) {
+            static hw::gps::Sky gps;  // static: the LVGL timer runs on the main loop's stack
+            hw::gps::sky(gps);
+            if (!status.have_gsv || !gps.records) {
                 snprintf(rows[0], LINE, "No satellites heard yet.");
                 return 1;
             }
             uint8_t order[hw::nmea::MAX_SATELLITES_IN_VIEW];  // strongest first; the shared list isn't sorted
-            const uint8_t n = gps.satellite_records;
+            const uint8_t n = gps.records;
             for (uint8_t i = 0; i < n; i++) order[i] = i;
             for (uint8_t i = 1; i < n; i++)
                 for (uint8_t j = i; j > 0; j--) {
@@ -135,7 +137,7 @@ namespace ui {
         static void refresh() {
             if (!s.root) return;
             const auto gps = hw::gps::status();
-            const auto loc = services::location_source::resolve(config::get(), gps);
+            const auto loc = services::location_source::resolve_shown(config::get(), gps);
             const auto trace = services::gps_trace::snapshot();
             char rows[ROWS][LINE] = {};
             char left[LINE] = "";

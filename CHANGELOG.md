@@ -4,6 +4,46 @@ User-facing changes per release, newest first. Each section is also the release 
 
 ## [Unreleased]
 
+## v0.4.2 (2026-12-24)
+
+GPS fixes like other trackers, the last fix kept across restarts, no home-position beacons in GPS mode (Portable)
+
+Before you update
+- Update both parts, firmware first (Cloud OTA or the web console's firmware upload), then, once it has run a
+  minute with WiFi, `littlefs.bin` through the web console's filesystem upload (it keeps profiles and logos; a
+  USB install erases them: back up first). The new GPS wording and setting help are in the web files.
+- Portable edition with a GPS: in v0.4.1 the GPS page never showed a fix, so SD traces, the APRS beacon from the
+  GPS and the movement state never started (your grid or manual position was used instead; nothing wrong was
+  sent). After this update they start once the GPS has a good fix, outdoors or by a window.
+- Portable edition, Position from › GPS: the APRS beacon no longer sends your configured (home) position when the
+  GPS has no fix. It sends the live fix, or the last fix for up to 10 minutes while you are parked; otherwise it
+  waits until the GPS has a fix again.
+- Portable edition: the GPS counts you as moving (SD trace points, the faster moving beacon rate) only with 6 or
+  more satellites in use. With fewer, under trees or in a closed box, it stays on the still rate.
+- **GPS fallback** now defaults to **Latest GPS position**, kept across restarts (saved after you move about a
+  kilometre; a factory reset erases it). A saved choice of "Configured grid / manual position" stays as it was:
+  change it in Settings › Location › Position if you want the new behaviour.
+
+Changed
+- GPS (Portable): QRPickle now trusts the receiver's own fix, as other GPS projects and APRS trackers do: a fix
+  with at least 4 satellites shows as a fix (grid square, weather and other lookups), and the APRS beacon and SD
+  traces also need HDOP 5 or better. v0.4.1 also required 4 satellites at 20 dB-Hz and HDOP 3, which hid real
+  fixes indoors, in the box and under trees. The GPS page says "Fix, HDOP high" when only the first holds.
+- The GPS's last good fix is kept across restarts, so after a restart away from home the grid square, weather and
+  APRS distances stay where you are until the next fix.
+
+Fixed
+- GPS (Portable): the receiver sends one satellite list per system (GPS, then GLONASS). v0.4.1 kept only the last
+  one, so it counted only the GLONASS satellites, missed the strong GPS ones and never reported a fix. Every
+  system's satellites are now kept (up to 32), "in view" counts them all, and an extra field newer receivers add
+  at the end of a list is no longer read as a satellite.
+- GPS (Portable): a box standing still under a weak sky could write points to the SD movement trace: with only 4-5
+  satellites the receiver's speed and position wander together. Movement (the trace and the moving beacon rate)
+  now needs at least 6 satellites in use.
+- Web console GPS page: it said GPS time doesn't set the clock; it does when there's no NTP.
+- Web console: a status or settings reply that didn't fit in memory at that moment was sent cut short (the page
+  then showed nothing for that refresh); it now answers "busy" and the page tries again.
+
 ## v0.4.1 (2026-12-24)
 
 Settings sorted into groups, a Battery page, GPS position, GPS page and GPS time (Portable), battery time-left fix

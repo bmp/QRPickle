@@ -18,6 +18,11 @@ namespace services {
         constexpr float MAX_SPEED_DISPLACEMENT_RATIO = 2.5f;
         constexpr float SPEED_DISPLACEMENT_TOLERANCE_MPS = 1.0f;
 
+        // Two satellites beyond the four a fix needs. With 4-5 under a weak sky the receiver reports speed and position
+        // jumps that agree with each other, so the checks above pass a box that never moved (docs/DEBUGGING.md, GPS data).
+        constexpr uint8_t MOTION_MIN_SATELLITES = 6;
+        inline bool motion_fix_ok(bool fix, uint8_t sats_used) { return fix && sats_used >= MOTION_MIN_SATELLITES; }
+
         constexpr uint32_t TRACE_INTERVAL_S = 30;
         constexpr float TRACE_DISTANCE_M = 35.0f;
 

@@ -16,19 +16,46 @@ namespace hw {
 
         // The loop owns the parser; readers in the web task take one short snapshot of its decoded values.
         static Status published{};
+        static Sky published_sky{};
         static uint64_t published_last_good_ms = 0, published_pos_ms = 0, published_gga_ms = 0, published_gsv_ms = 0;
         static uint64_t published_utc_ms = 0;
         static portMUX_TYPE status_mux = portMUX_INITIALIZER_UNLOCKED;
         static std::atomic<bool> shared_listening{false};
+#ifdef QRP_GPS_RAW
+        constexpr size_t RAW_CAP = 4096;  // about 4 s of NMEA at 9600 baud
+        static char* raw = nullptr;  // heap, allocated in begin()
+        static size_t raw_head = 0;
+        static bool raw_wrapped = false;
+        static void keep_raw(const char* s, size_t n) {
+            if (!raw) return;
+            portENTER_CRITICAL(&status_mux);
+            for (size_t i = 0; i <= n; i++) {
+                raw[raw_head++] = i < n ? s[i] : '\n';
+                if (raw_head == RAW_CAP) raw_head = 0, raw_wrapped = true;
+            }
+            portEXIT_CRITICAL(&status_mux);
+        }
+        size_t copy_raw(char* out, size_t cap) {
+            if (!raw || !cap) return 0;
+            portENTER_CRITICAL(&status_mux);
+            const size_t len = raw_wrapped ? RAW_CAP : raw_head, start = raw_wrapped ? raw_head : 0;
+            const size_t n = len < cap ? len : cap;
+            const size_t from = (start + len - n) % RAW_CAP, first = n < RAW_CAP - from ? n : RAW_CAP - from;
+            memcpy(out, raw + from, first);
+            memcpy(out + first, raw, n - first);
+            portEXIT_CRITICAL(&status_mux);
+            return n;
+        }
+#endif
 
         static void publish_tracker() {
             portENTER_CRITICAL(&status_mux);
             published.fix = tracker.fix;
             published.sats = tracker.sats;
             published.satellites_in_view = tracker.satellites_in_view;
-            published.satellite_records = tracker.satellite_records;
             published.have_gsv = tracker.have_gsv;
-            memcpy(published.satellite, tracker.satellite, sizeof(published.satellite));
+            published_sky.records = tracker.satellite_records;
+            memcpy(published_sky.satellite, tracker.satellite, sizeof(published_sky.satellite));
             published.good = tracker.good;
             published.bad = tracker.bad;
             published.have_position = tracker.have_pos;
@@ -65,6 +92,9 @@ namespace hw {
                 Serial.println("[GPS] UART2 failed to start");
                 return;
             }
+#ifdef QRP_GPS_RAW
+            raw = (char*)malloc(RAW_CAP);
+#endif
             started_ms = (uint64_t)(esp_timer_get_time() / 1000ULL);
             listening = true;
             shared_listening.store(true, std::memory_order_release);
@@ -82,6 +112,9 @@ namespace hw {
                 left -= (int)got;
                 for (size_t i = 0; i < got; i++) {
                     if (!reader.feed((char)chunk[i])) continue;
+#ifdef QRP_GPS_RAW
+                    keep_raw(reader.buf, reader.n);
+#endif
                     if (tracker.line(reader.buf, reader.n, (uint64_t)(esp_timer_get_time() / 1000ULL))) {
                         const char* version;
                         size_t len;
@@ -106,10 +139,7 @@ namespace hw {
             utc_ms = published_utc_ms;
             portEXIT_CRITICAL(&status_mux);
             const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000ULL);
-            nmea::Tracker t;
-            t.last_good_ms = last_good_ms;
-            t.fix = s.fix;
-            const nmea::State stream_state = nmea::state(t, on, now_ms, started_ms);
+            const nmea::State stream_state = nmea::state(last_good_ms, s.fix, on, now_ms, started_ms);
             if (s.have_position) {
                 const uint64_t age = now_ms - pos_ms;
                 s.position_age_ms = age > UINT32_MAX ? UINT32_MAX : (uint32_t)age;
@@ -131,13 +161,18 @@ namespace hw {
             const bool rmc_fix = s.fix;
             s.position_usable = stream_state == nmea::State::Fix &&
                                 nmea::position_quality_ok(rmc_fix, s.have_position, s.position_age_ms, s.have_gga,
-                                                          s.gga_age_ms, s.quality, s.sats, s.hdop10);
-            s.fix = stream_state == nmea::State::Fix &&
-                    nmea::fix_quality_ok(rmc_fix, s.have_position, s.position_age_ms, s.have_gga, s.gga_age_ms,
-                                         s.quality, s.sats, s.hdop10, s.have_gsv, s.gsv_age_ms, s.satellite,
-                                         s.satellite_records);
-            s.state = stream_state == nmea::State::Fix && !s.fix ? nmea::State::Searching : stream_state;
+                                                          s.gga_age_ms, s.quality, s.sats);
+            s.fix = s.position_usable && nmea::fix_quality_ok(rmc_fix, s.have_position, s.position_age_ms, s.have_gga,
+                                                              s.gga_age_ms, s.quality, s.sats, s.hdop10);
+            // "fix" on screens and /api/status follows the receiver's own fix; `fix` adds the DOP rule.
+            s.state = stream_state == nmea::State::Fix && !s.position_usable ? nmea::State::Searching : stream_state;
             return s;
+        }
+
+        void sky(Sky& out) {
+            portENTER_CRITICAL(&status_mux);
+            out = published_sky;
+            portEXIT_CRITICAL(&status_mux);
         }
 
         const char* state_name(nmea::State s) {
