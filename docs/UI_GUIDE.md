@@ -348,6 +348,9 @@ trip opens (both trace files, on the main loop, never while a download holds the
 `/api/gps/traces` is the latest read's time); the trip buffers are on the heap and freed when the screen closes.
 The web console's GPS page reads `/api/status`, the authenticated, read-only `/api/gps/traces` endpoint and the
 trace files (`/api/sd/file`), draws the chosen trip (no map underneath) and saves it as GPX or CSV.
+Screenshots never show a real trace: the screen-tools build's `POST /api/debug/demo_trace?on=1` puts made-up trips
+on TRACES (generated in memory, nothing written to the card; `on=0` reads the card again), and the console's
+mock server has its own made-up trace (`tools/webui_screenshots`).
 
 Display and location lookups use a usable position (`position_usable`); the strict `fix` needs more
 (rules and constants: docs/DEBUGGING.md, "GPS data (NMEA)").

@@ -1066,6 +1066,14 @@ void web_server_init() {
         screen_tools::request_page(page, theme);
         request->send(200, "application/json", "{\"status\":\"ok\"}");
     });
+#if QRP_HAS(GPS) && QRP_HAS(SD)
+    // Made-up trips on the GPS screen's TRACES (on=1) or the card again (on=0): public screenshots.
+    server.on("/api/debug/demo_trace", HTTP_POST, [](AsyncWebServerRequest* request) {
+        REQUIRE_AUTH(request);
+        services::gps_trace::set_demo(request->hasParam("on") && request->getParam("on")->value() == "1");
+        request->send(200, "application/json", "{\"status\":\"ok\"}");
+    });
+#endif
     // Band n of a screenshot: POST renders it, GET downloads it (404 until it's ready).
     // Tap at x/y (tabs, menu, buttons) and the splash hold, for tools/device_screens.py.
     server.on("/api/debug/tap", HTTP_POST, [](AsyncWebServerRequest* request) {

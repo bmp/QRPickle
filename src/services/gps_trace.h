@@ -59,6 +59,9 @@ namespace services {
         ReadResult read_trips(gps_trips::Builder& b);
         ReadResult read_trip_points(gps_trips::Picker& p);
         uint32_t last_read_ms();  // how long the latest of the two took (/api/gps/traces read_ms)
+#if defined(QRP_SCREEN_TOOLS) && QRP_HAS(SD)
+        void set_demo(bool on);  // screenshot build: made-up trips instead of the card (/api/debug/demo_trace)
+#endif
     }  // namespace gps_trace
 }  // namespace services
 #else

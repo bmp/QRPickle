@@ -107,6 +107,8 @@ Three editions, by use; each builds in only what it needs, and settings are the 
 | <img src="pics/screens/weather-local.png" alt="Local Sensor" width="250"> | <img src="pics/screens/weather-online.png" alt="Online weather" width="250"> | <img src="pics/screens/forecast.png" alt="Forecast" width="250"> |
 | **Nearby Weather (APRS)** | **Thunderstorm Alert** | |
 | <img src="pics/screens/weather-nearby.png" alt="Nearby weather: the sensor, online and APRS weather stations side by side" width="250"> | <img src="pics/screens/weather-storm.png" alt="Thunderstorm alert: the time on the Online tab (the status button gets an amber dot)" width="250"> | |
+| **GPS Trips (Portable)** | **A Trip** | |
+| <img src="pics/screens/gps-traces.png" alt="GPS trips on the SD card, newest first (made-up trips in screenshots)" width="250"> | <img src="pics/screens/gps-trip.png" alt="A trip drawn north up with its distance, times and top speed; a tapped point shows its time and speed" width="250"> | |
 | **Network** | **WiFi Scan** | **Cloud Updates** |
 | <img src="pics/screens/network.png" alt="Network" width="250"> | <img src="pics/screens/wifi-scan.png" alt="WiFi Scan" width="250"> | <img src="pics/screens/cloud-ota.png" alt="Cloud Updates" width="250"> |
 | **On-Device Settings** | **On-Screen Keyboard** |   |
@@ -135,8 +137,8 @@ When on the same network, open `http://qrpickle.local` or the device's IP addres
 | <img src="screenshots/Updates.png" alt="Updates: Cloud OTA and file uploads" width="400"> | <img src="screenshots/System.png" alt="System information, screenshot and restart" width="400"> |
 | **Spots (Shack and Portable)** | **APRS messages** |
 | <img src="screenshots/Spots.png" alt="Spots: DX Cluster, POTA, SOTA and HamAlert in one table" width="400"> | <img src="screenshots/APRS_Msg.png" alt="APRS messages" width="400"> |
-| **Weather › Local** | |
-| <img src="screenshots/Weather.png" alt="Weather: the sensor's dew point, feels-like, condensation warning and 12-hour charts" width="400"> | |
+| **Weather › Local** | **GPS (Portable)** |
+| <img src="screenshots/Weather.png" alt="Weather: the sensor's dew point, feels-like, condensation warning and 12-hour charts" width="400"> | <img src="screenshots/GPS.png" alt="GPS: the receiver, satellites and a trip drawn from the SD trace with GPX and CSV downloads (a made-up trip)" width="400"> |
 
 The pictures are taken from the web console's files with demo data (`tools/webui_screenshots`).
 

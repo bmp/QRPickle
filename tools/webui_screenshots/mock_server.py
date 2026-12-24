@@ -150,20 +150,28 @@ APRS_MESSAGES = [{"from": "N0CALL-9", "text": "QSY to 145.500, see you there"},
 TYPES = {".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json"}
 
 
+def grid6(lat, lon):
+    """Maidenhead locator, 6 characters (as sun::latlon_to_grid)."""
+    lon, lat = lon + 180, lat + 90
+    return (chr(65 + int(lon // 20)) + chr(65 + int(lat // 10)) + str(int(lon % 20 // 2)) + str(int(lat % 10))
+            + chr(97 + int(lon % 2 * 12)) + chr(97 + int(lat % 1 * 24)))
+
+
 def demo_trace():
-    """The SD movement trace (gps_trace.cpp's columns): a made-up walk, then a drive two hours later."""
+    """The SD movement trace (gps_trace.cpp's columns): a made-up walk, then a drive two hours later, near Nandi
+    Hills (the screenshot build's demo trips, gps_trace.cpp): nowhere near anyone's home station."""
     lines, t, up = ["uptime_s,utc,lat,lon,grid,speed_kn,course_deg"], 1797408000, 600
-    lat, lon = 12.9200, 77.6000
+    lat, lon = 13.3702, 77.6835
     for i in range(12):  # a walk, 30 s apart
         lat, lon = lat + 0.00012, lon + 0.00008 * (1 if i % 4 < 2 else -1)
-        lines.append(f"{up},{t},{lat:.6f},{lon:.6f},MK82tw,{2.5 + i % 3 * 0.4:.1f},{30 + i * 5 % 40:.1f}")
+        lines.append(f"{up},{t},{lat:.6f},{lon:.6f},{grid6(lat, lon)},{2.5 + i % 3 * 0.4:.1f},{30 + i * 5 % 40:.1f}")
         t, up = t + 30, up + 30
     t, up = t + 7200, up + 7200
+    lat, lon = 13.2600, 77.5900
     for i in range(80):  # a drive, 30 s apart, bending north-east
         a = i / 80 * 1.2
         lat, lon = lat + 0.0012 * math.cos(a), lon + 0.0012 * math.sin(a) + (0.0003 if i % 7 == 3 else 0)
-        grid = "MK82tw" if i < 40 else "MK82ux"
-        lines.append(f"{up},{t},{lat:.6f},{lon:.6f},{grid},{18 + (i * 7) % 22:.1f},{math.degrees(a):.1f}")
+        lines.append(f"{up},{t},{lat:.6f},{lon:.6f},{grid6(lat, lon)},{18 + (i * 7) % 22:.1f},{math.degrees(a):.1f}")
         t, up = t + 30, up + 30
     return "\n".join(lines) + "\n"
 
