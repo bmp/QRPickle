@@ -15,7 +15,8 @@ ORDER = ["dashboard", "status-panel", "menu", "band-conditions", "band-solar", "
          "satellites-pass",
          "map-greyline", "map-iss",
          "dx-cluster", "pota", "sota", "aprs-radar", "aprs-traffic", "hamalert", "psk", "weather-local",
-         "weather-online", "forecast", "weather-nearby", "gps-traces", "gps-trip", "cloud-ota", "settings", "system", "network",
+         "weather-online", "forecast", "weather-nearby", "gps-traces", "gps-trip",
+         "cloud-ota", "settings", "system", "network",
          "touch-cal-check", "factory-reset", "board-check-pattern", "board-check-colours"]
 
 
